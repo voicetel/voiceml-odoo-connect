@@ -1,14 +1,18 @@
+import logging
 import re
 from urllib.parse import urlsplit
 
 from voiceml.webhooks import validate_request
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from ..tools import client, profile
 from ..tools.sms_api import SmsApiVoiceML
 from .voiceml_number import E164, PHONE_SID
+from .voiceml_sip import CREDENTIAL_SID, DOMAIN_SID, LIST_SID
+
+_logger = logging.getLogger(__name__)
 
 ACCOUNT_SID = re.compile(r"^AC[0-9A-Za-z]{32}$")
 HOSTNAME = re.compile(
@@ -195,6 +199,12 @@ class ResCompany(models.Model):
                 if E164.match(c.phone_number or "")
             ]
         self._voiceml_sync_caller_ids(env, caller_ids)
+        try:
+            with client.client(self) as sdk:
+                sip = self._voiceml_sip_sync(env, sdk)
+        except UserError as exc:  # an account without SIP still syncs its numbers
+            sip = None
+            _logger.info("SIP sync skipped: %s", exc)
         message = self.env._(
             "Synced %(apps)s apps and %(numbers)s numbers (%(added)s new).",
             apps=len(apps),
@@ -205,7 +215,75 @@ class ResCompany(models.Model):
             message += " " + self.env._(
                 "Removed numbers no longer on the account: %s", ", ".join(removed)
             )
+        if sip:
+            message += " " + self.env._(
+                "%(domains)s domains, %(lists)s lists, %(credentials)s credentials.",
+                domains=sip[0],
+                lists=sip[1],
+                credentials=sip[2],
+            )
         return self._voiceml_notify(message, sticky=bool(removed))
+
+    def _voiceml_sip_sync(self, env, sdk):
+        """Sync SIP domains, credential lists and credentials; never push back."""
+        Domain = env["voiceml.sip.domain"]
+        List = env["voiceml.sip.credential.list"]
+        Credential = env["voiceml.sip.credential"]
+        domains = {
+            d.sid: d for d in sdk.sip.domains.iter() if DOMAIN_SID.match(d.sid or "")
+        }
+        local = {d.sid: d for d in Domain.search([("company_id", "=", self.id)])}
+        for sid, item in domains.items():
+            values = {
+                "domain_name": item.domain_name,
+                "friendly_name": item.friendly_name,
+            }
+            if sid in local:
+                local[sid].write(values)
+            else:
+                Domain.create({**values, "sid": sid, "company_id": self.id})
+        Domain.browse([d.id for d in local.values() if d.sid not in domains]).unlink()
+        lists = {
+            c.sid: c
+            for c in sdk.sip.credential_lists.list(page_size=1000).credential_lists
+            if LIST_SID.match(c.sid or "")
+        }
+        local_lists = {c.sid: c for c in List.search([("company_id", "=", self.id)])}
+        for sid, item in lists.items():
+            values = {"friendly_name": (item.friendly_name or "")[:64]}
+            if sid in local_lists:
+                local_lists[sid].write(values)
+            else:
+                List.create({**values, "sid": sid, "company_id": self.id})
+        List.browse([c.id for c in local_lists.values() if c.sid not in lists]).unlink()
+        local_credentials = {
+            c.sid: c for c in Credential.search([("company_id", "=", self.id)])
+        }
+        seen = set()
+        for list_item in List.search([("company_id", "=", self.id)]):
+            for item in (
+                sdk.sip.credential_lists.credentials(list_item.sid)
+                .list(page_size=1000)
+                .credentials
+            ):
+                if not CREDENTIAL_SID.match(item.sid or ""):
+                    continue
+                seen.add(item.sid)
+                values = {
+                    "username": item.username,
+                    "credential_list_id": list_item.id,
+                }
+                credential = local_credentials.get(item.sid)
+                if credential:
+                    credential.write(values)
+                else:
+                    Credential.create(
+                        {**values, "sid": item.sid, "company_id": self.id}
+                    )
+        Credential.browse(
+            [c.id for c in local_credentials.values() if c.sid not in seen]
+        ).unlink()
+        return len(domains), len(lists), len(seen)
 
     def _voiceml_sync_numbers(self, env, remote):
         local = env["voiceml.number"].search([("company_id", "=", self.id)])

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="voiceml_sip_domain_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.domain.form</field>
+        <field name="model">voiceml.sip.domain</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <h1>
+                        <field name="domain_name" placeholder="sip.example.com" />
+                    </h1>
+                    <group>
+                        <field name="friendly_name" />
+                        <field name="sid" />
+                        <field name="company_id" groups="base.group_multi_company" />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="voiceml_sip_domain_view_list" model="ir.ui.view">
+        <field name="name">voiceml.sip.domain.list</field>
+        <field name="model">voiceml.sip.domain</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="domain_name" />
+                <field name="friendly_name" />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_sip_list_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.list.form</field>
+        <field name="model">voiceml.sip.credential.list</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="friendly_name" />
+                        <field name="sid" />
+                        <field name="company_id" groups="base.group_multi_company" />
+                    </group>
+                    <group string="Credentials" name="credentials">
+                        <field name="credential_ids">
+                            <list>
+                                <field name="username" />
+                                <field name="user_id" />
+                                <field name="domain_id" />
+                            </list>
+                        </field>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="voiceml_sip_list_view_tree" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.list.tree</field>
+        <field name="model">voiceml.sip.credential.list</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="friendly_name" />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_sip_credential_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.form</field>
+        <field name="model">voiceml.sip.credential</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button
+                        name="action_rotate_password"
+                        type="object"
+                        string="Rotate Password"
+                        class="btn-primary"
+                    />
+                </header>
+                <sheet>
+                    <h1>
+                        <field name="username" placeholder="101" />
+                    </h1>
+                    <group>
+                        <field name="password" password="True" />
+                        <field name="credential_list_id" />
+                        <field name="domain_id" />
+                        <field name="user_id" />
+                        <field name="sid" />
+                        <field name="company_id" groups="base.group_multi_company" />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="voiceml_sip_credential_view_list" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.list.view</field>
+        <field name="model">voiceml.sip.credential</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="username" />
+                <field name="user_id" />
+                <field name="domain_id" />
+                <field name="credential_list_id" />
+            </list>
+        </field>
+    </record>
+    <record id="action_voiceml_sip_domain" model="ir.actions.act_window">
+        <field name="name">SIP Domains</field>
+        <field name="res_model">voiceml.sip.domain</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_voiceml_sip_list" model="ir.actions.act_window">
+        <field name="name">Credential Lists</field>
+        <field name="res_model">voiceml.sip.credential.list</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_voiceml_sip_credential" model="ir.actions.act_window">
+        <field name="name">Extensions</field>
+        <field name="res_model">voiceml.sip.credential</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem
+        id="menu_voiceml_sip_domain"
+        action="action_voiceml_sip_domain"
+        parent="menu_voiceml_config"
+        sequence="50"
+    />
+    <menuitem
+        id="menu_voiceml_sip_list"
+        action="action_voiceml_sip_list"
+        parent="menu_voiceml_config"
+        sequence="51"
+    />
+    <menuitem
+        id="menu_voiceml_sip_credential"
+        action="action_voiceml_sip_credential"
+        parent="menu_voiceml_config"
+        sequence="52"
+    />
+</odoo>

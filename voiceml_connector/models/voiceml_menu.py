@@ -35,7 +35,9 @@ class VoiceMLMenu(models.Model):
     def _check_timeout(self):
         for menu in self:
             if not 1 <= menu.timeout <= 30:
-                raise ValidationError(self.env._("The gather timeout is 1 to 30 seconds."))
+                raise ValidationError(
+                    self.env._("The gather timeout is 1 to 30 seconds.")
+                )
 
     def _voiceml_prompt(self):
         self.ensure_one()
@@ -46,7 +48,9 @@ class VoiceMLMenu(models.Model):
     def _voiceml_document(self, company, invalid=False):
         """The <Gather> document for this menu, or for one of its options."""
         self.ensure_one()
-        prompt = (f"{self.invalid} " if invalid and self.invalid else "") + self._voiceml_prompt()
+        prompt = (
+            f"{self.invalid} " if invalid and self.invalid else ""
+        ) + self._voiceml_prompt()
         action = company._voiceml_signed_url(f"/voiceml/webhook/menu/{self.id}")
         return response(
             E(
@@ -67,10 +71,12 @@ class VoiceMLMenuOption(models.Model):
     menu_id = fields.Many2one("voiceml.menu", required=True, ondelete="cascade")
     digit = fields.Char(size=1, required=True)
     label = fields.Char(required=True)
-    user_id = fields.Many2one("res.users", "Dial a User", domain=[("share", "=", False)])
+    user_id = fields.Many2one(
+        "res.users", "Dial a User", domain=[("share", "=", False)]
+    )
     phone = fields.Char("Dial a Number")
     submenu_id = fields.Many2one("voiceml.menu", "Go to a Menu")
-    action = fields.Selection([("hangup", "Hang up")], "Action")
+    action = fields.Selection([("hangup", "Hang up")])
 
     @api.constrains("digit", "user_id", "phone", "submenu_id", "action")
     def _check_option(self):

@@ -226,7 +226,22 @@ still fails during a call is logged with its error, and the caller is hung up on
 politely instead of hearing a provider error. Test an app with a real call before you
 route a public number to it.
 
-## 7. SMS
+## 7. SIP and the browser phone
+
+**Sync Account** also pulls VoiceML's SIP domains, credential lists and credentials.
+Under **VoiceML › Configuration**:
+
+- **SIP Domains**: each `sip.example.com` the account owns. The browser phone registers
+  on a domain.
+- **Credential Lists**: the named groups of credentials.
+- **Extensions**: each credential (username + password) is one extension. Map it to a
+  **User** and a **Domain**; **Rotate Password** generates a new password, pushes it to
+  VoiceML and keeps it so the user's browser phone can register. The password is
+  readable only by system administrators and the phone itself.
+
+A user's browser phone signs in with their extension's username, password and domain.
+
+## 8. SMS
 
 **Settings › VoiceML › SMS**
 

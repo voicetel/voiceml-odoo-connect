@@ -1,0 +1,165 @@
+import httpx
+
+from odoo.exceptions import AccessError, ValidationError
+from odoo.tests import new_test_user, tagged
+
+from .common import VoiceMLCase, json_response, sid
+
+ACCOUNT = f"/2010-04-01/Accounts/AC0123456789abcdef0123456789abcdef"
+
+
+def sip_api(domains=(), lists=(), credentials=()):
+    """A tiny stand-in for the /SIP REST surface."""
+
+    def handler(request):
+        path = request.url.path.removeprefix(ACCOUNT)
+        if path == "/IncomingPhoneNumbers.json":
+            return json_response({"incoming_phone_numbers": [], "next_page_uri": None})
+        if path == "/OutgoingCallerIds.json":
+            return json_response({"outgoing_caller_ids": [], "next_page_uri": None})
+        if path == "/SIP/Domains.json":
+            return json_response({"domains": list(domains), "next_page_uri": None})
+        if path == "/SIP/CredentialLists.json":
+            return json_response({"credential_lists": list(lists), "next_page_uri": None})
+        if path.endswith("/Credentials.json"):
+            return json_response({"credentials": list(credentials), "next_page_uri": None})
+        if "/Credentials/" in path and request.method == "POST":
+            return json_response({"sid": path.split("/")[-1].removesuffix(".json")})
+        return json_response({"message": f"unexpected {request.method} {path}"}, 500)
+
+    return handler
+
+
+@tagged("post_install", "-at_install")
+class TestSip(VoiceMLCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.user = new_test_user(
+            cls.env,
+            "vml_sip_user",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        cls.domain = cls.env["voiceml.sip.domain"].create(
+            {"sid": sid("SD", 1), "domain_name": "sip.example.com"}
+        )
+        cls.list = cls.env["voiceml.sip.credential.list"].create(
+            {"sid": sid("CL", 1), "friendly_name": "Users"}
+        )
+
+    def test_sip_sync(self):
+        api = sip_api(
+            domains=[
+                {"sid": sid("SD", 2), "domain_name": "sync.example.com", "friendly_name": "Main"},
+                {"sid": "bad", "domain_name": "sync.example.org"},
+            ],
+            lists=[{"sid": sid("CL", 2), "friendly_name": "Users"}],
+            credentials=[
+                {"sid": sid("CR", 1), "username": "101"},
+                {"sid": sid("CR", 2), "username": "102"},
+            ],
+        )
+        with self.mock_api(api):
+            result = self.company.action_voiceml_sync()
+        self.assertIn("1 domains, 1 lists, 2 credentials", result["params"]["message"])
+        domains = self.env["voiceml.sip.domain"].search([("company_id", "=", self.company.id)])
+        self.assertIn("sync.example.com", domains.mapped("domain_name"))
+        self.assertNotIn("sync.example.org", domains.mapped("domain_name"), "a bad SID is skipped")
+        lists = self.env["voiceml.sip.credential.list"].search([("company_id", "=", self.company.id)])
+        self.assertEqual(set(lists.mapped("friendly_name")), {"Users"})
+        credentials = self.env["voiceml.sip.credential"].search(
+            [("company_id", "=", self.company.id)]
+        )
+        self.assertEqual(set(credentials.mapped("username")), {"101", "102"})
+        # a credential removed from the account is removed locally
+        api = sip_api(
+            domains=[{"sid": sid("SD", 2), "domain_name": "sync.example.com", "friendly_name": "Main"}],
+            lists=[{"sid": sid("CL", 2), "friendly_name": "Users"}],
+            credentials=[{"sid": sid("CR", 1), "username": "101"}],
+        )
+        with self.mock_api(api):
+            self.company.action_voiceml_sync()
+        self.assertEqual(
+            self.env["voiceml.sip.credential"].search_count(
+                [("company_id", "=", self.company.id)]
+            ),
+            1,
+        )
+
+    def test_rotate_password(self):
+        credential = self.env["voiceml.sip.credential"].create(
+            {
+                "sid": sid("CR", 9),
+                "username": "101",
+                "credential_list_id": self.list.id,
+                "domain_id": self.domain.id,
+                "user_id": self.user.id,
+                "password": "old",
+            }
+        )
+        updates = []
+
+        def handler(request):
+            updates.append(dict(httpx.QueryParams(request.content.decode())))
+            return json_response({"sid": sid("CR", 9), "username": "101"})
+
+        with self.mock_api(handler):
+            credential.action_rotate_password()
+        self.assertEqual(len(updates), 1)
+        self.assertIn("Password", updates[0])
+        self.assertNotEqual(credential.sudo().password, "old")
+        self.assertEqual(
+            self.user.voiceml_webphone(),
+            {
+                "username": "101",
+                "password": credential.sudo().password,
+                "domain": "sip.example.com",
+            },
+        )
+
+    def test_webphone_is_scoped_to_the_owner(self):
+        credential = self.env["voiceml.sip.credential"].create(
+            {
+                "sid": sid("CR", 10),
+                "username": "201",
+                "credential_list_id": self.list.id,
+                "domain_id": self.domain.id,
+                "user_id": self.user.id,
+                "password": "secret",
+            }
+        )
+        other = new_test_user(
+            self.env, "vml_sip_other", groups="base.group_user"
+        )
+        self.assertEqual(self.user.voiceml_webphone()["username"], "201")
+        self.assertEqual(other.voiceml_webphone(), {}, "only the owner gets a config")
+        with self.assertRaises(AccessError):
+            credential.with_user(other).password
+
+    def test_validation(self):
+        with self.assertRaises(ValidationError):
+            self.env["voiceml.sip.domain"].create({"domain_name": "no spaces allowed"})
+        with self.assertRaises(ValidationError):
+            self.env["voiceml.sip.credential"].create(
+                {
+                    "username": "has spaces",
+                    "credential_list_id": self.list.id,
+                }
+            )
+        self.env["voiceml.sip.credential"].create(
+            {
+                "sid": sid("CR", 11),
+                "username": "301",
+                "credential_list_id": self.list.id,
+                "user_id": self.user.id,
+            }
+        )
+        with self.assertRaisesRegex(ValidationError, "already has an extension"):
+            self.env["voiceml.sip.credential"].create(
+                {
+                    "sid": sid("CR", 12),
+                    "username": "302",
+                    "credential_list_id": self.list.id,
+                    "user_id": self.user.id,
+                }
+            )

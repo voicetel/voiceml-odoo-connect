@@ -57,9 +57,9 @@ two providers differ is one file, the [provider profile](provider-profiles.md).
 
 ## What it deliberately leaves out
 
-There is no SIP: no SIP domains, credentials, registrations, extensions or browser
-phone. People are reached on their own phone numbers. See
-[Known limitations](limitations.md) for the full list.
+There is a browser phone built on sip.js: users register against a VoiceML SIP domain
+with a credential (their extension). Calls can still ring people on their own phone
+numbers. See [Known limitations](limitations.md) for the full list.
 
 ## Requirements at a glance
 

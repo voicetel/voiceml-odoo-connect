@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 20:49+0000\n"
-"PO-Revision-Date: 2026-12-11 20:49+0000\n"
+"POT-Creation-Date: 2026-12-11 21:52+0000\n"
+"PO-Revision-Date: 2026-12-11 21:52+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -19,6 +19,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_call.py:0
 msgid "%(direction)s call %(status)s, %(duration)s s%(user)s."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "%(domains)s domains, %(lists)s lists, %(credentials)s credentials."
 msgstr ""
 
 #. module: voiceml_connector
@@ -2398,6 +2404,9 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__company_id
 msgid "Company"
 msgstr ""
 
@@ -2480,6 +2489,9 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__create_uid
 msgid "Created by"
 msgstr ""
 
@@ -2492,7 +2504,27 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__create_date
 msgid "Created on"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__credential_list_id
+msgid "Credential List"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_sip_list
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_sip_list
+msgid "Credential Lists"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__credential_ids
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_list_view_form
+msgid "Credentials"
 msgstr ""
 
 #. module: voiceml_connector
@@ -2576,8 +2608,21 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__display_name
 msgid "Display Name"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__domain_id
+msgid "Domain"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__domain_name
+msgid "Domain Name"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3216,6 +3261,12 @@ msgid "Extended Relay"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_sip_credential
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_sip_credential
+msgid "Extensions"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__kind__external
 msgid "External Number"
 msgstr ""
@@ -3244,6 +3295,8 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__friendly_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__friendly_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__friendly_name
 msgid "Friendly Name"
 msgstr ""
 
@@ -3340,6 +3393,9 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__id
 msgid "ID"
 msgstr ""
@@ -3510,6 +3566,9 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__write_uid
 msgid "Last Updated by"
 msgstr ""
 
@@ -3522,6 +3581,9 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__write_date
 msgid "Last Updated on"
 msgstr ""
 
@@ -4053,6 +4115,11 @@ msgid "Partner"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__password
+msgid "Password"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__per_call_provider
 msgid "Per Call Provider"
 msgstr ""
@@ -4246,6 +4313,11 @@ msgid "Rings For"
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_view_form
+msgid "Rotate Password"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "Route a number to one destination only."
@@ -4254,7 +4326,16 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__sid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__sid
 msgid "SID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_sip_domain
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_sip_domain
+msgid "SIP Domains"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4454,6 +4535,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip.py:0
+msgid "That user already has an extension."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/res_partner.py:0
 msgid "The AI-call consent date cannot be in the future."
 msgstr ""
@@ -4520,6 +4607,24 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip.py:0
+msgid "The domain is a bare hostname."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip.py:0
+msgid "The domain must belong to the credential's company."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip.py:0
+msgid "The extension password was rotated."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_menu.py:0
 msgid "The gather timeout is 1 to 30 seconds."
 msgstr ""
@@ -4528,6 +4633,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_menu.py:0
 msgid "The key is one of 0-9, * or #."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip.py:0
+msgid "The list must belong to the credential's company."
 msgstr ""
 
 #. module: voiceml_connector
@@ -4639,6 +4750,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip.py:0
+msgid "The username is up to 64 letters, digits, . _ and -."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
 msgid "This agent call cannot start a session."
 msgstr ""
@@ -4664,6 +4781,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_caller_id_phone_uniq
 msgid "This caller ID already exists."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_domain_domain_uniq
+msgid "This domain is already synced."
 msgstr ""
 
 #. module: voiceml_connector
@@ -4785,8 +4907,14 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model,name:voiceml_connector.model_res_users
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__user_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__user_id
 #: model:res.groups,name:voiceml_connector.group_voiceml_user
 msgid "User"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__username
+msgid "Username"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4889,6 +5017,21 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_sms_tracker__voiceml_sid
 msgid "VoiceML SID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sip_credential
+msgid "VoiceML SIP Credential"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sip_credential_list
+msgid "VoiceML SIP Credential List"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sip_domain
+msgid "VoiceML SIP Domain"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5052,6 +5195,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__agent_outcome__max_turns
 msgid "max_turns"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_domain_view_form
+msgid "sip.example.com"
 msgstr ""
 
 #. module: voiceml_connector

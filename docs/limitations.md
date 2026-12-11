@@ -12,8 +12,9 @@ not settle.
 
 ## Out of scope by design
 
-- **No SIP.** No SIP domains, credentials, registrations, extensions, desk-phone
-  provisioning or browser phone. Users are reached on their own phone numbers.
+- **SIP is for the browser phone.** SIP domains, credential lists and credentials are
+  synced from VoiceML and map one credential to one user (their extension). Desk-phone
+  provisioning beyond the browser phone is not managed here.
 - **No in-call controls.** Hold, mute, attended transfer and conferencing are done on
   the user's own phone, not in Odoo.
 - **No IVR builder, ring groups or queues.** A call flow beyond "ring one user" is

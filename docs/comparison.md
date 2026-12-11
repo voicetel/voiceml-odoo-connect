@@ -63,26 +63,26 @@ price.
 
 ## Calls
 
-|                                        | VoiceML Connector                                    | Oduist Connect                                  |
-| -------------------------------------- | ---------------------------------------------------- | ----------------------------------------------- |
-| Route a number to a user               | Yes                                                  | Yes                                             |
-| Route a number to a custom call flow   | Yes: markup template, Python snippet or model method | Yes: the same three kinds                       |
-| Route a number to an AI agent          | Yes                                                  | Yes, with an AI add-on                          |
-| Call screening (press 1 to accept)     | **Yes**, per user                                    | Not found                                       |
-| Voicemail                              | Yes, per user                                        | Yes, per user and per call flow                 |
-| Click-to-call from phone fields        | Yes, in forms and lists                              | Yes, in forms                                   |
-| Caller ID per user and company default | Yes                                                  | Yes                                             |
-| Verify an external caller ID by call   | Yes                                                  | Yes (Twilio)                                    |
-| Browser softphone                      | No                                                   | **Yes**                                         |
-| SIP domains, credentials, desk phones  | No, by design                                        | **Yes**                                         |
-| Extensions                             | No                                                   | **Yes**                                         |
-| Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                | **Yes**                                         |
-| Queues, call parking                   | No                                                   | Yes, on FreeSWITCH                              |
-| Business hours and holidays            | Weekly schedule per number (no holidays)             | Yes, on FreeSWITCH                              |
-| Transfer, mute, keypad during a call   | On the user's own phone                              | **In the softphone**                            |
-| Record ordinary calls                  | No; voicemail and agent calls only                   | **Yes**, per user and per call flow             |
-| Recordings stored in Odoo              | Yes, as attachments, with a live fallback            | At the provider by default; optional S3 storage |
-| Call prices and account balance        | Yes                                                  | Yes (Twilio, Telnyx)                            |
+|                                        | VoiceML Connector                                     | Oduist Connect                                  |
+| -------------------------------------- | ----------------------------------------------------- | ----------------------------------------------- |
+| Route a number to a user               | Yes                                                   | Yes                                             |
+| Route a number to a custom call flow   | Yes: markup template, Python snippet or model method  | Yes: the same three kinds                       |
+| Route a number to an AI agent          | Yes                                                   | Yes, with an AI add-on                          |
+| Call screening (press 1 to accept)     | **Yes**, per user                                     | Not found                                       |
+| Voicemail                              | Yes, per user                                         | Yes, per user and per call flow                 |
+| Click-to-call from phone fields        | Yes, in forms and lists                               | Yes, in forms                                   |
+| Caller ID per user and company default | Yes                                                   | Yes                                             |
+| Verify an external caller ID by call   | Yes                                                   | Yes (Twilio)                                    |
+| Browser softphone                      | No                                                    | **Yes**                                         |
+| SIP domains, credentials, desk phones  | SIP domains, credential lists and credentials, synced | **Yes**                                         |
+| Extensions                             | A credential per user, mapped to an extension         | **Yes**                                         |
+| Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                 | **Yes**                                         |
+| Queues, call parking                   | No                                                    | Yes, on FreeSWITCH                              |
+| Business hours and holidays            | Weekly schedule per number (no holidays)              | Yes, on FreeSWITCH                              |
+| Transfer, mute, keypad during a call   | On the user's own phone                               | **In the softphone**                            |
+| Record ordinary calls                  | No; voicemail and agent calls only                    | **Yes**, per user and per call flow             |
+| Recordings stored in Odoo              | Yes, as attachments, with a live fallback             | At the provider by default; optional S3 storage |
+| Call prices and account balance        | Yes                                                   | Yes (Twilio, Telnyx)                            |
 
 ## AI voice agents
 

@@ -14,3 +14,4 @@ from . import test_benchmarks
 from . import test_sms
 from . import test_js
 from . import test_menus
+from . import test_sip

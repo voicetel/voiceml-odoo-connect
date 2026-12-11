@@ -46,6 +46,21 @@ Created and removed by Sync. Record name: the number.
 
 Constraints: valid phone and SID; at most one of `user_id`, `app_id`, `agent_id`.
 
+## `voiceml.sip.domain`, `.credential.list`, `.credential`: extensions
+
+SIP domains (`SD…`), credential lists (`CL…`) and credentials (`CR…`) are synced from
+VoiceML. A credential is a user's extension: username plus a write-only password, mapped
+to a user and a domain.
+
+| Model           | Field                                                                       | Notes                                          |
+| --------------- | --------------------------------------------------------------------------- | ---------------------------------------------- |
+| domain          | `sid`, `domain_name`, `friendly_name`, `company_id`                         | The registration domain                        |
+| credential.list | `sid`, `friendly_name`, `company_id`                                        | Groups credentials                             |
+| credential      | `sid`, `username`, `password`, `credential_list_id`, `domain_id`, `user_id` | One extension per user; password is write-only |
+
+`res.users.voiceml_webphone()` returns the current user's own registration values
+(username, password, domain) and nothing else.
+
 ## `voiceml.menu` and `voiceml.menu.option`: spoken menus
 
 A menu is a spoken call flow: a welcome message and a list of digit options. Each option

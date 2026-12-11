@@ -2,6 +2,7 @@ from . import voiceml_target_mixin
 from . import voiceml_number
 from . import voiceml_app
 from . import voiceml_menu
+from . import voiceml_sip
 from . import voiceml_caller_id
 from . import voiceml_call
 from . import voiceml_agent
