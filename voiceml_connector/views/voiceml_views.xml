@@ -29,6 +29,7 @@
                             <field name="user_id" />
                             <field name="app_id" />
                             <field name="agent_id" />
+                            <field name="record_calls" />
                         </group>
                         <group string="Inbound SMS" name="sms">
                             <field name="target_model_id" />

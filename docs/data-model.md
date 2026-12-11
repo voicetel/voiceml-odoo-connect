@@ -35,6 +35,7 @@ Created and removed by Sync. Record name: the number.
 | `user_id`         | Many2one res.users     | Ring User. Internal users only.             |
 | `app_id`          | Many2one voiceml.app   | Same company                                |
 | `agent_id`        | Many2one voiceml.agent | Same company                                |
+| `record_calls`    | Boolean                | Record calls routed to a user               |
 | `target_model_id` | Many2one ir.model      | Inbound SMS target; a model with a chatter  |
 | `target_defaults` | Text                   | Python dictionary literal of default values |
 

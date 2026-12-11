@@ -123,14 +123,14 @@ class VoiceMLWebhooks(http.Controller):
                 number.phone,
                 user_id=user.id,
             )
-            return self._dial_user(env, company, user)
+            return self._dial_user(env, company, user, record=number.record_calls)
         if number.app_id:
             return self._render_app(env, number.app_id, params)
         if number.agent_id:
             return number.agent_id._voiceml_connect(params)
         return hangup(env, env._("Sorry, this number cannot take calls right now."))
 
-    def _dial_user(self, env, company, user):
+    def _dial_user(self, env, company, user, record=False):
         user = user.sudo()  # the webhook user has no access to res.users
         phone = user.voiceml_phone
         if not phone:
@@ -138,14 +138,16 @@ class VoiceMLWebhooks(http.Controller):
         screen = user.voiceml_screen and company._voiceml_signed_url(
             f"/voiceml/webhook/screen/{user.id}"
         )
-        return response(
-            E(
-                "Dial",
-                E("Number", phone, url=screen or None),
-                timeout=user.voiceml_ring_timeout,
-                action=company._voiceml_signed_url(f"/voiceml/webhook/dial/{user.id}"),
+        dial = {
+            "timeout": user.voiceml_ring_timeout,
+            "action": company._voiceml_signed_url(f"/voiceml/webhook/dial/{user.id}"),
+        }
+        if record:
+            dial["record"] = "record-from-answer"
+            dial["recordingStatusCallback"] = company._voiceml_signed_url(
+                "/voiceml/webhook/recording"
             )
-        )
+        return response(E("Dial", E("Number", phone, url=screen or None), **dial))
 
     def _voicemail(self, env, company, user):
         greeting = user.voiceml_greeting or env._(

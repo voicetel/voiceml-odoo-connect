@@ -92,6 +92,9 @@ destination:
 | App       | Run a call-flow app                                                 |
 | Agent     | Connect the caller to an AI voice agent                             |
 
+**Record User Calls** records calls routed to a user from the moment the user answers;
+the recording is stored on the call like voicemail.
+
 A number with no destination answers "Sorry, this number cannot take calls right now."
 and hangs up.
 

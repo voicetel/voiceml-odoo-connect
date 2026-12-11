@@ -27,8 +27,9 @@ not settle.
 
 ## Calls
 
-- **Only agent calls and voicemail are recorded.** Calls between a caller and a user are
-  not.
+- **Recording scope.** Agent calls (with **Record Calls**) and voicemail are always
+  recorded; a call between a caller and a user is recorded only when the number has
+  **Record User Calls** on.
 - **Click-to-call logs the user's leg.** The status and duration describe the call to
   the user's phone, not whether the destination answered. The call stays Queued until it
   ends.

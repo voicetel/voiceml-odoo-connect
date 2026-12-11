@@ -34,6 +34,10 @@ Odoo logs the call (inbound, with the user) and answers:
 </Response>
 ```
 
+When the number has **Record User Calls** on, the `<Dial>` also carries
+`record="record-from-answer"` and a `recordingStatusCallback` pointing at
+`/voiceml/webhook/recording`.
+
 - `timeout` is the user's ring timeout.
 - `<Number url>` is present only when the user has **Screen Calls** on.
 - No `callerId` is set, so the user sees the original caller's number.

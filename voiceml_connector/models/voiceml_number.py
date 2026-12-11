@@ -31,6 +31,10 @@ class VoiceMLNumber(models.Model):
     user_id = fields.Many2one("res.users", "Ring User", domain=[("share", "=", False)])
     app_id = fields.Many2one("voiceml.app", check_company=True)
     agent_id = fields.Many2one("voiceml.agent", check_company=True)
+    record_calls = fields.Boolean(
+        "Record User Calls",
+        help="Record calls routed to a user, from when the user answers.",
+    )
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "This number is already synced.")
 

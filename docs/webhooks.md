@@ -49,6 +49,9 @@ The Voice URL of every managed number.
 | Agent       | `<Connect action><ConversationRelay …/></Connect>`                                                           |
 | None        | `<Say>Sorry, this number cannot take calls right now.</Say><Hangup/>`                                        |
 
+With **Record User Calls** on, the user branch adds `record="record-from-answer"` and
+`recordingStatusCallback` to the `<Dial>`.
+
 ### `POST /voiceml/webhook/app/<app_id>`
 
 Renders an app directly. The app must belong to the company; otherwise the answer is

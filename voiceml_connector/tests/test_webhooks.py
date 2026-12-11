@@ -92,6 +92,16 @@ class TestWebhooks(VoiceMLHttpCase):
         self.user.voiceml_screen = False
         self.assertIsNone(self.inbound()[0][0].get("url"))
 
+    def test_number_records_calls(self):
+        self.number.with_context(voiceml_sync=True).record_calls = True
+        (dial,) = self.inbound()
+        self.assertEqual(dial.get("record"), "record-from-answer")
+        self.assertEqual(
+            dial.get("recordingStatusCallback"), f"{BASE_URL}/voiceml/webhook/recording"
+        )
+        self.number.with_context(voiceml_sync=True).record_calls = False
+        self.assertIsNone(self.inbound(2)[0].get("record"))
+
     def test_user_without_phone_goes_to_voicemail(self):
         self.user.voiceml_phone = False
         say, record = self.inbound()
