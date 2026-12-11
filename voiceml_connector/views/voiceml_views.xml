@@ -35,6 +35,41 @@
                             <field name="target_model_id" />
                             <field name="target_defaults" />
                         </group>
+                        <group string="Business Hours" name="hours">
+                            <field name="business_hours" />
+                            <field
+                                name="business_hours_tz"
+                                invisible="not business_hours"
+                            />
+                            <field
+                                name="closed_action"
+                                invisible="not business_hours"
+                            />
+                            <field
+                                name="closed_message"
+                                invisible="closed_action != 'message' or not business_hours"
+                            />
+                            <group
+                                col="4"
+                                string="Weekly Schedule"
+                                invisible="not business_hours"
+                            >
+                                <field name="open_mon" />
+                                <field name="close_mon" />
+                                <field name="open_tue" />
+                                <field name="close_tue" />
+                                <field name="open_wed" />
+                                <field name="close_wed" />
+                                <field name="open_thu" />
+                                <field name="close_thu" />
+                                <field name="open_fri" />
+                                <field name="close_fri" />
+                                <field name="open_sat" />
+                                <field name="close_sat" />
+                                <field name="open_sun" />
+                                <field name="close_sun" />
+                            </group>
+                        </group>
                         <group>
                             <field name="friendly_name" />
                             <field name="sid" />

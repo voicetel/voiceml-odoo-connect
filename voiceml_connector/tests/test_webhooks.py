@@ -1,4 +1,7 @@
+from datetime import datetime
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
+from zoneinfo import ZoneInfo
 
 from odoo.tests import new_test_user, tagged
 
@@ -101,6 +104,42 @@ class TestWebhooks(VoiceMLHttpCase):
         )
         self.number.with_context(voiceml_sync=True).record_calls = False
         self.assertIsNone(self.inbound(2)[0].get("record"))
+
+    def test_business_hours_closed(self):
+        self.number.with_context(voiceml_sync=True).write(
+            {
+                "business_hours": True,
+                "business_hours_tz": "UTC",
+                "open_fri": 9.0,
+                "close_fri": 17.0,
+            }
+        )
+        fixed = datetime(2026, 12, 11, 20, 0, tzinfo=ZoneInfo("UTC"))
+        with patch(
+            "odoo.addons.voiceml_connector.models.voiceml_number.datetime"
+        ) as clock:
+            clock.now.return_value = fixed
+            say, hangup = self.inbound()
+            self.assertEqual(
+                (say.tag, say.text, hangup.tag),
+                (
+                    "Say",
+                    "We are closed right now. Please call back during business hours.",
+                    "Hangup",
+                ),
+            )
+            self.number.with_context(voiceml_sync=True).closed_action = "voicemail"
+            root = self.inbound(2)
+        self.assertEqual(
+            [e.tag for e in root], ["Say", "Record"], "closed -> voicemail"
+        )
+        # inside the window the user is dialled again
+        fixed = datetime(2026, 12, 11, 12, 0, tzinfo=ZoneInfo("UTC"))
+        with patch(
+            "odoo.addons.voiceml_connector.models.voiceml_number.datetime"
+        ) as clock:
+            clock.now.return_value = fixed
+            self.assertEqual(self.inbound(3)[0].tag, "Dial")
 
     def test_user_without_phone_goes_to_voicemail(self):
         self.user.voiceml_phone = False

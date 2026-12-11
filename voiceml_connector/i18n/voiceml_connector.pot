@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 18:43+0000\n"
-"PO-Revision-Date: 2026-12-11 18:43+0000\n"
+"POT-Creation-Date: 2026-12-11 18:56+0000\n"
+"PO-Revision-Date: 2026-12-11 18:56+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -128,266 +128,319 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/abidjan
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/abidjan
 msgid "Africa/Abidjan"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/accra
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/accra
 msgid "Africa/Accra"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/addis_ababa
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/addis_ababa
 msgid "Africa/Addis_Ababa"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/algiers
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/algiers
 msgid "Africa/Algiers"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/asmara
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/asmara
 msgid "Africa/Asmara"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/bamako
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/bamako
 msgid "Africa/Bamako"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/bangui
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/bangui
 msgid "Africa/Bangui"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/banjul
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/banjul
 msgid "Africa/Banjul"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/bissau
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/bissau
 msgid "Africa/Bissau"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/blantyre
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/blantyre
 msgid "Africa/Blantyre"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/brazzaville
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/brazzaville
 msgid "Africa/Brazzaville"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/bujumbura
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/bujumbura
 msgid "Africa/Bujumbura"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/cairo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/cairo
 msgid "Africa/Cairo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/casablanca
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/casablanca
 msgid "Africa/Casablanca"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/ceuta
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/ceuta
 msgid "Africa/Ceuta"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/conakry
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/conakry
 msgid "Africa/Conakry"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/dakar
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/dakar
 msgid "Africa/Dakar"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/dar_es_salaam
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/dar_es_salaam
 msgid "Africa/Dar_es_Salaam"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/djibouti
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/djibouti
 msgid "Africa/Djibouti"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/douala
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/douala
 msgid "Africa/Douala"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/el_aaiun
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/el_aaiun
 msgid "Africa/El_Aaiun"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/freetown
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/freetown
 msgid "Africa/Freetown"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/gaborone
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/gaborone
 msgid "Africa/Gaborone"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/harare
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/harare
 msgid "Africa/Harare"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/johannesburg
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/johannesburg
 msgid "Africa/Johannesburg"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/juba
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/juba
 msgid "Africa/Juba"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/kampala
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/kampala
 msgid "Africa/Kampala"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/khartoum
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/khartoum
 msgid "Africa/Khartoum"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/kigali
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/kigali
 msgid "Africa/Kigali"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/kinshasa
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/kinshasa
 msgid "Africa/Kinshasa"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/lagos
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/lagos
 msgid "Africa/Lagos"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/libreville
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/libreville
 msgid "Africa/Libreville"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/lome
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/lome
 msgid "Africa/Lome"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/luanda
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/luanda
 msgid "Africa/Luanda"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/lubumbashi
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/lubumbashi
 msgid "Africa/Lubumbashi"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/lusaka
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/lusaka
 msgid "Africa/Lusaka"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/malabo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/malabo
 msgid "Africa/Malabo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/maputo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/maputo
 msgid "Africa/Maputo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/maseru
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/maseru
 msgid "Africa/Maseru"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/mbabane
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/mbabane
 msgid "Africa/Mbabane"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/mogadishu
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/mogadishu
 msgid "Africa/Mogadishu"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/monrovia
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/monrovia
 msgid "Africa/Monrovia"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/nairobi
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/nairobi
 msgid "Africa/Nairobi"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/ndjamena
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/ndjamena
 msgid "Africa/Ndjamena"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/niamey
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/niamey
 msgid "Africa/Niamey"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/nouakchott
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/nouakchott
 msgid "Africa/Nouakchott"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/ouagadougou
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/ouagadougou
 msgid "Africa/Ouagadougou"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/porto-novo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/porto-novo
 msgid "Africa/Porto-Novo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/sao_tome
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/sao_tome
 msgid "Africa/Sao_Tome"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/timbuktu
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/timbuktu
 msgid "Africa/Timbuktu"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/tripoli
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/tripoli
 msgid "Africa/Tripoli"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/tunis
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/tunis
 msgid "Africa/Tunis"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/windhoek
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__africa/windhoek
 msgid "Africa/Windhoek"
 msgstr ""
 
@@ -415,787 +468,954 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/adak
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/adak
 msgid "America/Adak"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/anchorage
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/anchorage
 msgid "America/Anchorage"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/anguilla
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/anguilla
 msgid "America/Anguilla"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/antigua
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/antigua
 msgid "America/Antigua"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/araguaina
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/araguaina
 msgid "America/Araguaina"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/buenos_aires
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/buenos_aires
 msgid "America/Argentina/Buenos_Aires"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/catamarca
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/catamarca
 msgid "America/Argentina/Catamarca"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/cordoba
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/cordoba
 msgid "America/Argentina/Cordoba"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/jujuy
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/jujuy
 msgid "America/Argentina/Jujuy"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/la_rioja
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/la_rioja
 msgid "America/Argentina/La_Rioja"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/mendoza
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/mendoza
 msgid "America/Argentina/Mendoza"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/rio_gallegos
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/rio_gallegos
 msgid "America/Argentina/Rio_Gallegos"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/salta
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/salta
 msgid "America/Argentina/Salta"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/san_juan
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/san_juan
 msgid "America/Argentina/San_Juan"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/san_luis
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/san_luis
 msgid "America/Argentina/San_Luis"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/tucuman
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/tucuman
 msgid "America/Argentina/Tucuman"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/ushuaia
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/argentina/ushuaia
 msgid "America/Argentina/Ushuaia"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/aruba
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/aruba
 msgid "America/Aruba"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/asuncion
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/asuncion
 msgid "America/Asuncion"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/atikokan
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/atikokan
 msgid "America/Atikokan"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/atka
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/atka
 msgid "America/Atka"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/bahia
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/bahia
 msgid "America/Bahia"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/bahia_banderas
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/bahia_banderas
 msgid "America/Bahia_Banderas"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/barbados
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/barbados
 msgid "America/Barbados"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/belem
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/belem
 msgid "America/Belem"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/belize
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/belize
 msgid "America/Belize"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/blanc-sablon
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/blanc-sablon
 msgid "America/Blanc-Sablon"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/boa_vista
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/boa_vista
 msgid "America/Boa_Vista"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/bogota
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/bogota
 msgid "America/Bogota"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/boise
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/boise
 msgid "America/Boise"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cambridge_bay
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/cambridge_bay
 msgid "America/Cambridge_Bay"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/campo_grande
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/campo_grande
 msgid "America/Campo_Grande"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cancun
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/cancun
 msgid "America/Cancun"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/caracas
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/caracas
 msgid "America/Caracas"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cayenne
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/cayenne
 msgid "America/Cayenne"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cayman
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/cayman
 msgid "America/Cayman"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/chicago
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/chicago
 msgid "America/Chicago"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/chihuahua
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/chihuahua
 msgid "America/Chihuahua"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/ciudad_juarez
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/ciudad_juarez
 msgid "America/Ciudad_Juarez"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/coral_harbour
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/coral_harbour
 msgid "America/Coral_Harbour"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/costa_rica
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/costa_rica
 msgid "America/Costa_Rica"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/coyhaique
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/coyhaique
 msgid "America/Coyhaique"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/creston
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/creston
 msgid "America/Creston"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cuiaba
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/cuiaba
 msgid "America/Cuiaba"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/curacao
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/curacao
 msgid "America/Curacao"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/danmarkshavn
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/danmarkshavn
 msgid "America/Danmarkshavn"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/dawson
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/dawson
 msgid "America/Dawson"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/dawson_creek
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/dawson_creek
 msgid "America/Dawson_Creek"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/denver
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/denver
 msgid "America/Denver"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/detroit
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/detroit
 msgid "America/Detroit"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/dominica
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/dominica
 msgid "America/Dominica"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/edmonton
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/edmonton
 msgid "America/Edmonton"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/eirunepe
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/eirunepe
 msgid "America/Eirunepe"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/el_salvador
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/el_salvador
 msgid "America/El_Salvador"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/ensenada
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/ensenada
 msgid "America/Ensenada"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/fort_nelson
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/fort_nelson
 msgid "America/Fort_Nelson"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/fortaleza
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/fortaleza
 msgid "America/Fortaleza"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/glace_bay
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/glace_bay
 msgid "America/Glace_Bay"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/goose_bay
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/goose_bay
 msgid "America/Goose_Bay"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/grand_turk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/grand_turk
 msgid "America/Grand_Turk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/grenada
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/grenada
 msgid "America/Grenada"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/guadeloupe
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/guadeloupe
 msgid "America/Guadeloupe"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/guatemala
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/guatemala
 msgid "America/Guatemala"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/guayaquil
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/guayaquil
 msgid "America/Guayaquil"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/guyana
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/guyana
 msgid "America/Guyana"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/halifax
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/halifax
 msgid "America/Halifax"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/havana
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/havana
 msgid "America/Havana"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/hermosillo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/hermosillo
 msgid "America/Hermosillo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/indianapolis
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/indiana/indianapolis
 msgid "America/Indiana/Indianapolis"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/knox
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/indiana/knox
 msgid "America/Indiana/Knox"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/marengo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/indiana/marengo
 msgid "America/Indiana/Marengo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/petersburg
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/indiana/petersburg
 msgid "America/Indiana/Petersburg"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/tell_city
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/indiana/tell_city
 msgid "America/Indiana/Tell_City"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/vevay
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/indiana/vevay
 msgid "America/Indiana/Vevay"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/vincennes
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/indiana/vincennes
 msgid "America/Indiana/Vincennes"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/winamac
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/indiana/winamac
 msgid "America/Indiana/Winamac"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/inuvik
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/inuvik
 msgid "America/Inuvik"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/iqaluit
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/iqaluit
 msgid "America/Iqaluit"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/jamaica
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/jamaica
 msgid "America/Jamaica"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/juneau
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/juneau
 msgid "America/Juneau"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/kentucky/louisville
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/kentucky/louisville
 msgid "America/Kentucky/Louisville"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/kentucky/monticello
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/kentucky/monticello
 msgid "America/Kentucky/Monticello"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/kralendijk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/kralendijk
 msgid "America/Kralendijk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/la_paz
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/la_paz
 msgid "America/La_Paz"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/lima
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/lima
 msgid "America/Lima"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/los_angeles
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/los_angeles
 msgid "America/Los_Angeles"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/lower_princes
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/lower_princes
 msgid "America/Lower_Princes"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/maceio
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/maceio
 msgid "America/Maceio"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/managua
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/managua
 msgid "America/Managua"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/manaus
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/manaus
 msgid "America/Manaus"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/marigot
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/marigot
 msgid "America/Marigot"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/martinique
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/martinique
 msgid "America/Martinique"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/matamoros
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/matamoros
 msgid "America/Matamoros"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/mazatlan
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/mazatlan
 msgid "America/Mazatlan"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/menominee
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/menominee
 msgid "America/Menominee"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/merida
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/merida
 msgid "America/Merida"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/metlakatla
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/metlakatla
 msgid "America/Metlakatla"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/mexico_city
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/mexico_city
 msgid "America/Mexico_City"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/miquelon
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/miquelon
 msgid "America/Miquelon"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/moncton
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/moncton
 msgid "America/Moncton"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/monterrey
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/monterrey
 msgid "America/Monterrey"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/montevideo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/montevideo
 msgid "America/Montevideo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/montreal
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/montreal
 msgid "America/Montreal"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/montserrat
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/montserrat
 msgid "America/Montserrat"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/nassau
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/nassau
 msgid "America/Nassau"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/new_york
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/new_york
 msgid "America/New_York"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/nipigon
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/nipigon
 msgid "America/Nipigon"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/nome
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/nome
 msgid "America/Nome"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/noronha
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/noronha
 msgid "America/Noronha"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/north_dakota/beulah
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/north_dakota/beulah
 msgid "America/North_Dakota/Beulah"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/north_dakota/center
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/north_dakota/center
 msgid "America/North_Dakota/Center"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/north_dakota/new_salem
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/north_dakota/new_salem
 msgid "America/North_Dakota/New_Salem"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/nuuk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/nuuk
 msgid "America/Nuuk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/ojinaga
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/ojinaga
 msgid "America/Ojinaga"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/panama
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/panama
 msgid "America/Panama"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/pangnirtung
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/pangnirtung
 msgid "America/Pangnirtung"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/paramaribo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/paramaribo
 msgid "America/Paramaribo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/phoenix
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/phoenix
 msgid "America/Phoenix"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/port-au-prince
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/port-au-prince
 msgid "America/Port-au-Prince"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/port_of_spain
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/port_of_spain
 msgid "America/Port_of_Spain"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/porto_acre
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/porto_acre
 msgid "America/Porto_Acre"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/porto_velho
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/porto_velho
 msgid "America/Porto_Velho"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/puerto_rico
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/puerto_rico
 msgid "America/Puerto_Rico"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/punta_arenas
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/punta_arenas
 msgid "America/Punta_Arenas"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/rainy_river
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/rainy_river
 msgid "America/Rainy_River"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/rankin_inlet
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/rankin_inlet
 msgid "America/Rankin_Inlet"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/recife
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/recife
 msgid "America/Recife"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/regina
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/regina
 msgid "America/Regina"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/resolute
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/resolute
 msgid "America/Resolute"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/rio_branco
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/rio_branco
 msgid "America/Rio_Branco"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/santa_isabel
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/santa_isabel
 msgid "America/Santa_Isabel"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/santarem
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/santarem
 msgid "America/Santarem"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/santiago
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/santiago
 msgid "America/Santiago"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/santo_domingo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/santo_domingo
 msgid "America/Santo_Domingo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/sao_paulo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/sao_paulo
 msgid "America/Sao_Paulo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/scoresbysund
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/scoresbysund
 msgid "America/Scoresbysund"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/shiprock
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/shiprock
 msgid "America/Shiprock"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/sitka
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/sitka
 msgid "America/Sitka"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_barthelemy
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/st_barthelemy
 msgid "America/St_Barthelemy"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_johns
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/st_johns
 msgid "America/St_Johns"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_kitts
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/st_kitts
 msgid "America/St_Kitts"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_lucia
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/st_lucia
 msgid "America/St_Lucia"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_thomas
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/st_thomas
 msgid "America/St_Thomas"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_vincent
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/st_vincent
 msgid "America/St_Vincent"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/swift_current
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/swift_current
 msgid "America/Swift_Current"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/tegucigalpa
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/tegucigalpa
 msgid "America/Tegucigalpa"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/thule
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/thule
 msgid "America/Thule"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/thunder_bay
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/thunder_bay
 msgid "America/Thunder_Bay"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/tijuana
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/tijuana
 msgid "America/Tijuana"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/toronto
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/toronto
 msgid "America/Toronto"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/tortola
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/tortola
 msgid "America/Tortola"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/vancouver
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/vancouver
 msgid "America/Vancouver"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/virgin
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/virgin
 msgid "America/Virgin"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/whitehorse
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/whitehorse
 msgid "America/Whitehorse"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/winnipeg
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/winnipeg
 msgid "America/Winnipeg"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/yakutat
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/yakutat
 msgid "America/Yakutat"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/yellowknife
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__america/yellowknife
 msgid "America/Yellowknife"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__business_hours
+msgid "Answer Within Hours"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_number__business_hours
+msgid "Answer calls to a user only inside the weekly schedule."
 msgstr ""
 
 #. module: voiceml_connector
@@ -1205,56 +1425,67 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/casey
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/casey
 msgid "Antarctica/Casey"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/davis
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/davis
 msgid "Antarctica/Davis"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/dumontdurville
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/dumontdurville
 msgid "Antarctica/DumontDUrville"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/macquarie
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/macquarie
 msgid "Antarctica/Macquarie"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/mawson
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/mawson
 msgid "Antarctica/Mawson"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/mcmurdo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/mcmurdo
 msgid "Antarctica/McMurdo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/palmer
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/palmer
 msgid "Antarctica/Palmer"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/rothera
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/rothera
 msgid "Antarctica/Rothera"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/syowa
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/syowa
 msgid "Antarctica/Syowa"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/troll
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/troll
 msgid "Antarctica/Troll"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/vostok
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__antarctica/vostok
 msgid "Antarctica/Vostok"
 msgstr ""
 
@@ -1276,501 +1507,601 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__arctic/longyearbyen
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__arctic/longyearbyen
 msgid "Arctic/Longyearbyen"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/aden
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/aden
 msgid "Asia/Aden"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/almaty
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/almaty
 msgid "Asia/Almaty"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/amman
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/amman
 msgid "Asia/Amman"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/anadyr
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/anadyr
 msgid "Asia/Anadyr"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/aqtau
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/aqtau
 msgid "Asia/Aqtau"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/aqtobe
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/aqtobe
 msgid "Asia/Aqtobe"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/ashgabat
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/ashgabat
 msgid "Asia/Ashgabat"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/atyrau
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/atyrau
 msgid "Asia/Atyrau"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/baghdad
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/baghdad
 msgid "Asia/Baghdad"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/bahrain
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/bahrain
 msgid "Asia/Bahrain"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/baku
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/baku
 msgid "Asia/Baku"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/bangkok
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/bangkok
 msgid "Asia/Bangkok"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/barnaul
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/barnaul
 msgid "Asia/Barnaul"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/beirut
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/beirut
 msgid "Asia/Beirut"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/bishkek
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/bishkek
 msgid "Asia/Bishkek"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/brunei
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/brunei
 msgid "Asia/Brunei"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/chita
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/chita
 msgid "Asia/Chita"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/choibalsan
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/choibalsan
 msgid "Asia/Choibalsan"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/chongqing
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/chongqing
 msgid "Asia/Chongqing"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/colombo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/colombo
 msgid "Asia/Colombo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/damascus
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/damascus
 msgid "Asia/Damascus"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/dhaka
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/dhaka
 msgid "Asia/Dhaka"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/dili
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/dili
 msgid "Asia/Dili"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/dubai
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/dubai
 msgid "Asia/Dubai"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/dushanbe
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/dushanbe
 msgid "Asia/Dushanbe"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/famagusta
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/famagusta
 msgid "Asia/Famagusta"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/gaza
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/gaza
 msgid "Asia/Gaza"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/harbin
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/harbin
 msgid "Asia/Harbin"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/hebron
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/hebron
 msgid "Asia/Hebron"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/ho_chi_minh
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/ho_chi_minh
 msgid "Asia/Ho_Chi_Minh"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/hong_kong
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/hong_kong
 msgid "Asia/Hong_Kong"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/hovd
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/hovd
 msgid "Asia/Hovd"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/irkutsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/irkutsk
 msgid "Asia/Irkutsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/istanbul
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/istanbul
 msgid "Asia/Istanbul"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/jakarta
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/jakarta
 msgid "Asia/Jakarta"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/jayapura
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/jayapura
 msgid "Asia/Jayapura"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/jerusalem
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/jerusalem
 msgid "Asia/Jerusalem"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kabul
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/kabul
 msgid "Asia/Kabul"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kamchatka
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/kamchatka
 msgid "Asia/Kamchatka"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/karachi
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/karachi
 msgid "Asia/Karachi"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kashgar
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/kashgar
 msgid "Asia/Kashgar"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kathmandu
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/kathmandu
 msgid "Asia/Kathmandu"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/khandyga
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/khandyga
 msgid "Asia/Khandyga"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kolkata
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/kolkata
 msgid "Asia/Kolkata"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/krasnoyarsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/krasnoyarsk
 msgid "Asia/Krasnoyarsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kuala_lumpur
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/kuala_lumpur
 msgid "Asia/Kuala_Lumpur"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kuching
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/kuching
 msgid "Asia/Kuching"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kuwait
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/kuwait
 msgid "Asia/Kuwait"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/macau
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/macau
 msgid "Asia/Macau"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/magadan
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/magadan
 msgid "Asia/Magadan"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/makassar
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/makassar
 msgid "Asia/Makassar"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/manila
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/manila
 msgid "Asia/Manila"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/muscat
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/muscat
 msgid "Asia/Muscat"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/nicosia
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/nicosia
 msgid "Asia/Nicosia"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/novokuznetsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/novokuznetsk
 msgid "Asia/Novokuznetsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/novosibirsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/novosibirsk
 msgid "Asia/Novosibirsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/omsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/omsk
 msgid "Asia/Omsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/oral
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/oral
 msgid "Asia/Oral"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/phnom_penh
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/phnom_penh
 msgid "Asia/Phnom_Penh"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/pontianak
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/pontianak
 msgid "Asia/Pontianak"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/pyongyang
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/pyongyang
 msgid "Asia/Pyongyang"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/qatar
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/qatar
 msgid "Asia/Qatar"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/qostanay
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/qostanay
 msgid "Asia/Qostanay"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/qyzylorda
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/qyzylorda
 msgid "Asia/Qyzylorda"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/riyadh
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/riyadh
 msgid "Asia/Riyadh"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/sakhalin
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/sakhalin
 msgid "Asia/Sakhalin"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/samarkand
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/samarkand
 msgid "Asia/Samarkand"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/seoul
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/seoul
 msgid "Asia/Seoul"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/shanghai
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/shanghai
 msgid "Asia/Shanghai"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/singapore
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/singapore
 msgid "Asia/Singapore"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/srednekolymsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/srednekolymsk
 msgid "Asia/Srednekolymsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/taipei
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/taipei
 msgid "Asia/Taipei"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tashkent
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/tashkent
 msgid "Asia/Tashkent"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tbilisi
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/tbilisi
 msgid "Asia/Tbilisi"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tehran
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/tehran
 msgid "Asia/Tehran"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tel_aviv
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/tel_aviv
 msgid "Asia/Tel_Aviv"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/thimphu
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/thimphu
 msgid "Asia/Thimphu"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tokyo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/tokyo
 msgid "Asia/Tokyo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tomsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/tomsk
 msgid "Asia/Tomsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/ulaanbaatar
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/ulaanbaatar
 msgid "Asia/Ulaanbaatar"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/urumqi
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/urumqi
 msgid "Asia/Urumqi"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/ust-nera
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/ust-nera
 msgid "Asia/Ust-Nera"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/vientiane
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/vientiane
 msgid "Asia/Vientiane"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/vladivostok
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/vladivostok
 msgid "Asia/Vladivostok"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/yakutsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/yakutsk
 msgid "Asia/Yakutsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/yangon
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/yangon
 msgid "Asia/Yangon"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/yekaterinburg
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/yekaterinburg
 msgid "Asia/Yekaterinburg"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/yerevan
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__asia/yerevan
 msgid "Asia/Yerevan"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/azores
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/azores
 msgid "Atlantic/Azores"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/bermuda
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/bermuda
 msgid "Atlantic/Bermuda"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/canary
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/canary
 msgid "Atlantic/Canary"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/cape_verde
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/cape_verde
 msgid "Atlantic/Cape_Verde"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/faroe
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/faroe
 msgid "Atlantic/Faroe"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/jan_mayen
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/jan_mayen
 msgid "Atlantic/Jan_Mayen"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/madeira
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/madeira
 msgid "Atlantic/Madeira"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/reykjavik
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/reykjavik
 msgid "Atlantic/Reykjavik"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/south_georgia
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/south_georgia
 msgid "Atlantic/South_Georgia"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/st_helena
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/st_helena
 msgid "Atlantic/St_Helena"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/stanley
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__atlantic/stanley
 msgid "Atlantic/Stanley"
 msgstr ""
 
@@ -1786,71 +2117,85 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/adelaide
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/adelaide
 msgid "Australia/Adelaide"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/brisbane
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/brisbane
 msgid "Australia/Brisbane"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/broken_hill
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/broken_hill
 msgid "Australia/Broken_Hill"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/canberra
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/canberra
 msgid "Australia/Canberra"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/currie
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/currie
 msgid "Australia/Currie"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/darwin
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/darwin
 msgid "Australia/Darwin"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/eucla
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/eucla
 msgid "Australia/Eucla"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/hobart
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/hobart
 msgid "Australia/Hobart"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/lindeman
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/lindeman
 msgid "Australia/Lindeman"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/lord_howe
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/lord_howe
 msgid "Australia/Lord_Howe"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/melbourne
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/melbourne
 msgid "Australia/Melbourne"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/perth
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/perth
 msgid "Australia/Perth"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/sydney
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/sydney
 msgid "Australia/Sydney"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/yancowinna
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/yancowinna
 msgid "Australia/Yancowinna"
 msgstr ""
 
@@ -1873,17 +2218,24 @@ msgid "Bare hostname of the REST API; requests always use https."
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_number_view_form
+msgid "Business Hours"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__busy
 msgid "Busy"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__cet
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__cet
 msgid "CET"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__cst6cdt
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__cst6cdt
 msgid "CST6CDT"
 msgstr ""
 
@@ -1992,6 +2344,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_target_mixin.py:0
 msgid "Choose a target model first."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "Choose a timezone."
 msgstr ""
 
 #. module: voiceml_connector
@@ -2169,16 +2527,19 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__eet
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__eet
 msgid "EET"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__est
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__est
 msgid "EST"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__est5edt
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__est5edt
 msgid "EST5EDT"
 msgstr ""
 
@@ -2210,481 +2571,577 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt
 msgid "Etc/GMT"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+0
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+0
 msgid "Etc/GMT+0"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+1
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+1
 msgid "Etc/GMT+1"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+10
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+10
 msgid "Etc/GMT+10"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+11
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+11
 msgid "Etc/GMT+11"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+12
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+12
 msgid "Etc/GMT+12"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+2
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+2
 msgid "Etc/GMT+2"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+3
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+3
 msgid "Etc/GMT+3"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+4
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+4
 msgid "Etc/GMT+4"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+5
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+5
 msgid "Etc/GMT+5"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+6
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+6
 msgid "Etc/GMT+6"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+7
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+7
 msgid "Etc/GMT+7"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+8
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+8
 msgid "Etc/GMT+8"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+9
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt+9
 msgid "Etc/GMT+9"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-0
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-0
 msgid "Etc/GMT-0"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-1
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-1
 msgid "Etc/GMT-1"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-10
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-10
 msgid "Etc/GMT-10"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-11
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-11
 msgid "Etc/GMT-11"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-12
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-12
 msgid "Etc/GMT-12"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-13
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-13
 msgid "Etc/GMT-13"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-14
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-14
 msgid "Etc/GMT-14"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-2
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-2
 msgid "Etc/GMT-2"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-3
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-3
 msgid "Etc/GMT-3"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-4
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-4
 msgid "Etc/GMT-4"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-5
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-5
 msgid "Etc/GMT-5"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-6
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-6
 msgid "Etc/GMT-6"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-7
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-7
 msgid "Etc/GMT-7"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-8
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-8
 msgid "Etc/GMT-8"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-9
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt-9
 msgid "Etc/GMT-9"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt0
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/gmt0
 msgid "Etc/GMT0"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/greenwich
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/greenwich
 msgid "Etc/Greenwich"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/uct
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/uct
 msgid "Etc/UCT"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/utc
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/utc
 msgid "Etc/UTC"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/universal
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/universal
 msgid "Etc/Universal"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/zulu
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__etc/zulu
 msgid "Etc/Zulu"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/amsterdam
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/amsterdam
 msgid "Europe/Amsterdam"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/andorra
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/andorra
 msgid "Europe/Andorra"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/astrakhan
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/astrakhan
 msgid "Europe/Astrakhan"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/athens
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/athens
 msgid "Europe/Athens"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/belfast
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/belfast
 msgid "Europe/Belfast"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/belgrade
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/belgrade
 msgid "Europe/Belgrade"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/berlin
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/berlin
 msgid "Europe/Berlin"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/bratislava
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/bratislava
 msgid "Europe/Bratislava"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/brussels
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/brussels
 msgid "Europe/Brussels"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/bucharest
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/bucharest
 msgid "Europe/Bucharest"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/budapest
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/budapest
 msgid "Europe/Budapest"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/busingen
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/busingen
 msgid "Europe/Busingen"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/chisinau
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/chisinau
 msgid "Europe/Chisinau"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/copenhagen
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/copenhagen
 msgid "Europe/Copenhagen"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/dublin
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/dublin
 msgid "Europe/Dublin"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/gibraltar
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/gibraltar
 msgid "Europe/Gibraltar"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/guernsey
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/guernsey
 msgid "Europe/Guernsey"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/helsinki
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/helsinki
 msgid "Europe/Helsinki"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/isle_of_man
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/isle_of_man
 msgid "Europe/Isle_of_Man"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/istanbul
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/istanbul
 msgid "Europe/Istanbul"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/jersey
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/jersey
 msgid "Europe/Jersey"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/kaliningrad
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/kaliningrad
 msgid "Europe/Kaliningrad"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/kirov
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/kirov
 msgid "Europe/Kirov"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/kyiv
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/kyiv
 msgid "Europe/Kyiv"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/lisbon
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/lisbon
 msgid "Europe/Lisbon"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/ljubljana
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/ljubljana
 msgid "Europe/Ljubljana"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/london
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/london
 msgid "Europe/London"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/luxembourg
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/luxembourg
 msgid "Europe/Luxembourg"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/madrid
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/madrid
 msgid "Europe/Madrid"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/malta
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/malta
 msgid "Europe/Malta"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/mariehamn
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/mariehamn
 msgid "Europe/Mariehamn"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/minsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/minsk
 msgid "Europe/Minsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/monaco
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/monaco
 msgid "Europe/Monaco"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/moscow
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/moscow
 msgid "Europe/Moscow"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/nicosia
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/nicosia
 msgid "Europe/Nicosia"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/oslo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/oslo
 msgid "Europe/Oslo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/paris
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/paris
 msgid "Europe/Paris"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/podgorica
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/podgorica
 msgid "Europe/Podgorica"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/prague
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/prague
 msgid "Europe/Prague"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/riga
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/riga
 msgid "Europe/Riga"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/rome
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/rome
 msgid "Europe/Rome"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/samara
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/samara
 msgid "Europe/Samara"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/san_marino
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/san_marino
 msgid "Europe/San_Marino"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/sarajevo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/sarajevo
 msgid "Europe/Sarajevo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/saratov
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/saratov
 msgid "Europe/Saratov"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/simferopol
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/simferopol
 msgid "Europe/Simferopol"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/skopje
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/skopje
 msgid "Europe/Skopje"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/sofia
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/sofia
 msgid "Europe/Sofia"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/stockholm
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/stockholm
 msgid "Europe/Stockholm"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/tallinn
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/tallinn
 msgid "Europe/Tallinn"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/tirane
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/tirane
 msgid "Europe/Tirane"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/tiraspol
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/tiraspol
 msgid "Europe/Tiraspol"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/ulyanovsk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/ulyanovsk
 msgid "Europe/Ulyanovsk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/vaduz
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/vaduz
 msgid "Europe/Vaduz"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/vatican
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/vatican
 msgid "Europe/Vatican"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/vienna
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/vienna
 msgid "Europe/Vienna"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/vilnius
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/vilnius
 msgid "Europe/Vilnius"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/volgograd
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/volgograd
 msgid "Europe/Volgograd"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/warsaw
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/warsaw
 msgid "Europe/Warsaw"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/zagreb
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/zagreb
 msgid "Europe/Zagreb"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/zurich
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__europe/zurich
 msgid "Europe/Zurich"
 msgstr ""
 
@@ -2711,6 +3168,16 @@ msgid "Fetch Call Prices"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__close_fri
+msgid "Friday Closes"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__open_fri
+msgid "Friday Opens"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__friendly_name
 msgid "Friendly Name"
 msgstr ""
@@ -2722,12 +3189,18 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__gmt
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__gmt
 msgid "GMT"
 msgstr ""
 
 #. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
 msgid "Get Balance"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__closed_action__voicemail
+msgid "Go to voicemail"
 msgstr ""
 
 #. module: voiceml_connector
@@ -2738,6 +3211,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__hst
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__hst
 msgid "HST"
 msgstr ""
 
@@ -2805,56 +3279,67 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/antananarivo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/antananarivo
 msgid "Indian/Antananarivo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/chagos
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/chagos
 msgid "Indian/Chagos"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/christmas
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/christmas
 msgid "Indian/Christmas"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/cocos
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/cocos
 msgid "Indian/Cocos"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/comoro
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/comoro
 msgid "Indian/Comoro"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/kerguelen
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/kerguelen
 msgid "Indian/Kerguelen"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/mahe
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/mahe
 msgid "Indian/Mahe"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/maldives
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/maldives
 msgid "Indian/Maldives"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/mauritius
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/mauritius
 msgid "Indian/Mauritius"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/mayotte
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/mayotte
 msgid "Indian/Mayotte"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/reunion
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__indian/reunion
 msgid "Indian/Reunion"
 msgstr ""
 
@@ -2966,16 +3451,19 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__met
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__met
 msgid "MET"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__mst
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__mst
 msgid "MST"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__mst7mdt
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__mst7mdt
 msgid "MST7MDT"
 msgstr ""
 
@@ -3006,6 +3494,11 @@ msgid "Message Notifications"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__closed_message
+msgid "Message When Closed"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__method_name
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_app__app_type__method
 msgid "Method"
@@ -3014,6 +3507,16 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__method_model_id
 msgid "Method Model"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__close_mon
+msgid "Monday Closes"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__open_mon
+msgid "Monday Opens"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3108,6 +3611,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "Open and close hours are 0 to 24."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_agent.py:0
 msgid "Open the agent from a contact to call that contact."
 msgstr ""
@@ -3135,211 +3644,253 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pst8pdt
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pst8pdt
 msgid "PST8PDT"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/apia
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/apia
 msgid "Pacific/Apia"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/auckland
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/auckland
 msgid "Pacific/Auckland"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/bougainville
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/bougainville
 msgid "Pacific/Bougainville"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/chatham
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/chatham
 msgid "Pacific/Chatham"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/chuuk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/chuuk
 msgid "Pacific/Chuuk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/easter
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/easter
 msgid "Pacific/Easter"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/efate
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/efate
 msgid "Pacific/Efate"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/fakaofo
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/fakaofo
 msgid "Pacific/Fakaofo"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/fiji
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/fiji
 msgid "Pacific/Fiji"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/funafuti
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/funafuti
 msgid "Pacific/Funafuti"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/galapagos
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/galapagos
 msgid "Pacific/Galapagos"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/gambier
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/gambier
 msgid "Pacific/Gambier"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/guadalcanal
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/guadalcanal
 msgid "Pacific/Guadalcanal"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/guam
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/guam
 msgid "Pacific/Guam"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/honolulu
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/honolulu
 msgid "Pacific/Honolulu"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/johnston
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/johnston
 msgid "Pacific/Johnston"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/kanton
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/kanton
 msgid "Pacific/Kanton"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/kiritimati
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/kiritimati
 msgid "Pacific/Kiritimati"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/kosrae
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/kosrae
 msgid "Pacific/Kosrae"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/kwajalein
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/kwajalein
 msgid "Pacific/Kwajalein"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/majuro
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/majuro
 msgid "Pacific/Majuro"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/marquesas
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/marquesas
 msgid "Pacific/Marquesas"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/midway
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/midway
 msgid "Pacific/Midway"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/nauru
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/nauru
 msgid "Pacific/Nauru"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/niue
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/niue
 msgid "Pacific/Niue"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/norfolk
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/norfolk
 msgid "Pacific/Norfolk"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/noumea
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/noumea
 msgid "Pacific/Noumea"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/pago_pago
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/pago_pago
 msgid "Pacific/Pago_Pago"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/palau
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/palau
 msgid "Pacific/Palau"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/pitcairn
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/pitcairn
 msgid "Pacific/Pitcairn"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/pohnpei
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/pohnpei
 msgid "Pacific/Pohnpei"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/port_moresby
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/port_moresby
 msgid "Pacific/Port_Moresby"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/rarotonga
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/rarotonga
 msgid "Pacific/Rarotonga"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/saipan
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/saipan
 msgid "Pacific/Saipan"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/samoa
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/samoa
 msgid "Pacific/Samoa"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/tahiti
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/tahiti
 msgid "Pacific/Tahiti"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/tarawa
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/tarawa
 msgid "Pacific/Tarawa"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/tongatapu
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/tongatapu
 msgid "Pacific/Tongatapu"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/wake
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/wake
 msgid "Pacific/Wake"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/wallis
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/wallis
 msgid "Pacific/Wallis"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/yap
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__pacific/yap
 msgid "Pacific/Yap"
 msgstr ""
 
@@ -3356,6 +3907,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__per_call_provider
 msgid "Per Call Provider"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__closed_action__message
+msgid "Play a message"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3534,6 +4090,16 @@ msgid "SMS from %s"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__close_sat
+msgid "Saturday Closes"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__open_sat
+msgid "Saturday Opens"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_screen
 msgid "Screen Calls"
 msgstr ""
@@ -3628,6 +4194,16 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__summary
 msgid "Summary"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__close_sun
+msgid "Sunday Closes"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__open_sun
+msgid "Sunday Opens"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3911,6 +4487,21 @@ msgid "This user is not an available handoff target."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__close_thu
+msgid "Thursday Closes"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__open_thu
+msgid "Thursday Opens"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__business_hours_tz
+msgid "Timezone"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__to_number
 msgid "To"
 msgstr ""
@@ -3931,6 +4522,16 @@ msgid "Tts Provider"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__close_tue
+msgid "Tuesday Closes"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__open_tue
+msgid "Tuesday Opens"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__res_company__voiceml_provider__twilio
 msgid "Twilio"
 msgstr ""
@@ -3942,6 +4543,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__utc
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__utc
 msgid "UTC"
 msgstr ""
 
@@ -4123,12 +4725,39 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__wet
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__wet
 msgid "WET"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "We are closed right now. Please call back during business hours."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__close_wed
+msgid "Wednesday Closes"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__open_wed
+msgid "Wednesday Opens"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_number_view_form
+msgid "Weekly Schedule"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__welcome_greeting
 msgid "Welcome Greeting"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__closed_action
+msgid "When Closed"
 msgstr ""
 
 #. module: voiceml_connector

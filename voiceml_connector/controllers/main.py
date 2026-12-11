@@ -123,18 +123,22 @@ class VoiceMLWebhooks(http.Controller):
                 number.phone,
                 user_id=user.id,
             )
-            return self._dial_user(env, company, user, record=number.record_calls)
+            return self._dial_user(
+                env, company, user, record=number.record_calls, number=number
+            )
         if number.app_id:
             return self._render_app(env, number.app_id, params)
         if number.agent_id:
             return number.agent_id._voiceml_connect(params)
         return hangup(env, env._("Sorry, this number cannot take calls right now."))
 
-    def _dial_user(self, env, company, user, record=False):
+    def _dial_user(self, env, company, user, record=False, number=None):
         user = user.sudo()  # the webhook user has no access to res.users
         phone = user.voiceml_phone
         if not phone:
             return self._voicemail(env, company, user)
+        if number and not number._voiceml_open():
+            return self._voiceml_closed(env, company, user, number)
         screen = user.voiceml_screen and company._voiceml_signed_url(
             f"/voiceml/webhook/screen/{user.id}"
         )
@@ -148,6 +152,14 @@ class VoiceMLWebhooks(http.Controller):
                 "/voiceml/webhook/recording"
             )
         return response(E("Dial", E("Number", phone, url=screen or None), **dial))
+
+    def _voiceml_closed(self, env, company, user, number):
+        if number.closed_action == "voicemail":
+            return self._voicemail(env, company, user)
+        message = (number.closed_message or "").strip() or env._(
+            "We are closed right now. Please call back during business hours."
+        )
+        return response(E("Say", message[:500]), E("Hangup"))
 
     def _voicemail(self, env, company, user):
         greeting = user.voiceml_greeting or env._(

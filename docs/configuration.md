@@ -95,6 +95,10 @@ destination:
 **Record User Calls** records calls routed to a user from the moment the user answers;
 the recording is stored on the call like voicemail.
 
+**Answer Within Hours** routes calls to the user only inside a weekly schedule (per-day
+open/close hours and a timezone). When closed, the caller hears the **Message When
+Closed**, or goes to the user's voicemail when **When Closed** is set to that.
+
 A number with no destination answers "Sorry, this number cannot take calls right now."
 and hangs up.
 

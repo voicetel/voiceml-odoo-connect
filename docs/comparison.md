@@ -78,7 +78,7 @@ price.
 | Extensions                             | No                                                   | **Yes**                                         |
 | Visual IVR menus, ring groups          | No; write an app or use an agent                     | **Yes**                                         |
 | Queues, call parking                   | No                                                   | Yes, on FreeSWITCH                              |
-| Business hours and holidays            | No                                                   | Yes, on FreeSWITCH                              |
+| Business hours and holidays            | Weekly schedule per number (no holidays)             | Yes, on FreeSWITCH                              |
 | Transfer, mute, keypad during a call   | On the user's own phone                              | **In the softphone**                            |
 | Record ordinary calls                  | No; voicemail and agent calls only                   | **Yes**, per user and per call flow             |
 | Recordings stored in Odoo              | Yes, as attachments, with a live fallback            | At the provider by default; optional S3 storage |
@@ -168,7 +168,7 @@ price.
 Choose it if you need any of these today:
 
 - a browser softphone, SIP desk phones or extensions;
-- visual IVR menus, ring groups, queues or business hours;
+- visual IVR menus, ring groups or queues;
 - WhatsApp or RCS;
 - a provider other than VoiceML or Twilio, or a self-hosted PBX;
 - calls linked automatically to leads, tickets, orders and invoices;

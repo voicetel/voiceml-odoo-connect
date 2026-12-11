@@ -18,8 +18,9 @@ not settle.
   the user's own phone, not in Odoo.
 - **No IVR builder, ring groups or queues.** A call flow beyond "ring one user" is
   written as an app, or handled by an AI agent.
-- **No business hours.** Routing does not depend on the time of day. The calling window
-  applies only to outbound agent calls.
+- **Business hours are weekly only.** A number's schedule is seven open/close pairs in
+  one timezone; there are no special days or holidays, and the check applies only to
+  calls routed to a user. The agent's calling window is separate.
 - **No WhatsApp, RCS or fax.**
 - **One language model per company**, not per agent.
 - **No automatic linking** of calls to leads, tickets or orders. Calls are linked to the

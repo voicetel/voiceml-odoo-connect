@@ -43,6 +43,33 @@ class TestRecords(VoiceMLCase):
                 {"user_id": self.user.id, "app_id": app.id}
             )
 
+    def test_business_hours(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        number = self.number.with_context(voiceml_sync=True)
+        self.assertTrue(number._voiceml_open(), "no schedule means always open")
+        number.write({"business_hours": True, "business_hours_tz": "UTC"})
+        # 2026-12-11 is a Friday, 2026-12-13 a Sunday
+        self.assertTrue(
+            number._voiceml_open(datetime(2026, 12, 11, 10, tzinfo=ZoneInfo("UTC")))
+        )
+        self.assertFalse(
+            number._voiceml_open(datetime(2026, 12, 11, 20, tzinfo=ZoneInfo("UTC")))
+        )
+        self.assertFalse(
+            number._voiceml_open(datetime(2026, 12, 13, 10, tzinfo=ZoneInfo("UTC")))
+        )
+        number.write({"open_fri": 22.0, "close_fri": 6.0})  # wraps past midnight
+        self.assertTrue(
+            number._voiceml_open(datetime(2026, 12, 11, 23, tzinfo=ZoneInfo("UTC")))
+        )
+        self.assertFalse(
+            number._voiceml_open(datetime(2026, 12, 11, 10, tzinfo=ZoneInfo("UTC")))
+        )
+        with self.assertRaisesRegex(ValidationError, "0 to 24"):
+            number.open_fri = 25.0
+
     def test_target_defaults(self):
         number = self.number.with_context(voiceml_sync=True)
         number.write(

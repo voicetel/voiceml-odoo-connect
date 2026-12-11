@@ -1,4 +1,6 @@
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from markupsafe import Markup
 
@@ -6,12 +8,16 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import plaintext2html
 
+from odoo.addons.base.models.res_partner import _tzs
+
 from ..tools import client
 
 E164 = re.compile(r"^\+[1-9][0-9]{6,14}$")
 PHONE_SID = re.compile(r"^PN[0-9A-Za-z]{32}$")
 MESSAGE_SID = re.compile(r"^(SM|MM)[0-9A-Za-z]{32}$")
 DESTINATIONS = ("user_id", "app_id", "agent_id")
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+HOUR_FIELDS = tuple(f"{end}_{day}" for day in WEEKDAYS for end in ("open", "close"))
 
 
 class VoiceMLNumber(models.Model):
@@ -34,6 +40,35 @@ class VoiceMLNumber(models.Model):
     record_calls = fields.Boolean(
         "Record User Calls",
         help="Record calls routed to a user, from when the user answers.",
+    )
+    business_hours = fields.Boolean(
+        "Answer Within Hours",
+        help="Answer calls to a user only inside the weekly schedule.",
+    )
+    business_hours_tz = fields.Selection(_tzs, "Timezone", default="UTC", required=True)
+    open_mon = fields.Float("Monday Opens", default=9.0)
+    close_mon = fields.Float("Monday Closes", default=17.0)
+    open_tue = fields.Float("Tuesday Opens", default=9.0)
+    close_tue = fields.Float("Tuesday Closes", default=17.0)
+    open_wed = fields.Float("Wednesday Opens", default=9.0)
+    close_wed = fields.Float("Wednesday Closes", default=17.0)
+    open_thu = fields.Float("Thursday Opens", default=9.0)
+    close_thu = fields.Float("Thursday Closes", default=17.0)
+    open_fri = fields.Float("Friday Opens", default=9.0)
+    close_fri = fields.Float("Friday Closes", default=17.0)
+    open_sat = fields.Float("Saturday Opens", default=0.0)
+    close_sat = fields.Float("Saturday Closes", default=0.0)
+    open_sun = fields.Float("Sunday Opens", default=0.0)
+    close_sun = fields.Float("Sunday Closes", default=0.0)
+    closed_action = fields.Selection(
+        [("message", "Play a message"), ("voicemail", "Go to voicemail")],
+        "When Closed",
+        default="message",
+        required=True,
+    )
+    closed_message = fields.Text(
+        "Message When Closed",
+        default="We are closed right now. Please call back during business hours.",
     )
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "This number is already synced.")
@@ -59,6 +94,36 @@ class VoiceMLNumber(models.Model):
                 raise ValidationError(
                     self.env._("The user must belong to the number's company.")
                 )
+
+    @api.constrains(*HOUR_FIELDS, "business_hours_tz")
+    def _check_hours(self):
+        for number in self:
+            if number.business_hours_tz not in dict(_tzs):
+                raise ValidationError(self.env._("Choose a timezone."))
+            for name in HOUR_FIELDS:
+                if not 0 <= number[name] <= 24:
+                    raise ValidationError(
+                        self.env._("Open and close hours are 0 to 24.")
+                    )
+
+    def _voiceml_open(self, now=None):
+        """True when the schedule allows a call now, in the number's timezone."""
+        self.ensure_one()
+        if not self.business_hours:
+            return True
+        now = now or datetime.now(ZoneInfo("UTC"))
+        try:
+            local = now.astimezone(ZoneInfo(self.business_hours_tz))
+        except ZoneInfoNotFoundError:
+            return False
+        suffix = WEEKDAYS[local.weekday()]
+        open_, close = self[f"open_{suffix}"], self[f"close_{suffix}"]
+        hour = local.hour + local.minute / 60
+        if open_ == close:
+            return False
+        if open_ < close:
+            return open_ <= hour < close
+        return hour >= open_ or hour < close
 
     def write(self, vals):
         result = super().write(vals)
