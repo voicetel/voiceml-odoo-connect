@@ -1,7 +1,8 @@
 import {contains, mountView, onRpc} from "@web/../tests/web_test_helpers";
 import {defineMailModels, startServer} from "@mail/../tests/mail_test_helpers";
 import {describe, expect, test} from "@odoo/hoot";
-import {Webphone} from "@voiceml_connector/webphone/webphone";
+import {Webphone} from "@voiceml_connector/webphone/webphone.esm";
+import {codecModifier} from "@voiceml_connector/webphone/sip.esm";
 import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
 
 describe.current.tags("desktop");
@@ -102,4 +103,24 @@ test("webphone is unconfigured without an extension", async () => {
     const phone = await mountWithCleanup(Webphone);
     expect(phone.state.status).toBe("unconfigured");
     expect(fakeSIP.created).toHaveLength(0);
+});
+
+test("webphone codec modifier prefers opus, PCMU, PCMA and CN", async () => {
+    const sdp = [
+        "v=0",
+        "m=audio 9 UDP/TLS/RTP/SAVPF 111 0 8 9 13 101",
+        "a=rtpmap:111 opus/48000/2",
+        "a=fmtp:111 minptime=10",
+        "a=rtpmap:0 PCMU/8000",
+        "a=rtpmap:8 PCMA/8000",
+        "a=rtpmap:9 G722/8000",
+        "a=rtpmap:13 CN/8000",
+        "a=rtpmap:101 telephone-event/8000",
+    ].join("\r\n");
+    const result = await codecModifier({sdp, type: "offer"});
+    expect(result.sdp.includes("m=audio 9 UDP/TLS/RTP/SAVPF 111 0 8 13 101")).toBe(
+        true
+    );
+    expect(result.sdp.includes("G722")).toBe(false);
+    expect(result.sdp.includes("minptime=10;useinbandfec=1")).toBe(true);
 });
