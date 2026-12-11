@@ -56,3 +56,13 @@ class ResUsers(models.Model):
                 raise ValidationError(
                     self.env._("The ring timeout is 5 to 600 seconds.")
                 )
+
+    def voiceml_webphone(self):
+        """The current user's own webphone registration, and nothing else."""
+        self.ensure_one()
+        credential = (
+            self.env["voiceml.sip.credential"]
+            .sudo()
+            .search([("user_id", "=", self.id)], limit=1)
+        )
+        return credential._voiceml_webphone() if credential else {}

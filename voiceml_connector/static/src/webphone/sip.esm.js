@@ -29,7 +29,7 @@ export function makeTarget(number, domain) {
 }
 
 export function sendDtmf(session, digits) {
-    // sip.js 0.21 sends DTMF with an INFO request carrying RFC 4733.
+    // Sip.js 0.21 sends DTMF with an INFO request carrying RFC 4733.
     session.info({
         contentDisposition: "render",
         contentType: "application/dtmf-relay",

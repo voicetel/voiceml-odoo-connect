@@ -31,9 +31,15 @@ class TestMenus(VoiceMLHttpCase):
                 "invalid": "Try again.",
                 "timeout": 6,
                 "option_ids": [
-                    Command.create({"digit": "1", "label": "Sales", "user_id": cls.user.id}),
-                    Command.create({"digit": "2", "label": "Billing", "phone": "+15005550999"}),
-                    Command.create({"digit": "3", "label": "More", "submenu_id": cls.submenu.id}),
+                    Command.create(
+                        {"digit": "1", "label": "Sales", "user_id": cls.user.id}
+                    ),
+                    Command.create(
+                        {"digit": "2", "label": "Billing", "phone": "+15005550999"}
+                    ),
+                    Command.create(
+                        {"digit": "3", "label": "More", "submenu_id": cls.submenu.id}
+                    ),
                     Command.create({"digit": "9", "label": "Bye", "action": "hangup"}),
                 ],
             }
@@ -94,7 +100,12 @@ class TestMenus(VoiceMLHttpCase):
             )
         with self.assertRaisesRegex(ValidationError, "0-9"):
             self.env["voiceml.menu.option"].create(
-                {"menu_id": self.menu.id, "digit": "a", "label": "Bad", "action": "hangup"}
+                {
+                    "menu_id": self.menu.id,
+                    "digit": "a",
+                    "label": "Bad",
+                    "action": "hangup",
+                }
             )
         with self.assertRaisesRegex(ValidationError, "E.164"):
             self.env["voiceml.menu.option"].create(

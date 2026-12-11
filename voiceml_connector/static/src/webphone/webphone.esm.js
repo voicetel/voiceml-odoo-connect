@@ -2,7 +2,7 @@
 import {Component, onWillStart, onWillUnmount, useState} from "@odoo/owl";
 import {registry} from "@web/core/registry";
 import {useService} from "@web/core/utils/hooks";
-import {makeTarget, makeUserAgent, codecModifier, sendDtmf} from "./sip.esm";
+import {codecModifier, makeTarget, makeUserAgent, sendDtmf} from "./sip.esm";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 
@@ -14,7 +14,7 @@ export class Webphone extends Component {
     setup() {
         this.orm = useService("orm");
         this.state = useState({
-            status: "loading", // loading | unconfigured | registering | registered | failed
+            status: "loading", // Loading | unconfigured | registering | registered | failed
             direction: null, // "incoming" | "outgoing" when a call is live
             remote: "",
             entry: "",
