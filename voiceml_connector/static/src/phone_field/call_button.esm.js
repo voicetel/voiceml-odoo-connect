@@ -1,0 +1,38 @@
+import {Component, onWillStart} from "@odoo/owl";
+import {PhoneField} from "@web/views/fields/phone/phone_field";
+import {_t} from "@web/core/l10n/translation";
+import {patch} from "@web/core/utils/patch";
+import {useService} from "@web/core/utils/hooks";
+import {user} from "@web/core/user";
+
+export class VoiceMLCallButton extends Component {
+    static template = "voiceml_connector.CallButton";
+    static props = ["*"];
+    setup() {
+        this.orm = useService("orm");
+        this.action = useService("action");
+        this.title = _t("Call through VoiceML");
+        onWillStart(async () => {
+            this.allowed = await user.hasGroup("voiceml_connector.group_voiceml_user");
+        });
+    }
+    async onClick() {
+        if (this.calling) {
+            return;
+        }
+        this.calling = true;
+        try {
+            const number = this.props.record.data[this.props.name];
+            const result = await this.orm.call("voiceml.call", "action_click_to_call", [
+                number,
+            ]);
+            this.action.doAction(result);
+        } finally {
+            this.calling = false;
+        }
+    }
+}
+
+patch(PhoneField, {
+    components: {...PhoneField.components, VoiceMLCallButton},
+});

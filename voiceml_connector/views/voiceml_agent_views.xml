@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="voiceml_agent_view_list" model="ir.ui.view">
+        <field name="name">voiceml.agent.list</field>
+        <field name="model">voiceml.agent</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name" />
+                <field name="language" />
+                <field name="max_duration" />
+                <field name="record_call" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_agent_view_form" model="ir.ui.view">
+        <field name="name">voiceml.agent.form</field>
+        <field name="model">voiceml.agent</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button
+                        name="action_call_partner"
+                        type="object"
+                        string="Call the Contact"
+                        class="btn-primary"
+                        invisible="not context.get('voiceml_partner_id')"
+                    />
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="Support agent" />
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Conversation" name="conversation">
+                            <field name="active" invisible="1" />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                            />
+                            <field name="language" />
+                            <field name="voice" />
+                            <field name="welcome_greeting" />
+                            <field name="system_prompt" />
+                            <field name="tool_ids" widget="many2many_tags" />
+                            <field name="handoff_user_ids" widget="many2many_tags" />
+                        </group>
+                        <group string="Limits and Calling Window" name="limits">
+                            <field name="max_duration" />
+                            <field name="max_turns" />
+                            <field name="record_call" />
+                            <field name="target_model_id" />
+                            <field name="target_defaults" />
+                            <field name="call_start" />
+                            <field name="call_end" />
+                            <field name="call_timezone" />
+                        </group>
+                    </group>
+                    <group name="provider">
+                        <field name="extended_relay" invisible="1" />
+                        <field name="per_call_provider" invisible="1" />
+                        <field name="interruptible" invisible="not extended_relay" />
+                        <field name="speech_timeout" invisible="not extended_relay" />
+                        <field name="tts_provider" invisible="not per_call_provider" />
+                        <field
+                            name="transcription_provider"
+                            invisible="not per_call_provider"
+                        />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_partner_form" model="ir.ui.view">
+        <field name="name">res.partner.form.voiceml_agent</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button
+                    name="action_voiceml_agent_call"
+                    type="object"
+                    string="AI Call"
+                    icon="fa-phone"
+                    groups="voiceml_connector.group_voiceml_user"
+                />
+            </xpath>
+            <page name="internal_notes" position="before">
+                <page
+                    name="voiceml_ai_consent"
+                    string="AI Call Consent"
+                    groups="voiceml_connector.group_voiceml_user"
+                >
+                    <group>
+                        <field name="voiceml_ai_consent" />
+                        <field name="voiceml_ai_consent_source" />
+                        <field name="voiceml_ai_consent_date" />
+                        <field name="voiceml_ai_consent_scope" />
+                        <field name="voiceml_ai_consent_revoked" />
+                    </group>
+                </page>
+            </page>
+        </field>
+    </record>
+</odoo>

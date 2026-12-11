@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_users_form" model="ir.ui.view">
+        <field name="name">res.users.form.voiceml</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form" />
+        <field name="arch" type="xml">
+            <page name="preferences" position="after">
+                <page
+                    name="voiceml"
+                    string="VoiceML"
+                    groups="voiceml_connector.group_voiceml_admin"
+                >
+                    <group>
+                        <field name="voiceml_phone" widget="phone" />
+                        <field name="voiceml_ring_timeout" />
+                        <field name="voiceml_screen" />
+                        <field name="voiceml_caller_id_id" />
+                        <field name="voiceml_greeting" />
+                    </group>
+                </page>
+            </page>
+        </field>
+    </record>
+    <record id="view_users_form_simple_modif" model="ir.ui.view">
+        <field name="name">res.users.preferences.voiceml</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form_simple_modif" />
+        <field name="arch" type="xml">
+            <page name="preferences_page" position="after">
+                <page
+                    name="voiceml"
+                    string="VoiceML"
+                    groups="voiceml_connector.group_voiceml_user"
+                >
+                    <group>
+                        <field name="voiceml_phone" widget="phone" />
+                        <field name="voiceml_ring_timeout" />
+                        <field name="voiceml_screen" />
+                        <field name="voiceml_caller_id_id" />
+                        <field name="voiceml_greeting" />
+                    </group>
+                </page>
+            </page>
+        </field>
+    </record>
+</odoo>

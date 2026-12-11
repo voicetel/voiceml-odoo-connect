@@ -1,0 +1,4194 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* voiceml_connector
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261203\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-11 15:37+0000\n"
+"PO-Revision-Date: 2026-12-11 15:37+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "%(direction)s call %(status)s, %(duration)s s%(user)s."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_target_mixin.py:0
+msgid "%(field)s cannot be set on %(model)s."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "%s is not a valid phone number."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_agent__target_defaults
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_number__target_defaults
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_target_mixin__target_defaults
+msgid "A Python dict literal, such as {'user_id': 2}."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_app__markup
+msgid "A TwiML template; the request parameters are in `params`."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_call_sid_uniq
+msgid "A call is logged once."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_app__method_name
+msgid "A method named voiceml_route_*."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "A person must update a contact with a login."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_agent__voice
+msgid "A voice ID of the account's text-to-speech provider."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_call_view_form
+msgid "AI Agent"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.view_partner_form
+msgid "AI Call"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_partner__voiceml_ai_consent
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_ai_consent
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.view_partner_form
+msgid "AI Call Consent"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "AI Voice Agent"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_api_host
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_api_host
+msgid "API Host"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_api_key
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_api_key
+msgid "API Key"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "Account"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__kind__did
+msgid "Account Number"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__active
+msgid "Active"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
+msgid "Add a new caller ID to use another number."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:res.groups,name:voiceml_connector.group_voiceml_admin
+msgid "Administrator"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/abidjan
+msgid "Africa/Abidjan"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/accra
+msgid "Africa/Accra"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/addis_ababa
+msgid "Africa/Addis_Ababa"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/algiers
+msgid "Africa/Algiers"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/asmara
+msgid "Africa/Asmara"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/bamako
+msgid "Africa/Bamako"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/bangui
+msgid "Africa/Bangui"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/banjul
+msgid "Africa/Banjul"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/bissau
+msgid "Africa/Bissau"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/blantyre
+msgid "Africa/Blantyre"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/brazzaville
+msgid "Africa/Brazzaville"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/bujumbura
+msgid "Africa/Bujumbura"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/cairo
+msgid "Africa/Cairo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/casablanca
+msgid "Africa/Casablanca"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/ceuta
+msgid "Africa/Ceuta"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/conakry
+msgid "Africa/Conakry"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/dakar
+msgid "Africa/Dakar"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/dar_es_salaam
+msgid "Africa/Dar_es_Salaam"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/djibouti
+msgid "Africa/Djibouti"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/douala
+msgid "Africa/Douala"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/el_aaiun
+msgid "Africa/El_Aaiun"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/freetown
+msgid "Africa/Freetown"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/gaborone
+msgid "Africa/Gaborone"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/harare
+msgid "Africa/Harare"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/johannesburg
+msgid "Africa/Johannesburg"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/juba
+msgid "Africa/Juba"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/kampala
+msgid "Africa/Kampala"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/khartoum
+msgid "Africa/Khartoum"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/kigali
+msgid "Africa/Kigali"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/kinshasa
+msgid "Africa/Kinshasa"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/lagos
+msgid "Africa/Lagos"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/libreville
+msgid "Africa/Libreville"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/lome
+msgid "Africa/Lome"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/luanda
+msgid "Africa/Luanda"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/lubumbashi
+msgid "Africa/Lubumbashi"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/lusaka
+msgid "Africa/Lusaka"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/malabo
+msgid "Africa/Malabo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/maputo
+msgid "Africa/Maputo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/maseru
+msgid "Africa/Maseru"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/mbabane
+msgid "Africa/Mbabane"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/mogadishu
+msgid "Africa/Mogadishu"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/monrovia
+msgid "Africa/Monrovia"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/nairobi
+msgid "Africa/Nairobi"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/ndjamena
+msgid "Africa/Ndjamena"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/niamey
+msgid "Africa/Niamey"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/nouakchott
+msgid "Africa/Nouakchott"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/ouagadougou
+msgid "Africa/Ouagadougou"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/porto-novo
+msgid "Africa/Porto-Novo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/sao_tome
+msgid "Africa/Sao_Tome"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/timbuktu
+msgid "Africa/Timbuktu"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/tripoli
+msgid "Africa/Tripoli"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/tunis
+msgid "Africa/Tunis"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__africa/windhoek
+msgid "Africa/Windhoek"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__agent_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__agent_id
+msgid "Agent"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__agent_outcome
+msgid "Agent Outcome"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_agent
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_agent
+msgid "Agents"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__tts_provider__amazon
+msgid "Amazon"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/adak
+msgid "America/Adak"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/anchorage
+msgid "America/Anchorage"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/anguilla
+msgid "America/Anguilla"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/antigua
+msgid "America/Antigua"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/araguaina
+msgid "America/Araguaina"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/buenos_aires
+msgid "America/Argentina/Buenos_Aires"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/catamarca
+msgid "America/Argentina/Catamarca"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/cordoba
+msgid "America/Argentina/Cordoba"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/jujuy
+msgid "America/Argentina/Jujuy"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/la_rioja
+msgid "America/Argentina/La_Rioja"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/mendoza
+msgid "America/Argentina/Mendoza"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/rio_gallegos
+msgid "America/Argentina/Rio_Gallegos"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/salta
+msgid "America/Argentina/Salta"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/san_juan
+msgid "America/Argentina/San_Juan"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/san_luis
+msgid "America/Argentina/San_Luis"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/tucuman
+msgid "America/Argentina/Tucuman"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/argentina/ushuaia
+msgid "America/Argentina/Ushuaia"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/aruba
+msgid "America/Aruba"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/asuncion
+msgid "America/Asuncion"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/atikokan
+msgid "America/Atikokan"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/atka
+msgid "America/Atka"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/bahia
+msgid "America/Bahia"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/bahia_banderas
+msgid "America/Bahia_Banderas"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/barbados
+msgid "America/Barbados"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/belem
+msgid "America/Belem"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/belize
+msgid "America/Belize"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/blanc-sablon
+msgid "America/Blanc-Sablon"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/boa_vista
+msgid "America/Boa_Vista"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/bogota
+msgid "America/Bogota"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/boise
+msgid "America/Boise"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cambridge_bay
+msgid "America/Cambridge_Bay"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/campo_grande
+msgid "America/Campo_Grande"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cancun
+msgid "America/Cancun"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/caracas
+msgid "America/Caracas"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cayenne
+msgid "America/Cayenne"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cayman
+msgid "America/Cayman"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/chicago
+msgid "America/Chicago"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/chihuahua
+msgid "America/Chihuahua"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/ciudad_juarez
+msgid "America/Ciudad_Juarez"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/coral_harbour
+msgid "America/Coral_Harbour"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/costa_rica
+msgid "America/Costa_Rica"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/coyhaique
+msgid "America/Coyhaique"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/creston
+msgid "America/Creston"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/cuiaba
+msgid "America/Cuiaba"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/curacao
+msgid "America/Curacao"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/danmarkshavn
+msgid "America/Danmarkshavn"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/dawson
+msgid "America/Dawson"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/dawson_creek
+msgid "America/Dawson_Creek"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/denver
+msgid "America/Denver"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/detroit
+msgid "America/Detroit"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/dominica
+msgid "America/Dominica"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/edmonton
+msgid "America/Edmonton"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/eirunepe
+msgid "America/Eirunepe"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/el_salvador
+msgid "America/El_Salvador"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/ensenada
+msgid "America/Ensenada"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/fort_nelson
+msgid "America/Fort_Nelson"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/fortaleza
+msgid "America/Fortaleza"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/glace_bay
+msgid "America/Glace_Bay"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/goose_bay
+msgid "America/Goose_Bay"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/grand_turk
+msgid "America/Grand_Turk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/grenada
+msgid "America/Grenada"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/guadeloupe
+msgid "America/Guadeloupe"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/guatemala
+msgid "America/Guatemala"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/guayaquil
+msgid "America/Guayaquil"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/guyana
+msgid "America/Guyana"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/halifax
+msgid "America/Halifax"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/havana
+msgid "America/Havana"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/hermosillo
+msgid "America/Hermosillo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/indianapolis
+msgid "America/Indiana/Indianapolis"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/knox
+msgid "America/Indiana/Knox"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/marengo
+msgid "America/Indiana/Marengo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/petersburg
+msgid "America/Indiana/Petersburg"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/tell_city
+msgid "America/Indiana/Tell_City"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/vevay
+msgid "America/Indiana/Vevay"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/vincennes
+msgid "America/Indiana/Vincennes"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/indiana/winamac
+msgid "America/Indiana/Winamac"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/inuvik
+msgid "America/Inuvik"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/iqaluit
+msgid "America/Iqaluit"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/jamaica
+msgid "America/Jamaica"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/juneau
+msgid "America/Juneau"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/kentucky/louisville
+msgid "America/Kentucky/Louisville"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/kentucky/monticello
+msgid "America/Kentucky/Monticello"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/kralendijk
+msgid "America/Kralendijk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/la_paz
+msgid "America/La_Paz"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/lima
+msgid "America/Lima"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/los_angeles
+msgid "America/Los_Angeles"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/lower_princes
+msgid "America/Lower_Princes"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/maceio
+msgid "America/Maceio"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/managua
+msgid "America/Managua"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/manaus
+msgid "America/Manaus"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/marigot
+msgid "America/Marigot"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/martinique
+msgid "America/Martinique"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/matamoros
+msgid "America/Matamoros"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/mazatlan
+msgid "America/Mazatlan"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/menominee
+msgid "America/Menominee"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/merida
+msgid "America/Merida"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/metlakatla
+msgid "America/Metlakatla"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/mexico_city
+msgid "America/Mexico_City"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/miquelon
+msgid "America/Miquelon"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/moncton
+msgid "America/Moncton"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/monterrey
+msgid "America/Monterrey"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/montevideo
+msgid "America/Montevideo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/montreal
+msgid "America/Montreal"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/montserrat
+msgid "America/Montserrat"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/nassau
+msgid "America/Nassau"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/new_york
+msgid "America/New_York"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/nipigon
+msgid "America/Nipigon"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/nome
+msgid "America/Nome"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/noronha
+msgid "America/Noronha"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/north_dakota/beulah
+msgid "America/North_Dakota/Beulah"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/north_dakota/center
+msgid "America/North_Dakota/Center"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/north_dakota/new_salem
+msgid "America/North_Dakota/New_Salem"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/nuuk
+msgid "America/Nuuk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/ojinaga
+msgid "America/Ojinaga"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/panama
+msgid "America/Panama"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/pangnirtung
+msgid "America/Pangnirtung"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/paramaribo
+msgid "America/Paramaribo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/phoenix
+msgid "America/Phoenix"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/port-au-prince
+msgid "America/Port-au-Prince"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/port_of_spain
+msgid "America/Port_of_Spain"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/porto_acre
+msgid "America/Porto_Acre"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/porto_velho
+msgid "America/Porto_Velho"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/puerto_rico
+msgid "America/Puerto_Rico"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/punta_arenas
+msgid "America/Punta_Arenas"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/rainy_river
+msgid "America/Rainy_River"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/rankin_inlet
+msgid "America/Rankin_Inlet"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/recife
+msgid "America/Recife"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/regina
+msgid "America/Regina"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/resolute
+msgid "America/Resolute"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/rio_branco
+msgid "America/Rio_Branco"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/santa_isabel
+msgid "America/Santa_Isabel"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/santarem
+msgid "America/Santarem"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/santiago
+msgid "America/Santiago"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/santo_domingo
+msgid "America/Santo_Domingo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/sao_paulo
+msgid "America/Sao_Paulo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/scoresbysund
+msgid "America/Scoresbysund"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/shiprock
+msgid "America/Shiprock"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/sitka
+msgid "America/Sitka"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_barthelemy
+msgid "America/St_Barthelemy"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_johns
+msgid "America/St_Johns"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_kitts
+msgid "America/St_Kitts"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_lucia
+msgid "America/St_Lucia"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_thomas
+msgid "America/St_Thomas"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/st_vincent
+msgid "America/St_Vincent"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/swift_current
+msgid "America/Swift_Current"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/tegucigalpa
+msgid "America/Tegucigalpa"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/thule
+msgid "America/Thule"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/thunder_bay
+msgid "America/Thunder_Bay"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/tijuana
+msgid "America/Tijuana"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/toronto
+msgid "America/Toronto"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/tortola
+msgid "America/Tortola"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/vancouver
+msgid "America/Vancouver"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/virgin
+msgid "America/Virgin"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/whitehorse
+msgid "America/Whitehorse"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/winnipeg
+msgid "America/Winnipeg"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/yakutat
+msgid "America/Yakutat"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__america/yellowknife
+msgid "America/Yellowknife"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_caller_id_view_form
+msgid "Answer the call and enter this code:"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/casey
+msgid "Antarctica/Casey"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/davis
+msgid "Antarctica/Davis"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/dumontdurville
+msgid "Antarctica/DumontDUrville"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/macquarie
+msgid "Antarctica/Macquarie"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/mawson
+msgid "Antarctica/Mawson"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/mcmurdo
+msgid "Antarctica/McMurdo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/palmer
+msgid "Antarctica/Palmer"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/rothera
+msgid "Antarctica/Rothera"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/syowa
+msgid "Antarctica/Syowa"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/troll
+msgid "Antarctica/Troll"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__antarctica/vostok
+msgid "Antarctica/Vostok"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__interruptible__any
+msgid "Any input"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__app_id
+msgid "App"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_app
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_app
+msgid "Apps"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__arctic/longyearbyen
+msgid "Arctic/Longyearbyen"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/aden
+msgid "Asia/Aden"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/almaty
+msgid "Asia/Almaty"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/amman
+msgid "Asia/Amman"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/anadyr
+msgid "Asia/Anadyr"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/aqtau
+msgid "Asia/Aqtau"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/aqtobe
+msgid "Asia/Aqtobe"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/ashgabat
+msgid "Asia/Ashgabat"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/atyrau
+msgid "Asia/Atyrau"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/baghdad
+msgid "Asia/Baghdad"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/bahrain
+msgid "Asia/Bahrain"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/baku
+msgid "Asia/Baku"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/bangkok
+msgid "Asia/Bangkok"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/barnaul
+msgid "Asia/Barnaul"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/beirut
+msgid "Asia/Beirut"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/bishkek
+msgid "Asia/Bishkek"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/brunei
+msgid "Asia/Brunei"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/chita
+msgid "Asia/Chita"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/choibalsan
+msgid "Asia/Choibalsan"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/chongqing
+msgid "Asia/Chongqing"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/colombo
+msgid "Asia/Colombo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/damascus
+msgid "Asia/Damascus"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/dhaka
+msgid "Asia/Dhaka"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/dili
+msgid "Asia/Dili"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/dubai
+msgid "Asia/Dubai"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/dushanbe
+msgid "Asia/Dushanbe"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/famagusta
+msgid "Asia/Famagusta"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/gaza
+msgid "Asia/Gaza"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/harbin
+msgid "Asia/Harbin"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/hebron
+msgid "Asia/Hebron"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/ho_chi_minh
+msgid "Asia/Ho_Chi_Minh"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/hong_kong
+msgid "Asia/Hong_Kong"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/hovd
+msgid "Asia/Hovd"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/irkutsk
+msgid "Asia/Irkutsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/istanbul
+msgid "Asia/Istanbul"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/jakarta
+msgid "Asia/Jakarta"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/jayapura
+msgid "Asia/Jayapura"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/jerusalem
+msgid "Asia/Jerusalem"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kabul
+msgid "Asia/Kabul"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kamchatka
+msgid "Asia/Kamchatka"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/karachi
+msgid "Asia/Karachi"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kashgar
+msgid "Asia/Kashgar"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kathmandu
+msgid "Asia/Kathmandu"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/khandyga
+msgid "Asia/Khandyga"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kolkata
+msgid "Asia/Kolkata"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/krasnoyarsk
+msgid "Asia/Krasnoyarsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kuala_lumpur
+msgid "Asia/Kuala_Lumpur"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kuching
+msgid "Asia/Kuching"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/kuwait
+msgid "Asia/Kuwait"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/macau
+msgid "Asia/Macau"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/magadan
+msgid "Asia/Magadan"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/makassar
+msgid "Asia/Makassar"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/manila
+msgid "Asia/Manila"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/muscat
+msgid "Asia/Muscat"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/nicosia
+msgid "Asia/Nicosia"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/novokuznetsk
+msgid "Asia/Novokuznetsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/novosibirsk
+msgid "Asia/Novosibirsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/omsk
+msgid "Asia/Omsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/oral
+msgid "Asia/Oral"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/phnom_penh
+msgid "Asia/Phnom_Penh"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/pontianak
+msgid "Asia/Pontianak"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/pyongyang
+msgid "Asia/Pyongyang"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/qatar
+msgid "Asia/Qatar"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/qostanay
+msgid "Asia/Qostanay"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/qyzylorda
+msgid "Asia/Qyzylorda"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/riyadh
+msgid "Asia/Riyadh"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/sakhalin
+msgid "Asia/Sakhalin"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/samarkand
+msgid "Asia/Samarkand"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/seoul
+msgid "Asia/Seoul"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/shanghai
+msgid "Asia/Shanghai"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/singapore
+msgid "Asia/Singapore"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/srednekolymsk
+msgid "Asia/Srednekolymsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/taipei
+msgid "Asia/Taipei"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tashkent
+msgid "Asia/Tashkent"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tbilisi
+msgid "Asia/Tbilisi"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tehran
+msgid "Asia/Tehran"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tel_aviv
+msgid "Asia/Tel_Aviv"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/thimphu
+msgid "Asia/Thimphu"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tokyo
+msgid "Asia/Tokyo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/tomsk
+msgid "Asia/Tomsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/ulaanbaatar
+msgid "Asia/Ulaanbaatar"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/urumqi
+msgid "Asia/Urumqi"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/ust-nera
+msgid "Asia/Ust-Nera"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/vientiane
+msgid "Asia/Vientiane"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/vladivostok
+msgid "Asia/Vladivostok"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/yakutsk
+msgid "Asia/Yakutsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/yangon
+msgid "Asia/Yangon"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/yekaterinburg
+msgid "Asia/Yekaterinburg"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__asia/yerevan
+msgid "Asia/Yerevan"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/azores
+msgid "Atlantic/Azores"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/bermuda
+msgid "Atlantic/Bermuda"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/canary
+msgid "Atlantic/Canary"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/cape_verde
+msgid "Atlantic/Cape_Verde"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/faroe
+msgid "Atlantic/Faroe"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/jan_mayen
+msgid "Atlantic/Jan_Mayen"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/madeira
+msgid "Atlantic/Madeira"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/reykjavik
+msgid "Atlantic/Reykjavik"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/south_georgia
+msgid "Atlantic/South_Georgia"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/st_helena
+msgid "Atlantic/St_Helena"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__atlantic/stanley
+msgid "Atlantic/Stanley"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__audio_skipped
+msgid "Audio Skipped"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__audio_tries
+msgid "Audio Tries"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/adelaide
+msgid "Australia/Adelaide"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/brisbane
+msgid "Australia/Brisbane"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/broken_hill
+msgid "Australia/Broken_Hill"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/canberra
+msgid "Australia/Canberra"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/currie
+msgid "Australia/Currie"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/darwin
+msgid "Australia/Darwin"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/eucla
+msgid "Australia/Eucla"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/hobart
+msgid "Australia/Hobart"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/lindeman
+msgid "Australia/Lindeman"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/lord_howe
+msgid "Australia/Lord_Howe"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/melbourne
+msgid "Australia/Melbourne"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/perth
+msgid "Australia/Perth"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/sydney
+msgid "Australia/Sydney"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/yancowinna
+msgid "Australia/Yancowinna"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_balance
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_balance
+msgid "Balance"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "Balance: %s"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_res_company__voiceml_api_host
+#: model:ir.model.fields,help:voiceml_connector.field_res_config_settings__voiceml_api_host
+msgid "Bare hostname of the REST API; requests always use https."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__busy
+msgid "Busy"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__cet
+msgid "CET"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__cst6cdt
+msgid "CST6CDT"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/phone_field/call_button.xml:0
+msgid "Call"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "Call Prices"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__sid
+msgid "Call SID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__call_timezone
+msgid "Call Timezone"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Call from %s. Press 1 to accept."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_agent_view_form
+msgid "Call the Contact"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/phone_field/call_button.esm.js:0
+msgid "Call through VoiceML"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "Call with an AI Agent"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_caller_id
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_caller_id
+msgid "Caller IDs"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__state__pending
+msgid "Calling"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__call_end
+msgid "Calling Window Ends"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__call_start
+msgid "Calling Window Starts"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "Calling you on %s."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_call
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_call
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_number_view_form
+msgid "Calls"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__canceled
+msgid "Canceled"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_agent.py:0
+msgid "Check the agent's language, greeting, limits and window."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/sms_api.py:0
+msgid "Choose a default VoiceML number and use an https base URL."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_app.py:0
+msgid "Choose a model with a method named voiceml_route_*."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_target_mixin.py:0
+msgid "Choose a target model first."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "Choose an active agent of the current company."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_res_company
+msgid "Companies"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__company_id
+msgid "Company"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__completed
+msgid "Completed"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_config
+msgid "Configuration"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_partner__voiceml_ai_consent_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_ai_consent_date
+msgid "Consent Date"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_partner__voiceml_ai_consent_revoked
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_ai_consent_revoked
+msgid "Consent Revoked"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_partner__voiceml_ai_consent_scope
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_ai_consent_scope
+msgid "Consent Scope"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_partner__voiceml_ai_consent_source
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_ai_consent_source
+msgid "Consent Source"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_res_partner
+msgid "Contact"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_agent_view_form
+msgid "Conversation"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "Could not reach the provider; check the API host."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__interruptible__dtmf
+msgid "DTMF"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_call_view_list
+msgid "Date"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__transcription_provider__deepgram
+msgid "Deepgram"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__is_default
+msgid "Default"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_sms_number_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_sms_number_id
+msgid "Default SMS Number"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__target_defaults
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__target_defaults
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__target_defaults
+msgid "Default Values"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_target_mixin.py:0
+msgid "Default values must be a dict literal."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__description
+msgid "Description"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__direction
+msgid "Direction"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_mail_notification__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_partner__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_composer__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_sms__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_tracker__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_call__audio_skipped
+msgid "Download failed or too large."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__duration
+msgid "Duration"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__eet
+msgid "EET"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__est
+msgid "EST"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__est5edt
+msgid "EST5EDT"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.constraint,message:voiceml_connector.constraint_res_company_voiceml_account_sid_uniq
+msgid "Each VoiceML account can be linked to one company only."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
+msgid "Each company has one default caller ID."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__tts_provider__elevenlabs
+msgid "ElevenLabs"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__tool_ids
+msgid "Enabled Tools"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__date_end
+msgid "Ended"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt
+msgid "Etc/GMT"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+0
+msgid "Etc/GMT+0"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+1
+msgid "Etc/GMT+1"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+10
+msgid "Etc/GMT+10"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+11
+msgid "Etc/GMT+11"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+12
+msgid "Etc/GMT+12"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+2
+msgid "Etc/GMT+2"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+3
+msgid "Etc/GMT+3"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+4
+msgid "Etc/GMT+4"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+5
+msgid "Etc/GMT+5"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+6
+msgid "Etc/GMT+6"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+7
+msgid "Etc/GMT+7"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+8
+msgid "Etc/GMT+8"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt+9
+msgid "Etc/GMT+9"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-0
+msgid "Etc/GMT-0"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-1
+msgid "Etc/GMT-1"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-10
+msgid "Etc/GMT-10"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-11
+msgid "Etc/GMT-11"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-12
+msgid "Etc/GMT-12"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-13
+msgid "Etc/GMT-13"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-14
+msgid "Etc/GMT-14"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-2
+msgid "Etc/GMT-2"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-3
+msgid "Etc/GMT-3"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-4
+msgid "Etc/GMT-4"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-5
+msgid "Etc/GMT-5"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-6
+msgid "Etc/GMT-6"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-7
+msgid "Etc/GMT-7"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-8
+msgid "Etc/GMT-8"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt-9
+msgid "Etc/GMT-9"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/gmt0
+msgid "Etc/GMT0"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/greenwich
+msgid "Etc/Greenwich"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/uct
+msgid "Etc/UCT"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/utc
+msgid "Etc/UTC"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/universal
+msgid "Etc/Universal"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__etc/zulu
+msgid "Etc/Zulu"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/amsterdam
+msgid "Europe/Amsterdam"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/andorra
+msgid "Europe/Andorra"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/astrakhan
+msgid "Europe/Astrakhan"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/athens
+msgid "Europe/Athens"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/belfast
+msgid "Europe/Belfast"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/belgrade
+msgid "Europe/Belgrade"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/berlin
+msgid "Europe/Berlin"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/bratislava
+msgid "Europe/Bratislava"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/brussels
+msgid "Europe/Brussels"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/bucharest
+msgid "Europe/Bucharest"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/budapest
+msgid "Europe/Budapest"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/busingen
+msgid "Europe/Busingen"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/chisinau
+msgid "Europe/Chisinau"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/copenhagen
+msgid "Europe/Copenhagen"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/dublin
+msgid "Europe/Dublin"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/gibraltar
+msgid "Europe/Gibraltar"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/guernsey
+msgid "Europe/Guernsey"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/helsinki
+msgid "Europe/Helsinki"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/isle_of_man
+msgid "Europe/Isle_of_Man"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/istanbul
+msgid "Europe/Istanbul"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/jersey
+msgid "Europe/Jersey"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/kaliningrad
+msgid "Europe/Kaliningrad"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/kirov
+msgid "Europe/Kirov"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/kyiv
+msgid "Europe/Kyiv"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/lisbon
+msgid "Europe/Lisbon"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/ljubljana
+msgid "Europe/Ljubljana"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/london
+msgid "Europe/London"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/luxembourg
+msgid "Europe/Luxembourg"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/madrid
+msgid "Europe/Madrid"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/malta
+msgid "Europe/Malta"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/mariehamn
+msgid "Europe/Mariehamn"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/minsk
+msgid "Europe/Minsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/monaco
+msgid "Europe/Monaco"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/moscow
+msgid "Europe/Moscow"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/nicosia
+msgid "Europe/Nicosia"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/oslo
+msgid "Europe/Oslo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/paris
+msgid "Europe/Paris"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/podgorica
+msgid "Europe/Podgorica"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/prague
+msgid "Europe/Prague"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/riga
+msgid "Europe/Riga"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/rome
+msgid "Europe/Rome"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/samara
+msgid "Europe/Samara"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/san_marino
+msgid "Europe/San_Marino"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/sarajevo
+msgid "Europe/Sarajevo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/saratov
+msgid "Europe/Saratov"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/simferopol
+msgid "Europe/Simferopol"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/skopje
+msgid "Europe/Skopje"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/sofia
+msgid "Europe/Sofia"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/stockholm
+msgid "Europe/Stockholm"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/tallinn
+msgid "Europe/Tallinn"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/tirane
+msgid "Europe/Tirane"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/tiraspol
+msgid "Europe/Tiraspol"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/ulyanovsk
+msgid "Europe/Ulyanovsk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/vaduz
+msgid "Europe/Vaduz"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/vatican
+msgid "Europe/Vatican"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/vienna
+msgid "Europe/Vienna"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/vilnius
+msgid "Europe/Vilnius"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/volgograd
+msgid "Europe/Volgograd"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/warsaw
+msgid "Europe/Warsaw"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/zagreb
+msgid "Europe/Zagreb"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__europe/zurich
+msgid "Europe/Zurich"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__extended_relay
+msgid "Extended Relay"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__kind__external
+msgid "External Number"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__failed
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__state__failed
+msgid "Failed"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_fetch_prices
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_fetch_prices
+msgid "Fetch Call Prices"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__friendly_name
+msgid "Friendly Name"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__from_number
+msgid "From"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__gmt
+msgid "GMT"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "Get Balance"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__transcription_provider__google
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__tts_provider__google
+msgid "Google"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__hst
+msgid "HST"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__handoff_target_id
+msgid "Handoff Target"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__handoff_user_ids
+msgid "Handoff Targets"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_res_users__voiceml_screen
+msgid ""
+"Hear who is calling and press 1 to accept, so your mobile's voicemail never "
+"takes the call."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_agent__call_end
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_agent__call_start
+msgid "Hour, 0-24."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_mail_notification__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_partner__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_composer__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_sms__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_tracker__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__id
+msgid "ID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__ignored
+msgid "Ignored"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__in-progress
+msgid "In Progress"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__direction__inbound
+msgid "Inbound"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_number_view_form
+msgid "Inbound SMS"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/antananarivo
+msgid "Indian/Antananarivo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/chagos
+msgid "Indian/Chagos"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/christmas
+msgid "Indian/Christmas"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/cocos
+msgid "Indian/Cocos"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/comoro
+msgid "Indian/Comoro"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/kerguelen
+msgid "Indian/Kerguelen"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/mahe
+msgid "Indian/Mahe"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/maldives
+msgid "Indian/Maldives"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/mauritius
+msgid "Indian/Mauritius"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/mayotte
+msgid "Indian/Mayotte"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__indian/reunion
+msgid "Indian/Reunion"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__initiated
+msgid "Initiated"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__interruptible
+msgid "Interruptible"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "Invalid phone number or SID."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "Invalid relay result."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "Invalid tool arguments: %s"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__key
+msgid "Key"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__kind
+msgid "Kind"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_llm_key
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_llm_key
+msgid "LLM API Key"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_llm_url
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_llm_url
+msgid "LLM Base URL"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_llm_model
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_llm_model
+msgid "LLM Model"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__language
+msgid "Language"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_sms_composer__voiceml_number_id
+msgid "Leave empty to use the company's default VoiceML number."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_number__ignored
+msgid "Leave this number's configuration alone."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_agent_view_form
+msgid "Limits and Calling Window"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_sms_tracker
+msgid "Link SMS to mailing/sms tracking models"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_call_view_form
+msgid "Listen"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__met
+msgid "MET"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__mst
+msgid "MST"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__mst7mdt
+msgid "MST7MDT"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_caller_id_view_form
+msgid "Make Default"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__markup
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_app__app_type__markup
+msgid "Markup"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__max_turns
+msgid "Max Turns"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__max_duration
+msgid "Maximum Call Duration"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_mail_notification
+msgid "Message Notifications"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__method_name
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_app__app_type__method
+msgid "Method"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__method_model_id
+msgid "Method Model"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__name
+msgid "Name"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__state__new
+msgid "New"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "New voicemail"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "New voicemail from %s."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__no-answer
+msgid "No Answer"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__interruptible__none
+msgid "None"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__phone
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__phone
+msgid "Number"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_number
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_number
+msgid "Numbers"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "Odoo's base URL must use https for VoiceML."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "Only VoiceML administrators can do this."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "Only VoiceML users can place agent calls."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "Only VoiceML users can place calls."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
+msgid "Only a validated caller ID can be the default."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
+msgid "Only an unverified external number can be verified."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "Only the VoiceML relay user can call this method."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_agent.py:0
+msgid "Open the agent from a contact to call that contact."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_res_company__voiceml_llm_url
+#: model:ir.model.fields,help:voiceml_connector.field_res_config_settings__voiceml_llm_url
+msgid "OpenAI-compatible https URL."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__direction__outbound
+msgid "Outbound"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_caller_id_id
+msgid "Outgoing Caller ID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_sms_sms
+msgid "Outgoing SMS"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pst8pdt
+msgid "PST8PDT"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/apia
+msgid "Pacific/Apia"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/auckland
+msgid "Pacific/Auckland"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/bougainville
+msgid "Pacific/Bougainville"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/chatham
+msgid "Pacific/Chatham"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/chuuk
+msgid "Pacific/Chuuk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/easter
+msgid "Pacific/Easter"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/efate
+msgid "Pacific/Efate"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/fakaofo
+msgid "Pacific/Fakaofo"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/fiji
+msgid "Pacific/Fiji"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/funafuti
+msgid "Pacific/Funafuti"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/galapagos
+msgid "Pacific/Galapagos"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/gambier
+msgid "Pacific/Gambier"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/guadalcanal
+msgid "Pacific/Guadalcanal"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/guam
+msgid "Pacific/Guam"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/honolulu
+msgid "Pacific/Honolulu"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/johnston
+msgid "Pacific/Johnston"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/kanton
+msgid "Pacific/Kanton"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/kiritimati
+msgid "Pacific/Kiritimati"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/kosrae
+msgid "Pacific/Kosrae"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/kwajalein
+msgid "Pacific/Kwajalein"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/majuro
+msgid "Pacific/Majuro"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/marquesas
+msgid "Pacific/Marquesas"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/midway
+msgid "Pacific/Midway"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/nauru
+msgid "Pacific/Nauru"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/niue
+msgid "Pacific/Niue"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/norfolk
+msgid "Pacific/Norfolk"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/noumea
+msgid "Pacific/Noumea"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/pago_pago
+msgid "Pacific/Pago_Pago"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/palau
+msgid "Pacific/Palau"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/pitcairn
+msgid "Pacific/Pitcairn"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/pohnpei
+msgid "Pacific/Pohnpei"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/port_moresby
+msgid "Pacific/Port_Moresby"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/rarotonga
+msgid "Pacific/Rarotonga"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/saipan
+msgid "Pacific/Saipan"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/samoa
+msgid "Pacific/Samoa"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/tahiti
+msgid "Pacific/Tahiti"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/tarawa
+msgid "Pacific/Tarawa"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/tongatapu
+msgid "Pacific/Tongatapu"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/wake
+msgid "Pacific/Wake"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/wallis
+msgid "Pacific/Wallis"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__pacific/yap
+msgid "Pacific/Yap"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__parent_sid
+msgid "Parent SID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__partner_id
+msgid "Partner"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__per_call_provider
+msgid "Per Call Provider"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Please leave a message after the tone."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "Press 1 to place your call."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__price
+msgid "Price"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__price_done
+msgid "Price Done"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__price_unit
+msgid "Price Unit"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__res_partner__voiceml_ai_consent__express
+msgid "Prior Express"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__res_partner__voiceml_ai_consent__written
+msgid "Prior Express Written"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "Provide a name or an email to update."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "Provider"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_res_company__voiceml_relay_url
+#: model:ir.model.fields,help:voiceml_connector.field_res_config_settings__voiceml_relay_url
+msgid "Public wss:// base URL of the voiceml_relay service."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_app__app_type__python
+msgid "Python"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__code
+msgid "Python Code"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__queued
+msgid "Queued"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "REST API and webhooks follow Twilio's contract."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "Read the price of finished calls every few minutes."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__record_call
+msgid "Record Calls"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "Record complete, unrevoked AI-call consent before calling."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__recording_id
+msgid "Recording"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__recording_sid
+msgid "Recording Sid"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_relay_url
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_relay_url
+msgid "Relay URL"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "Relay and Language Model"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__sid
+msgid "Remote SID"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "Removed numbers no longer on the account: %s"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_ring_timeout
+msgid "Ring Timeout"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__user_id
+msgid "Ring User"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__ringing
+msgid "Ringing"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "Route a number to one destination only."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__sid
+msgid "SID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "SMS"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_mail_notification__sms_number
+msgid "SMS Number"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "SMS from %s"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_screen
+msgid "Screen Calls"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_agent__max_duration
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_call__duration
+msgid "Seconds."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_composer__voiceml_number_id
+msgid "Send From"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_sms_composer
+msgid "Send SMS Wizard"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_sms
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_sms
+msgid "Send SMS via VoiceML"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "Send this company's SMS through the account above."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_app__code
+msgid "Set `response` to E(...) elements; `params` holds the request."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "Set the VoiceML Account SID and API key first."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_agent.py:0
+msgid "Set the company's public relay URL first."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "Set your VoiceML phone in your preferences first."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_agent.py:0
+msgid "Sorry, this call cannot be connected."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Sorry, this number cannot take calls right now."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__interruptible__speech
+msgid "Speech"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__speech_timeout
+msgid "Speech Timeout (ms)"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_call_view_form
+msgid "Started"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__state
+msgid "State"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__status
+msgid "Status"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__summary
+msgid "Summary"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_agent_view_form
+msgid "Support agent"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "Sync Account"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "Sync a number and use an https base URL first."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "Sync a number, choose a caller ID and use an https base URL first."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "Synced %(apps)s apps and %(numbers)s numbers (%(added)s new)."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__system_prompt
+msgid "System Prompt"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__target_model_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__target_model_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__target_model_id
+msgid "Target Model"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:res.groups,comment:voiceml_connector.group_voiceml_webhook
+msgid "Technical group of the user that handles VoiceML webhooks."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:res.groups,comment:voiceml_connector.group_voiceml_relay
+msgid "Technical group of the user the relay service authenticates as."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Thank you for calling, goodbye."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Thank you, goodbye."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "The AI-call consent date cannot be in the future."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "The API host is a bare hostname, such as %s."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "The Account SID is AC followed by 32 letters or digits."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "The LLM base URL must be an https:// URL."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/profile.py:0
+msgid "The VoiceML provider profile is invalid, calls are blocked: %s"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "The account is not allowed to do this."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "The agent must belong to the number's company."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_app.py:0
+msgid "The app cannot run: %s"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "The callback due date is in the past."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "The callback due date must be YYYY-MM-DD."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "The company's language model settings are incomplete."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "The partner is outside the agent's calling window."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "The partner needs a valid E.164 phone number."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "The provider does not know this resource."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_agent.py:0
+msgid "The provider does not support an enabled tool."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "The provider failed to answer; try later."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "The provider is rate limiting requests; try later."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "The provider no longer has this resource."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "The provider refused the request: %s"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "The provider rejected the Account SID or API key."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "The provider returned no valid Call SID."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "The record name cannot be blank."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_agent.py:0
+msgid "The record target needs a name, description and partner link."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "The relay URL must be a wss:// URL."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "The relay service and the OpenAI-compatible model it uses."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+msgid "The ring timeout is 5 to 600 seconds."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_target_mixin.py:0
+msgid "The target model must have a chatter."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_agent_tool_key_uniq
+msgid "The tool key must be unique."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "The user must belong to the number's company."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "This agent call cannot start a session."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "This agent has no usable record target."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "This call has no contact to %s."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_caller_id_phone_uniq
+msgid "This caller ID already exists."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_number_sid_uniq
+msgid "This number is already synced."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "This recording is gone from the provider."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "This tool is not enabled for the call's agent."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "This user is not an available handoff target."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__to_number
+msgid "To"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__transcript
+msgid "Transcript"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__transcription_provider
+msgid "Transcription Provider"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__tts_provider
+msgid "Tts Provider"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__res_company__voiceml_provider__twilio
+msgid "Twilio"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__app_type
+msgid "Type"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__utc
+msgid "UTC"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/profile.py:0
+msgid "Unknown VoiceML provider %s."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "Unknown agent call."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "Unknown company."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+#: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
+msgid "Use an E.164 number, such as +15005550006."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_res_users
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__user_id
+#: model:res.groups,name:voiceml_connector.group_voiceml_user
+msgid "User"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__state__validated
+msgid "Validated"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__validation_code
+msgid "Validation Code"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_caller_id_view_form
+msgid "Verify by Call"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__voice
+msgid "Voice"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_provider
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_provider
+msgid "Voice Provider"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__res_company__voiceml_provider__voiceml
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_root
+#: model:res.groups.privilege,name:voiceml_connector.privilege_voiceml
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.view_users_form
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.view_users_form_simple_modif
+msgid "VoiceML"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_agent
+msgid "VoiceML AI Agent"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_account_sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_account_sid
+msgid "VoiceML Account SID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_agent_tool
+msgid "VoiceML Agent Tool"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_app
+msgid "VoiceML App"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_call
+msgid "VoiceML Call"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_caller_id
+msgid "VoiceML Caller ID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_phone
+msgid "VoiceML Phone"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_number
+msgid "VoiceML Phone Number"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_target_mixin
+msgid "VoiceML Record Target"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:res.groups,name:voiceml_connector.group_voiceml_relay
+msgid "VoiceML Relay"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_tracker__voiceml_sid
+msgid "VoiceML SID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_sms__voiceml_number_id
+msgid "VoiceML Sender"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:res.groups,name:voiceml_connector.group_voiceml_webhook
+msgid "VoiceML Webhook"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "VoiceML callback"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "VoiceML client error: %s"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.server,name:voiceml_connector.cron_fetch_audio_ir_actions_server
+msgid "VoiceML: download recordings and voicemail"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.server,name:voiceml_connector.cron_fetch_prices_ir_actions_server
+msgid "VoiceML: read call prices"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__voicemail_id
+msgid "Voicemail"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_greeting
+msgid "Voicemail Greeting"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__voicemail_sid
+msgid "Voicemail Sid"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_tracker__voiceml_company_id
+msgid "Voiceml Company"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__wet
+msgid "WET"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__welcome_greeting
+msgid "Welcome Greeting"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_res_users__voiceml_phone
+msgid "Your own phone, in E.164 form."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_agent__speech_timeout
+msgid "Zero: provider default."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_partner.py:0
+msgid "active"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "an unknown number"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__agent_outcome__completed
+msgid "completed"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__agent_outcome__error
+msgid "error"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__agent_outcome__hangup
+msgid "hangup"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "https://api.openai.com/v1"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__agent_outcome__idle
+msgid "idle"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__agent_outcome__machine
+msgid "machine"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__agent_outcome__max_duration
+msgid "max_duration"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__agent_outcome__max_turns
+msgid "max_turns"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__agent_outcome__transfer
+msgid "transfer"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "wss://relay.example.com"
+msgstr ""

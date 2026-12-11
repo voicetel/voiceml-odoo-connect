@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo noupdate="1">
+    <record id="tool_find_contact" model="voiceml.agent.tool">
+        <field name="key">find_contact</field>
+        <field name="name">Find contact</field>
+        <field
+            name="description"
+        >Look up the caller's own name, company and open activities.</field>
+    </record>
+    <record id="tool_update_contact" model="voiceml.agent.tool">
+        <field name="key">update_contact</field>
+        <field name="name">Update contact</field>
+        <field name="description">Update the caller's own name or email address.</field>
+    </record>
+    <record id="tool_create_record" model="voiceml.agent.tool">
+        <field name="key">create_record</field>
+        <field name="name">Create record</field>
+        <field
+            name="description"
+        >Create one record, with a name and a description, for the caller.</field>
+    </record>
+    <record id="tool_schedule_callback" model="voiceml.agent.tool">
+        <field name="key">schedule_callback</field>
+        <field name="name">Schedule callback</field>
+        <field
+            name="description"
+        >Schedule a callback activity for a handoff target on a due date.</field>
+    </record>
+    <record id="tool_log_note" model="voiceml.agent.tool">
+        <field name="key">log_note</field>
+        <field name="name">Log note</field>
+        <field name="description">Log a note on the caller's contact record.</field>
+    </record>
+    <record id="tool_transfer" model="voiceml.agent.tool">
+        <field name="key">transfer</field>
+        <field name="name">Transfer</field>
+        <field
+            name="description"
+        >End the session and transfer the caller to a handoff target.</field>
+    </record>
+    <record id="tool_end_call" model="voiceml.agent.tool">
+        <field name="key">end_call</field>
+        <field name="name">End call</field>
+        <field name="description">End the call politely.</field>
+    </record>
+    <record id="tool_press_keys" model="voiceml.agent.tool">
+        <field name="key">press_keys</field>
+        <field name="name">Press keys</field>
+        <field
+            name="description"
+        >Send DTMF digits, for example to get through a phone menu.</field>
+    </record>
+    <record id="tool_switch_language" model="voiceml.agent.tool">
+        <field name="key">switch_language</field>
+        <field name="name">Switch language</field>
+        <field name="description">Switch the conversation to another language.</field>
+    </record>
+</odoo>

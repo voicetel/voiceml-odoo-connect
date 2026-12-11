@@ -1,0 +1,68 @@
+"""The one place a VoiceML REST client is made."""
+
+from contextlib import contextmanager
+
+import voiceml
+
+from odoo.exceptions import UserError
+
+from . import profile
+
+TIMEOUT = 15.0
+# tests replace this with an httpx.Client on an httpx.MockTransport
+HTTP_CLIENT = None
+
+
+def error_message(env, exc):
+    """An actionable message for an SDK exception; never includes credentials."""
+    messages = (
+        (
+            voiceml.AuthenticationError,
+            env._("The provider rejected the Account SID or API key."),
+        ),
+        (
+            voiceml.PermissionDeniedError,
+            env._("The account is not allowed to do this."),
+        ),
+        (voiceml.NotFoundError, env._("The provider does not know this resource.")),
+        (voiceml.GoneError, env._("The provider no longer has this resource.")),
+        (
+            voiceml.RateLimitError,
+            env._("The provider is rate limiting requests; try later."),
+        ),
+        (
+            voiceml.APIConnectionError,
+            env._("Could not reach the provider; check the API host."),
+        ),
+        (voiceml.ServerError, env._("The provider failed to answer; try later.")),
+    )
+    for cls, message in messages:
+        if isinstance(exc, cls):
+            return message
+    if isinstance(exc, voiceml.ApiError):
+        return env._("The provider refused the request: %s", str(exc)[:300])
+    return env._("VoiceML client error: %s", str(exc)[:300])
+
+
+@contextmanager
+def client(company):
+    """A voiceml.Client for ``company``; SDK errors become UserErrors."""
+    company.ensure_one()
+    settings = company.sudo()
+    host = (
+        settings.voiceml_api_host
+        or profile.get(company.env, settings.voiceml_provider)["api_host"]
+    )
+    if not settings.voiceml_account_sid or not settings.voiceml_api_key:
+        raise UserError(company.env._("Set the VoiceML Account SID and API key first."))
+    try:
+        with voiceml.Client(
+            account_sid=settings.voiceml_account_sid,
+            api_key=settings.voiceml_api_key,
+            base_url=f"https://{host}",
+            timeout=TIMEOUT,
+            http_client=HTTP_CLIENT,
+        ) as sdk:
+            yield sdk
+    except voiceml.VoiceMLError as exc:
+        raise UserError(error_message(company.env, exc)) from exc

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record
+        id="user_voiceml_webhook"
+        model="res.users"
+        context="{'no_reset_password': True}"
+    >
+        <field name="name">VoiceML Webhook</field>
+        <field name="login">__voiceml_webhook__</field>
+        <field name="active" eval="False" />
+        <field name="group_ids" eval="[Command.set([ref('group_voiceml_webhook')])]" />
+    </record>
+    <!-- Active, because an RPC API key only authenticates an active user. It has
+         no password, so nobody can sign in with it: the relay's key is its only way in. -->
+    <record
+        id="user_voiceml_relay"
+        model="res.users"
+        context="{'no_reset_password': True}"
+    >
+        <field name="name">VoiceML Relay</field>
+        <field name="login">__voiceml_relay__</field>
+        <field name="group_ids" eval="[Command.set([ref('group_voiceml_relay')])]" />
+    </record>
+    <function model="res.company" name="_voiceml_sync_technical_users" />
+</odoo>

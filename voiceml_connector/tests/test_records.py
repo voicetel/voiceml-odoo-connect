@@ -1,0 +1,211 @@
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tests import new_test_user, tagged
+
+from ..tools import client
+from .common import FakeApi, VoiceMLCase, sid
+
+
+@tagged("post_install", "-at_install")
+class TestRecords(VoiceMLCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.number = cls.env["voiceml.number"].create(
+            {"phone": "+15005550006", "sid": sid("PN", 1)}
+        )
+        cls.user = new_test_user(
+            cls.env,
+            "vml_user",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        cls.partner_model = cls.env.ref("base.model_res_partner")
+
+    def test_number_constraints(self):
+        for vals in (
+            {"phone": "5550006", "sid": sid("PN", 2)},
+            {"phone": "+15005550007", "sid": "XX1"},
+        ):
+            with self.assertRaises(ValidationError):
+                self.env["voiceml.number"].create(vals)
+        far = self.env["res.company"].create({"name": "Far"})
+        stranger = new_test_user(
+            self.env,
+            "vml_stranger",
+            groups="base.group_user",
+            company_id=far.id,
+            company_ids=far.ids,
+        )
+        with self.assertRaisesRegex(ValidationError, "number's company"):
+            self.number.with_context(voiceml_sync=True).user_id = stranger
+        app = self.env["voiceml.app"].create({"name": "Menu"})
+        with self.assertRaises(ValidationError):
+            self.number.with_context(voiceml_sync=True).write(
+                {"user_id": self.user.id, "app_id": app.id}
+            )
+
+    def test_target_defaults(self):
+        number = self.number.with_context(voiceml_sync=True)
+        number.write(
+            {
+                "target_model_id": self.partner_model.id,
+                "target_defaults": "{'comment': 'sms', 'color': 3}",
+            }
+        )
+        self.assertEqual(
+            number._voiceml_target_defaults(), {"comment": "sms", "color": 3}
+        )
+        # computed but editable fields can be set; computed read-only ones cannot
+        number.write({"target_defaults": "{'lang': 'en_US'}"})
+        with self.assertRaises(ValidationError):
+            number.write({"target_defaults": "{'commercial_partner_id': 1}"})
+        self.assertEqual(number._fields["target_model_id"].ondelete, "set null")
+        for defaults in (
+            "{'comment': __import__('os')}",
+            "[1, 2]",
+            "{'nope': 1}",
+            "{'id': 5}",
+            "{'display_name': 'x'}",
+            "{'category_id': [(6, 0, [1])]}",
+            "{'comment': ['x']}",
+            "{",
+        ):
+            with self.subTest(defaults=defaults), self.assertRaises(ValidationError):
+                number.write({"target_defaults": defaults})
+        with self.assertRaises(ValidationError):
+            number.write(
+                {
+                    "target_model_id": self.env.ref("base.model_res_country").id,
+                    "target_defaults": False,
+                }
+            )
+        with self.assertRaises(ValidationError):
+            number.write({"target_model_id": False, "target_defaults": "{}"})
+
+    def test_push_on_save(self):
+        api = FakeApi()
+        with self.mock_api(api):
+            self.number.user_id = self.user
+        ((path, form),) = api.updates
+        self.assertEqual(path, f"IncomingPhoneNumbers/{sid('PN', 1)}.json")
+        self.assertEqual(
+            form["VoiceUrl"], "https://odoo.example.com/voiceml/webhook/number"
+        )
+        self.assertEqual(
+            form["StatusCallback"],
+            "https://odoo.example.com/voiceml/webhook/call-status",
+        )
+        self.assertEqual(form["SmsUrl"], "https://odoo.example.com/voiceml/webhook/sms")
+        self.assertEqual(
+            {form["VoiceMethod"], form["SmsMethod"], form["StatusCallbackMethod"]},
+            {"POST"},
+        )
+        with self.mock_api(api):
+            self.number.write({"ignored": True})
+            self.number.user_id = False
+            self.number.with_context(voiceml_sync=True).write({"ignored": False})
+        self.assertEqual(len(api.updates), 1, "ignored and sync writes are not pushed")
+
+    def test_push_needs_https(self):
+        self.env["ir.config_parameter"].sudo().set_param(
+            "web.base.url", "http://odoo.example.com"
+        )
+        with self.assertRaisesRegex(UserError, "https"):
+            self.number.user_id = self.user
+
+    def test_app_method_constraint(self):
+        App = self.env["voiceml.app"]
+        partner = self.partner_model.id
+        for name in ("message_post", "voiceml_route_missing", "voiceml_route_X"):
+            with self.subTest(name=name), self.assertRaises(ValidationError):
+                App.create(
+                    {
+                        "name": "M",
+                        "app_type": "method",
+                        "method_model_id": partner,
+                        "method_name": name,
+                    }
+                )
+        with self.assertRaises(ValidationError):
+            App.create({"name": "M", "app_type": "method"})
+
+    def test_app_mirror(self):
+        api = FakeApi()
+        app = self.env["voiceml.app"].create({"name": "Menu"})
+        with self.mock_api(api), client.client(self.company) as sdk:
+            app._voiceml_mirror(sdk)
+            first = app.sid
+            app._voiceml_mirror(sdk)
+            self.assertEqual(app.sid, first)
+            api.apps.clear()
+            app._voiceml_mirror(sdk)
+        self.assertNotEqual(app.sid, first, "a vanished remote app is recreated")
+        self.assertEqual(
+            api.apps[app.sid]["VoiceUrl"],
+            f"https://odoo.example.com/voiceml/webhook/app/{app.id}",
+        )
+
+    def test_caller_ids(self):
+        CallerId = self.env["voiceml.caller.id"]
+        external = CallerId.create({"phone": "+1 500 555 0009", "name": "Desk"})
+        self.assertEqual(external.phone, "+15005550009")
+        with self.assertRaises(ValidationError):
+            CallerId.create({"phone": "nope"})
+        with self.assertRaises(ValidationError):
+            external.is_default = True
+        api = FakeApi()
+        with self.mock_api(api):
+            external.action_verify()
+        self.assertEqual(
+            (external.state, external.validation_code), ("pending", "123456")
+        )
+        (form,) = api.validations
+        self.assertEqual(form["PhoneNumber"], "+15005550009")
+        self.assertEqual(
+            form["StatusCallback"],
+            f"https://odoo.example.com/voiceml/webhook/caller-id?caller_id={external.id}",
+        )
+        external.sudo().state = "validated"
+        with self.assertRaises(UserError):
+            external.action_verify()
+        with self.assertRaisesRegex(UserError, "new caller ID"):
+            external.phone = "+15005550011"
+        reader = new_test_user(
+            self.env,
+            "vml_reader",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        fresh = CallerId.create({"phone": "+15005550012"})
+        with self.mock_api(api), self.assertRaises(AccessError):
+            fresh.with_user(reader).action_verify()
+        self.assertEqual(len(api.validations), 1, "no call for a read-only user")
+        other = CallerId.create({"phone": "+15005550010", "kind": "did"})
+        other.sudo().state = "validated"
+        external.action_set_default()
+        other.action_set_default()
+        self.assertEqual((external.is_default, other.is_default), (False, True))
+        with self.assertRaises(ValidationError):
+            external.is_default = True
+
+    def test_user_fields(self):
+        own = self.user.with_user(self.user)
+        own.write(
+            {
+                "voiceml_phone": "+15005550011",
+                "voiceml_screen": False,
+                "voiceml_ring_timeout": 30,
+            }
+        )
+        self.assertEqual(self.user.voiceml_phone, "+15005550011")
+        for vals in ({"voiceml_phone": "0123"}, {"voiceml_ring_timeout": 2}):
+            with self.assertRaises(ValidationError):
+                own.write(vals)
+        other = new_test_user(self.env, "vml_other", groups="base.group_user")
+        with self.assertRaises(AccessError):
+            other.with_user(self.user).write({"voiceml_phone": "+15005550012"})
+        self.assertTrue(other.voiceml_screen, "screening is on by default")
+
+    def test_user_cannot_configure(self):
+        with self.assertRaises(AccessError):
+            self.number.with_user(self.user).write({"ignored": True})
+        with self.assertRaises(AccessError):
+            self.env["voiceml.app"].with_user(self.user).search([])

@@ -1,0 +1,400 @@
+"""One live ConversationRelay session: setup, turns, tools, limits and finish."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import time
+from typing import Any
+
+import httpx
+from websockets.asyncio.server import ServerConnection
+from websockets.exceptions import ConnectionClosed
+
+from . import jsonschema
+from .config import Config, log
+from .llm import CHARS, HISTORY, LLM, LLMError
+from .odoo import Odoo, OdooError
+
+CALL_SID = re.compile(r"^CA[0-9A-Za-z]{32}$")
+DIGITS = re.compile(r"^[0-9w#*]{1,32}$")
+LANGUAGE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+SORRY = "I am sorry, something went wrong. Please call again later."
+ROUNDS = 3  # tool rounds per turn before the model has to answer in words
+MAX_MALFORMED = 10  # as many unidentified messages, and the socket is closed
+TRANSCRIPT_CHARS = 200000  # the most voiceml_relay_finish accepts
+
+
+class Ended(Exception):
+    """The session must end now; ``handoff`` is what the action URL receives.
+
+    Odoo's action URL says the goodbye, so a farewell is only for failures.
+    """
+
+    def __init__(self, handoff: dict[str, Any], farewell: str = "") -> None:
+        super().__init__(handoff["action"])
+        self.handoff = handoff
+        self.farewell = farewell
+
+
+class Session:
+    def __init__(
+        self,
+        config: Config,
+        odoo: Odoo,
+        ws: ServerConnection,
+        company_id: int,
+        llm_transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.config, self.odoo, self.ws = config, odoo, ws
+        self.company_id = company_id
+        self.llm: LLM | None = None
+        self.llm_transport = llm_transport
+        self.call_sid = ""
+        self.events: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+        self.history: list[dict[str, Any]] = []
+        self.transcript: list[str] = []
+        self.tools: list[dict[str, Any]] = []  # what the model is offered
+        self.schemas: dict[str, dict[str, Any]] = {}  # and what is checked again here
+        self.profile: dict[str, Any] = {}
+        self.max_turns = self.turns = 0
+        self.deadline = float("inf")
+        self.outcome = "completed"
+        self.stop = False  # the socket is to be closed
+        self.turn: asyncio.Task[None] | None = None  # the reply being made
+        self.streaming = False  # and whether it is still speaking
+        self.interrupted: str | None = None
+        self.last: dict[str, Any] | None = None  # the reply the caller may cut
+
+    def log(self, event: str, level: int = logging.INFO, **fields: Any) -> None:
+        log(event, level, call_sid=self.call_sid, company_id=self.company_id, **fields)
+
+    async def run(self) -> None:
+        reader = asyncio.create_task(self._read())
+        try:
+            await self._loop()
+        except Ended as end:
+            await self._end(end)
+        finally:
+            reader.cancel()
+            self._cancel_turn()
+            await asyncio.gather(
+                reader, *([self.turn] if self.turn else []), return_exceptions=True
+            )
+            await self._finish()
+
+    async def _loop(self) -> None:
+        while not self.stop:
+            wait = min(self.config.idle_timeout, self.deadline - time.monotonic())
+            try:
+                event = await asyncio.wait_for(self.events.get(), max(wait, 0.0))
+            except asyncio.TimeoutError:
+                if self.call_sid:
+                    over = time.monotonic() >= self.deadline - 0.1
+                    self._limit("max_duration" if over else "idle")
+                return  # nothing was ever set up
+            if event is None:
+                return
+            await self._handle(event)
+
+    def _limit(self, reason: str) -> None:
+        self.outcome = reason
+        raise Ended({"action": "hangup"}) from None
+
+    async def _read(self) -> None:
+        malformed = 0
+        try:
+            async for frame in self.ws:
+                try:
+                    event = json.loads(frame)
+                except ValueError:
+                    event = None
+                if not isinstance(event, dict) or not isinstance(
+                    event.get("type"), str
+                ):
+                    malformed += 1
+                    if malformed >= MAX_MALFORMED:
+                        self.log("malformed_frames", logging.WARNING, frames=malformed)
+                        return
+                    continue
+                malformed = 0
+                kind = event["type"]
+                if kind == "interrupt":
+                    said = event.get("utteranceUntilInterrupt")
+                    said = said[:CHARS] if isinstance(said, str) else ""
+                    if self.streaming:
+                        self.interrupted = said
+                        self._cancel_turn()
+                    elif self.last and 0 < len(said) < len(self.last["content"]):
+                        # generated in full, but the caller heard only this much
+                        self.last["content"] = said
+                        self._record(f"(caller interrupted after: {said})")
+                elif kind in ("info", "error"):
+                    self.log(
+                        kind,
+                        logging.WARNING if kind == "error" else logging.INFO,
+                        name=str(event.get("name", ""))[:64],
+                        description=str(event.get("description", ""))[:200],
+                    )
+                else:
+                    await self.events.put(event)
+        except ConnectionClosed as exc:
+            code = exc.rcvd.code if exc.rcvd else None
+            if code not in (1000, 1001):
+                self.outcome = "error"
+                self.log("socket_closed", logging.WARNING, code=code)
+        finally:
+            self.stop = True
+            self._cancel_turn()
+            await self.events.put(None)
+
+    async def _handle(self, event: dict[str, Any]) -> None:
+        kind = event["type"]
+        if not self.call_sid:
+            if kind == "setup":
+                await self._setup(event)
+            return
+        text = event.get("voicePrompt") if kind == "prompt" else None
+        if kind == "dtmf":
+            digit = event.get("digit")
+            if isinstance(digit, str) and len(digit) <= 16:
+                text = f"(caller pressed {digit})"
+        elif not event.get("last"):
+            return  # an interim transcript; the final one follows
+        if isinstance(text, str) and text.strip():
+            await self._user_turn(text)
+
+    async def _setup(self, event: dict[str, Any]) -> None:
+        call_sid = event.get("callSid")
+        if not isinstance(call_sid, str) or not CALL_SID.fullmatch(call_sid):
+            self.stop = True
+            return
+        try:
+            start = await self.odoo.call(
+                "voiceml_relay_start",
+                {"call_sid": call_sid, "company_id": self.company_id},
+            )
+            if not isinstance(start, dict):
+                raise OdooError("voiceml_relay_start", 200, "not an object")
+        except OdooError as exc:
+            self.log("start_refused", logging.WARNING, status=exc.status)
+            self.stop = True
+            return
+        agent = start.get("agent") or {}
+        llm = start.get("llm") or {}
+        self.call_sid = call_sid
+        self.max_turns = int(agent.get("max_turns") or 30)
+        self.deadline = time.monotonic() + float(agent.get("max_duration") or 600)
+        self.profile = start.get("profile") or {}
+        for tool in start.get("tools") or []:
+            if isinstance(tool, dict) and "name" in tool and "schema" in tool:
+                self.schemas[tool["name"]] = tool["schema"]
+                self.tools.append(
+                    {
+                        "name": tool["name"],
+                        "description": tool.get("description") or "",
+                        "parameters": tool["schema"],
+                    }
+                )
+        self.llm = LLM(
+            self.config.timeout,
+            llm.get("base_url", ""),
+            llm.get("model", ""),
+            llm.get("key", ""),
+            self.llm_transport,
+        )
+        self.history = [{"role": "system", "content": self._system(agent, start)}]
+        self.log("session_started", tools=[tool["name"] for tool in self.tools])
+
+    def _system(self, agent: dict[str, Any], start: dict[str, Any]) -> str:
+        lines = [
+            str(agent.get("prompt") or ""),
+            "You are talking on a phone call. You already said: "
+            f'"{agent.get("greeting") or ""}"',
+            f"Reply in {agent.get('language') or 'en-US'}, in short sentences "
+            "ready to be spoken.",
+        ]
+        if start.get("context"):
+            lines.append(
+                "The caller's own contact record: " + json.dumps(start["context"])
+            )
+        return "\n".join(lines)
+
+    async def _user_turn(self, text: str) -> None:
+        if self.turns >= self.max_turns:
+            self._limit("max_turns")
+        if time.monotonic() > self.deadline:
+            self._limit("max_duration")
+        self.turns += 1
+        self._record(f"Caller: {text}")
+        self.history.append({"role": "user", "content": text[:CHARS]})
+        self.turn = asyncio.create_task(self._respond())
+        try:
+            await self.turn
+        except asyncio.CancelledError:
+            self._cancel_turn()
+            await asyncio.gather(self.turn, return_exceptions=True)
+            raise
+        finally:
+            self.turn = None
+        self._trim()
+
+    async def _respond(self) -> None:
+        assert self.llm is not None
+        for rounds in range(ROUNDS + 1):
+            spoken, reply, sent = "", {"content": "", "tool_calls": []}, False
+            self.streaming = True
+            try:
+                async for kind, data in self.llm.stream(
+                    self.history, self.tools if rounds < ROUNDS else []
+                ):
+                    if kind == "delta":
+                        if spoken:
+                            await self._text(spoken, last=False)
+                            sent = True
+                        spoken = data
+                    else:
+                        reply = data
+            except asyncio.CancelledError:
+                self.streaming = False
+                await self._truncate(spoken, sent)
+                return
+            except LLMError as exc:
+                self.outcome = "error"
+                self.log("model_error", logging.ERROR, error=str(exc))
+                raise Ended({"action": "hangup"}, SORRY) from exc
+            self.streaming = False
+            await self._complete(reply, spoken)
+            if not reply["tool_calls"]:
+                return
+
+    async def _complete(self, reply: dict[str, Any], spoken: str) -> None:
+        content = str(reply["content"])
+        if spoken:
+            await self._text(spoken, last=True)
+        if content.strip():
+            self._record(f"Agent: {content}")
+        message: dict[str, Any] = {"role": "assistant", "content": content[:CHARS]}
+        self.history.append(message)
+        self.last = message
+        if not reply["tool_calls"]:
+            return
+        message["tool_calls"] = reply["tool_calls"]
+        for call in reply["tool_calls"]:
+            result = await self._tool(call)
+            self.history.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": json.dumps(result)[:CHARS],
+                }
+            )
+
+    async def _tool(self, call: dict[str, Any]) -> dict[str, Any]:
+        function = call.get("function") or {}
+        name = str(function.get("name") or "")
+        schema = self.schemas.get(name)
+        if schema is None:
+            return {"error": "this tool is not available"}
+        try:
+            args = jsonschema.validate(
+                json.loads(function.get("arguments") or "{}"), schema
+            )
+        except ValueError as exc:
+            return {"error": f"invalid arguments ({exc})"}
+        self._record(f"Agent: used {name}")
+        try:
+            result = await self.odoo.call(
+                "voiceml_relay_tool",
+                {"call_sid": self.call_sid, "name": name, "args": args},
+            )
+        except OdooError as exc:
+            self.log("tool_refused", logging.WARNING, tool=name, status=exc.status)
+            return {"error": "the tool could not be run"}
+        if not isinstance(result, dict):
+            return {"error": "unexpected tool result"}
+        if result.get("action") == "hangup":
+            self.outcome = "hangup"
+            raise Ended({"action": "hangup"})
+        if result.get("action") == "transfer" and type(result.get("user_id")) is int:
+            self.outcome = "transfer"
+            raise Ended({"action": "transfer", "user_id": result["user_id"]})
+        digits, language = result.get("digits"), result.get("language")
+        if result.get("action") == "sendDigits" and self.profile.get("send_digits"):
+            if isinstance(digits, str) and DIGITS.fullmatch(digits):
+                await self._send({"type": "sendDigits", "digits": digits})
+        elif result.get("action") == "language" and self.profile.get("language_switch"):
+            if isinstance(language, str) and LANGUAGE.fullmatch(language):
+                await self._send(
+                    {
+                        "type": "language",
+                        "ttsLanguage": language,
+                        "transcriptionLanguage": language,
+                    }
+                )
+        return result
+
+    async def _truncate(self, spoken: str, sent: bool) -> None:
+        said = self.interrupted or ""
+        self.interrupted = None
+        if sent:  # tokens already went out with last=false: end that message
+            await self._text(" ", last=True)
+        if said:
+            self._record(f"Agent: {said}")
+            self.history.append({"role": "assistant", "content": said[:CHARS]})
+
+    def _trim(self) -> None:
+        body = self.history[1:]
+        starts = [i for i, message in enumerate(body) if message["role"] == "user"]
+        cut = next((i for i in starts if len(body) - i <= HISTORY), None)
+        if cut:
+            self.history = [self.history[0], *body[cut:]]
+
+    def _record(self, line: str) -> None:
+        self.transcript.append(line[:CHARS])
+
+    async def _text(self, token: str, last: bool) -> None:
+        await self._send({"type": "text", "token": token, "last": last})
+
+    async def _send(self, message: dict[str, Any]) -> None:
+        try:
+            await self.ws.send(json.dumps(message))
+        except ConnectionClosed:
+            self.stop = True
+
+    async def _end(self, end: Ended) -> None:
+        self.stop = True
+        if end.farewell:
+            await self._text(end.farewell, last=True)
+        await self._send({"type": "end", "handoffData": json.dumps(end.handoff)})
+
+    def _cancel_turn(self) -> None:
+        if self.turn and self.turn is not asyncio.current_task():
+            self.turn.cancel()
+
+    async def _finish(self) -> None:
+        """Deliver the transcript; retry, then log at error level if Odoo is down."""
+        try:
+            if self.call_sid:
+                summary = await self.llm.summarize(self.history) if self.llm else ""
+                try:
+                    await self.odoo.call(
+                        "voiceml_relay_finish",
+                        {
+                            "call_sid": self.call_sid,
+                            "transcript": "\n".join(self.transcript)[
+                                -TRANSCRIPT_CHARS:
+                            ],
+                            "summary": summary[:10000],
+                            "outcome": self.outcome,
+                        },
+                        retry=True,
+                    )
+                except OdooError as exc:
+                    self.log("finish_failed", logging.ERROR, status=exc.status)
+                self.log("session_finished", outcome=self.outcome, turns=self.turns)
+        finally:
+            if self.llm:
+                await self.llm.aclose()

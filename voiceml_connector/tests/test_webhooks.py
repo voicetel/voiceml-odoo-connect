@@ -1,0 +1,280 @@
+from xml.etree import ElementTree as ET
+
+from odoo.tests import new_test_user, tagged
+
+from .common import BASE_URL, VoiceMLHttpCase, sid
+
+CALLER = "+15005550100"
+LINE = "+15005550006"
+
+
+@tagged("post_install", "-at_install")
+class TestWebhooks(VoiceMLHttpCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.user = new_test_user(
+            cls.env,
+            "vml_agent",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            voiceml_phone="+15005550200",
+            voiceml_ring_timeout=25,
+            voiceml_greeting="Leave a message for Ann.",
+        )
+        cls.number = cls.env["voiceml.number"].create(
+            {"phone": LINE, "sid": sid("PN", 1), "user_id": cls.user.id}
+        )
+        cls.partner = cls.env["res.partner"].create(
+            {"name": "Caller Co", "phone": CALLER}
+        )
+
+    def call(self, path, query="", **params):
+        response = self.post(path, params, query)
+        self.assertEqual(response.status_code, 200, response.text)
+        root = ET.fromstring(response.content)
+        self.assertEqual(root.tag, "Response")
+        return root
+
+    def inbound(self, n=1, to=LINE):
+        return self.call(
+            "/voiceml/webhook/number",
+            CallSid=sid("CA", n),
+            From=CALLER,
+            To=to,
+            Direction="inbound",
+        )
+
+    def test_signature_required(self):
+        params = {"CallSid": sid("CA", 1), "From": CALLER, "To": LINE}
+        for signature in ("", "bad", None):
+            response = self.post(
+                "/voiceml/webhook/number", params, signature=signature or ""
+            )
+            self.assertEqual((response.status_code, response.text), (403, ""))
+        response = self.post("/voiceml/webhook/number", params, key="wrong-key")
+        self.assertEqual(response.status_code, 403)
+        response = self.post(
+            "/voiceml/webhook/number", {**params, "AccountSid": "AC" + "f" * 32}
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.url_open("/voiceml/webhook/number").status_code, 405)
+        self.assertFalse(self.env["voiceml.call"].search([]))
+
+    def test_plain_http_base_url_refused(self):
+        self.env["ir.config_parameter"].set_param(
+            "web.base.url", "http://odoo.example.com"
+        )
+        response = self.post("/voiceml/webhook/number", {"CallSid": sid("CA", 1)})
+        self.assertEqual(response.status_code, 403)
+
+    def test_number_to_user(self):
+        root = self.inbound()
+        (dial,) = root
+        self.assertEqual(dial.tag, "Dial")
+        self.assertEqual(dial.get("timeout"), "25")
+        self.assertEqual(
+            dial.get("action"), f"{BASE_URL}/voiceml/webhook/dial/{self.user.id}"
+        )
+        (number,) = dial
+        self.assertEqual(number.text, "+15005550200")
+        self.assertEqual(
+            number.get("url"), f"{BASE_URL}/voiceml/webhook/screen/{self.user.id}"
+        )
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        self.assertEqual(
+            (call.direction, call.user_id, call.partner_id),
+            ("inbound", self.user, self.partner),
+        )
+        self.inbound()  # a retried webhook does not log twice
+        self.assertEqual(self.env["voiceml.call"].search_count([]), 1)
+
+    def test_number_without_screening(self):
+        self.user.voiceml_screen = False
+        self.assertIsNone(self.inbound()[0][0].get("url"))
+
+    def test_user_without_phone_goes_to_voicemail(self):
+        self.user.voiceml_phone = False
+        say, record = self.inbound()
+        self.assertEqual(say.text, "Leave a message for Ann.")
+        self.assertEqual(record.get("action"), f"{BASE_URL}/voiceml/webhook/voicemail")
+
+    def test_unrouted_and_unknown_numbers(self):
+        self.number.with_context(voiceml_sync=True).user_id = False
+        for root in (self.inbound(), self.inbound(2, to="+15005550999")):
+            self.assertEqual([el.tag for el in root], ["Say", "Hangup"])
+
+    def test_screening(self):
+        self.inbound()
+        path = f"/voiceml/webhook/screen/{self.user.id}"
+        gather, hangup = self.call(
+            path, CallSid=sid("CA", 2), ParentCallSid=sid("CA", 1)
+        )
+        self.assertEqual(
+            (gather.tag, hangup.tag, gather.get("numDigits")), ("Gather", "Hangup", "1")
+        )
+        self.assertIn("Caller Co", gather[0].text)
+        self.assertEqual(
+            len(self.call(path, CallSid=sid("CA", 2), Digits="1")),
+            0,
+            "accepted: connect",
+        )
+        for digits in ("2", "", "#"):
+            self.assertEqual(
+                [e.tag for e in self.call(path, CallSid=sid("CA", 2), Digits=digits)],
+                ["Hangup"],
+            )
+
+    def test_dial_outcomes(self):
+        path = f"/voiceml/webhook/dial/{self.user.id}"
+        for status in ("no-answer", "busy", "failed"):
+            say, record = self.call(path, CallSid=sid("CA", 1), DialCallStatus=status)
+            self.assertEqual(
+                (say.tag, record.tag, record.get("maxLength")), ("Say", "Record", "120")
+            )
+        self.assertEqual(
+            self.call(path, CallSid=sid("CA", 1), DialCallStatus="completed")[0].tag,
+            "Hangup",
+        )
+        for bridged, tags in (("true", ["Hangup"]), ("false", ["Say", "Record"])):
+            root = self.call(
+                path,
+                CallSid=sid("CA", 1),
+                DialCallStatus="completed",
+                DialBridged=bridged,
+            )
+            self.assertEqual(
+                [e.tag for e in root], tags, "declined screening is not an answer"
+            )
+        far = self.env["res.company"].create({"name": "Far"})
+        other = new_test_user(
+            self.env,
+            "vml_far",
+            groups="base.group_user",
+            company_id=far.id,
+            company_ids=far.ids,
+        )
+        root = self.call(f"/voiceml/webhook/dial/{other.id}", DialCallStatus="busy")
+        self.assertEqual(
+            root[0].tag, "Hangup", "users of other companies are not reachable"
+        )
+
+    def test_voicemail_and_recording(self):
+        self.inbound()
+        call = self.env["voiceml.call"].search([])
+        root = self.call(
+            "/voiceml/webhook/voicemail",
+            CallSid=sid("CA", 1),
+            RecordingSid=sid("RE", 1),
+        )
+        self.assertEqual(root[-1].tag, "Hangup")
+        self.assertFalse(call.voicemail_sid, "the action alone does not store")
+        for status in ("in-progress", "completed", "completed"):
+            response = self.post(
+                "/voiceml/webhook/voicemail",
+                {
+                    "CallSid": sid("CA", 1),
+                    "RecordingSid": sid("RE", 1),
+                    "RecordingStatus": status,
+                },
+            )
+            self.assertEqual(response.status_code, 204)
+        self.assertEqual(call.voicemail_sid, sid("RE", 1))
+        notice = self.env["mail.message"].search(
+            [("partner_ids", "in", self.user.partner_id.ids)]
+        )
+        self.assertEqual(len(notice), 1, "the user is told once, not per callback")
+        self.assertIn("Caller Co", notice.body)
+        self.post(
+            "/voiceml/webhook/recording",
+            {
+                "CallSid": sid("CA", 1),
+                "RecordingSid": "RE-bad",
+                "RecordingStatus": "completed",
+            },
+        )
+        self.assertFalse(call.recording_sid)
+        self.post(
+            "/voiceml/webhook/recording",
+            {
+                "CallSid": sid("CA", 1),
+                "RecordingSid": sid("RE", 2),
+                "RecordingStatus": "completed",
+            },
+        )
+        self.assertEqual(call.recording_sid, sid("RE", 2))
+
+    def test_call_status(self):
+        self.inbound()
+        call = self.env["voiceml.call"].search([])
+        path = "/voiceml/webhook/call-status"
+        for status in ("ringing", "in-progress", "ringing", "bogus"):
+            self.post(path, {"CallSid": sid("CA", 1), "CallStatus": status})
+        self.assertEqual(call.status, "in-progress", "status only moves forward")
+        self.post(
+            path,
+            {"CallSid": sid("CA", 1), "CallStatus": "completed", "CallDuration": "42"},
+        )
+        self.post(
+            path,
+            {"CallSid": sid("CA", 1), "CallStatus": "completed", "CallDuration": "99"},
+        )
+        self.assertEqual((call.status, call.duration), ("completed", 42))
+        self.assertEqual(
+            self.partner.message_ids[:1].body.count("42"),
+            1,
+            "one summary on the partner",
+        )
+        # unknown SIDs: created only for inbound calls to our own numbers
+        self.post(
+            path,
+            {
+                "CallSid": sid("CA", 5),
+                "CallStatus": "completed",
+                "Direction": "inbound",
+                "To": LINE,
+            },
+        )
+        self.post(
+            path,
+            {
+                "CallSid": sid("CA", 6),
+                "CallStatus": "completed",
+                "Direction": "inbound",
+                "To": "+1999",
+            },
+        )
+        self.post(
+            path,
+            {
+                "CallSid": sid("CA", 7),
+                "CallStatus": "completed",
+                "Direction": "outbound-api",
+            },
+        )
+        self.assertEqual(
+            self.env["voiceml.call"].search([]).mapped("sid"),
+            [sid("CA", 5), sid("CA", 1)],
+        )
+
+    def test_caller_id_verification(self):
+        caller_id = self.env["voiceml.caller.id"].create({"phone": "+15005550300"})
+        caller_id.sudo().state = "pending"
+        path, query = "/voiceml/webhook/caller-id", f"caller_id={caller_id.id}"
+        response = self.post(
+            path, {"VerificationStatus": "success", "OutgoingCallerIdSid": "bad"}, query
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(caller_id.state, "failed")
+        caller_id.sudo().state = "pending"
+        self.post(
+            path,
+            {"VerificationStatus": "success", "OutgoingCallerIdSid": sid("PN", 7)},
+            query,
+        )
+        self.assertEqual((caller_id.state, caller_id.sid), ("validated", sid("PN", 7)))
+        self.post(path, {"VerificationStatus": "failed"}, query)
+        self.assertEqual(caller_id.state, "validated", "only pending entries change")
+        response = self.post(
+            path, {"VerificationStatus": "success"}, f"caller_id={caller_id.id}&x=1"
+        )
+        self.assertEqual(response.status_code, 204)

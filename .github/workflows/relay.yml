@@ -1,0 +1,46 @@
+name: relay
+
+on:
+  pull_request:
+    branches:
+      - "19.0*"
+    paths:
+      - "voiceml_relay/**"
+      - ".github/workflows/relay.yml"
+  push:
+    branches:
+      - "19.0"
+    paths:
+      - "voiceml_relay/**"
+      - ".github/workflows/relay.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    defaults:
+      run:
+        working-directory: voiceml_relay
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: pip install -e '.[test]'
+      - name: Tests
+        run: pytest --cov --cov-fail-under=95
+      - name: Types
+        run: mypy

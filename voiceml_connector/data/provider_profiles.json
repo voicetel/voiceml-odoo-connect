@@ -1,0 +1,16 @@
+{
+  "voiceml": {
+    "api_host": "voiceml.voicetel.com",
+    "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
+    "provider_attributes": "account",
+    "send_digits": false,
+    "language_switch": false
+  },
+  "twilio": {
+    "api_host": "api.twilio.com",
+    "relay_attributes": "*",
+    "provider_attributes": "per_call",
+    "send_digits": true,
+    "language_switch": true
+  }
+}

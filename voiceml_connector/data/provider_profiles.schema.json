@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VoiceML provider profiles",
+  "type": "object",
+  "required": ["voiceml", "twilio"],
+  "additionalProperties": false,
+  "properties": {
+    "voiceml": {
+      "type": "object",
+      "required": [
+        "api_host",
+        "relay_attributes",
+        "provider_attributes",
+        "send_digits",
+        "language_switch"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "api_host": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+          "maxLength": 253
+        },
+        "relay_attributes": {
+          "oneOf": [
+            {
+              "const": "*"
+            },
+            {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-zA-Z]{1,40}$"
+              }
+            }
+          ]
+        },
+        "provider_attributes": {
+          "enum": ["account", "per_call"]
+        },
+        "send_digits": {
+          "type": "boolean"
+        },
+        "language_switch": {
+          "type": "boolean"
+        }
+      }
+    },
+    "twilio": {
+      "type": "object",
+      "required": [
+        "api_host",
+        "relay_attributes",
+        "provider_attributes",
+        "send_digits",
+        "language_switch"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "api_host": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+          "maxLength": 253
+        },
+        "relay_attributes": {
+          "oneOf": [
+            {
+              "const": "*"
+            },
+            {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-zA-Z]{1,40}$"
+              }
+            }
+          ]
+        },
+        "provider_attributes": {
+          "enum": ["account", "per_call"]
+        },
+        "send_digits": {
+          "type": "boolean"
+        },
+        "language_switch": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_number_user,number user,model_voiceml_number,group_voiceml_user,1,0,0,0
+access_number_admin,number admin,model_voiceml_number,group_voiceml_admin,1,1,1,1
+access_number_webhook,number webhook,model_voiceml_number,group_voiceml_webhook,1,0,0,0
+access_app_admin,app admin,model_voiceml_app,group_voiceml_admin,1,1,1,1
+access_app_webhook,app webhook,model_voiceml_app,group_voiceml_webhook,1,0,0,0
+access_caller_id_user,caller id user,model_voiceml_caller_id,group_voiceml_user,1,0,0,0
+access_caller_id_admin,caller id admin,model_voiceml_caller_id,group_voiceml_admin,1,1,1,1
+access_caller_id_webhook,caller id webhook,model_voiceml_caller_id,group_voiceml_webhook,1,1,0,0
+access_call_user,call user,model_voiceml_call,group_voiceml_user,1,0,0,0
+access_call_admin,call admin,model_voiceml_call,group_voiceml_admin,1,1,1,1
+access_call_webhook,call webhook,model_voiceml_call,group_voiceml_webhook,1,1,1,0
+access_agent_user,agent user,model_voiceml_agent,group_voiceml_user,1,0,0,0
+access_agent_admin,agent admin,model_voiceml_agent,group_voiceml_admin,1,1,1,1
+access_agent_webhook,agent webhook,model_voiceml_agent,group_voiceml_webhook,1,0,0,0
+access_agent_tool_user,agent tool user,model_voiceml_agent_tool,group_voiceml_user,1,0,0,0
+access_agent_tool_admin,agent tool admin,model_voiceml_agent_tool,group_voiceml_admin,1,0,0,0
+access_partner_webhook,partner webhook,base.model_res_partner,group_voiceml_webhook,1,0,0,0

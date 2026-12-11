@@ -1,0 +1,396 @@
+import inspect
+import json
+import logging
+import re
+from xml.etree import ElementTree as ET
+
+import voiceml
+
+from odoo import http
+from odoo.exceptions import UserError
+from odoo.http import request
+from odoo.tools.safe_eval import safe_eval
+
+from ..models.sms import SMS_ERRORS, SMS_STATES
+from ..models.voiceml_app import JINJA
+from ..models.voiceml_call import CALL_SID, MACHINE_ANSWERS, STATUS_RANK
+from ..models.voiceml_number import MESSAGE_SID, PHONE_SID
+from ..tools import client
+from ..tools.jsonschema import SchemaError, validate
+from ..tools.markup import E, response
+
+_logger = logging.getLogger(__name__)
+PARAM_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}$")
+SMS_UUID = re.compile(r"^[0-9a-f]{32}$")
+MAX_PARAMS = 100
+MAX_VALUE = 1600  # the longest concatenated SMS body
+# the only shape a relay may hand back when it ends a session
+HANDOFF = {
+    "type": "object",
+    "required": ["action"],
+    "additionalProperties": False,
+    "properties": {
+        "action": {"enum": ["transfer", "hangup"]},
+        "user_id": {"type": "integer", "minimum": 1},
+    },
+}
+
+
+def _params():
+    """The form fields with plausible names and sizes; everything else dropped."""
+    form = request.httprequest.form
+    return {
+        key: value[:MAX_VALUE]
+        for key, value in list(form.items())[:MAX_PARAMS]
+        if PARAM_NAME.match(key)
+    }
+
+
+def webhook(path):
+    """POST-only route: signature checked first, then a company-scoped technical env."""
+
+    def decorator(handler):
+        path_args = set(inspect.signature(handler).parameters) - {
+            "self",
+            "env",
+            "company",
+            "params",
+        }
+
+        def wrapper(self, **kwargs):
+            raw = request.httprequest
+            form = raw.form
+            company = (
+                request.env["res.company"]
+                .sudo()
+                ._voiceml_from_account_sid(form.get("AccountSid"))
+            )
+            url = company and company._voiceml_signed_url(
+                raw.path, raw.query_string.decode("latin-1")
+            )
+            signature = raw.headers.get("X-Twilio-Signature", "")
+            if not url or not company._voiceml_verify(
+                url, list(form.items(multi=True)), signature
+            ):
+                return request.make_response("", status=403)
+            env = company._voiceml_technical_env("user_voiceml_webhook")
+            args = {key: kwargs[key] for key in path_args}
+            result = handler(self, env, env.company, _params(), **args)
+            if isinstance(result, bytes):
+                return request.make_response(result, [("Content-Type", "text/xml")])
+            return request.make_response("", status=204)
+
+        # not functools.wraps: Odoo would read the handler's signature and drop
+        # the form fields with a warning on every request
+        wrapper.__name__, wrapper.__doc__ = handler.__name__, handler.__doc__
+        wrapper = http.route(
+            path,
+            type="http",
+            auth="public",
+            methods=["POST"],
+            csrf=False,
+            save_session=False,
+        )(wrapper)
+        return wrapper
+
+    return decorator
+
+
+def _call(env, sid):
+    return env["voiceml.call"].search([("sid", "=", sid or "")], limit=1)
+
+
+def hangup(env, text=None):
+    return response(E("Say", text) if text else None, E("Hangup"))
+
+
+class VoiceMLWebhooks(http.Controller):
+    @webhook("/voiceml/webhook/number")
+    def number(self, env, company, params):
+        number = env["voiceml.number"].search_fetch(
+            [("phone", "=", params.get("To", "")), ("company_id", "=", company.id)],
+            ["phone", "user_id", "app_id", "agent_id"],
+            limit=1,
+        )
+        sid = params.get("CallSid", "")
+        if number.user_id:
+            user = number.user_id
+            env["voiceml.call"]._voiceml_log(
+                company,
+                sid,
+                "inbound",
+                params.get("From"),
+                number.phone,
+                user_id=user.id,
+            )
+            return self._dial_user(env, company, user)
+        if number.app_id:
+            return self._render_app(env, number.app_id, params)
+        if number.agent_id:
+            return number.agent_id._voiceml_connect(params)
+        return hangup(env, env._("Sorry, this number cannot take calls right now."))
+
+    def _dial_user(self, env, company, user):
+        user = user.sudo()  # the webhook user has no access to res.users
+        phone = user.voiceml_phone
+        if not phone:
+            return self._voicemail(env, company, user)
+        screen = user.voiceml_screen and company._voiceml_signed_url(
+            f"/voiceml/webhook/screen/{user.id}"
+        )
+        return response(
+            E(
+                "Dial",
+                E("Number", phone, url=screen or None),
+                timeout=user.voiceml_ring_timeout,
+                action=company._voiceml_signed_url(f"/voiceml/webhook/dial/{user.id}"),
+            )
+        )
+
+    def _voicemail(self, env, company, user):
+        greeting = user.voiceml_greeting or env._(
+            "Please leave a message after the tone."
+        )
+        url = company._voiceml_signed_url("/voiceml/webhook/voicemail")
+        return response(
+            E("Say", greeting[:500]),
+            E("Record", maxLength=120, action=url, recordingStatusCallback=url),
+        )
+
+    def _render_app(self, env, app, params):
+        """The app's document; an app that fails must not fail the call."""
+        try:
+            with env.cr.savepoint():
+                return self._run_app(env, app, params)
+        except Exception:
+            _logger.exception("App %s failed", app.id)
+            return hangup(env)
+
+    def _run_app(self, env, app, params):
+        if app.app_type == "markup":
+            xml = JINJA.from_string(app.markup or "").render(params=params).encode()
+            try:
+                valid = ET.fromstring(xml).tag == "Response"
+            except ET.ParseError:
+                valid = False
+            if not valid:
+                _logger.warning("App %s rendered invalid markup", app.id)
+            return xml if valid else hangup(env)
+        if app.app_type == "python":
+            scope = {"E": E, "params": dict(params), "response": None}
+            safe_eval(app.code or "", scope, mode="exec")
+            result = scope.get("response")
+        else:
+            model = app.sudo().method_model_id.model  # app configuration
+            result = getattr(env[model], app.method_name)(dict(params))
+        verbs = result if isinstance(result, list) else [result]
+        if not all(isinstance(verb, ET.Element) for verb in verbs):
+            _logger.warning("App %s returned something other than elements", app.id)
+            return hangup(env)
+        return response(*verbs)
+
+    @webhook("/voiceml/webhook/app/<int:app_id>")
+    def app(self, env, company, params, app_id):
+        app = env["voiceml.app"].search(
+            [("id", "=", app_id), ("company_id", "=", company.id)], limit=1
+        )
+        if not app:
+            return hangup(env)
+        return self._render_app(env, app, params)
+
+    @webhook("/voiceml/webhook/screen/<int:user_id>")
+    def screen(self, env, company, params, user_id):
+        digits = params.get("Digits")
+        if digits is None:
+            url = company._voiceml_signed_url(f"/voiceml/webhook/screen/{user_id}")
+            call = _call(env, params.get("ParentCallSid"))
+            caller = (
+                call.partner_id.name or call.from_number or env._("an unknown number")
+            )
+            prompt = env._("Call from %s. Press 1 to accept.", caller)
+            gather = E(
+                "Gather", E("Say", prompt[:300]), numDigits=1, timeout=10, action=url
+            )
+            return response(gather, E("Hangup"))
+        if digits != "1":
+            return hangup(env)
+        click = env["voiceml.call"].search(
+            [("sid", "=", params.get("CallSid", "")), ("direction", "=", "outbound")],
+            limit=1,
+        )
+        if click and click.user_id.id == user_id:
+            return env["voiceml.call"]._voiceml_dial_twiml(
+                click.from_number, click.to_number
+            )
+        return response()
+
+    @webhook("/voiceml/webhook/dial/<int:user_id>")
+    def dial(self, env, company, params, user_id):
+        # an answered leg that declined screening is "completed" but never bridged
+        unanswered = params.get("DialCallStatus") in ("no-answer", "busy", "failed")
+        if unanswered or params.get("DialBridged") == "false":
+            user = env["res.users"].sudo().browse(user_id).exists()
+            if user and company in user.company_ids:
+                return self._voicemail(env, company, user)
+        return hangup(env)
+
+    @webhook("/voiceml/webhook/agent/<int:agent_id>/done")
+    def agent_done(self, env, company, params, agent_id):
+        agent = env["voiceml.agent"].search(
+            [("id", "=", agent_id), ("company_id", "=", company.id)], limit=1
+        )
+        call = _call(env, params.get("CallSid"))
+        if call and params.get("SessionStatus") == "failed" and not call.agent_outcome:
+            _logger.warning(
+                "Agent session of %s failed: %s", call.sid, params.get("ErrorCode", "")
+            )
+            call.agent_outcome = "error"
+        try:  # every form value is already capped at 1600 characters
+            handoff = validate(json.loads(params.get("HandoffData") or "null"), HANDOFF)
+        except (ValueError, SchemaError, RecursionError):
+            handoff = None
+        # a transfer goes only to this agent's targets, in this company, with a phone
+        target = agent.sudo().handoff_user_ids.filtered(
+            lambda user: handoff
+            and handoff.get("user_id") == user.id
+            and company in user.company_ids
+            and user.voiceml_phone
+        )
+        if not (handoff and handoff["action"] == "transfer" and target):
+            return hangup(env, env._("Thank you for calling, goodbye."))
+        call.handoff_target_id = target.id
+        return self._dial_user(env, company, target)
+
+    @webhook("/voiceml/webhook/voicemail")
+    def voicemail(self, env, company, params):
+        call = _call(env, params.get("CallSid"))
+        if params.get("RecordingStatus") == "completed" and call:
+            call._voiceml_store_audio("voicemail", params.get("RecordingSid"))
+        if "RecordingStatus" in params:
+            return None
+        return hangup(env, env._("Thank you, goodbye."))
+
+    @webhook("/voiceml/webhook/recording")
+    def recording(self, env, company, params):
+        call = _call(env, params.get("CallSid"))
+        if params.get("RecordingStatus") == "completed" and call:
+            call._voiceml_store_audio("recording", params.get("RecordingSid"))
+
+    @webhook("/voiceml/webhook/call-status")
+    def call_status(self, env, company, params):
+        sid, status = params.get("CallSid", ""), params.get("CallStatus")
+        if not CALL_SID.match(sid) or status not in STATUS_RANK:
+            return None
+        call = _call(env, sid)
+        if (
+            not call
+            and params.get("Direction") == "inbound"
+            and env["voiceml.number"].search(
+                [("phone", "=", params.get("To", "")), ("company_id", "=", company.id)],
+                limit=1,
+            )
+        ):
+            call = env["voiceml.call"]._voiceml_log(
+                company, sid, "inbound", params.get("From"), params.get("To"), call=call
+            )
+        if call:
+            call._voiceml_status(params)
+        else:
+            _logger.info("Status for unknown call %s ignored", sid)
+
+    @webhook("/voiceml/webhook/amd")
+    def amd(self, env, company, params):
+        """AsyncAmdStatusCallback: hang up when a machine took an agent call."""
+        call = _call(env, params.get("CallSid"))
+        if call.agent_id and params.get("AnsweredBy", "").startswith(MACHINE_ANSWERS):
+            call._voiceml_machine_answer()
+
+    @webhook("/voiceml/webhook/caller-id")
+    def caller_id(self, env, company, params):
+        caller_id_id = request.httprequest.args.get("caller_id", "")
+        caller_id = env["voiceml.caller.id"].search(
+            [
+                ("id", "=", int(caller_id_id) if caller_id_id.isdigit() else 0),
+                ("company_id", "=", company.id),
+                ("state", "=", "pending"),
+            ]
+        )
+        status = params.get("VerificationStatus")
+        if caller_id and status in ("success", "failed"):
+            remote_sid = params.get("OutgoingCallerIdSid", "")
+            success = status == "success" and PHONE_SID.match(remote_sid)
+            caller_id.write(
+                {
+                    "state": "validated" if success else "failed",
+                    "sid": remote_sid if success else False,
+                    "validation_code": False,
+                }
+            )
+
+
+class VoiceMLAudio(http.Controller):
+    @http.route(
+        "/voiceml/audio/<int:call_id>/<any(recording,voicemail):kind>",
+        type="http",
+        auth="user",
+        methods=["GET"],
+    )
+    def audio(self, call_id, kind):
+        call = request.env["voiceml.call"].browse(call_id).exists()
+        if not call:
+            raise request.not_found()
+        call.check_access("read")
+        recording_sid = call[f"{kind}_sid"]
+        if not recording_sid:
+            raise request.not_found()
+        try:
+            with client.client(call.company_id) as sdk:
+                audio = sdk.recordings.get_audio(recording_sid)
+        except UserError as exc:
+            if isinstance(exc.__cause__, voiceml.GoneError):
+                return request.make_response(
+                    request.env._("This recording is gone from the provider."),
+                    status=410,
+                )
+            raise
+        return request.make_response(audio.content, [("Content-Type", "audio/wav")])
+
+
+class VoiceMLMessaging(http.Controller):
+    @webhook("/voiceml/webhook/sms")
+    def sms(self, env, company, params):
+        env["voiceml.number"]._voiceml_receive_sms(company, params)
+        return response()
+
+    @webhook("/voiceml/webhook/sms-status/<string:uuid>")
+    def sms_status(self, env, company, params, uuid):
+        status = params.get("MessageStatus") or params.get("SmsStatus")
+        message_sid = params.get("MessageSid") or params.get("SmsSid") or ""
+        if (
+            not SMS_UUID.match(uuid)
+            or not MESSAGE_SID.match(message_sid)
+            or (status not in SMS_STATES and status not in SMS_ERRORS)
+        ):
+            return None
+        # These technical records are administrator-only. The stored company and
+        # provider SID keep the callback bound after the sms.sms row is deleted.
+        tracker = (
+            env["sms.tracker"]
+            .sudo()
+            .search(
+                [
+                    ("sms_uuid", "=", uuid),
+                    ("voiceml_company_id", "=", company.id),
+                    ("voiceml_sid", "=", message_sid),
+                ],
+                limit=1,
+            )
+        )
+        if not tracker:
+            return None
+        tracker._voiceml_status(
+            status, params.get("ErrorCode"), params.get("ErrorMessage")
+        )
+        env["sms.sms"].sudo().search(
+            [("uuid", "=", uuid), ("to_delete", "=", False)]
+        ).to_delete = True

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="voiceml_call_view_list" model="ir.ui.view">
+        <field name="name">voiceml.call.list</field>
+        <field name="model">voiceml.call</field>
+        <field name="arch" type="xml">
+            <list create="0">
+                <field name="create_date" string="Date" />
+                <field name="direction" />
+                <field name="from_number" />
+                <field name="to_number" />
+                <field name="partner_id" />
+                <field name="user_id" />
+                <field name="agent_id" optional="hide" />
+                <field name="status" />
+                <field name="duration" />
+                <field name="price" optional="hide" />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_call_view_form" model="ir.ui.view">
+        <field name="name">voiceml.call.form</field>
+        <field name="model">voiceml.call</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="direction" />
+                            <field name="from_number" />
+                            <field name="to_number" />
+                            <field name="partner_id" />
+                            <field name="user_id" />
+                        </group>
+                        <group>
+                            <field name="status" />
+                            <field name="create_date" string="Started" />
+                            <field name="date_end" />
+                            <field name="duration" />
+                            <field name="price" />
+                            <field name="price_unit" />
+                        </group>
+                    </group>
+                    <group>
+                        <field name="recording_id" />
+                        <field name="voicemail_id" />
+                        <field name="audio_skipped" invisible="1" />
+                        <button
+                            name="action_listen"
+                            type="object"
+                            string="Listen"
+                            icon="fa-play"
+                            invisible="not audio_skipped"
+                        />
+                        <field name="sid" />
+                    </group>
+                    <group string="AI Agent" name="agent" invisible="not agent_id">
+                        <field name="agent_id" />
+                        <field name="agent_outcome" />
+                        <field name="handoff_target_id" />
+                        <field name="transcript" colspan="2" nolabel="1" />
+                        <field name="summary" colspan="2" nolabel="1" />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_voiceml_call" model="ir.actions.act_window">
+        <field name="name">Calls</field>
+        <field name="res_model">voiceml.call</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem
+        id="menu_voiceml_call"
+        action="action_voiceml_call"
+        parent="menu_voiceml_root"
+        sequence="10"
+    />
+</odoo>

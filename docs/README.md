@@ -1,0 +1,83 @@
+# VoiceML Connector documentation
+
+This repository holds two components that work together:
+
+- **`voiceml_connector`**: an Odoo 19.0 Community module. It routes calls to your
+  numbers, logs calls, stores recordings and voicemail, sends and receives SMS, places
+  click-to-call and AI-agent calls, and holds all configuration.
+- **`voiceml_relay`**: a small Python service. It is the WebSocket endpoint that
+  `<Connect><ConversationRelay>` connects to when a call reaches an AI voice agent. It
+  streams a language model's replies and runs the agent's tools through Odoo.
+
+Both are written to Twilio's documented TwiML, REST API and ConversationRelay contract,
+so the same code runs against VoiceTel VoiceML and against Twilio. The only place the
+two providers differ is one file, the [provider profile](provider-profiles.md).
+
+## Where to start
+
+| You want to                                   | Read                                           |
+| --------------------------------------------- | ---------------------------------------------- |
+| Understand how the pieces fit                 | [Architecture](architecture.md)                |
+| Install Odoo, the module and the relay        | [Installation and deployment](installation.md) |
+| Set up the account, users, numbers and agents | [Configuration](configuration.md)              |
+| Use it day to day                             | [User guide](user-guide.md)                    |
+| Know what happens on each call path           | [Call routing](call-routing.md)                |
+| Look up a webhook's inputs and outputs        | [Webhook reference](webhooks.md)               |
+| Configure or extend the AI voice agent        | [AI voice agents](ai-agents.md)                |
+| Run and operate the relay                     | [The relay service](relay.md)                  |
+| Send and receive SMS                          | [SMS](sms.md)                                  |
+| Look up a model or field                      | [Data model](data-model.md)                    |
+| Review who can do what                        | [Security model](security.md)                  |
+| Switch between VoiceML and Twilio             | [Provider profiles](provider-profiles.md)      |
+| Work on the code                              | [Development](development.md)                  |
+| Fix something that does not work              | [Troubleshooting](troubleshooting.md)          |
+| Know what it does not do                      | [Known limitations](limitations.md)            |
+| Compare it with Oduist Connect                | [Side-by-side comparison](comparison.md)       |
+
+## What it does
+
+- **Inbound calls.** Each number is routed to one destination: a user (rung on their own
+  phone, with optional call screening and voicemail), an app (a call flow written as a
+  markup template, a Python snippet or a model method), or an AI agent.
+- **Click-to-call.** Every phone field gets a Call button. It rings the user's own phone
+  first, then dials the number with the user's caller ID.
+- **Call log.** Every call is a `voiceml.call` record with direction, numbers, contact,
+  user, status, duration and price, and a one-line note on the contact when it ends.
+- **Recordings and voicemail.** Audio is downloaded into Odoo attachments by a scheduled
+  job, with a live fallback while the provider still has the file.
+- **SMS.** Outbound through Odoo's standard SMS framework with delivery receipts;
+  inbound threaded to the conversation that last texted that number.
+- **AI voice agents.** An agent answers a number or calls a contact, talks through a
+  language model, and can use a fixed list of tools (look up or update the caller's
+  contact, create a record, schedule a callback, log a note, transfer to a person, end
+  the call, press keys, switch language).
+- **Caller IDs.** Account numbers and external numbers verified by a call.
+- **Multi-company.** Every setting and record belongs to a company; one account is
+  linked to one company.
+
+## What it deliberately leaves out
+
+There is no SIP: no SIP domains, credentials, registrations, extensions or browser
+phone. People are reached on their own phone numbers. See
+[Known limitations](limitations.md) for the full list.
+
+## Requirements at a glance
+
+- Odoo 19.0 Community (PostgreSQL), with the modules `base`, `mail`, `phone_validation`,
+  `sms` and `web` (all standard).
+- The `voiceml` Python package (0.9.5 is the tested version) in Odoo's environment.
+- A VoiceML or Twilio account: Account SID and API key (for Twilio, the Auth Token).
+- A public `https://` URL for Odoo. Webhooks are signed against it.
+- For AI agents: the relay reachable on a public `wss://` URL, and an OpenAI-compatible
+  chat completions endpoint.
+
+## Free and community driven
+
+The software is free to use: no licence fee, no licence key, no trial period and no
+licence server. It is developed in the open, and issues and pull requests are welcome.
+
+## Licence
+
+MIT with the Commons Clause licence condition: you may use, modify and share the
+software, but not sell it. See `LICENSE` at the repository root and in each component.
+Third-party packages are listed in `THIRD_PARTY_NOTICES.md`.

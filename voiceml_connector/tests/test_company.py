@@ -1,0 +1,129 @@
+from psycopg2 import IntegrityError
+from voiceml.webhooks import compute_signature
+
+from odoo.exceptions import AccessError, ValidationError
+from odoo.tests import new_test_user, tagged
+from odoo.tools import mute_logger
+
+from .common import ACCOUNT_SID, API_KEY, VoiceMLCase
+
+
+@tagged("post_install", "-at_install")
+class TestCompany(VoiceMLCase):
+    def test_host_follows_provider(self):
+        self.company.voiceml_provider = "twilio"
+        self.assertEqual(self.company.voiceml_api_host, "api.twilio.com")
+        self.company.voiceml_provider = "voiceml"
+        self.assertEqual(self.company.voiceml_api_host, "voiceml.voicetel.com")
+
+    def test_constraints(self):
+        for field, value in (
+            ("voiceml_account_sid", "AC123"),
+            ("voiceml_account_sid", "XX" + "a" * 32),
+            ("voiceml_api_host", "https://api.example.com"),
+            ("voiceml_api_host", "api.example.com/path"),
+            ("voiceml_api_host", "localhost"),
+            ("voiceml_relay_url", "https://relay.example.com"),
+            ("voiceml_relay_url", "wss://user:pw@relay.example.com"),
+            ("voiceml_relay_url", "wss://relay.example.com/?a=1"),
+            ("voiceml_llm_url", "http://llm.example.com/v1"),
+        ):
+            with (
+                self.subTest(field=field, value=value),
+                self.assertRaises(ValidationError),
+            ):
+                self.company.write({field: value})
+        self.company.write(
+            {
+                "voiceml_relay_url": "wss://relay.example.com",
+                "voiceml_llm_url": "https://llm.example.com/v1",
+            }
+        )
+
+    @mute_logger("odoo.sql_db")
+    def test_account_sid_unique(self):
+        with self.assertRaises(IntegrityError), self.cr.savepoint():
+            self.env["res.company"].create(
+                {"name": "Other", "voiceml_account_sid": ACCOUNT_SID}
+            )
+
+    def test_from_account_sid(self):
+        Company = self.env["res.company"]
+        self.assertEqual(Company._voiceml_from_account_sid(ACCOUNT_SID), self.company)
+        for bad in (None, 5, "", "AC" + "z" * 32, ACCOUNT_SID + "x", [ACCOUNT_SID]):
+            self.assertFalse(Company._voiceml_from_account_sid(bad))
+
+    def test_signed_url(self):
+        self.assertEqual(
+            self.company._voiceml_signed_url("/voiceml/webhook/number"),
+            "https://odoo.example.com/voiceml/webhook/number",
+        )
+        self.assertEqual(
+            self.company._voiceml_signed_url("/p", "a=1&b=2"),
+            "https://odoo.example.com/p?a=1&b=2",
+        )
+        self.env["ir.config_parameter"].sudo().set_param(
+            "web.base.url", "http://odoo.example.com"
+        )
+        self.assertIsNone(self.company._voiceml_signed_url("/p"))
+
+    def test_verify(self):
+        url = "https://odoo.example.com/voiceml/webhook/number"
+        params = [("AccountSid", ACCOUNT_SID), ("CallSid", "CA" + "1" * 32)]
+        good = compute_signature(API_KEY, url, params)
+        self.assertTrue(self.company._voiceml_verify(url, params, good))
+        self.assertFalse(self.company._voiceml_verify(url, params[:1], good))
+        self.assertFalse(self.company._voiceml_verify(url + "?x=1", params, good))
+        self.assertFalse(
+            self.company._voiceml_verify(
+                url, params, compute_signature("other", url, params)
+            )
+        )
+        self.assertFalse(self.company._voiceml_verify(url, params, ""))
+        self.assertFalse(self.company._voiceml_verify(url, params, None))
+        self.assertFalse(self.company._voiceml_verify(url, params, "A" * 200))
+        self.assertFalse(self.company._voiceml_verify(None, params, good))
+        self.company.voiceml_api_key = False
+        self.assertFalse(self.company._voiceml_verify(url, params, good))
+
+    def test_technical_env(self):
+        env = self.company._voiceml_technical_env("user_voiceml_webhook")
+        user = self.env.ref("voiceml_connector.user_voiceml_webhook")
+        self.assertEqual(env.uid, user.id)
+        self.assertFalse(env.su)
+        self.assertEqual(env.companies, self.company)
+        self.assertFalse(user.active)
+        self.assertTrue(user.share)
+        self.assertEqual(
+            user.group_ids, self.env.ref("voiceml_connector.group_voiceml_webhook")
+        )
+
+    def test_new_company_joins_technical_users(self):
+        other = self.env["res.company"].create({"name": "Other"})
+        user = self.env.ref("voiceml_connector.user_voiceml_webhook")
+        self.assertIn(other, user.company_ids)
+        self.assertEqual(
+            other._voiceml_technical_env("user_voiceml_webhook").companies, other
+        )
+
+    def test_secrets_hidden(self):
+        user = new_test_user(
+            self.env,
+            "vml_user",
+            groups="base.group_user,voiceml_connector.group_voiceml_admin",
+        )
+        company = self.company.with_user(user)
+        for field in ("voiceml_api_key", "voiceml_llm_key"):
+            with self.assertRaises(AccessError):
+                company.read([field])
+        self.assertEqual(
+            company.read(["voiceml_account_sid"])[0]["voiceml_account_sid"], ACCOUNT_SID
+        )
+
+    def test_settings(self):
+        settings = self.env["res.config.settings"].create({})
+        self.assertEqual(settings.voiceml_account_sid, ACCOUNT_SID)
+        self.assertEqual(settings.voiceml_api_key, API_KEY)
+        settings.voiceml_fetch_prices = True
+        settings.execute()
+        self.assertTrue(self.company.voiceml_fetch_prices)

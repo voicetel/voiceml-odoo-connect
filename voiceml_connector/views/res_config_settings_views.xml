@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.voiceml</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app
+                    string="VoiceML"
+                    name="voiceml_connector"
+                    logo="/voiceml_connector/static/description/icon.png"
+                    groups="voiceml_connector.group_voiceml_admin"
+                >
+                    <block title="Account" name="voiceml_account">
+                        <setting
+                            string="Provider"
+                            company_dependent="1"
+                            help="REST API and webhooks follow Twilio's contract."
+                        >
+                            <field name="voiceml_provider" widget="radio" />
+                            <div class="row mt8">
+                                <label for="voiceml_api_host" class="col-4" />
+                                <field name="voiceml_api_host" class="col-8" />
+                                <label for="voiceml_account_sid" class="col-4" />
+                                <field name="voiceml_account_sid" class="col-8" />
+                                <label for="voiceml_api_key" class="col-4" />
+                                <field
+                                    name="voiceml_api_key"
+                                    password="True"
+                                    class="col-8"
+                                />
+                            </div>
+                        </setting>
+                        <setting
+                            string="Call Prices"
+                            company_dependent="1"
+                            help="Read the price of finished calls every few minutes."
+                        >
+                            <field name="voiceml_fetch_prices" />
+                            <div class="mt8">
+                                <label for="voiceml_balance" />
+                                <field name="voiceml_balance" />
+                            </div>
+                            <div class="mt8">
+                                <button
+                                    name="action_voiceml_sync"
+                                    type="object"
+                                    string="Sync Account"
+                                    icon="oi-arrow-right"
+                                    class="btn-link"
+                                />
+                                <button
+                                    name="action_voiceml_balance"
+                                    type="object"
+                                    string="Get Balance"
+                                    icon="oi-arrow-right"
+                                    class="btn-link"
+                                />
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="SMS" name="voiceml_sms">
+                        <setting
+                            company_dependent="1"
+                            help="Send this company's SMS through the account above."
+                        >
+                            <field name="voiceml_sms" />
+                            <div class="mt8" invisible="not voiceml_sms">
+                                <label for="voiceml_sms_number_id" />
+                                <field name="voiceml_sms_number_id" />
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="AI Voice Agent" name="voiceml_agent">
+                        <setting
+                            string="Relay and Language Model"
+                            company_dependent="1"
+                            help="The relay service and the OpenAI-compatible model it uses."
+                        >
+                            <div class="row mt8">
+                                <label for="voiceml_relay_url" class="col-4" />
+                                <field
+                                    name="voiceml_relay_url"
+                                    placeholder="wss://relay.example.com"
+                                    class="col-8"
+                                />
+                                <label for="voiceml_llm_url" class="col-4" />
+                                <field
+                                    name="voiceml_llm_url"
+                                    placeholder="https://api.openai.com/v1"
+                                    class="col-8"
+                                />
+                                <label for="voiceml_llm_model" class="col-4" />
+                                <field name="voiceml_llm_model" class="col-8" />
+                                <label for="voiceml_llm_key" class="col-4" />
+                                <field
+                                    name="voiceml_llm_key"
+                                    password="True"
+                                    class="col-8"
+                                />
+                            </div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>
