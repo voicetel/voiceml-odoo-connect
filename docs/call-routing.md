@@ -43,6 +43,12 @@ When the number has **Record User Calls** on, the `<Dial>` also carries
 - No `callerId` is set, so the user sees the original caller's number.
 - A user with no VoiceML Phone gets the voicemail document straight away.
 
+### To a menu
+
+A menu answers with `<Gather>`: the welcome message plus "Press N for ..." per option,
+and re-prompts (with the invalid message) on a bad key. A key dials a user, dials a
+number, opens a submenu or hangs up.
+
 ### To a ring group
 
 A number can ring several users at once. Odoo dials one `<Number>` per member (each with

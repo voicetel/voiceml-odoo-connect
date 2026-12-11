@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 20:38+0000\n"
-"PO-Revision-Date: 2026-12-11 20:38+0000\n"
+"POT-Creation-Date: 2026-12-11 20:49+0000\n"
+"PO-Revision-Date: 2026-12-11 20:49+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -108,6 +108,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__kind__did
 msgid "Account Number"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__action
+msgid "Action"
 msgstr ""
 
 #. module: voiceml_connector
@@ -2376,6 +2381,12 @@ msgid "Choose an active agent of the current company."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
+msgid "Choose one destination per option."
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model,name:voiceml_connector.model_res_company
 msgid "Companies"
 msgstr ""
@@ -2385,6 +2396,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__company_id
 msgid "Company"
 msgstr ""
@@ -2465,6 +2477,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__create_uid
 msgid "Created by"
 msgstr ""
@@ -2475,6 +2489,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__create_date
 msgid "Created on"
 msgstr ""
@@ -2524,6 +2540,21 @@ msgid "Description"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__phone
+msgid "Dial a Number"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__user_id
+msgid "Dial a User"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__digit
+msgid "Digit"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__direction
 msgid "Direction"
 msgstr ""
@@ -2542,6 +2573,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__display_name
 msgid "Display Name"
@@ -3226,8 +3259,18 @@ msgid "GMT"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__timeout
+msgid "Gather Timeout"
+msgstr ""
+
+#. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
 msgid "Get Balance"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__submenu_id
+msgid "Go to a Menu"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3239,6 +3282,11 @@ msgstr ""
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__transcription_provider__google
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__tts_provider__google
 msgid "Google"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_menu_view_form
+msgid "Greeting"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3255,6 +3303,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__handoff_user_ids
 msgid "Handoff Targets"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_menu_option__action__hangup
+msgid "Hang up"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3284,6 +3337,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__id
 msgid "ID"
@@ -3386,6 +3441,11 @@ msgid "Interruptible"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__invalid
+msgid "Invalid Message"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "Invalid phone number or SID."
@@ -3432,6 +3492,11 @@ msgid "LLM Model"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__label
+msgid "Label"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__language
 msgid "Language"
 msgstr ""
@@ -3442,6 +3507,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__write_uid
 msgid "Last Updated by"
 msgstr ""
@@ -3452,6 +3519,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__write_date
 msgid "Last Updated on"
 msgstr ""
@@ -3500,6 +3569,11 @@ msgid "MST7MDT"
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_menu_view_form
+msgid "Main menu"
+msgstr ""
+
+#. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_caller_id_view_form
 msgid "Make Default"
 msgstr ""
@@ -3518,6 +3592,18 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__max_duration
 msgid "Maximum Call Duration"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__menu_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__menu_id
+msgid "Menu"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_menu
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_menu
+msgid "Menus"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3568,6 +3654,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__name
 msgid "Name"
 msgstr ""
 
@@ -3680,6 +3767,12 @@ msgstr ""
 #: model:ir.model.fields,help:voiceml_connector.field_res_company__voiceml_llm_url
 #: model:ir.model.fields,help:voiceml_connector.field_res_config_settings__voiceml_llm_url
 msgid "OpenAI-compatible https URL."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__option_ids
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_menu_view_form
+msgid "Options"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4427,6 +4520,18 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
+msgid "The gather timeout is 1 to 30 seconds."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
+msgid "The key is one of 0-9, * or #."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/res_partner.py:0
 msgid "The partner is outside the agent's calling window."
 msgstr ""
@@ -4673,6 +4778,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/res_users.py:0
 #: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
 msgid "Use an E.164 number, such as +15005550006."
 msgstr ""
 
@@ -4748,6 +4854,16 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model,name:voiceml_connector.model_voiceml_caller_id
 msgid "VoiceML Caller ID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_menu
+msgid "VoiceML Menu"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_menu_option
+msgid "VoiceML Menu Option"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4864,6 +4980,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__welcome_greeting
 msgid "Welcome Greeting"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__welcome
+msgid "Welcome Message"
 msgstr ""
 
 #. module: voiceml_connector

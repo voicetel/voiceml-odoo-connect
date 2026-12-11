@@ -1,0 +1,88 @@
+import re
+
+from odoo import api, fields, models
+from odoo.exceptions import ValidationError
+
+from ..tools.markup import E, response
+from .voiceml_number import E164
+
+DIGIT = re.compile(r"^[0-9*#]$")
+
+
+class VoiceMLMenu(models.Model):
+    """A spoken menu: press a digit to reach a destination."""
+
+    _name = "voiceml.menu"
+    _description = "VoiceML Menu"
+    _order = "name"
+
+    name = fields.Char(required=True)
+    company_id = fields.Many2one(
+        "res.company", required=True, default=lambda s: s.env.company
+    )
+    welcome = fields.Text(
+        "Welcome Message",
+        required=True,
+        default="Thanks for calling.",
+    )
+    invalid = fields.Text(
+        "Invalid Message", default="Sorry, that is not a valid option."
+    )
+    timeout = fields.Integer("Gather Timeout", default=5)
+    option_ids = fields.One2many("voiceml.menu.option", "menu_id", "Options")
+
+    @api.constrains("timeout")
+    def _check_timeout(self):
+        for menu in self:
+            if not 1 <= menu.timeout <= 30:
+                raise ValidationError(self.env._("The gather timeout is 1 to 30 seconds."))
+
+    def _voiceml_prompt(self):
+        self.ensure_one()
+        parts = [self.welcome or ""]
+        parts += [f"Press {o.digit} for {o.label}." for o in self.option_ids]
+        return " ".join(parts).strip()
+
+    def _voiceml_document(self, company, invalid=False):
+        """The <Gather> document for this menu, or for one of its options."""
+        self.ensure_one()
+        prompt = (f"{self.invalid} " if invalid and self.invalid else "") + self._voiceml_prompt()
+        action = company._voiceml_signed_url(f"/voiceml/webhook/menu/{self.id}")
+        return response(
+            E(
+                "Gather",
+                E("Say", prompt[:1600]),
+                numDigits=1,
+                timeout=self.timeout,
+                action=action,
+            )
+        )
+
+
+class VoiceMLMenuOption(models.Model):
+    _name = "voiceml.menu.option"
+    _description = "VoiceML Menu Option"
+    _order = "digit"
+
+    menu_id = fields.Many2one("voiceml.menu", required=True, ondelete="cascade")
+    digit = fields.Char(size=1, required=True)
+    label = fields.Char(required=True)
+    user_id = fields.Many2one("res.users", "Dial a User", domain=[("share", "=", False)])
+    phone = fields.Char("Dial a Number")
+    submenu_id = fields.Many2one("voiceml.menu", "Go to a Menu")
+    action = fields.Selection([("hangup", "Hang up")], "Action")
+
+    @api.constrains("digit", "user_id", "phone", "submenu_id", "action")
+    def _check_option(self):
+        for option in self:
+            if not DIGIT.match(option.digit or ""):
+                raise ValidationError(self.env._("The key is one of 0-9, * or #."))
+            destinations = sum(
+                bool(option[name]) for name in ("user_id", "phone", "submenu_id")
+            ) + bool(option.action)
+            if destinations != 1:
+                raise ValidationError(self.env._("Choose one destination per option."))
+            if option.phone and not E164.match(option.phone):
+                raise ValidationError(
+                    self.env._("Use an E.164 number, such as +15005550006.")
+                )

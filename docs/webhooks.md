@@ -124,6 +124,12 @@ The answering machine detection callback of an outbound agent call
 
 Answers `204`.
 
+### `POST /voiceml/webhook/menu/<menu_id>`
+
+Renders a menu. On the first request (no `Digits`) it answers the `<Gather>`; with
+`Digits` it answers that option's destination, or re-prompts with the invalid message
+when the key is unknown. A menu of another company answers `<Hangup/>`.
+
 ### `POST /voiceml/webhook/ring/dial/<number_id>`
 
 The `<Dial>` action of a ring group.

@@ -29,6 +29,7 @@
                             <field name="user_id" />
                             <field name="app_id" />
                             <field name="agent_id" />
+                            <field name="menu_id" />
                             <field name="record_calls" />
                             <field name="call_record" />
                             <field name="ring_user_ids" widget="many2many_tags" />

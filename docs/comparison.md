@@ -76,7 +76,7 @@ price.
 | Browser softphone                      | No                                                   | **Yes**                                         |
 | SIP domains, credentials, desk phones  | No, by design                                        | **Yes**                                         |
 | Extensions                             | No                                                   | **Yes**                                         |
-| Visual IVR menus, ring groups          | Ring groups yes; menus via markup/python/method apps | **Yes**                                         |
+| Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                | **Yes**                                         |
 | Queues, call parking                   | No                                                   | Yes, on FreeSWITCH                              |
 | Business hours and holidays            | Weekly schedule per number (no holidays)             | Yes, on FreeSWITCH                              |
 | Transfer, mute, keypad during a call   | On the user's own phone                              | **In the softphone**                            |

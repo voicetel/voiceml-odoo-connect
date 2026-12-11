@@ -16,3 +16,9 @@ access_agent_webhook,agent webhook,model_voiceml_agent,group_voiceml_webhook,1,0
 access_agent_tool_user,agent tool user,model_voiceml_agent_tool,group_voiceml_user,1,0,0,0
 access_agent_tool_admin,agent tool admin,model_voiceml_agent_tool,group_voiceml_admin,1,0,0,0
 access_partner_webhook,partner webhook,base.model_res_partner,group_voiceml_webhook,1,0,0,0
+access_menu_user,menu user,model_voiceml_menu,group_voiceml_user,1,0,0,0
+access_menu_admin,menu admin,model_voiceml_menu,group_voiceml_admin,1,1,1,1
+access_menu_webhook,menu webhook,model_voiceml_menu,group_voiceml_webhook,1,0,0,0
+access_menu_option_user,menu option user,model_voiceml_menu_option,group_voiceml_user,1,0,0,0
+access_menu_option_admin,menu option admin,model_voiceml_menu_option,group_voiceml_admin,1,1,1,1
+access_menu_option_webhook,menu option webhook,model_voiceml_menu_option,group_voiceml_webhook,1,0,0,0

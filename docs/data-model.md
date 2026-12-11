@@ -40,10 +40,23 @@ Created and removed by Sync. Record name: the number.
 | `ring_user_ids`   | Many2many res.users    | Ring group members                          |
 | `ring_timeout`    | Integer                | Seconds the group rings                     |
 | `ring_greeting`   | Text                   | Group voicemail greeting                    |
+| `menu_id`         | Many2one voiceml.menu  | Routes the number to a spoken menu          |
 | `target_model_id` | Many2one ir.model      | Inbound SMS target; a model with a chatter  |
 | `target_defaults` | Text                   | Python dictionary literal of default values |
 
 Constraints: valid phone and SID; at most one of `user_id`, `app_id`, `agent_id`.
+
+## `voiceml.menu` and `voiceml.menu.option`: spoken menus
+
+A menu is a spoken call flow: a welcome message and a list of digit options. Each option
+has exactly one destination — a user, a number, another menu, or hang-up.
+
+| Field                                      | Type                             | Notes                                        |
+| ------------------------------------------ | -------------------------------- | -------------------------------------------- |
+| `name`, `welcome`, `invalid`, `timeout`    | Char/Text/Integer                | Greeting, invalid message, gather timeout    |
+| `option_ids`                               | One2many voiceml.menu.option     | The digit choices                            |
+| `digit`, `label`                           | Char                             | One of `0-9`, `*`, `#`, and its spoken label |
+| `user_id`, `phone`, `submenu_id`, `action` | Many2one/Char/Many2one/Selection | One destination per option                   |
 
 ## `voiceml.app`: call-flow apps
 

@@ -109,7 +109,7 @@ class VoiceMLWebhooks(http.Controller):
     def number(self, env, company, params):
         number = env["voiceml.number"].search_fetch(
             [("phone", "=", params.get("To", "")), ("company_id", "=", company.id)],
-            ["phone", "user_id", "app_id", "agent_id", "call_record"],
+            ["phone", "user_id", "app_id", "agent_id", "menu_id", "call_record"],
             limit=1,
         )
         sid = params.get("CallSid", "")
@@ -132,6 +132,13 @@ class VoiceMLWebhooks(http.Controller):
             return self._render_app(env, number.app_id, params)
         if number.agent_id:
             return number.agent_id._voiceml_connect(params)
+        if number.menu_id:
+            call = env["voiceml.call"]._voiceml_log(
+                company, sid, "inbound", params.get("From"), number.phone
+            )
+            if call and number.call_record:
+                call._voiceml_link_record(number, sudo=True)
+            return number.menu_id._voiceml_document(company)
         if number.sudo().ring_user_ids:
             call = env["voiceml.call"]._voiceml_log(
                 company, sid, "inbound", params.get("From"), number.phone
@@ -302,6 +309,30 @@ class VoiceMLWebhooks(http.Controller):
                 "No one is available right now. Please leave a message after the tone."
             )
             return self._voicemail_document(env, company, greeting)
+        return hangup(env)
+
+    @webhook("/voiceml/webhook/menu/<int:menu_id>")
+    def menu(self, env, company, params, menu_id):
+        menu = env["voiceml.menu"].search(
+            [("id", "=", menu_id), ("company_id", "=", company.id)], limit=1
+        )
+        if not menu:
+            return hangup(env)
+        digit = params.get("Digits")
+        if digit is not None:
+            option = menu.option_ids.filtered(lambda item: item.digit == digit)
+            if option:
+                return self._menu_destination(env, company, option)
+        return menu._voiceml_document(company, invalid=digit is not None)
+
+    def _menu_destination(self, env, company, option):
+        option = option.sudo()  # user_id is a res.users link
+        if option.user_id:
+            return self._dial_user(env, company, option.user_id)
+        if option.phone:
+            return response(E("Dial", E("Number", option.phone)))
+        if option.submenu_id:
+            return option.submenu_id._voiceml_document(company)
         return hangup(env)
 
     @webhook("/voiceml/webhook/agent/<int:agent_id>/done")

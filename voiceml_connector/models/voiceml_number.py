@@ -15,7 +15,7 @@ from ..tools import client
 E164 = re.compile(r"^\+[1-9][0-9]{6,14}$")
 PHONE_SID = re.compile(r"^PN[0-9A-Za-z]{32}$")
 MESSAGE_SID = re.compile(r"^(SM|MM)[0-9A-Za-z]{32}$")
-DESTINATIONS = ("user_id", "app_id", "agent_id")
+DESTINATIONS = ("user_id", "app_id", "agent_id", "menu_id")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 HOUR_FIELDS = tuple(f"{end}_{day}" for day in WEEKDAYS for end in ("open", "close"))
 
@@ -37,6 +37,7 @@ class VoiceMLNumber(models.Model):
     user_id = fields.Many2one("res.users", "Ring User", domain=[("share", "=", False)])
     app_id = fields.Many2one("voiceml.app", check_company=True)
     agent_id = fields.Many2one("voiceml.agent", check_company=True)
+    menu_id = fields.Many2one("voiceml.menu", check_company=True)
     record_calls = fields.Boolean(
         "Record User Calls",
         help="Record calls routed to a user, from when the user answers.",
