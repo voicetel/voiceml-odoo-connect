@@ -168,10 +168,13 @@ class VoiceMLWebhooks(http.Controller):
             "Please leave a message after the tone."
         )
         url = company._voiceml_signed_url("/voiceml/webhook/voicemail")
-        return response(
-            E("Say", greeting[:500]),
-            E("Record", maxLength=120, action=url, recordingStatusCallback=url),
-        )
+        record = {"maxLength": 120, "action": url, "recordingStatusCallback": url}
+        if company.sudo().voiceml_transcribe_voicemail:
+            record["transcribe"] = True
+            record["transcribeCallback"] = company._voiceml_signed_url(
+                "/voiceml/webhook/transcription"
+            )
+        return response(E("Say", greeting[:500]), E("Record", **record))
 
     def _render_app(self, env, app, params):
         """The app's document; an app that fails must not fail the call."""
@@ -293,6 +296,14 @@ class VoiceMLWebhooks(http.Controller):
         call = _call(env, params.get("CallSid"))
         if params.get("RecordingStatus") == "completed" and call:
             call._voiceml_store_audio("recording", params.get("RecordingSid"))
+
+    @webhook("/voiceml/webhook/transcription")
+    def transcription(self, env, company, params):
+        if params.get("TranscriptionStatus") != "completed":
+            return None
+        call = _call(env, params.get("CallSid"))
+        if call and params.get("TranscriptionText"):
+            call._voiceml_transcribe(params.get("TranscriptionText"))
 
     @webhook("/voiceml/webhook/call-status")
     def call_status(self, env, company, params):

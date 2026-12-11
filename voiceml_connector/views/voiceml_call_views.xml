@@ -44,6 +44,12 @@
                     <group>
                         <field name="recording_id" />
                         <field name="voicemail_id" />
+                        <field
+                            name="voicemail_transcript"
+                            colspan="2"
+                            nolabel="1"
+                            invisible="not voicemail_transcript"
+                        />
                         <field name="audio_skipped" invisible="1" />
                         <button
                             name="action_listen"

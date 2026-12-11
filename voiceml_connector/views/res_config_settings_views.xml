@@ -60,6 +60,14 @@
                             </div>
                         </setting>
                     </block>
+                    <block title="Voicemail" name="voiceml_voicemail">
+                        <setting
+                            company_dependent="1"
+                            help="Ask the provider to transcribe voicemail (US English)."
+                        >
+                            <field name="voiceml_transcribe_voicemail" />
+                        </setting>
+                    </block>
                     <block title="SMS" name="voiceml_sms">
                         <setting
                             company_dependent="1"

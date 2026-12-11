@@ -39,7 +39,8 @@ the caller hears your greeting and can leave a message of up to two minutes. Whe
 miss a call you get a "Missed call from ..." notification; the voicemail notice follows
 separately if a message was left. You get a notification, "New voicemail from _name or
 number_", and the message appears on the call in **VoiceML › Calls**, as an attachment
-in the **Voicemail** field once it has been downloaded.
+in the **Voicemail** field once it has been downloaded, and as text in the **Voicemail
+Transcript** field when the company transcribes voicemail.
 
 ## Make a call
 

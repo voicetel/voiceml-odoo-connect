@@ -79,6 +79,7 @@ class VoiceMLCall(models.Model):
     summary = fields.Text(readonly=True)
     record_model_id = fields.Many2one("ir.model", "Record Type", readonly=True)
     record_res_id = fields.Integer("Record ID", readonly=True)
+    voicemail_transcript = fields.Text(readonly=True)
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "A call is logged once.")
 
@@ -205,6 +206,12 @@ class VoiceMLCall(models.Model):
             subject=self.env._("Missed call"),
             body=self.env._("Missed call from %s.", caller),
         )
+
+    def _voiceml_transcribe(self, text):
+        """Store a completed voicemail transcription; the first one wins."""
+        self.ensure_one()
+        if not self.voicemail_transcript:
+            self.write({"voicemail_transcript": text[:200000]})
 
     def _voiceml_store_audio(self, kind, recording_sid):
         if not RECORDING_SID.match(recording_sid or "") or self[f"{kind}_sid"]:

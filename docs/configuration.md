@@ -27,14 +27,15 @@ Odoo's system administrators are VoiceML administrators automatically.
 
 **Settings › VoiceML › Account**
 
-| Field               | Meaning                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Voice Provider      | `VoiceML` or `Twilio`. Selects the [provider profile](provider-profiles.md).                                                                                 |
-| API Host            | Filled from the profile when the provider changes; editable. A bare hostname such as `voiceml.voicetel.com`. Requests always use `https`.                    |
-| VoiceML Account SID | `AC` followed by 32 letters or digits. One account can be linked to one company only.                                                                        |
-| API Key             | The account's API key. It authenticates REST requests and is the key webhooks are signed with. On Twilio this is the Auth Token. System administrators only. |
-| Fetch Call Prices   | Read the price of finished calls every five minutes.                                                                                                         |
-| Balance             | The last balance read with **Get Balance**.                                                                                                                  |
+| Field                | Meaning                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Voice Provider       | `VoiceML` or `Twilio`. Selects the [provider profile](provider-profiles.md).                                                                                 |
+| API Host             | Filled from the profile when the provider changes; editable. A bare hostname such as `voiceml.voicetel.com`. Requests always use `https`.                    |
+| VoiceML Account SID  | `AC` followed by 32 letters or digits. One account can be linked to one company only.                                                                        |
+| API Key              | The account's API key. It authenticates REST requests and is the key webhooks are signed with. On Twilio this is the Auth Token. System administrators only. |
+| Fetch Call Prices    | Read the price of finished calls every five minutes.                                                                                                         |
+| Transcribe Voicemail | Ask the provider to transcribe voicemail recordings. US English only.                                                                                        |
+| Balance              | The last balance read with **Get Balance**.                                                                                                                  |
 
 Buttons:
 

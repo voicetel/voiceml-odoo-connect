@@ -216,6 +216,49 @@ class TestWebhooks(VoiceMLHttpCase):
         self.assertEqual(say.text, "Leave a message for Ann.")
         self.assertEqual(record.get("action"), f"{BASE_URL}/voiceml/webhook/voicemail")
 
+    def test_voicemail_transcription(self):
+        self.company.voiceml_transcribe_voicemail = True
+        self.user.voiceml_phone = False
+        say, record = self.inbound()
+        self.assertEqual(record.get("transcribe"), "true")
+        self.assertEqual(
+            record.get("transcribeCallback"),
+            f"{BASE_URL}/voiceml/webhook/transcription",
+        )
+        self.company.voiceml_transcribe_voicemail = False
+        self.assertIsNone(self.inbound(2)[1].get("transcribe"))
+        # a failed transcription is dropped; the completed one is stored once
+        for status, text in (("failed", "never"), ("completed", "Please call me back")):
+            self.post(
+                "/voiceml/webhook/transcription",
+                {
+                    "CallSid": sid("CA", 1),
+                    "TranscriptionStatus": status,
+                    "TranscriptionText": text,
+                },
+            )
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        self.assertEqual(call.voicemail_transcript, "Please call me back")
+        self.post(
+            "/voiceml/webhook/transcription",
+            {
+                "CallSid": sid("CA", 1),
+                "TranscriptionStatus": "completed",
+                "TranscriptionText": "ignored",
+            },
+        )
+        self.assertEqual(call.voicemail_transcript, "Please call me back")
+        bad = self.post(
+            "/voiceml/webhook/transcription",
+            {
+                "CallSid": sid("CA", 1),
+                "TranscriptionStatus": "completed",
+                "TranscriptionText": "x",
+            },
+            signature="bad",
+        )
+        self.assertEqual(bad.status_code, 403)
+
     def test_unrouted_and_unknown_numbers(self):
         self.number.with_context(voiceml_sync=True).user_id = False
         for root in (self.inbound(), self.inbound(2, to="+15005550999")):

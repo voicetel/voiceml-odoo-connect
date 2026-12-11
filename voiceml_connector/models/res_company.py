@@ -55,6 +55,10 @@ class ResCompany(models.Model):
     voiceml_llm_key = fields.Char("LLM API Key", groups="base.group_system", copy=False)
     voiceml_fetch_prices = fields.Boolean("Fetch Call Prices")
     voiceml_balance = fields.Char("Balance", readonly=True, copy=False)
+    voiceml_transcribe_voicemail = fields.Boolean(
+        "Transcribe Voicemail",
+        help="Ask the provider to transcribe voicemail recordings (US English).",
+    )
     voiceml_sms = fields.Boolean("Send SMS via VoiceML")
     voiceml_sms_number_id = fields.Many2one(
         "voiceml.number", "Default SMS Number", check_company=True
