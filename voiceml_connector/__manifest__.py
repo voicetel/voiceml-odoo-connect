@@ -27,7 +27,10 @@
         "views/sms_views.xml",
     ],
     "assets": {
-        "web.assets_backend": ["voiceml_connector/static/src/**/*"],
+        "web.assets_backend": [
+            "voiceml_connector/static/lib/sip.js/sip.min.js",
+            "voiceml_connector/static/src/**/*",
+        ],
         "web.assets_unit_tests": ["voiceml_connector/static/tests/**/*"],
     },
 }

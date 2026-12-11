@@ -240,6 +240,8 @@ Under **VoiceML › Configuration**:
   readable only by system administrators and the phone itself.
 
 A user's browser phone signs in with their extension's username, password and domain.
+The phone (the phone icon in the top-right of the web client) registers over WebSocket;
+that needs the domain's SIP registration enabled on the provider.
 
 ## 8. SMS
 

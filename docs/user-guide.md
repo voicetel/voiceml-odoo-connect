@@ -60,6 +60,14 @@ If you see an error instead:
 | _number_ is not a valid phone number.                              | Write the number in international form, starting with `+` |
 | Sync a number, choose a caller ID and use an https base URL first. | Ask an administrator: the account is not fully set up     |
 
+## The browser phone
+
+If an administrator mapped a VoiceML extension to you, a phone icon appears in the
+top-right corner of the web client. Click it to open the dialer: it shows **Ready** once
+registered, with a keypad to call a number, answer/reject for incoming calls, mute, DTMF
+and a transfer field. The phone registers over WebSocket with your extension's username,
+password and domain; you need a browser that allows microphone access.
+
 ## See your calls
 
 **VoiceML › Calls** lists the calls you made or received, and calls an AI agent
