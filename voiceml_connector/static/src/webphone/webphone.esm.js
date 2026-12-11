@@ -1,21 +1,21 @@
-/** @odoo-module **/
 import {Component, onWillStart, onWillUnmount, useState} from "@odoo/owl";
+import {codecModifier, makeTarget, makeUserAgent, sendDtmf} from "./sip.esm";
 import {registry} from "@web/core/registry";
 import {useService} from "@web/core/utils/hooks";
-import {codecModifier, makeTarget, makeUserAgent, sendDtmf} from "./sip.esm";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 
 export class Webphone extends Component {
     static template = "voiceml_connector.Webphone";
     static props = ["*"];
-    static components = {Dropdown};
 
     setup() {
         this.orm = useService("orm");
         this.state = useState({
-            status: "loading", // Loading | unconfigured | registering | registered | failed
-            direction: null, // "incoming" | "outgoing" when a call is live
+            // Loading | unconfigured | registering | registered | failed
+            status: "loading",
+            // "incoming" | "outgoing" when a call is live
+            direction: null,
             remote: "",
             entry: "",
             muted: false,
@@ -60,18 +60,14 @@ export class Webphone extends Component {
                 .catch(() => (this.state.status = "failed"));
             this.agent = agent;
             this.state.status = "registering";
-        } catch (error) {
+        } catch {
             this.state.status = "failed";
         }
     }
 
     _stop() {
-        if (this.session) {
-            this.session.bye && this.session.bye();
-        }
-        if (this.agent) {
-            this.agent.stop && this.agent.stop();
-        }
+        this.session?.bye?.();
+        this.agent?.stop?.();
     }
 
     _incoming(invitation) {
@@ -136,9 +132,7 @@ export class Webphone extends Component {
     }
 
     hangup() {
-        if (this.session) {
-            this.session.bye && this.session.bye();
-        }
+        this.session?.bye?.();
         this.session = null;
         this.state.direction = null;
         this.state.remote = "";

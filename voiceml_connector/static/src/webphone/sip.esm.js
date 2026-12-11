@@ -1,4 +1,3 @@
-/** @odoo-module **/
 // Thin wrapper over the vendored sip.js UMD (static/lib/sip.js/sip.min.js),
 // which assigns to `globalThis.SIP`. Kept separate so the component can be
 // tested without a real SIP stack.
