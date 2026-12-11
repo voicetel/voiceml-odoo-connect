@@ -35,10 +35,11 @@ voicemail cannot answer a business call: a voicemail system never presses 1.
 ### Voicemail
 
 If you do not answer within your ring timeout, are busy, or have no VoiceML Phone set,
-the caller hears your greeting and can leave a message of up to two minutes. You get a
-notification, "New voicemail from _name or number_", and the message appears on the call
-in **VoiceML › Calls**, as an attachment in the **Voicemail** field once it has been
-downloaded.
+the caller hears your greeting and can leave a message of up to two minutes. When you
+miss a call you get a "Missed call from ..." notification; the voicemail notice follows
+separately if a message was left. You get a notification, "New voicemail from _name or
+number_", and the message appears on the call in **VoiceML › Calls**, as an attachment
+in the **Voicemail** field once it has been downloaded.
 
 ## Make a call
 

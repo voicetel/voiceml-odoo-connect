@@ -195,6 +195,17 @@ class VoiceMLCall(models.Model):
         # the webhook user may not write partners; this posts a plain log note
         self.partner_id.sudo()._message_log(body=body)
 
+    def _voiceml_notify_missed(self, user):
+        """Tell the user they missed this call; the webhook user may not notify."""
+        if not user:
+            return
+        caller = self.partner_id.name or self.from_number or "?"
+        self.env["mail.thread"].sudo().message_notify(
+            partner_ids=user.sudo().partner_id.ids,
+            subject=self.env._("Missed call"),
+            body=self.env._("Missed call from %s.", caller),
+        )
+
     def _voiceml_store_audio(self, kind, recording_sid):
         if not RECORDING_SID.match(recording_sid or "") or self[f"{kind}_sid"]:
             return

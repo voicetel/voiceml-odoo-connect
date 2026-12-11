@@ -243,10 +243,12 @@ class VoiceMLWebhooks(http.Controller):
     @webhook("/voiceml/webhook/dial/<int:user_id>")
     def dial(self, env, company, params, user_id):
         # an answered leg that declined screening is "completed" but never bridged
-        unanswered = params.get("DialCallStatus") in ("no-answer", "busy", "failed")
-        if unanswered or params.get("DialBridged") == "false":
+        missed = params.get("DialCallStatus") in ("no-answer", "busy", "failed")
+        if missed or params.get("DialBridged") == "false":
             user = env["res.users"].sudo().browse(user_id).exists()
             if user and company in user.company_ids:
+                if missed:  # a declined screening is not a miss
+                    _call(env, params.get("CallSid"))._voiceml_notify_missed(user)
                 return self._voicemail(env, company, user)
         return hangup(env)
 

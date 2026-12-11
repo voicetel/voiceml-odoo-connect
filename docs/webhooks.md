@@ -79,6 +79,9 @@ The `<Dial>` action.
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `DialCallStatus`, `DialBridged` | `no-answer`, `busy`, `failed`, or `DialBridged=false`: the voicemail document, if the user belongs to the company. Otherwise `<Hangup/>`. |
 
+On `no-answer`, `busy` or `failed`, Odoo also notifies the user of the missed call. A
+declined screening (`DialBridged=false`) is not a miss.
+
 ### `POST /voiceml/webhook/voicemail`
 
 Both the `<Record>` action and its recording status callback.

@@ -144,6 +144,36 @@ class TestWebhooks(VoiceMLHttpCase):
         third = self.env["voiceml.call"].search([("sid", "=", sid("CA", 3))])
         self.assertFalse(third.record_res_id)
 
+    def test_missed_call_notification(self):
+        self.inbound()  # log the call, so the missed notice names the caller
+        path = f"/voiceml/webhook/dial/{self.user.id}"
+        for status in ("no-answer", "busy", "failed"):
+            self.call(path, CallSid=sid("CA", 1), DialCallStatus=status)
+        notices = self.env["mail.message"].search(
+            [
+                ("partner_ids", "in", self.user.partner_id.ids),
+                ("subject", "=", "Missed call"),
+            ]
+        )
+        self.assertEqual(len(notices), 3)
+        self.assertIn("Caller Co", notices[0].body)
+        # a declined screening is not a miss, and a bridged call neither
+        self.call(
+            path, CallSid=sid("CA", 1), DialCallStatus="completed", DialBridged="false"
+        )
+        self.call(
+            path, CallSid=sid("CA", 1), DialCallStatus="completed", DialBridged="true"
+        )
+        self.assertEqual(
+            self.env["mail.message"].search_count(
+                [
+                    ("partner_ids", "in", self.user.partner_id.ids),
+                    ("subject", "=", "Missed call"),
+                ]
+            ),
+            3,
+        )
+
     def test_business_hours_closed(self):
         self.number.with_context(voiceml_sync=True).write(
             {
