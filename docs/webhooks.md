@@ -124,6 +124,12 @@ The answering machine detection callback of an outbound agent call
 
 Answers `204`.
 
+### `POST /voiceml/webhook/sip`
+
+The voice URL of a SIP domain. `To` is `sip:<username>@<domain>`; Odoo looks up the
+credential and rings its user's extension with `<Dial><Sip>`. An unknown or unmapped
+extension, or a malformed `To`, hangs up.
+
 ### `POST /voiceml/webhook/menu/<menu_id>`
 
 Renders a menu. On the first request (no `Digits`) it answers the `<Gather>`; with

@@ -41,11 +41,36 @@ class VoiceMLSipDomain(models.Model):
                 raise ValidationError(self.env._("The domain is a bare hostname."))
 
     def _voiceml_push(self):
+        """Route this domain's SIP calls to Odoo, then to the mapped user."""
+        url = self.company_id._voiceml_signed_url("/voiceml/webhook/sip")
+        if not url:
+            raise UserError(self.env._("Odoo's base URL must use https for VoiceML."))
         with client.client(self.company_id) as sdk:
             sdk.sip.domains.update(
                 self.sid,
                 friendly_name=(self.friendly_name or "")[:64] or None,
+                voice_url=url,
+                voice_method="POST",
             )
+
+    def action_push(self):
+        self.ensure_one()
+        self._voiceml_push()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "message": self.env._("This domain now routes calls to Odoo."),
+                "type": "info",
+            },
+        }
+
+    def write(self, vals):
+        result = super().write(vals)
+        watched = {"domain_name", "friendly_name"}
+        if not self.env.context.get("voiceml_sync") and watched & set(vals):
+            self._voiceml_push()
+        return result
 
 
 class VoiceMLSipCredentialList(models.Model):
@@ -79,7 +104,9 @@ class VoiceMLSipCredential(models.Model):
         "voiceml.sip.credential.list", required=True, ondelete="cascade"
     )
     domain_id = fields.Many2one("voiceml.sip.domain", ondelete="set null")
-    user_id = fields.Many2one("res.users", "User", domain=[("share", "=", False)])
+    user_id = fields.Many2one(
+        "res.users", "Extension User", domain=[("share", "=", False)]
+    )
     company_id = fields.Many2one(
         "res.company", required=True, default=lambda s: s.env.company
     )
@@ -98,10 +125,7 @@ class VoiceMLSipCredential(models.Model):
                 raise ValidationError(
                     self.env._("The domain must belong to the credential's company.")
                 )
-            if (
-                credential.credential_list_id.company_id
-                != credential.company_id
-            ):
+            if credential.credential_list_id.company_id != credential.company_id:
                 raise ValidationError(
                     self.env._("The list must belong to the credential's company.")
                 )
@@ -113,18 +137,16 @@ class VoiceMLSipCredential(models.Model):
                 ]
             )
             if credential.user_id and taken:
-                raise ValidationError(
-                    self.env._("That user already has an extension.")
-                )
+                raise ValidationError(self.env._("That user already has an extension."))
 
     def action_rotate_password(self):
         """Generate a password, push it to VoiceML and keep it for the phone."""
         self.ensure_one()
         password = secrets.token_urlsafe(12)
         with client.client(self.company_id) as sdk:
-            sdk.sip.credential_lists.credentials(
-                self.credential_list_id.sid
-            ).update(self.sid, password=password)
+            sdk.sip.credential_lists.credentials(self.credential_list_id.sid).update(
+                self.sid, password=password
+            )
         self.sudo().password = password
         return {
             "type": "ir.actions.client",
@@ -145,17 +167,3 @@ class VoiceMLSipCredential(models.Model):
             "password": self.password,
             "domain": self.domain_id.domain_name,
         }
-
-
-class ResUsers(models.Model):
-    _inherit = "res.users"
-
-    def voiceml_webphone(self):
-        """The current user's own webphone registration, and nothing else."""
-        self.ensure_one()
-        credential = (
-            self.env["voiceml.sip.credential"]
-            .sudo()
-            .search([("user_id", "=", self.id)], limit=1)
-        )
-        return credential._voiceml_webphone() if credential else {}

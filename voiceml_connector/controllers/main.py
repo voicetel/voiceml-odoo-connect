@@ -21,6 +21,7 @@ from ..tools.markup import E, response
 
 _logger = logging.getLogger(__name__)
 PARAM_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}$")
+SIP_URI = re.compile(r"^sip:([^@\s]+)@([^@\s]+)$")
 SMS_UUID = re.compile(r"^[0-9a-f]{32}$")
 MAX_PARAMS = 100
 MAX_VALUE = 1600  # the longest concatenated SMS body
@@ -295,6 +296,44 @@ class VoiceMLWebhooks(http.Controller):
                     _call(env, params.get("CallSid"))._voiceml_notify_missed(user)
                 return self._voicemail(env, company, user)
         return hangup(env)
+
+    @webhook("/voiceml/webhook/sip")
+    def sip(self, env, company, params):
+        match = SIP_URI.match(params.get("To", ""))
+        if not match:
+            return hangup(env)
+        username, domain_name = match.groups()
+        credential = env["voiceml.sip.credential"].search(
+            [
+                ("username", "=", username),
+                ("domain_id.domain_name", "=", domain_name),
+                ("company_id", "=", company.id),
+            ],
+            limit=1,
+        )
+        if not credential or not credential.user_id:
+            return hangup(env)
+        user = credential.user_id
+        env["voiceml.call"]._voiceml_log(
+            company,
+            params.get("CallSid", ""),
+            "inbound",
+            params.get("From"),
+            match.group(0),
+            user_id=user.id,
+        )
+        return self._dial_sip(env, company, user, match.group(0))
+
+    def _dial_sip(self, env, company, user, uri):
+        user = user.sudo()
+        return response(
+            E(
+                "Dial",
+                E("Sip", uri),
+                timeout=user.voiceml_ring_timeout,
+                action=company._voiceml_signed_url(f"/voiceml/webhook/dial/{user.id}"),
+            )
+        )
 
     @webhook("/voiceml/webhook/ring/dial/<int:number_id>")
     def ring_dial(self, env, company, params, number_id):

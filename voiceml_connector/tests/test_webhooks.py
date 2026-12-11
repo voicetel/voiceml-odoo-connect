@@ -203,6 +203,41 @@ class TestWebhooks(VoiceMLHttpCase):
         ]
         self.assertEqual([e.tag for e in self.inbound(2)], ["Say", "Record"])
 
+    def test_sip_route(self):
+        domain = self.env["voiceml.sip.domain"].create(
+            {"sid": sid("SD", 1), "domain_name": "sip.example.com"}
+        )
+        clist = self.env["voiceml.sip.credential.list"].create(
+            {"sid": sid("CL", 1), "friendly_name": "Users"}
+        )
+        self.env["voiceml.sip.credential"].create(
+            {
+                "sid": sid("CR", 1),
+                "username": "101",
+                "credential_list_id": clist.id,
+                "domain_id": domain.id,
+                "user_id": self.user.id,
+            }
+        )
+        (dial,) = self.call(
+            "/voiceml/webhook/sip",
+            CallSid=sid("CA", 9),
+            From="sip:200@sip.example.com",
+            To="sip:101@sip.example.com",
+        )
+        self.assertEqual(
+            (dial.tag, dial[0].tag, dial[0].text),
+            ("Dial", "Sip", "sip:101@sip.example.com"),
+        )
+        self.assertEqual(
+            dial.get("action"), f"{BASE_URL}/voiceml/webhook/dial/{self.user.id}"
+        )
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 9))])
+        self.assertEqual(call.user_id, self.user)
+        for to in ("sip:999@sip.example.com", "+1555000", ""):
+            (hangup,) = self.call("/voiceml/webhook/sip", CallSid=sid("CA", 9), To=to)
+            self.assertEqual(hangup.tag, "Hangup", to)
+
     def test_missed_call_notification(self):
         self.inbound()  # log the call, so the missed notice names the caller
         path = f"/voiceml/webhook/dial/{self.user.id}"

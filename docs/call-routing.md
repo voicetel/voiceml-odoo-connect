@@ -49,6 +49,14 @@ A menu answers with `<Gather>`: the welcome message plus "Press N for ..." per o
 and re-prompts (with the invalid message) on a bad key. A key dials a user, dials a
 number, opens a submenu or hangs up.
 
+### To an extension (SIP)
+
+A SIP call to `sip:<extension>@<domain>` reaches the domain's voice URL
+(`/voiceml/webhook/sip`). Odoo finds the credential with that username and domain and
+rings its user's extension with `<Dial><Sip>`, with the user's ring timeout and
+voicemail fallback. An unknown extension hangs up. The domain must have **Route Calls**
+pushed for its SIP calls to reach Odoo.
+
 ### To a ring group
 
 A number can ring several users at once. Odoo dials one `<Number>` per member (each with

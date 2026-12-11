@@ -29,3 +29,5 @@ access_sip_list_user,sip list user,model_voiceml_sip_credential_list,group_voice
 access_sip_list_admin,sip list admin,model_voiceml_sip_credential_list,group_voiceml_admin,1,1,1,1
 access_sip_credential_user,sip credential user,model_voiceml_sip_credential,group_voiceml_user,1,0,0,0
 access_sip_credential_admin,sip credential admin,model_voiceml_sip_credential,group_voiceml_admin,1,1,1,1
+access_sip_list_webhook,sip list webhook,model_voiceml_sip_credential_list,group_voiceml_webhook,1,0,0,0
+access_sip_credential_webhook,sip credential webhook,model_voiceml_sip_credential,group_voiceml_webhook,1,0,0,0

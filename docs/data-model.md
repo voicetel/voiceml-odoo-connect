@@ -59,7 +59,8 @@ to a user and a domain.
 | credential      | `sid`, `username`, `password`, `credential_list_id`, `domain_id`, `user_id` | One extension per user; password is write-only |
 
 `res.users.voiceml_webphone()` returns the current user's own registration values
-(username, password, domain) and nothing else.
+(username, password, domain) and nothing else. A domain's **Route Calls** action pushes
+its voice URL (`/voiceml/webhook/sip`) so SIP calls to its extensions reach Odoo.
 
 ## `voiceml.menu` and `voiceml.menu.option`: spoken menus
 

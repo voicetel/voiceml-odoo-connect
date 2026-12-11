@@ -5,6 +5,14 @@
         <field name="model">voiceml.sip.domain</field>
         <field name="arch" type="xml">
             <form>
+                <header>
+                    <button
+                        name="action_push"
+                        type="object"
+                        string="Route Calls"
+                        class="btn-primary"
+                    />
+                </header>
                 <sheet>
                     <h1>
                         <field name="domain_name" placeholder="sip.example.com" />

@@ -3,9 +3,9 @@ import httpx
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import new_test_user, tagged
 
-from .common import VoiceMLCase, json_response, sid
+from .common import BASE_URL, VoiceMLCase, json_response, sid
 
-ACCOUNT = f"/2010-04-01/Accounts/AC0123456789abcdef0123456789abcdef"
+ACCOUNT = "/2010-04-01/Accounts/AC0123456789abcdef0123456789abcdef"
 
 
 def sip_api(domains=(), lists=(), credentials=()):
@@ -20,9 +20,13 @@ def sip_api(domains=(), lists=(), credentials=()):
         if path == "/SIP/Domains.json":
             return json_response({"domains": list(domains), "next_page_uri": None})
         if path == "/SIP/CredentialLists.json":
-            return json_response({"credential_lists": list(lists), "next_page_uri": None})
+            return json_response(
+                {"credential_lists": list(lists), "next_page_uri": None}
+            )
         if path.endswith("/Credentials.json"):
-            return json_response({"credentials": list(credentials), "next_page_uri": None})
+            return json_response(
+                {"credentials": list(credentials), "next_page_uri": None}
+            )
         if "/Credentials/" in path and request.method == "POST":
             return json_response({"sid": path.split("/")[-1].removesuffix(".json")})
         return json_response({"message": f"unexpected {request.method} {path}"}, 500)
@@ -50,7 +54,11 @@ class TestSip(VoiceMLCase):
     def test_sip_sync(self):
         api = sip_api(
             domains=[
-                {"sid": sid("SD", 2), "domain_name": "sync.example.com", "friendly_name": "Main"},
+                {
+                    "sid": sid("SD", 2),
+                    "domain_name": "sync.example.com",
+                    "friendly_name": "Main",
+                },
                 {"sid": "bad", "domain_name": "sync.example.org"},
             ],
             lists=[{"sid": sid("CL", 2), "friendly_name": "Users"}],
@@ -62,10 +70,16 @@ class TestSip(VoiceMLCase):
         with self.mock_api(api):
             result = self.company.action_voiceml_sync()
         self.assertIn("1 domains, 1 lists, 2 credentials", result["params"]["message"])
-        domains = self.env["voiceml.sip.domain"].search([("company_id", "=", self.company.id)])
+        domains = self.env["voiceml.sip.domain"].search(
+            [("company_id", "=", self.company.id)]
+        )
         self.assertIn("sync.example.com", domains.mapped("domain_name"))
-        self.assertNotIn("sync.example.org", domains.mapped("domain_name"), "a bad SID is skipped")
-        lists = self.env["voiceml.sip.credential.list"].search([("company_id", "=", self.company.id)])
+        self.assertNotIn(
+            "sync.example.org", domains.mapped("domain_name"), "a bad SID is skipped"
+        )
+        lists = self.env["voiceml.sip.credential.list"].search(
+            [("company_id", "=", self.company.id)]
+        )
         self.assertEqual(set(lists.mapped("friendly_name")), {"Users"})
         credentials = self.env["voiceml.sip.credential"].search(
             [("company_id", "=", self.company.id)]
@@ -73,7 +87,13 @@ class TestSip(VoiceMLCase):
         self.assertEqual(set(credentials.mapped("username")), {"101", "102"})
         # a credential removed from the account is removed locally
         api = sip_api(
-            domains=[{"sid": sid("SD", 2), "domain_name": "sync.example.com", "friendly_name": "Main"}],
+            domains=[
+                {
+                    "sid": sid("SD", 2),
+                    "domain_name": "sync.example.com",
+                    "friendly_name": "Main",
+                }
+            ],
             lists=[{"sid": sid("CL", 2), "friendly_name": "Users"}],
             credentials=[{"sid": sid("CR", 1), "username": "101"}],
         )
@@ -85,6 +105,28 @@ class TestSip(VoiceMLCase):
             ),
             1,
         )
+
+    def test_domain_push(self):
+        updates = []
+
+        def handler(request):
+            updates.append(dict(httpx.QueryParams(request.content.decode())))
+            return json_response(
+                {"sid": self.domain.sid, "domain_name": "sip.example.com"}
+            )
+
+        with self.mock_api(handler):
+            self.domain.action_push()
+        self.assertEqual(len(updates), 1)
+        self.assertEqual(updates[0]["VoiceUrl"], f"{BASE_URL}/voiceml/webhook/sip")
+        self.assertEqual(updates[0]["VoiceMethod"], "POST")
+        # editing the domain re-pushes; a sync-driven write does not
+        with self.mock_api(handler):
+            self.domain.write({"friendly_name": "Main"})
+        self.assertEqual(len(updates), 2)
+        with self.mock_api(handler):
+            self.domain.with_context(voiceml_sync=True).write({"friendly_name": "X"})
+        self.assertEqual(len(updates), 2)
 
     def test_rotate_password(self):
         credential = self.env["voiceml.sip.credential"].create(
@@ -128,13 +170,11 @@ class TestSip(VoiceMLCase):
                 "password": "secret",
             }
         )
-        other = new_test_user(
-            self.env, "vml_sip_other", groups="base.group_user"
-        )
+        other = new_test_user(self.env, "vml_sip_other", groups="base.group_user")
         self.assertEqual(self.user.voiceml_webphone()["username"], "201")
         self.assertEqual(other.voiceml_webphone(), {}, "only the owner gets a config")
         with self.assertRaises(AccessError):
-            credential.with_user(other).password
+            _password = credential.with_user(other).password
 
     def test_validation(self):
         with self.assertRaises(ValidationError):
