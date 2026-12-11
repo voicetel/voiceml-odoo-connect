@@ -109,7 +109,7 @@ class VoiceMLWebhooks(http.Controller):
     def number(self, env, company, params):
         number = env["voiceml.number"].search_fetch(
             [("phone", "=", params.get("To", "")), ("company_id", "=", company.id)],
-            ["phone", "user_id", "app_id", "agent_id"],
+            ["phone", "user_id", "app_id", "agent_id", "call_record"],
             limit=1,
         )
         sid = params.get("CallSid", "")
@@ -132,6 +132,13 @@ class VoiceMLWebhooks(http.Controller):
             return self._render_app(env, number.app_id, params)
         if number.agent_id:
             return number.agent_id._voiceml_connect(params)
+        if number.sudo().ring_user_ids:
+            call = env["voiceml.call"]._voiceml_log(
+                company, sid, "inbound", params.get("From"), number.phone
+            )
+            if call and number.call_record:
+                call._voiceml_link_record(number, sudo=True)
+            return self._dial_group(env, company, number)
         return hangup(env, env._("Sorry, this number cannot take calls right now."))
 
     def _dial_user(self, env, company, user, record=False, number=None):
@@ -163,10 +170,31 @@ class VoiceMLWebhooks(http.Controller):
         )
         return response(E("Say", message[:500]), E("Hangup"))
 
-    def _voicemail(self, env, company, user):
-        greeting = user.voiceml_greeting or env._(
-            "Please leave a message after the tone."
-        )
+    def _dial_group(self, env, company, number):
+        members = number.sudo().ring_user_ids.filtered("voiceml_phone")
+        if not members:
+            greeting = number.ring_greeting or env._(
+                "No one is available right now. Please leave a message after the tone."
+            )
+            return self._voicemail_document(env, company, greeting)
+        action = company._voiceml_signed_url(f"/voiceml/webhook/ring/dial/{number.id}")
+        legs = [
+            E(
+                "Number",
+                member.voiceml_phone,
+                url=(
+                    member.voiceml_screen
+                    and company._voiceml_signed_url(
+                        f"/voiceml/webhook/screen/{member.id}"
+                    )
+                )
+                or None,
+            )
+            for member in members
+        ]
+        return response(E("Dial", *legs, timeout=number.ring_timeout, action=action))
+
+    def _voicemail_document(self, env, company, greeting):
         url = company._voiceml_signed_url("/voiceml/webhook/voicemail")
         record = {"maxLength": 120, "action": url, "recordingStatusCallback": url}
         if company.sudo().voiceml_transcribe_voicemail:
@@ -175,6 +203,12 @@ class VoiceMLWebhooks(http.Controller):
                 "/voiceml/webhook/transcription"
             )
         return response(E("Say", greeting[:500]), E("Record", **record))
+
+    def _voicemail(self, env, company, user):
+        greeting = user.voiceml_greeting or env._(
+            "Please leave a message after the tone."
+        )
+        return self._voicemail_document(env, company, greeting)
 
     def _render_app(self, env, app, params):
         """The app's document; an app that fails must not fail the call."""
@@ -253,6 +287,21 @@ class VoiceMLWebhooks(http.Controller):
                 if missed:  # a declined screening is not a miss
                     _call(env, params.get("CallSid"))._voiceml_notify_missed(user)
                 return self._voicemail(env, company, user)
+        return hangup(env)
+
+    @webhook("/voiceml/webhook/ring/dial/<int:number_id>")
+    def ring_dial(self, env, company, params, number_id):
+        number = env["voiceml.number"].search(
+            [("id", "=", number_id), ("company_id", "=", company.id)], limit=1
+        )
+        if not number:
+            return hangup(env)
+        missed = params.get("DialCallStatus") in ("no-answer", "busy", "failed")
+        if missed or params.get("DialBridged") == "false":
+            greeting = number.ring_greeting or env._(
+                "No one is available right now. Please leave a message after the tone."
+            )
+            return self._voicemail_document(env, company, greeting)
         return hangup(env)
 
     @webhook("/voiceml/webhook/agent/<int:agent_id>/done")

@@ -37,6 +37,9 @@ Created and removed by Sync. Record name: the number.
 | `agent_id`        | Many2one voiceml.agent | Same company                                |
 | `record_calls`    | Boolean                | Record calls routed to a user               |
 | `call_record`     | Boolean                | Create a target record for each call        |
+| `ring_user_ids`   | Many2many res.users    | Ring group members                          |
+| `ring_timeout`    | Integer                | Seconds the group rings                     |
+| `ring_greeting`   | Text                   | Group voicemail greeting                    |
 | `target_model_id` | Many2one ir.model      | Inbound SMS target; a model with a chatter  |
 | `target_defaults` | Text                   | Python dictionary literal of default values |
 

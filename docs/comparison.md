@@ -76,7 +76,7 @@ price.
 | Browser softphone                      | No                                                   | **Yes**                                         |
 | SIP domains, credentials, desk phones  | No, by design                                        | **Yes**                                         |
 | Extensions                             | No                                                   | **Yes**                                         |
-| Visual IVR menus, ring groups          | No; write an app or use an agent                     | **Yes**                                         |
+| Visual IVR menus, ring groups          | Ring groups yes; menus via markup/python/method apps | **Yes**                                         |
 | Queues, call parking                   | No                                                   | Yes, on FreeSWITCH                              |
 | Business hours and holidays            | Weekly schedule per number (no holidays)             | Yes, on FreeSWITCH                              |
 | Transfer, mute, keypad during a call   | On the user's own phone                              | **In the softphone**                            |
@@ -168,7 +168,7 @@ price.
 Choose it if you need any of these today:
 
 - a browser softphone, SIP desk phones or extensions;
-- visual IVR menus, ring groups or queues;
+- visual IVR menu builder or queues;
 - WhatsApp or RCS;
 - a provider other than VoiceML or Twilio, or a self-hosted PBX;
 - calls linked automatically to leads, tickets, orders and invoices;

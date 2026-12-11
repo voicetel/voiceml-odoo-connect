@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 20:24+0000\n"
-"PO-Revision-Date: 2026-12-11 20:24+0000\n"
+"POT-Creation-Date: 2026-12-11 20:38+0000\n"
+"PO-Revision-Date: 2026-12-11 20:38+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -3594,6 +3594,12 @@ msgid "No Answer"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "No one is available right now. Please leave a message after the tone."
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__interruptible__none
 msgid "None"
 msgstr ""
@@ -4111,6 +4117,11 @@ msgid "Removed numbers no longer on the account: %s"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__ring_user_ids
+msgid "Ring Group"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_ring_timeout
 msgid "Ring Timeout"
 msgstr ""
@@ -4121,8 +4132,24 @@ msgid "Ring User"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_number__ring_user_ids
+msgid "Ring all these users at once; the first to answer takes the call."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "Ring group members must belong to the number's company."
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__status__ringing
 msgid "Ringing"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__ring_timeout
+msgid "Rings For"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4484,6 +4511,7 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/res_users.py:0
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "The ring timeout is 5 to 600 seconds."
 msgstr ""
 
@@ -4787,6 +4815,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_greeting
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__ring_greeting
 msgid "Voicemail Greeting"
 msgstr ""
 

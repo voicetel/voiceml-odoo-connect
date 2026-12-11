@@ -218,17 +218,29 @@ class VoiceMLCall(models.Model):
             return
         self.write({f"{kind}_sid": recording_sid})
         self.env.ref("voiceml_connector.cron_fetch_audio").sudo()._trigger()
-        target = self.user_id or self.handoff_target_id
-        if kind == "voicemail" and target:
+        targets = (
+            self._voiceml_voicemail_targets()
+            if kind == "voicemail"
+            else self.env["res.users"]
+        )
+        if targets:
             # the webhook user may not notify; this tells the user and nothing else
             self.env["mail.thread"].sudo().message_notify(
-                partner_ids=target.sudo().partner_id.ids,
+                partner_ids=targets.sudo().mapped("partner_id").ids,
                 subject=self.env._("New voicemail"),
                 body=self.env._(
                     "New voicemail from %s.",
                     self.partner_id.name or self.from_number or "?",
                 ),
             )
+
+    def _voiceml_voicemail_targets(self):
+        """Who to tell about a voicemail: the call's user, or a ring group."""
+        self.ensure_one()
+        if self.user_id or self.handoff_target_id:
+            return self.user_id or self.handoff_target_id
+        number = self._voiceml_number()
+        return number.sudo().ring_user_ids if number else self.env["res.users"]
 
     @api.model
     def _cron_fetch_audio(self, limit=20):

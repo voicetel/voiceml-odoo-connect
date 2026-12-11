@@ -87,11 +87,12 @@ A user without a VoiceML Phone goes straight to voicemail.
 Numbers are created by Sync, never by hand. On each number choose at most one
 destination:
 
-| Field     | Effect                                                              |
-| --------- | ------------------------------------------------------------------- |
-| Ring User | Ring that user's phone, with their screening, timeout and voicemail |
-| App       | Run a call-flow app                                                 |
-| Agent     | Connect the caller to an AI voice agent                             |
+| Field      | Effect                                                              |
+| ---------- | ------------------------------------------------------------------- |
+| Ring User  | Ring that user's phone, with their screening, timeout and voicemail |
+| App        | Run a call-flow app                                                 |
+| Agent      | Connect the caller to an AI voice agent                             |
+| Ring Group | Ring several users at once; the first to answer takes the call      |
 
 **Record User Calls** records calls routed to a user from the moment the user answers;
 the recording is stored on the call like voicemail.
@@ -99,6 +100,10 @@ the recording is stored on the call like voicemail.
 **Answer Within Hours** routes calls to the user only inside a weekly schedule (per-day
 open/close hours and a timezone). When closed, the caller hears the **Message When
 Closed**, or goes to the user's voicemail when **When Closed** is set to that.
+
+A **Ring Group** rings every listed user at once (each with their own screening) for
+**Rings For** seconds; if nobody answers, the caller hears the group's **Voicemail
+Greeting** and can leave one message, which notifies every member.
 
 **Create a Record From Calls** creates a record of the number's Target Model for each
 call to it: an unknown caller becomes a contact, and the record is linked to both the

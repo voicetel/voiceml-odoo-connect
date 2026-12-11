@@ -3,6 +3,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
+from odoo import Command
 from odoo.tests import new_test_user, tagged
 
 from .common import BASE_URL, VoiceMLHttpCase, sid
@@ -143,6 +144,64 @@ class TestWebhooks(VoiceMLHttpCase):
         )
         third = self.env["voiceml.call"].search([("sid", "=", sid("CA", 3))])
         self.assertFalse(third.record_res_id)
+
+    def test_ring_group(self):
+        second = new_test_user(
+            self.env,
+            "vml_ring2",
+            groups="base.group_user",
+            voiceml_phone="+15005550201",
+        )
+        self.number.with_context(voiceml_sync=True).write(
+            {
+                "user_id": False,
+                "ring_user_ids": [Command.set([self.user.id, second.id])],
+                "ring_timeout": 30,
+            }
+        )
+        (dial,) = self.inbound()
+        self.assertEqual(
+            (dial.tag, dial.get("timeout"), dial.get("action")),
+            ("Dial", "30", f"{BASE_URL}/voiceml/webhook/ring/dial/{self.number.id}"),
+        )
+        self.assertEqual([leg.text for leg in dial], ["+15005550200", "+15005550201"])
+        # nobody answers: the group voicemail
+        self.number.with_context(voiceml_sync=True).ring_greeting = "All busy."
+        path = f"/voiceml/webhook/ring/dial/{self.number.id}"
+        say, record = self.call(path, CallSid=sid("CA", 1), DialCallStatus="no-answer")
+        self.assertEqual(
+            (say.tag, say.text, record.tag), ("Say", "All busy.", "Record")
+        )
+        self.assertEqual(
+            self.call(
+                path,
+                CallSid=sid("CA", 1),
+                DialCallStatus="completed",
+                DialBridged="true",
+            )[0].tag,
+            "Hangup",
+        )
+        # a voicemail left for the group tells every member
+        self.post(
+            "/voiceml/webhook/voicemail",
+            {
+                "CallSid": sid("CA", 1),
+                "RecordingSid": sid("RE", 7),
+                "RecordingStatus": "completed",
+            },
+        )
+        notices = self.env["mail.message"].search([("subject", "=", "New voicemail")])
+        self.assertEqual(len(notices), 1)
+        self.assertEqual(
+            set(notices.partner_ids.ids),
+            set((self.user.partner_id | second.partner_id).ids),
+        )
+        # a group with no reachable member goes straight to voicemail
+        empty = new_test_user(self.env, "vml_ring_none", groups="base.group_user")
+        self.number.with_context(voiceml_sync=True).ring_user_ids = [
+            Command.set([empty.id])
+        ]
+        self.assertEqual([e.tag for e in self.inbound(2)], ["Say", "Record"])
 
     def test_missed_call_notification(self):
         self.inbound()  # log the call, so the missed notice names the caller

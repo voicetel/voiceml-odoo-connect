@@ -124,6 +124,14 @@ The answering machine detection callback of an outbound agent call
 
 Answers `204`.
 
+### `POST /voiceml/webhook/ring/dial/<number_id>`
+
+The `<Dial>` action of a ring group.
+
+| Reads                           | Answer                                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `DialCallStatus`, `DialBridged` | `no-answer`, `busy`, `failed`, or `DialBridged=false`: the group's voicemail. Otherwise `<Hangup/>`. |
+
 ### `POST /voiceml/webhook/agent/<agent_id>/done`
 
 The `<Connect>` action of an agent call.

@@ -1,3 +1,4 @@
+from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
@@ -42,6 +43,10 @@ class TestRecords(VoiceMLCase):
             self.number.with_context(voiceml_sync=True).write(
                 {"user_id": self.user.id, "app_id": app.id}
             )
+        with self.assertRaisesRegex(ValidationError, "one destination"):
+            self.number.with_context(voiceml_sync=True).ring_user_ids = [
+                Command.set([self.user.id])
+            ]
 
     def test_business_hours(self):
         from datetime import datetime

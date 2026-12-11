@@ -43,6 +43,12 @@ When the number has **Record User Calls** on, the `<Dial>` also carries
 - No `callerId` is set, so the user sees the original caller's number.
 - A user with no VoiceML Phone gets the voicemail document straight away.
 
+### To a ring group
+
+A number can ring several users at once. Odoo dials one `<Number>` per member (each with
+their own screening) and the first to answer takes the call; when nobody answers the
+caller hears the group's voicemail greeting and leaves one message.
+
 ### Screening
 
 When the user picks up, the provider fetches the `<Number url>` on the user's leg before

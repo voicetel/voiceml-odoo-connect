@@ -74,6 +74,20 @@ class VoiceMLNumber(models.Model):
         "Create a Record From Calls",
         help="Create a record of the target model for each call to this number.",
     )
+    ring_user_ids = fields.Many2many(
+        "res.users",
+        "voiceml_number_ring_user_rel",
+        "number_id",
+        "user_id",
+        "Ring Group",
+        domain=[("share", "=", False)],
+        help="Ring all these users at once; the first to answer takes the call.",
+    )
+    ring_timeout = fields.Integer("Rings For", default=20)
+    ring_greeting = fields.Text(
+        "Voicemail Greeting",
+        default="No one is available right now. Please leave a message after the tone.",
+    )
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "This number is already synced.")
 
@@ -83,10 +97,11 @@ class VoiceMLNumber(models.Model):
             if not E164.match(number.phone) or not PHONE_SID.match(number.sid):
                 raise ValidationError(self.env._("Invalid phone number or SID."))
 
-    @api.constrains(*DESTINATIONS)
+    @api.constrains(*DESTINATIONS, "ring_user_ids", "ring_timeout")
     def _check_destination(self):
         for number in self:
-            if sum(bool(number[name]) for name in DESTINATIONS) > 1:
+            destinations = sum(bool(number[name]) for name in DESTINATIONS)
+            if destinations + bool(number.ring_user_ids) > 1:
                 raise ValidationError(
                     self.env._("Route a number to one destination only.")
                 )
@@ -97,6 +112,17 @@ class VoiceMLNumber(models.Model):
             if number.user_id and number.company_id not in number.user_id.company_ids:
                 raise ValidationError(
                     self.env._("The user must belong to the number's company.")
+                )
+            for member in number.ring_user_ids:
+                if number.company_id not in member.company_ids:
+                    raise ValidationError(
+                        self.env._(
+                            "Ring group members must belong to the number's company."
+                        )
+                    )
+            if not 5 <= number.ring_timeout <= 600:
+                raise ValidationError(
+                    self.env._("The ring timeout is 5 to 600 seconds.")
                 )
 
     @api.constrains(*HOUR_FIELDS, "business_hours_tz")
@@ -131,7 +157,7 @@ class VoiceMLNumber(models.Model):
 
     def write(self, vals):
         result = super().write(vals)
-        watched = {*DESTINATIONS, "ignored"}
+        watched = {*DESTINATIONS, "ring_user_ids", "ignored"}
         if not self.env.context.get("voiceml_sync") and watched & set(vals):
             self.filtered(lambda n: not n.ignored)._voiceml_push()
         return result
