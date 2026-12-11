@@ -74,10 +74,12 @@ transferred to you. Administrators see everyone's.
 | Duration  | Seconds                                                                                 |
 | Price     | Shown when the company fetches call prices                                              |
 
-Open a call to see its recording and voicemail. If a **Listen** button is shown, the
-audio could not be stored in Odoo (it failed to download, or it is larger than the
-limit); the button plays it directly from the provider for as long as the provider keeps
-it. "This recording is gone from the provider." means it no longer exists.
+Open a call to see its recording and voicemail, and the linked business record. **Create
+Record** makes a record of the number's target model for this call; **Open Record**
+opens it once it exists. If a **Listen** button is shown, the audio could not be stored
+in Odoo (it failed to download, or it is larger than the limit); the button plays it
+directly from the provider for as long as the provider keeps it. "This recording is gone
+from the provider." means it no longer exists.
 
 When a call with a known contact ends, a one-line note is added to that contact's
 chatter, for example "Inbound call completed, 42 s (Jane Doe)."

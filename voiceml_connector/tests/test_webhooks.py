@@ -105,6 +105,45 @@ class TestWebhooks(VoiceMLHttpCase):
         self.number.with_context(voiceml_sync=True).record_calls = False
         self.assertIsNone(self.inbound(2)[0].get("record"))
 
+    def test_call_record_autocreated(self):
+        self.number.with_context(voiceml_sync=True).write(
+            {
+                "target_model_id": self.env["ir.model"]._get("res.partner").id,
+                "call_record": True,
+            }
+        )
+        self.inbound()  # a known caller: the record links the existing contact
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        record = self.env["res.partner"].browse(call.record_res_id)
+        self.assertEqual(
+            (record.name, record.parent_id), ("Call from Caller Co", self.partner)
+        )
+        # an unknown caller: a contact is made, then the record links it
+        self.call(
+            "/voiceml/webhook/number",
+            CallSid=sid("CA", 2),
+            From="+15005550999",
+            To=LINE,
+            Direction="inbound",
+        )
+        second = self.env["voiceml.call"].search([("sid", "=", sid("CA", 2))])
+        self.assertEqual(second.partner_id.phone, "+15005550999")
+        self.assertEqual(
+            self.env["res.partner"].browse(second.record_res_id).parent_id,
+            second.partner_id,
+        )
+        # the switch off creates nothing
+        self.number.with_context(voiceml_sync=True).call_record = False
+        self.call(
+            "/voiceml/webhook/number",
+            CallSid=sid("CA", 3),
+            From="+15005550998",
+            To=LINE,
+            Direction="inbound",
+        )
+        third = self.env["voiceml.call"].search([("sid", "=", sid("CA", 3))])
+        self.assertFalse(third.record_res_id)
+
     def test_business_hours_closed(self):
         self.number.with_context(voiceml_sync=True).write(
             {

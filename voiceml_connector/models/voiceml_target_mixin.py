@@ -74,3 +74,25 @@ class VoiceMLTargetMixin(models.AbstractModel):
                     )
                 )
         return values
+
+    def _voiceml_record_values(self, company, partner, name):
+        """The model and creation values for a record of the target model.
+
+        Runs in the caller's environment, so the create itself is ACL-checked
+        for interactive users and elevated for webhook paths.
+        """
+        model = self.env[self.target_model_id.model]
+        values = self._voiceml_target_defaults()
+        if "company_id" in model._fields:
+            values["company_id"] = company.id
+        link = self._voiceml_partner_link(model._fields)
+        if partner and link:
+            values.setdefault(link, partner.id)
+        if "name" in model._fields and "name" not in values:
+            values["name"] = name
+        return model, values
+
+    def _voiceml_make_record(self, company, partner, name):
+        """Create the target record, elevated; for webhook paths."""
+        model, values = self.sudo()._voiceml_record_values(company, partner, name)
+        return model.create(values)

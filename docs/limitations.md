@@ -23,8 +23,10 @@ not settle.
   calls routed to a user. The agent's calling window is separate.
 - **No WhatsApp, RCS or fax.**
 - **One language model per company**, not per agent.
-- **No automatic linking** of calls to leads, tickets or orders. Calls are linked to the
-  contact.
+- **Call linking is per-number.** A call can create or link one record of the number's
+  target model (any chatter model), via the **Create a Record From Calls** switch or the
+  **Create Record** button. There are no per-model rules like the competitor's CRM and
+  helpdesk bridges.
 
 ## Calls
 

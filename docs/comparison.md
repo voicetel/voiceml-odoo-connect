@@ -122,14 +122,14 @@ price.
 
 ## Odoo integration
 
-|                                                                  | VoiceML Connector                                      | Oduist Connect                  |
-| ---------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------- |
-| Call log with contact matching                                   | Yes                                                    | Yes                             |
-| Note on the contact when a call ends                             | Yes                                                    | Yes, also on linked records     |
-| Link calls to leads, tickets, orders, invoices, tasks, employees | Through the agent's record target and SMS targets only | **Yes**, one bridge module each |
-| Create a lead or ticket automatically from a call                | Through an AI agent                                    | **Yes**, by rule                |
-| Live call panel and incoming-call pop-up                         | No                                                     | **Yes**                         |
-| Missed-call notification                                         | No                                                     | Yes                             |
+|                                                                  | VoiceML Connector                                                                                   | Oduist Connect                  |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Call log with contact matching                                   | Yes                                                                                                 | Yes                             |
+| Note on the contact when a call ends                             | Yes                                                                                                 | Yes, also on linked records     |
+| Link calls to leads, tickets, orders, invoices, tasks, employees | Create or link one record of a number's target model (any chatter model), manually or automatically | **Yes**, one bridge module each |
+| Create a lead or ticket automatically from a call                | Yes, from a number's record target                                                                  | **Yes**, by rule                |
+| Live call panel and incoming-call pop-up                         | No                                                                                                  | **Yes**                         |
+| Missed-call notification                                         | No                                                                                                  | Yes                             |
 
 ## Security
 

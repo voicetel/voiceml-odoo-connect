@@ -77,6 +77,8 @@ class VoiceMLCall(models.Model):
     agent_outcome = fields.Selection([(o, o) for o in OUTCOMES], readonly=True)
     transcript = fields.Text(readonly=True)
     summary = fields.Text(readonly=True)
+    record_model_id = fields.Many2one("ir.model", "Record Type", readonly=True)
+    record_res_id = fields.Integer("Record ID", readonly=True)
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "A call is logged once.")
 
@@ -88,6 +90,42 @@ class VoiceMLCall(models.Model):
         return self.env["res.partner"].search(
             [("phone_sanitized", "=", number), company], order="id", limit=1
         )
+
+    def _voiceml_number(self):
+        """The company number this call ran on, from the leg it owns."""
+        self.ensure_one()
+        line = self.from_number if self.direction == "outbound" else self.to_number
+        return self.env["voiceml.number"].search(
+            [("phone", "=", line), ("company_id", "=", self.company_id.id)], limit=1
+        )
+
+    def _voiceml_link_record(self, number, sudo=False):
+        """Create the number's target record for this call and link it."""
+        self.ensure_one()
+        if self.record_model_id:
+            return self.env[number.target_model_id.model]
+        partner = self.partner_id
+        if not partner and self.from_number:  # an unknown caller becomes a contact
+            partner = (
+                self.env["res.partner"]
+                .sudo()
+                .create({"name": self.from_number, "phone": self.from_number})
+            )
+            self.sudo().partner_id = partner
+        who = (partner.name or self.from_number or self.to_number or "?").strip()
+        if sudo:
+            record = number._voiceml_make_record(
+                self.company_id, partner, self.env._("Call from %s", who)
+            )
+        else:
+            model, values = number._voiceml_record_values(
+                self.company_id, partner, self.env._("Call from %s", who)
+            )
+            record = model.create(values)
+        self.sudo().write(
+            {"record_model_id": number.target_model_id.id, "record_res_id": record.id}
+        )
+        return record
 
     @api.model
     def _voiceml_log(
@@ -243,6 +281,31 @@ class VoiceMLCall(models.Model):
             "recording" if self.recording_sid and not self.recording_id else "voicemail"
         )
         return {"type": "ir.actions.act_url", "url": f"/voiceml/audio/{self.id}/{kind}"}
+
+    def action_create_record(self):
+        """Create a record of the call's number target and link it to the call."""
+        self.ensure_one()
+        number = self._voiceml_number()
+        if not number or not number.target_model_id:
+            raise UserError(self.env._("This call's number has no record target."))
+        record = self._voiceml_link_record(number)
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": record._name,
+            "res_id": record.id,
+            "view_mode": "form",
+        }
+
+    def action_open_record(self):
+        self.ensure_one()
+        if not (self.record_model_id and self.record_res_id):
+            return self.action_create_record()
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": self.record_model_id.model,
+            "res_id": self.record_res_id,
+            "view_mode": "form",
+        }
 
     @api.model
     def _cron_fetch_prices(self, batch=50):

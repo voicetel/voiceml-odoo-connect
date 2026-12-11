@@ -70,6 +70,10 @@ class VoiceMLNumber(models.Model):
         "Message When Closed",
         default="We are closed right now. Please call back during business hours.",
     )
+    call_record = fields.Boolean(
+        "Create a Record From Calls",
+        help="Create a record of the target model for each call to this number.",
+    )
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "This number is already synced.")
 
@@ -218,14 +222,7 @@ class VoiceMLNumber(models.Model):
             limit=1,
         )
         if number.target_model_id:
-            model = env[number.target_model_id.model]
-            values = number._voiceml_target_defaults()
-            if "company_id" in model._fields:
-                values["company_id"] = company.id
-            link = number._voiceml_partner_link(model._fields)
-            if partner and link:
-                values.setdefault(link, partner.id)
-            if "name" in model._fields and "name" not in values:
-                values["name"] = env._("SMS from %s", sender)
-            return model.create(values)
+            return number._voiceml_make_record(
+                company, partner, env._("SMS from %s", sender)
+            )
         return None

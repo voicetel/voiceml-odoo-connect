@@ -61,6 +61,23 @@
                         <field name="transcript" colspan="2" nolabel="1" />
                         <field name="summary" colspan="2" nolabel="1" />
                     </group>
+                    <group string="Related Record" name="record">
+                        <field name="record_model_id" invisible="1" />
+                        <field name="record_res_id" invisible="1" />
+                        <button
+                            name="action_create_record"
+                            type="object"
+                            string="Create Record"
+                            class="btn-primary"
+                            invisible="record_res_id != 0"
+                        />
+                        <button
+                            name="action_open_record"
+                            type="object"
+                            string="Open Record"
+                            invisible="record_res_id == 0"
+                        />
+                    </group>
                 </sheet>
             </form>
         </field>

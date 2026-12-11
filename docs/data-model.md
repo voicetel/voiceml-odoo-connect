@@ -36,6 +36,7 @@ Created and removed by Sync. Record name: the number.
 | `app_id`          | Many2one voiceml.app   | Same company                                |
 | `agent_id`        | Many2one voiceml.agent | Same company                                |
 | `record_calls`    | Boolean                | Record calls routed to a user               |
+| `call_record`     | Boolean                | Create a target record for each call        |
 | `target_model_id` | Many2one ir.model      | Inbound SMS target; a model with a chatter  |
 | `target_defaults` | Text                   | Python dictionary literal of default values |
 
@@ -103,6 +104,8 @@ webhooks, by click-to-call and by the relay.
 | `handoff_target_id` | Many2one res.users     | Who the agent transferred to                                                                            |
 | `agent_outcome`     | Selection              | `completed`, `hangup`, `transfer`, `machine`, `max_duration`, `max_turns`, `idle`, `error`              |
 | `transcript`        | Text                   | From the relay                                                                                          |
+| `record_model_id`   | Many2one ir.model      | The linked record's model                                                                               |
+| `record_res_id`     | Integer                | The linked record's id                                                                                  |
 | `summary`           | Text                   | From the relay                                                                                          |
 
 Public methods:

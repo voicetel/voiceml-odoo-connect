@@ -99,6 +99,10 @@ the recording is stored on the call like voicemail.
 open/close hours and a timezone). When closed, the caller hears the **Message When
 Closed**, or goes to the user's voicemail when **When Closed** is set to that.
 
+**Create a Record From Calls** creates a record of the number's Target Model for each
+call to it: an unknown caller becomes a contact, and the record is linked to both the
+contact and the call. The **Create Record** button on a call does the same on demand.
+
 A number with no destination answers "Sorry, this number cannot take calls right now."
 and hangs up.
 

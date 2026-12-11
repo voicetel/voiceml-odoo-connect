@@ -70,6 +70,40 @@ class TestRecords(VoiceMLCase):
         with self.assertRaisesRegex(ValidationError, "0 to 24"):
             number.open_fri = 25.0
 
+    def test_call_record_link(self):
+        self.number.with_context(voiceml_sync=True).target_model_id = self.partner_model
+        call = self.env["voiceml.call"].create(
+            {
+                "sid": sid("CA", 90),
+                "company_id": self.company.id,
+                "direction": "inbound",
+                "to_number": self.number.phone,
+                "from_number": "+15005550100",
+                "user_id": self.user.id,
+            }
+        )
+        with self.assertRaisesRegex(UserError, "record target"):
+            self.env["voiceml.call"].create(
+                {
+                    "sid": sid("CA", 91),
+                    "company_id": self.company.id,
+                    "direction": "inbound",
+                    "from_number": "+15005550100",
+                }
+            ).action_create_record()
+        action = call.action_create_record()
+        self.assertEqual(
+            (action["res_model"], action["view_mode"]), ("res.partner", "form")
+        )
+        self.assertEqual(call.record_model_id.model, "res.partner")
+        record = self.env["res.partner"].browse(call.record_res_id)
+        self.assertEqual(
+            (record.name, record.parent_id, record.company_id),
+            ("Call from +15005550100", call.partner_id, self.company),
+        )
+        self.assertEqual(call.partner_id.phone, "+15005550100")
+        self.assertEqual(call.action_open_record()["res_id"], record.id)
+
     def test_target_defaults(self):
         number = self.number.with_context(voiceml_sync=True)
         number.write(

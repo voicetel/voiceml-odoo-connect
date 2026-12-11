@@ -115,7 +115,7 @@ class VoiceMLWebhooks(http.Controller):
         sid = params.get("CallSid", "")
         if number.user_id:
             user = number.user_id
-            env["voiceml.call"]._voiceml_log(
+            call = env["voiceml.call"]._voiceml_log(
                 company,
                 sid,
                 "inbound",
@@ -123,6 +123,8 @@ class VoiceMLWebhooks(http.Controller):
                 number.phone,
                 user_id=user.id,
             )
+            if call and number.call_record:
+                call._voiceml_link_record(number, sudo=True)
             return self._dial_user(
                 env, company, user, record=number.record_calls, number=number
             )
