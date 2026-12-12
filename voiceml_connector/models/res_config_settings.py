@@ -20,6 +20,12 @@ class ResConfigSettings(models.TransientModel):
         related="company_id.voiceml_relay_url", readonly=False
     )
     voiceml_llm_url = fields.Char(related="company_id.voiceml_llm_url", readonly=False)
+    voiceml_analyze_calls = fields.Boolean(
+        related="company_id.voiceml_analyze_calls", readonly=False
+    )
+    voiceml_speech_model = fields.Char(
+        related="company_id.voiceml_speech_model", readonly=False
+    )
     voiceml_llm_model = fields.Char(
         related="company_id.voiceml_llm_model", readonly=False
     )

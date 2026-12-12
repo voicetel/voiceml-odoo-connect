@@ -67,6 +67,14 @@
                         <field name="transcript" colspan="2" nolabel="1" />
                         <field name="summary" colspan="2" nolabel="1" />
                     </group>
+                    <group
+                        string="Recording Transcript and Summary"
+                        invisible="agent_id or not recording_id or not analysis_state"
+                    >
+                        <field name="analysis_state" />
+                        <field name="transcript" />
+                        <field name="summary" />
+                    </group>
                     <group string="Related Record" name="record">
                         <field name="record_model_id" invisible="1" />
                         <field name="record_res_id" invisible="1" />

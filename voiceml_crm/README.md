@@ -18,3 +18,15 @@ added to history after VoiceML confirms the final result. Dialing a phone field 
 lead takes precedence over automatic matching, provided the lead still matches that
 number and is accessible. Extension calls and direct SIP calls on other providers are
 not imported; **Call via Callback** offers record-linked calling on both providers.
+
+To process saved human-call recordings, enable **Transcribe and Summarize Recorded
+Calls** in the company's VoiceML settings. Set a speech model and configure a model API
+base URL, language model, and API key if required. The API must support
+`/audio/transcriptions` and `/chat/completions`. Odoo uses a completed transcript from
+the phone provider when available. Otherwise it sends the saved WAV recording (up to 25
+MB) to the model API. It sends the transcript for summarization and stores both results
+on the call.
+
+The **VoiceML** tab on a lead shows the latest processed call summary that the current
+user has permission to read. **VoiceML Calls** opens the history and the full
+transcripts.
