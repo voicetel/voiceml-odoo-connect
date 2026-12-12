@@ -13,5 +13,8 @@ separate provider setup. Users need access to both CRM and VoiceML.
 - Use **Create CRM Lead** on an unlinked call to create one under your normal CRM
   permissions. A linked call's status and duration appear in the lead's chatter.
 
-Automatic matching uses calls already logged in Odoo. A direct SIP device call that
-doesn't reach the Odoo call log doesn't create a CRM history item.
+Outbound browser calls to an international phone number on the VoiceML provider are
+added to history after VoiceML confirms the final result. Dialing a phone field on a
+lead takes precedence over automatic matching, provided the lead still matches that
+number and is accessible. Extension calls and direct SIP calls on other providers are
+not imported; **Call via Callback** offers record-linked calling on both providers.

@@ -137,3 +137,53 @@ class TestVoiceMLCrm(VoiceMLCase):
         another = self._call(2, user_id=False)
         with self.assertRaises(AccessError):
             another.with_user(self.user).action_voiceml_create_lead()
+
+    def test_browser_calls_wait_for_provider_and_keep_exact_lead(self):
+        self.company.voiceml_provider = "voiceml"
+        domain = self.env["voiceml.sip.domain"].create(
+            {"sid": sid("SD", 1), "domain_name": "sip.example.com"}
+        )
+        credentials = self.env["voiceml.sip.credential.list"].create(
+            {"sid": sid("CL", 1), "friendly_name": "Users"}
+        )
+        self.env["voiceml.sip.credential"].create(
+            {
+                "sid": sid("CR", 1),
+                "domain_id": domain.id,
+                "credential_list_id": credentials.id,
+                "username": "101",
+                "password": "password",
+                "user_id": self.user.id,
+            }
+        )
+        self.lead.copy()
+        calls = self.Call.with_user(self.user)
+        for _attempt in range(2):
+            self.assertTrue(
+                calls.action_track_browser_call("sip-id", CALLER, self.lead.id)
+            )
+        queue = self.env["voiceml.browser.call"]
+        self.assertEqual(queue.search_count([]), 1)
+        item = queue.search([])
+        search = [("sid", "=", item.sid)]
+        with self.mock_api(lambda request: json_response({"code": 20404}, 404)):
+            queue._cron_reconcile()
+        self.assertFalse(calls.search(search))
+        self.assertTrue(item.exists())
+        item.next_check = item.create_date
+        remote = {
+            "sid": item.sid,
+            "account_sid": self.company.voiceml_account_sid,
+            "direction": "outbound-dial",
+            "from": "101@sip.example.com",
+            "to": CALLER,
+            "status": "completed",
+            "duration": "42",
+        }
+        with self.mock_api(lambda request: json_response(remote)):
+            queue._cron_reconcile()
+            queue._cron_reconcile()
+        self.assertFalse(item.exists())
+        call = calls.search(search)
+        self.assertEqual(call.record_res_id, self.lead.id)
+        self.assertEqual((call.status, call.duration), ("completed", 42))
