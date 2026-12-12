@@ -241,8 +241,9 @@ Under **VoiceML › Configuration**:
   readable only by system administrators and the phone itself.
 
 A user's browser phone signs in with their extension's username, password and domain.
-The phone (the phone icon in the top-right of the web client) registers over WebSocket;
-that needs the domain's SIP registration enabled on the provider.
+The phone (the phone icon in the top-right of the web client) registers over secure
+WebSocket. Permit outbound TCP port 8443 for VoiceML or 443 for Twilio, and enable SIP
+registration on the provider's domain.
 
 ## 8. SMS
 

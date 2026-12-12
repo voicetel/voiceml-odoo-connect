@@ -212,8 +212,8 @@ class TestRecords(VoiceMLCase):
 
     def test_caller_ids(self):
         CallerId = self.env["voiceml.caller.id"]
-        external = CallerId.create({"phone": "+1 500 555 0009", "name": "Desk"})
-        self.assertEqual(external.phone, "+15005550009")
+        external = CallerId.create({"phone": "+1 802 988 6911", "name": "Desk"})
+        self.assertEqual(external.phone, "+18029886911")
         with self.assertRaises(ValidationError):
             CallerId.create({"phone": "nope"})
         with self.assertRaises(ValidationError):
@@ -225,7 +225,7 @@ class TestRecords(VoiceMLCase):
             (external.state, external.validation_code), ("pending", "123456")
         )
         (form,) = api.validations
-        self.assertEqual(form["PhoneNumber"], "+15005550009")
+        self.assertEqual(form["PhoneNumber"], "+18029886911")
         self.assertEqual(
             form["StatusCallback"],
             f"https://odoo.example.com/voiceml/webhook/caller-id?caller_id={external.id}",
@@ -234,17 +234,17 @@ class TestRecords(VoiceMLCase):
         with self.assertRaises(UserError):
             external.action_verify()
         with self.assertRaisesRegex(UserError, "new caller ID"):
-            external.phone = "+15005550011"
+            external.phone = "+18029885911"
         reader = new_test_user(
             self.env,
             "vml_reader",
             groups="base.group_user,voiceml_connector.group_voiceml_user",
         )
-        fresh = CallerId.create({"phone": "+15005550012"})
+        fresh = CallerId.create({"phone": "+12084081911"})
         with self.mock_api(api), self.assertRaises(AccessError):
             fresh.with_user(reader).action_verify()
         self.assertEqual(len(api.validations), 1, "no call for a read-only user")
-        other = CallerId.create({"phone": "+15005550010", "kind": "did"})
+        other = CallerId.create({"phone": "+12165285911", "kind": "did"})
         other.sudo().state = "validated"
         external.action_set_default()
         other.action_set_default()

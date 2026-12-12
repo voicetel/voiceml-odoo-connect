@@ -1,3 +1,11 @@
+from datetime import timedelta, timezone
+from email.utils import format_datetime
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import httpx
+
+from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 
@@ -144,7 +152,7 @@ class TestVoiceMLCrm(VoiceMLCase):
             {"sid": sid("SD", 1), "domain_name": "sip.example.com"}
         )
         credentials = self.env["voiceml.sip.credential.list"].create(
-            {"sid": sid("CL", 1), "friendly_name": "Users"}
+            {"sid": sid("CL", 1), "friendly_name": "+18029886911"}
         )
         self.env["voiceml.sip.credential"].create(
             {
@@ -171,11 +179,21 @@ class TestVoiceMLCrm(VoiceMLCase):
         self.assertFalse(calls.search(search))
         self.assertTrue(item.exists())
         item.next_check = item.create_date
+        created = item.create_date.replace(tzinfo=timezone.utc)
+        self.assertFalse(
+            item._matches_origin(
+                SimpleNamespace(
+                    from_="+18029886911",
+                    date_created=format_datetime(created - timedelta(minutes=3)),
+                )
+            )
+        )
         remote = {
             "sid": item.sid,
             "account_sid": self.company.voiceml_account_sid,
             "direction": "outbound-dial",
-            "from": "101@sip.example.com",
+            "from": "+18029886911",
+            "date_created": format_datetime(created),
             "to": CALLER,
             "status": "completed",
             "duration": "42",
@@ -187,3 +205,110 @@ class TestVoiceMLCrm(VoiceMLCase):
         call = calls.search(search)
         self.assertEqual(call.record_res_id, self.lead.id)
         self.assertEqual((call.status, call.duration), ("completed", 42))
+
+    def test_recorded_call_analysis_retries_summary_and_respects_call_access(self):
+        self.company.write(
+            {
+                "voiceml_llm_url": "https://models.example.com/v1",
+                "voiceml_llm_model": "chat-test",
+                "voiceml_speech_model": "speech-test",
+            }
+        )
+        call = self._call(1)
+        self._finish(call)
+        recording = self.env["ir.attachment"].create(
+            {
+                "name": "recording.wav",
+                "raw": b"audio",
+                "res_model": "voiceml.call",
+                "res_id": call.id,
+                "mimetype": "audio/wav",
+            }
+        )
+        call.recording_id = recording
+        requests = []
+
+        def handler(request):
+            requests.append(request.url.path)
+            if request.url.path.endswith("/audio/transcriptions"):
+                return json_response({"text": "Please call me tomorrow."})
+            if requests.count("/v1/chat/completions") == 1:
+                return json_response({"error": "try later"}, 503)
+            return json_response(
+                {"choices": [{"message": {"content": "Follow up tomorrow."}}]}
+            )
+
+        real_client = httpx.Client
+        with patch(
+            "odoo.addons.voiceml_connector.models.voiceml_recording_analysis.httpx.Client",
+            side_effect=lambda **kwargs: real_client(
+                transport=httpx.MockTransport(handler), **kwargs
+            ),
+        ):
+            self.Call._cron_analyze_recordings()
+            self.assertFalse(requests)
+            self.company.voiceml_analyze_calls = True
+            with self.assertLogs(
+                "odoo.addons.voiceml_connector.models.voiceml_recording_analysis",
+                "WARNING",
+            ):
+                self.Call._cron_analyze_recordings()
+            self.assertEqual(call.transcript, "Please call me tomorrow.")
+            self.assertFalse(call.summary)
+            self.assertEqual(call.analysis_attempts, 1)
+            call.analysis_retry_at = fields.Datetime.now()
+            self.Call._cron_analyze_recordings()
+            self.Call._cron_analyze_recordings()
+        self.assertEqual(
+            requests,
+            [
+                "/v1/audio/transcriptions",
+                "/v1/chat/completions",
+                "/v1/chat/completions",
+            ],
+        )
+        self.assertEqual(call.analysis_state, "completed")
+        self.assertEqual(call.summary, "Follow up tomorrow.")
+        self.assertEqual(
+            self.lead.with_user(self.user).voiceml_latest_recorded_summary, call.summary
+        )
+        self._call(
+            2,
+            status="completed",
+            date_end=call.date_end,
+            user_id=False,
+            record_model_id=call.record_model_id.id,
+            record_res_id=self.lead.id,
+            analysis_state="completed",
+            summary="Private call.",
+        )
+        self.lead.invalidate_recordset(["voiceml_latest_recorded_summary"])
+        self.assertEqual(
+            self.lead.with_user(self.user).voiceml_latest_recorded_summary, call.summary
+        )
+
+    def test_completed_provider_recording_transcript_is_reused(self):
+        call = self._call(1, recording_sid=sid("RE", 1))
+
+        def handler(request):
+            self.assertTrue(
+                request.url.path.endswith(
+                    f"/Recordings/{call.recording_sid}/Transcriptions.json"
+                )
+            )
+            return json_response(
+                {
+                    "transcriptions": [
+                        {
+                            "recording_sid": call.recording_sid,
+                            "status": "completed",
+                            "transcription_text": " Existing transcript. ",
+                        }
+                    ]
+                }
+            )
+
+        with self.mock_api(handler):
+            self.assertEqual(
+                call._provider_recording_transcript(), "Existing transcript."
+            )
