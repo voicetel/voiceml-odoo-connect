@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="voiceml_call_view_form_crm" model="ir.ui.view">
+        <field name="name">voiceml.call.form.crm</field>
+        <field name="model">voiceml.call</field>
+        <field name="inherit_id" ref="voiceml_connector.voiceml_call_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='record']" position="inside">
+                <button
+                    name="action_voiceml_create_lead"
+                    type="object"
+                    string="Create CRM Lead"
+                    invisible="record_res_id != 0"
+                    groups="sales_team.group_sale_salesman"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

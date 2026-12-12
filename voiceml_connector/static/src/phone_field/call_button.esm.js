@@ -23,6 +23,11 @@ export class VoiceMLCallButton extends Component {
         this.calling = true;
         try {
             const number = this.props.record.data[this.props.name];
+            const request = {number, handled: false};
+            this.env.bus.trigger("voiceml:dial", request);
+            if (request.handled) {
+                return;
+            }
             const result = await this.orm.call("voiceml.call", "action_click_to_call", [
                 number,
             ]);

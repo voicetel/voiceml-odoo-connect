@@ -151,7 +151,7 @@ class TestSip(VoiceMLCase):
         self.assertIn("Password", updates[0])
         self.assertNotEqual(credential.sudo().password, "old")
         self.assertEqual(
-            self.user.voiceml_webphone(),
+            self.user.with_user(self.user).voiceml_webphone(),
             {
                 "username": "101",
                 "password": credential.sudo().password,
@@ -171,8 +171,14 @@ class TestSip(VoiceMLCase):
             }
         )
         other = new_test_user(self.env, "vml_sip_other", groups="base.group_user")
-        self.assertEqual(self.user.voiceml_webphone()["username"], "201")
-        self.assertEqual(other.voiceml_webphone(), {}, "only the owner gets a config")
+        self.assertEqual(
+            self.user.with_user(self.user).voiceml_webphone()["username"], "201"
+        )
+        self.assertEqual(
+            self.user.with_user(other).voiceml_webphone(),
+            {},
+            "only the owner gets a config",
+        )
         with self.assertRaises(AccessError):
             _password = credential.with_user(other).password
 
