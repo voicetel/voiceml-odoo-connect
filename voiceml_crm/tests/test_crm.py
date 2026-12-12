@@ -248,7 +248,11 @@ class TestVoiceMLCrm(VoiceMLCase):
             self.Call._cron_analyze_recordings()
             self.assertFalse(requests)
             self.company.voiceml_analyze_calls = True
-            self.Call._cron_analyze_recordings()
+            with self.assertLogs(
+                "odoo.addons.voiceml_connector.models.voiceml_recording_analysis",
+                "WARNING",
+            ):
+                self.Call._cron_analyze_recordings()
             self.assertEqual(call.transcript, "Please call me tomorrow.")
             self.assertFalse(call.summary)
             self.assertEqual(call.analysis_attempts, 1)

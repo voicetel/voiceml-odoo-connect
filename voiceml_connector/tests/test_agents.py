@@ -689,7 +689,10 @@ class TestAgentWebhooks(AgentSetup, VoiceMLHttpCase):
             "ErrorMessage": "No route",
             "HandoffData": "",
         }
-        self.call(path, **failed)
+        with self.assertLogs(
+            "odoo.addons.voiceml_connector.controllers.main", "WARNING"
+        ):
+            self.call(path, **failed)
         self.assertEqual(call.agent_outcome, "error", "a failed session is logged")
         self.call(path, **{**handoff, "HandoffData": ""})
         self.assertEqual(call.agent_outcome, "error", "set once")
@@ -1229,7 +1232,7 @@ class TestRelayJson2(AgentSetup, VoiceMLHttpCase):
         call_sid, call_id = call.sid, call.id
         start = {"call_sid": call_sid, "company_id": self.company.id}
         for key in (None, "not-a-key", self.user_key):
-            with self.subTest(key=key and key[:4]):
+            with self.subTest(key=key and key[:4]), mute_logger("odoo.http"):
                 response = self.rpc(
                     "voiceml.call", "voiceml_relay_start", start, key=key
                 )
