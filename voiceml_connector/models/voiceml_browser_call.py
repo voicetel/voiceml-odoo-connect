@@ -99,6 +99,8 @@ class VoiceMLBrowserCall(models.Model):
                 :32
             ]
         )
+        if self.search_count([("sid", "=", sid)], limit=1):
+            return
         try:
             with self.env.cr.savepoint():
                 self.create(

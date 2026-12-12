@@ -8,6 +8,9 @@ from odoo.tests import new_test_user, tagged
 
 from .common import VoiceMLCase, json_response, sid
 
+DESTINATION = "+16313530000"
+DESTINATION_FORMATTED = "+1 631-353-0000"
+
 
 @tagged("post_install", "-at_install")
 class TestCalls(VoiceMLCase):
@@ -26,7 +29,7 @@ class TestCalls(VoiceMLCase):
         )
         cls.caller_id.write({"state": "validated", "is_default": True})
         cls.partner = cls.env["res.partner"].create(
-            {"name": "Dest", "phone": "+15005550300"}
+            {"name": "Dest", "phone": DESTINATION}
         )
         cls.Call = cls.env["voiceml.call"]
 
@@ -40,7 +43,7 @@ class TestCalls(VoiceMLCase):
 
         with self.mock_api(handler):
             result = self.Call.with_user(self.user).action_click_to_call(
-                "+1 500-555-0300"
+                DESTINATION_FORMATTED
             )
         return result, created[0]
 
@@ -59,7 +62,7 @@ class TestCalls(VoiceMLCase):
         call = self.Call.search([("sid", "=", sid("CA", 9))])
         self.assertEqual(
             (call.direction, call.to_number, call.from_number),
-            ("outbound", "+15005550300", "+15005550007"),
+            ("outbound", DESTINATION, "+15005550007"),
         )
         self.assertEqual((call.partner_id, call.user_id), (self.partner, self.user))
         self.assertEqual(result["tag"], "display_notification")
@@ -68,7 +71,7 @@ class TestCalls(VoiceMLCase):
         _result, form = self._click(screen=False)
         (dial,) = ET.fromstring(form["Twiml"])
         self.assertEqual(
-            (dial.get("callerId"), dial[0].text), ("+15005550007", "+15005550300")
+            (dial.get("callerId"), dial[0].text), ("+15005550007", DESTINATION)
         )
 
     def test_click_to_call_refusals(self):
@@ -78,10 +81,10 @@ class TestCalls(VoiceMLCase):
         outsider = new_test_user(self.env, "vml_outsider", groups="base.group_user")
         outsider.sudo().voiceml_phone = "+15005550201"
         with self.assertRaises(AccessError):
-            self.Call.with_user(outsider).action_click_to_call("+15005550300")
+            self.Call.with_user(outsider).action_click_to_call(DESTINATION)
         self.user.voiceml_phone = False
         with self.assertRaisesRegex(UserError, "your VoiceML phone"):
-            self.Call.with_user(self.user).action_click_to_call("+15005550300")
+            self.Call.with_user(self.user).action_click_to_call(DESTINATION)
 
     def _call(self, n, **values):
         return self.Call.create(

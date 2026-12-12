@@ -4,7 +4,7 @@ import secrets
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from ..tools import client
+from ..tools import client, profile
 
 DOMAIN_SID = re.compile(r"^SD[0-9A-Za-z]{32}$")
 LIST_SID = re.compile(r"^CL[0-9A-Za-z]{32}$")
@@ -162,8 +162,11 @@ class VoiceMLSipCredential(models.Model):
         self.ensure_one()
         if not (self.username and self.password and self.domain_id):
             return {}
+        domain = self.domain_id.domain_name
+        port = profile.get(self.env, self.company_id.voiceml_provider)["sip_wss_port"]
         return {
             "username": self.username,
             "password": self.password,
-            "domain": self.domain_id.domain_name,
+            "domain": domain,
+            "wss_url": f"wss://{domain}:{port}" if port != 443 else f"wss://{domain}",
         }
