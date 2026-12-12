@@ -10,7 +10,7 @@ export function makeUserAgent(config) {
     const {UserAgent} = getSIP();
     return new UserAgent({
         uri: UserAgent.makeURI(`sip:${config.username}@${config.domain}`),
-        transportOptions: {server: `wss://${config.domain}`},
+        transportOptions: {server: config.wss_url},
         authorizationUsername: config.username,
         authorizationPassword: config.password,
         userAgentString: "voiceml-odoo",

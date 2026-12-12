@@ -141,6 +141,7 @@ function mockPhoneConfig() {
         username: "101",
         password: "pw",
         domain: "sip.example.com",
+        wss_url: "wss://sip.example.com:8443",
     }));
     return SIP;
 }
@@ -151,6 +152,7 @@ test("the bundled SIP.js exposes the phone's registration and call APIs", async 
         username: "101",
         password: "pw",
         domain: "sip.example.com",
+        wss_url: "wss://sip.example.com:8443",
     });
     const {Inviter, Registerer, UserAgent} = globalThis.SIP;
     expect(new Registerer(agent)).toBeInstanceOf(Registerer);

@@ -9,6 +9,7 @@
       "type": "object",
       "required": [
         "api_host",
+        "sip_wss_port",
         "relay_attributes",
         "provider_attributes",
         "send_digits",
@@ -20,6 +21,11 @@
           "type": "string",
           "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
           "maxLength": 253
+        },
+        "sip_wss_port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
         },
         "relay_attributes": {
           "oneOf": [
@@ -51,6 +57,7 @@
       "type": "object",
       "required": [
         "api_host",
+        "sip_wss_port",
         "relay_attributes",
         "provider_attributes",
         "send_digits",
@@ -62,6 +69,11 @@
           "type": "string",
           "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
           "maxLength": 253
+        },
+        "sip_wss_port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
         },
         "relay_attributes": {
           "oneOf": [
