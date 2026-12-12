@@ -21,10 +21,11 @@ VoiceML Connector
 
 Connects Odoo to VoiceTel VoiceML, a voice and messaging platform that
 follows Twilio's TwiML and REST API contract. Calls to your numbers ring
-the right user on their own phone, run a configured call flow, or reach
-an AI voice agent; calls, recordings, voicemail and SMS are logged on
-the contact. The same module also works against Twilio when the provider
-is switched.
+the right user on their own phone or a browser phone, run a call flow (a
+spoken menu, a ring group, or an app), or reach an AI voice agent;
+calls, recordings, voicemail, transcripts and SMS are logged on the
+contact. The same module also works against Twilio when the provider is
+switched.
 
 **Table of contents**
 
@@ -35,8 +36,8 @@ Installation
 ============
 
 1. Install the module in an Odoo 19.0 Community instance with the
-   ``voiceml`` Python package available (it is the module's only
-   external dependency; see ``requirements.txt``).
+   ``voiceml`` Python package available (the module's only external
+   dependency; ``sip.js`` is vendored). See ``requirements.txt``.
 2. Deploy ``voiceml_relay`` alongside Odoo so the module's public
    ``wss://`` relay URL is reachable by the provider. The repository
    ``compose.yaml`` runs Odoo, PostgreSQL and the relay together; set
@@ -44,6 +45,11 @@ Installation
 3. If you use the stock Twilio SMS provider too, install ``sms_twilio``
    alongside it: the module coexists with it and passes non-VoiceML
    companies through untouched.
+
+The browser phone needs no extra installation. It registers over
+WebSocket against the user's SIP domain, which must have SIP
+registration enabled on the provider, and the browser must allow
+microphone access.
 
 Configuration
 =============
@@ -60,6 +66,8 @@ All settings are per company, under *Settings › VoiceML*.
 - **LLM Base URL / Model / API Key**: an OpenAI-compatible endpoint the
   relay streams the agent's replies from.
 - **Send SMS via VoiceML** and a **Default SMS Number**.
+- **Transcribe Voicemail**: ask the provider to transcribe voicemail (US
+  English).
 
 Two things must be true before any webhook or relay handshake is
 accepted:
@@ -80,19 +88,49 @@ accepted:
      env.cr.commit()
      print(key)
 
-Use **Sync Account** to mirror apps, numbers and caller IDs from the
-account (never pushing back), and **Get Balance** to refresh the cached
-balance.
+Use **Sync Account** to mirror apps, numbers, caller IDs, SIP domains,
+credential lists and credentials from the account (never pushing back),
+and **Get Balance** to refresh the cached balance.
+
+Numbers
+-------
+
+Each number routes to one destination — a user, a ring group, a spoken
+menu, an app or an AI agent — and can **Record User Calls**, apply
+**Business Hours**, **Create a Record From Calls**, and answer inbound
+SMS into a configured record.
+
+SIP and the browser phone
+-------------------------
+
+- **SIP Domains** and **Credential Lists** are synced from VoiceML.
+  **Extensions** are credentials: map one to a **User** and a
+  **Domain**, then **Rotate Password** so the browser phone can
+  register.
+- A domain's **Route Calls** action points its SIP calls at Odoo, which
+  rings the mapped user's extension.
 
 Usage
 =====
 
-- **Numbers**: route each synced number to a user (ring their own phone,
-  with optional screening), an app (markup / Python / method call flow),
-  or an AI agent. A number with no destination answers with a polite
-  message.
-- **Apps**: a TwiML template, a Python snippet returning ``E(...)``
-  elements, or a model method named ``voiceml_route_*``.
+- **Numbers**: route each synced number to one destination — a user
+  (ring their own phone, with optional screening and voicemail), a ring
+  group (several users at once), a spoken menu, an app (markup / Python
+  / method call flow), or an AI agent. A number with no destination
+  answers with a polite message.
+- **Browser phone**: map a user to a VoiceML SIP credential (their
+  extension); a phone icon in the web client registers over WebSocket
+  and dials, answers, mutes, sends DTMF and transfers. Inbound calls to
+  ``sip:<extension>@<domain>`` ring that user.
+- **Business hours**: answer calls to a user only inside a weekly
+  schedule; outside it, play a message or go to voicemail.
+- **Call recording and transcription**: record ordinary calls to a user,
+  and ask the provider to transcribe voicemail (US English).
+- **Record linking**: create or link a business record (lead, ticket, …)
+  from a call, automatically or with the **Create Record** button.
+- **Apps and menus**: a TwiML template, a Python snippet returning
+  ``E(...)`` elements, a model method named ``voiceml_route_*``, or a
+  spoken menu of digit choices.
 - **Caller IDs**: verify external numbers by call, and pick one default.
 - **Click-to-call**: every partner and phone field shows a call button
   that rings your own phone first, then dials the number.
@@ -109,16 +147,20 @@ Usage
   or on the number's configured record, or on the matched partner.
   Delivery receipts update the SMS state.
 - **Calls and recordings**: every call is logged on the contact with its
-  recording, voicemail, transcript, summary and price.
+  recording, voicemail, transcript, summary and price; a missed call
+  notifies the user.
 
 Known issues / Roadmap
 ======================
 
 - Live verification against a real VoiceML account and a real Twilio
-  account (sync, every routing path, screening, voicemail, recordings,
-  click-to-call, caller-ID verification, SMS both ways with receipts,
-  the price cron, an inbound agent call using each tool, a transfer,
-  consent-gated outbound calls, and a tampered-callback rejection).
+  account: sync, every routing path (including ring groups, menus and
+  the browser phone), screening, voicemail and its transcription,
+  recordings, click-to-call, caller-ID verification, SMS both ways with
+  receipts, the price cron, an inbound agent call using each tool, a
+  transfer, consent-gated outbound calls, and a tampered-callback
+  rejection.
+- Transcription and summaries of ordinary (caller-to-user) calls.
 - A settings button to mint the relay API key (today it is a documented
   provisioning command).
 

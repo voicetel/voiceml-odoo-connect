@@ -372,21 +372,26 @@ ul.auto-toc {
 <p><a class="reference external image-reference" href="https://odoo-community.org/page/development-status"><img alt="Beta" src="https://img.shields.io/badge/maturity-Beta-yellow.png" /></a> <a class="reference external image-reference" href="https://github.com/voicetel/voiceml-odoo/tree/19.0/voiceml_connector"><img alt="voicetel/voiceml-odoo" src="https://img.shields.io/badge/github-voicetel%2Fvoiceml--odoo-lightgray.png?logo=github" /></a></p>
 <p>Connects Odoo to VoiceTel VoiceML, a voice and messaging platform that
 follows Twilio’s TwiML and REST API contract. Calls to your numbers ring
-the right user on their own phone, run a configured call flow, or reach
-an AI voice agent; calls, recordings, voicemail and SMS are logged on
-the contact. The same module also works against Twilio when the provider
-is switched.</p>
+the right user on their own phone or a browser phone, run a call flow (a
+spoken menu, a ring group, or an app), or reach an AI voice agent;
+calls, recordings, voicemail, transcripts and SMS are logged on the
+contact. The same module also works against Twilio when the provider is
+switched.</p>
 <p><strong>Table of contents</strong></p>
 <div class="contents local topic" id="contents">
 <ul class="simple">
 <li><a class="reference internal" href="#installation" id="toc-entry-1">Installation</a></li>
-<li><a class="reference internal" href="#configuration" id="toc-entry-2">Configuration</a></li>
-<li><a class="reference internal" href="#usage" id="toc-entry-3">Usage</a></li>
-<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-4">Known issues / Roadmap</a></li>
-<li><a class="reference internal" href="#bug-tracker" id="toc-entry-5">Bug Tracker</a></li>
-<li><a class="reference internal" href="#credits" id="toc-entry-6">Credits</a><ul>
-<li><a class="reference internal" href="#authors" id="toc-entry-7">Authors</a></li>
-<li><a class="reference internal" href="#maintainers" id="toc-entry-8">Maintainers</a></li>
+<li><a class="reference internal" href="#configuration" id="toc-entry-2">Configuration</a><ul>
+<li><a class="reference internal" href="#numbers" id="toc-entry-3">Numbers</a></li>
+<li><a class="reference internal" href="#sip-and-the-browser-phone" id="toc-entry-4">SIP and the browser phone</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#usage" id="toc-entry-5">Usage</a></li>
+<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-6">Known issues / Roadmap</a></li>
+<li><a class="reference internal" href="#bug-tracker" id="toc-entry-7">Bug Tracker</a></li>
+<li><a class="reference internal" href="#credits" id="toc-entry-8">Credits</a><ul>
+<li><a class="reference internal" href="#authors" id="toc-entry-9">Authors</a></li>
+<li><a class="reference internal" href="#maintainers" id="toc-entry-10">Maintainers</a></li>
 </ul>
 </li>
 </ul>
@@ -395,8 +400,8 @@ is switched.</p>
 <h1><a class="toc-backref" href="#toc-entry-1">Installation</a></h1>
 <ol class="arabic simple">
 <li>Install the module in an Odoo 19.0 Community instance with the
-<tt class="docutils literal">voiceml</tt> Python package available (it is the module’s only
-external dependency; see <tt class="docutils literal">requirements.txt</tt>).</li>
+<tt class="docutils literal">voiceml</tt> Python package available (the module’s only external
+dependency; <tt class="docutils literal">sip.js</tt> is vendored). See <tt class="docutils literal">requirements.txt</tt>.</li>
 <li>Deploy <tt class="docutils literal">voiceml_relay</tt> alongside Odoo so the module’s public
 <tt class="docutils literal"><span class="pre">wss://</span></tt> relay URL is reachable by the provider. The repository
 <tt class="docutils literal">compose.yaml</tt> runs Odoo, PostgreSQL and the relay together; set
@@ -405,6 +410,10 @@ external dependency; see <tt class="docutils literal">requirements.txt</tt>).</l
 alongside it: the module coexists with it and passes non-VoiceML
 companies through untouched.</li>
 </ol>
+<p>The browser phone needs no extra installation. It registers over
+WebSocket against the user’s SIP domain, which must have SIP
+registration enabled on the provider, and the browser must allow
+microphone access.</p>
 </div>
 <div class="section" id="configuration">
 <h1><a class="toc-backref" href="#toc-entry-2">Configuration</a></h1>
@@ -420,6 +429,8 @@ service.</li>
 <li><strong>LLM Base URL / Model / API Key</strong>: an OpenAI-compatible endpoint the
 relay streams the agent’s replies from.</li>
 <li><strong>Send SMS via VoiceML</strong> and a <strong>Default SMS Number</strong>.</li>
+<li><strong>Transcribe Voicemail</strong>: ask the provider to transcribe voicemail (US
+English).</li>
 </ul>
 <p>Two things must be true before any webhook or relay handshake is
 accepted:</p>
@@ -440,19 +451,49 @@ Odoo shell:</p>
 </pre>
 </li>
 </ul>
-<p>Use <strong>Sync Account</strong> to mirror apps, numbers and caller IDs from the
-account (never pushing back), and <strong>Get Balance</strong> to refresh the cached
-balance.</p>
+<p>Use <strong>Sync Account</strong> to mirror apps, numbers, caller IDs, SIP domains,
+credential lists and credentials from the account (never pushing back),
+and <strong>Get Balance</strong> to refresh the cached balance.</p>
+<div class="section" id="numbers">
+<h2><a class="toc-backref" href="#toc-entry-3">Numbers</a></h2>
+<p>Each number routes to one destination — a user, a ring group, a spoken
+menu, an app or an AI agent — and can <strong>Record User Calls</strong>, apply
+<strong>Business Hours</strong>, <strong>Create a Record From Calls</strong>, and answer inbound
+SMS into a configured record.</p>
+</div>
+<div class="section" id="sip-and-the-browser-phone">
+<h2><a class="toc-backref" href="#toc-entry-4">SIP and the browser phone</a></h2>
+<ul class="simple">
+<li><strong>SIP Domains</strong> and <strong>Credential Lists</strong> are synced from VoiceML.
+<strong>Extensions</strong> are credentials: map one to a <strong>User</strong> and a
+<strong>Domain</strong>, then <strong>Rotate Password</strong> so the browser phone can
+register.</li>
+<li>A domain’s <strong>Route Calls</strong> action points its SIP calls at Odoo, which
+rings the mapped user’s extension.</li>
+</ul>
+</div>
 </div>
 <div class="section" id="usage">
-<h1><a class="toc-backref" href="#toc-entry-3">Usage</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-5">Usage</a></h1>
 <ul class="simple">
-<li><strong>Numbers</strong>: route each synced number to a user (ring their own phone,
-with optional screening), an app (markup / Python / method call flow),
-or an AI agent. A number with no destination answers with a polite
-message.</li>
-<li><strong>Apps</strong>: a TwiML template, a Python snippet returning <tt class="docutils literal"><span class="pre">E(...)</span></tt>
-elements, or a model method named <tt class="docutils literal">voiceml_route_*</tt>.</li>
+<li><strong>Numbers</strong>: route each synced number to one destination — a user
+(ring their own phone, with optional screening and voicemail), a ring
+group (several users at once), a spoken menu, an app (markup / Python
+/ method call flow), or an AI agent. A number with no destination
+answers with a polite message.</li>
+<li><strong>Browser phone</strong>: map a user to a VoiceML SIP credential (their
+extension); a phone icon in the web client registers over WebSocket
+and dials, answers, mutes, sends DTMF and transfers. Inbound calls to
+<tt class="docutils literal"><span class="pre">sip:&lt;extension&gt;&#64;&lt;domain&gt;</span></tt> ring that user.</li>
+<li><strong>Business hours</strong>: answer calls to a user only inside a weekly
+schedule; outside it, play a message or go to voicemail.</li>
+<li><strong>Call recording and transcription</strong>: record ordinary calls to a user,
+and ask the provider to transcribe voicemail (US English).</li>
+<li><strong>Record linking</strong>: create or link a business record (lead, ticket, …)
+from a call, automatically or with the <strong>Create Record</strong> button.</li>
+<li><strong>Apps and menus</strong>: a TwiML template, a Python snippet returning
+<tt class="docutils literal"><span class="pre">E(...)</span></tt> elements, a model method named <tt class="docutils literal">voiceml_route_*</tt>, or a
+spoken menu of digit choices.</li>
 <li><strong>Caller IDs</strong>: verify external numbers by call, and pick one default.</li>
 <li><strong>Click-to-call</strong>: every partner and phone field shows a call button
 that rings your own phone first, then dials the number.</li>
@@ -469,23 +510,27 @@ inbound SMS lands on the conversation that last messaged that number,
 or on the number’s configured record, or on the matched partner.
 Delivery receipts update the SMS state.</li>
 <li><strong>Calls and recordings</strong>: every call is logged on the contact with its
-recording, voicemail, transcript, summary and price.</li>
+recording, voicemail, transcript, summary and price; a missed call
+notifies the user.</li>
 </ul>
 </div>
 <div class="section" id="known-issues-roadmap">
-<h1><a class="toc-backref" href="#toc-entry-4">Known issues / Roadmap</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-6">Known issues / Roadmap</a></h1>
 <ul class="simple">
 <li>Live verification against a real VoiceML account and a real Twilio
-account (sync, every routing path, screening, voicemail, recordings,
-click-to-call, caller-ID verification, SMS both ways with receipts,
-the price cron, an inbound agent call using each tool, a transfer,
-consent-gated outbound calls, and a tampered-callback rejection).</li>
+account: sync, every routing path (including ring groups, menus and
+the browser phone), screening, voicemail and its transcription,
+recordings, click-to-call, caller-ID verification, SMS both ways with
+receipts, the price cron, an inbound agent call using each tool, a
+transfer, consent-gated outbound calls, and a tampered-callback
+rejection.</li>
+<li>Transcription and summaries of ordinary (caller-to-user) calls.</li>
 <li>A settings button to mint the relay API key (today it is a documented
 provisioning command).</li>
 </ul>
 </div>
 <div class="section" id="bug-tracker">
-<h1><a class="toc-backref" href="#toc-entry-5">Bug Tracker</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-7">Bug Tracker</a></h1>
 <p>Bugs are tracked on <a class="reference external" href="https://github.com/voicetel/voiceml-odoo/issues">GitHub Issues</a>.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
@@ -493,15 +538,15 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 <p>Do not contact contributors directly about support or help with technical issues.</p>
 </div>
 <div class="section" id="credits">
-<h1><a class="toc-backref" href="#toc-entry-6">Credits</a></h1>
+<h1><a class="toc-backref" href="#toc-entry-8">Credits</a></h1>
 <div class="section" id="authors">
-<h2><a class="toc-backref" href="#toc-entry-7">Authors</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-9">Authors</a></h2>
 <ul class="simple">
 <li>VoiceTel Communications</li>
 </ul>
 </div>
 <div class="section" id="maintainers">
-<h2><a class="toc-backref" href="#toc-entry-8">Maintainers</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-10">Maintainers</a></h2>
 <p>This module is part of the <a class="reference external" href="https://github.com/voicetel/voiceml-odoo/tree/19.0/voiceml_connector">voicetel/voiceml-odoo</a> project on GitHub.</p>
 <p>You are welcome to contribute.</p>
 </div>

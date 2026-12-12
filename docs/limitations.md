@@ -15,10 +15,10 @@ not settle.
 - **SIP is for the browser phone.** SIP domains, credential lists and credentials are
   synced from VoiceML and map one credential to one user (their extension). Desk-phone
   provisioning beyond the browser phone is not managed here.
-- **No in-call controls.** Hold, mute, attended transfer and conferencing are done on
-  the user's own phone, not in Odoo.
-- **No IVR builder, ring groups or queues.** A call flow beyond "ring one user" is
-  written as an app, or handled by an AI agent.
+- **No hold, attended transfer or conferencing.** The browser phone offers mute, DTMF
+  and blind transfer; a user's own phone does the rest.
+- **No queues or call parking.** A call flow is a ring group, a spoken menu, an app, or
+  an AI agent.
 - **Business hours are weekly only.** A number's schedule is seven open/close pairs in
   one timezone; there are no special days or holidays, and the check applies only to
   calls routed to a user. The agent's calling window is separate.

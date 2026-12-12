@@ -36,15 +36,24 @@ two providers differ is one file, the [provider profile](provider-profiles.md).
 
 ## What it does
 
-- **Inbound calls.** Each number is routed to one destination: a user (rung on their own
-  phone, with optional call screening and voicemail), an app (a call flow written as a
-  markup template, a Python snippet or a model method), or an AI agent.
+- **Inbound calls.** Each number routes to one destination: a user (rung on their own
+  phone, with optional call screening and voicemail), a ring group, a spoken menu, an
+  app (a markup template, a Python snippet or a model method), or an AI agent.
+- **Browser phone.** A user mapped to a VoiceML SIP credential gets a phone icon in the
+  web client that registers over WebSocket and dials, answers, mutes, sends DTMF and
+  transfers; inbound calls to their extension ring it.
 - **Click-to-call.** Every phone field gets a Call button. It rings the user's own phone
   first, then dials the number with the user's caller ID.
+- **Business hours.** A number can answer only inside a weekly schedule; outside it,
+  play a message or go to voicemail.
 - **Call log.** Every call is a `voiceml.call` record with direction, numbers, contact,
-  user, status, duration and price, and a one-line note on the contact when it ends.
-- **Recordings and voicemail.** Audio is downloaded into Odoo attachments by a scheduled
-  job, with a live fallback while the provider still has the file.
+  user, status, duration and price, and a one-line note on the contact when it ends. A
+  missed call notifies the user.
+- **Recordings, voicemail and transcription.** Audio is downloaded into Odoo attachments
+  by a scheduled job, with a live fallback; ordinary calls to a user can be recorded,
+  and voicemail can be transcribed (US English).
+- **Record linking.** A call can create or link a business record of a number's target
+  model, automatically or with the **Create Record** button.
 - **SMS.** Outbound through Odoo's standard SMS framework with delivery receipts;
   inbound threaded to the conversation that last texted that number.
 - **AI voice agents.** An agent answers a number or calls a contact, talks through a
@@ -57,9 +66,13 @@ two providers differ is one file, the [provider profile](provider-profiles.md).
 
 ## What it deliberately leaves out
 
-There is a browser phone built on sip.js: users register against a VoiceML SIP domain
-with a credential (their extension). Calls can still ring people on their own phone
-numbers. See [Known limitations](limitations.md) for the full list.
+- **No SIP beyond the browser phone.** SIP domains, credential lists and credentials are
+  synced from VoiceML to drive the browser phone; desk-phone provisioning, SIP trunking
+  and BYOC are not managed here.
+- **No queues or call parking**, no WhatsApp, RCS or fax, and no transcription of
+  ordinary caller-to-user calls.
+
+See [Known limitations](limitations.md) for the full list.
 
 ## Requirements at a glance
 
@@ -67,6 +80,8 @@ numbers. See [Known limitations](limitations.md) for the full list.
   `sms` and `web` (all standard).
 - The `voiceml` Python package (0.9.5 is the tested version) in Odoo's environment.
 - A VoiceML or Twilio account: Account SID and API key (for Twilio, the Auth Token).
+- For the browser phone: a SIP domain with registration enabled on the provider, and
+  browser microphone permission.
 - A public `https://` URL for Odoo. Webhooks are signed against it.
 - For AI agents: the relay reachable on a public `wss://` URL, and an OpenAI-compatible
   chat completions endpoint.

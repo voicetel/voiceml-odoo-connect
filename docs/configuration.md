@@ -9,9 +9,10 @@ installation.
 4. [Numbers](#4-numbers)
 5. [Caller IDs](#5-caller-ids)
 6. [Apps](#6-apps)
-7. [SMS](#7-sms)
-8. [AI voice agents](#8-ai-voice-agents)
-9. [System parameters](#9-system-parameters)
+7. [SIP and the browser phone](#7-sip-and-the-browser-phone)
+8. [SMS](#8-sms)
+9. [AI voice agents](#9-ai-voice-agents)
+10. [System parameters](#10-system-parameters)
 
 ## Who can configure what
 
@@ -254,7 +255,7 @@ that needs the domain's SIP registration enabled on the provider.
 
 Details are in [SMS](sms.md).
 
-## 8. AI voice agents
+## 9. AI voice agents
 
 ### Relay and language model
 
@@ -315,7 +316,7 @@ Consent Revoked is empty. Changes to these fields are logged in the contact's ch
 These fields record what you were told; the module does not judge whether a consent is
 sufficient for a given call.
 
-## 9. System parameters
+## 10. System parameters
 
 | Key                                     | Default    | Meaning                                                   |
 | --------------------------------------- | ---------- | --------------------------------------------------------- |

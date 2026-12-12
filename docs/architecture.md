@@ -52,7 +52,7 @@ These rules explain most of the code's shape.
 ```
 voiceml_connector/
 ├── controllers/main.py        every HTTP route: the webhook decorator, voice,
-│                              recording, caller-ID, audio and SMS routes
+│                              recording, caller-ID, audio, SMS, menu, SIP and AMD routes
 ├── models/
 │   ├── res_company.py         settings, signature check, sync, balance
 │   ├── res_config_settings.py the Settings screen
@@ -63,6 +63,8 @@ voiceml_connector/
 │   ├── voiceml_caller_id.py   caller IDs and verification
 │   ├── voiceml_call.py        the call log, recordings, prices, click-to-call
 │   ├── voiceml_agent.py       agents, tool definitions, <Connect> markup
+│   ├── voiceml_menu.py        spoken menus and their options
+│   ├── voiceml_sip.py         SIP domains, credential lists, credentials
 │   ├── voiceml_relay.py       the four methods the relay may call, and the tools
 │   ├── voiceml_target_mixin.py  "create a record of this model with these defaults"
 │   └── sms.py                 SMS provider hook, tracker, composer field
@@ -75,7 +77,9 @@ voiceml_connector/
 ├── data/                      provider profile + schema, technical users, crons, tools
 ├── security/                  groups, access rights, record rules
 ├── views/                     settings, menus, forms, lists
-└── static/src/phone_field/    the Call button on phone fields
+├── static/src/phone_field/    the Call button on phone fields
+├── static/src/webphone/       the sip.js browser phone
+└── static/lib/sip.js/         vendored sip.js (MIT)
 ```
 
 ### The webhook decorator

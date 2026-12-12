@@ -25,25 +25,30 @@ Odoo's Settings group implies VoiceML / Administrator.
 
 R = read, W = write, C = create, D = delete.
 
-| Model                | User | Administrator | Webhook | Relay |
-| -------------------- | ---- | ------------- | ------- | ----- |
-| `voiceml.number`     | R    | RWCD          | R       |       |
-| `voiceml.app`        |      | RWCD          | R       |       |
-| `voiceml.caller.id`  | R    | RWCD          | RW      |       |
-| `voiceml.call`       | R    | RWCD          | RWC     |       |
-| `voiceml.agent`      | R    | RWCD          | R       |       |
-| `voiceml.agent.tool` | R    | R             |         |       |
-| `res.partner`        |      |               | R       |       |
+| Model                         | User | Administrator | Webhook | Relay |
+| ----------------------------- | ---- | ------------- | ------- | ----- |
+| `voiceml.number`              | R    | RWCD          | R       |       |
+| `voiceml.app`                 |      | RWCD          | R       |       |
+| `voiceml.caller.id`           | R    | RWCD          | RW      |       |
+| `voiceml.call`                | R    | RWCD          | RWC     |       |
+| `voiceml.agent`               | R    | RWCD          | R       |       |
+| `voiceml.agent.tool`          | R    | R             |         |       |
+| `voiceml.menu`                | R    | RWCD          | R       |       |
+| `voiceml.menu.option`         | R    | RWCD          | R       |       |
+| `voiceml.sip.domain`          | R    | RWCD          | R       |       |
+| `voiceml.sip.credential.list` | R    | RWCD          | R       |       |
+| `voiceml.sip.credential`      | R    | RWCD          | R       |       |
+| `res.partner`                 |      |               | R       |       |
 
 The relay user has no access rights on any model.
 
 ## Record rules
 
-| Rule                                                          | Applies to              | Domain                                               |
-| ------------------------------------------------------------- | ----------------------- | ---------------------------------------------------- |
-| Multi-company, on numbers, apps, caller IDs, agents and calls | Everyone                | `company_id in company_ids`                          |
-| Own calls                                                     | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` |
-| All calls                                                     | VoiceML / Administrator | everything                                           |
+| Rule                                                                              | Applies to              | Domain                                               |
+| --------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------- |
+| Multi-company, on numbers, apps, caller IDs, agents, calls, menus and SIP records | Everyone                | `company_id in company_ids`                          |
+| Own calls                                                                         | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` |
+| All calls                                                                         | VoiceML / Administrator | everything                                           |
 
 A user therefore sees the calls where they are the **User**, and calls an agent
 transferred to them. Other calls answered by an agent are visible to administrators.
