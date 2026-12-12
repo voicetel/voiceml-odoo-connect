@@ -173,7 +173,7 @@ test("registered webphone takes phone-field calls and runs call controls", async
     await waitFor(".o_voiceml_status_dot.registered");
     expect(SIP.created).toHaveLength(1);
     expect(SIP.created[0].uri.uri).toBe("sip:101@sip.example.com");
-    expect(SIP.created[0].transportOptions.server).toBe("wss://sip.example.com");
+    expect(SIP.created[0].transportOptions.server).toBe("wss://sip.example.com:8443");
     await contains(".o_field_phone_voiceml").click();
     const session = phone.session;
     expect(phone.state.remote).toBe("+16313530000");
