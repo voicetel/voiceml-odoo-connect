@@ -1,8 +1,14 @@
-import {contains, mountView, onRpc} from "@web/../tests/web_test_helpers";
+import {advanceTime, describe, expect, test, waitFor} from "@odoo/hoot";
+import {codecModifier, makeUserAgent} from "@voiceml_connector/webphone/sip.esm";
+import {
+    contains,
+    mountView,
+    onRpc,
+    patchWithCleanup,
+} from "@web/../tests/web_test_helpers";
 import {defineMailModels, startServer} from "@mail/../tests/mail_test_helpers";
-import {describe, expect, test} from "@odoo/hoot";
 import {Webphone} from "@voiceml_connector/webphone/webphone.esm";
-import {codecModifier} from "@voiceml_connector/webphone/sip.esm";
+import {loadJS} from "@web/core/assets";
 import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
 
 describe.current.tags("desktop");
@@ -12,7 +18,7 @@ const arch = `<form><field name="phone" widget="phone"/></form>`;
 
 async function mountPartner() {
     const pyEnv = await startServer();
-    const resId = pyEnv["res.partner"].create({name: "Dest", phone: "+15005550300"});
+    const resId = pyEnv["res.partner"].create({name: "Dest", phone: "+16313530000"});
     await mountView({
         type: "form",
         resModel: "res.partner",
@@ -30,7 +36,7 @@ test("VoiceML call button places a click-to-call", async () => {
     });
     await mountPartner();
     await contains(".o_field_phone_voiceml").click();
-    expect.verifySteps(["+15005550300"]);
+    expect.verifySteps(["+16313530000"]);
 });
 
 test("VoiceML call button is hidden without the VoiceML User group", async () => {
@@ -41,68 +47,210 @@ test("VoiceML call button is hidden without the VoiceML User group", async () =>
 });
 
 function fakeSIP() {
-    const noop = () => undefined;
+    const created = [];
+    const SessionState = {
+        Initial: "Initial",
+        Established: "Established",
+        Terminated: "Terminated",
+    };
+    const RegistererState = {Unregistered: "Unregistered"};
     class FakeSession {
-        bye() {
-            noop();
+        constructor(agent, target) {
+            this.state = SessionState.Initial;
+            this.stateChange = {
+                addListener: (listener) => (this.onStateChange = listener),
+            };
+            this.remoteIdentity = {uri: target};
+            this.sessionDescriptionHandler = {
+                remoteMediaStream: new MediaStream(),
+                enableSenderTracks: (enable) => expect.step(`mic:${enable}`),
+                sendDtmf: (digits) => {
+                    expect.step(`dtmf:${digits}`);
+                    return true;
+                },
+            };
         }
-        mute() {
-            noop();
+        async invite(options) {
+            if (options) {
+                expect.step(`hold:${options.sessionDescriptionHandlerOptions.hold}`);
+                options.requestDelegate.onAccept();
+            } else {
+                expect.step(`dial:${this.remoteIdentity.uri.user}`);
+            }
         }
-        unmute() {
-            noop();
+        change(state) {
+            this.state = state;
+            this.onStateChange?.(state);
+        }
+        async accept() {
+            this.change(SessionState.Established);
+        }
+        async reject({statusCode} = {}) {
+            expect.step(`reject:${statusCode || 480}`);
+            this.change(SessionState.Terminated);
+        }
+        async cancel() {
+            this.change(SessionState.Terminated);
+        }
+        async bye() {
+            this.change(SessionState.Terminated);
         }
     }
     class FakeUserAgent {
         static makeURI(uri) {
-            return uri;
+            return {uri, user: uri.slice(4).split("@")[0]};
         }
         constructor(config) {
-            fakeSIP.created.push(config);
-            this.delegate = {};
+            created.push(config);
         }
-        start() {
-            return Promise.resolve();
+        async start() {
+            this.connected = true;
+            await this.delegate.onConnect();
         }
-        register() {
-            return Promise.resolve();
+        isConnected() {
+            return this.connected;
         }
-        stop() {
-            noop();
+        async reconnect() {
+            expect.step("reconnect");
+            await this.start();
         }
-        invite() {
-            return new FakeSession();
+        async stop() {
+            this.connected = false;
         }
     }
-    fakeSIP.created = [];
-    return {UserAgent: FakeUserAgent, WebSocketInterface: class {}};
+    class FakeRegisterer {
+        stateChange = {addListener: (listener) => (this.onStateChange = listener)};
+        async register({requestDelegate}) {
+            requestDelegate.onAccept();
+        }
+    }
+    return {
+        created,
+        UserAgent: FakeUserAgent,
+        Registerer: FakeRegisterer,
+        Inviter: FakeSession,
+        RegistererState,
+        SessionState,
+    };
 }
 
-test("webphone registers with the user's extension and dials", async () => {
-    globalThis.SIP = fakeSIP();
+function mockPhoneConfig() {
+    const SIP = fakeSIP();
+    patchWithCleanup(globalThis, {SIP});
     onRpc("res.users", "voiceml_webphone", () => ({
         username: "101",
         password: "pw",
         domain: "sip.example.com",
     }));
+    return SIP;
+}
+
+test("the bundled SIP.js exposes the phone's registration and call APIs", async () => {
+    await loadJS("/voiceml_connector/static/lib/sip.js/sip.min.js");
+    const agent = makeUserAgent({
+        username: "101",
+        password: "pw",
+        domain: "sip.example.com",
+    });
+    const {Inviter, Registerer, UserAgent} = globalThis.SIP;
+    expect(new Registerer(agent)).toBeInstanceOf(Registerer);
+    const target = UserAgent.makeURI("sip:101@sip.example.com");
+    expect(new Inviter(agent, target)).toBeInstanceOf(Inviter);
+    await agent.stop();
+});
+
+test("registered webphone takes phone-field calls and runs call controls", async () => {
+    const SIP = mockPhoneConfig();
+    onRpc("has_group", () => true);
+    onRpc("voiceml.call", "action_click_to_call", () =>
+        expect.step("unexpected callback")
+    );
+    await mountPartner();
     const phone = await mountWithCleanup(Webphone);
-    expect(fakeSIP.created).toHaveLength(1);
-    expect(fakeSIP.created[0].uri).toBe("sip:101@sip.example.com");
-    expect(fakeSIP.created[0].transportOptions.server).toBe("wss://sip.example.com");
-    expect(fakeSIP.created[0].authorizationUsername).toBe("101");
-    expect(fakeSIP.created[0].authorizationPassword).toBe("pw");
-    phone.state.entry = "+1555000";
-    phone.dial();
-    expect(phone.session).not.toBe(null);
-    expect(phone.state.remote).toBe("+1555000");
+    await contains(".o_voiceml_webphone > button").click();
+    await waitFor(".o_voiceml_status_dot.registered");
+    expect(SIP.created).toHaveLength(1);
+    expect(SIP.created[0].uri.uri).toBe("sip:101@sip.example.com");
+    expect(SIP.created[0].transportOptions.server).toBe("wss://sip.example.com");
+    await contains(".o_field_phone_voiceml").click();
+    const session = phone.session;
+    expect(phone.state.remote).toBe("+16313530000");
+    session.change(SIP.SessionState.Established);
+    expect(phone.audio.el.srcObject).toBe(
+        session.sessionDescriptionHandler.remoteMediaStream
+    );
+    phone.toggleMute();
+    await phone.toggleHold();
+    await phone.toggleHold();
+    phone.toggleMute();
+    phone.press({currentTarget: {dataset: {digit: "1"}}});
+    phone.hangup();
+    expect(phone.session).toBe(null);
+    expect(phone.audio.el.srcObject).toBe(null);
+    expect.verifySteps([
+        "dial:+16313530000",
+        "mic:false",
+        "hold:true",
+        "mic:false",
+        "hold:false",
+        "mic:false",
+        "mic:true",
+        "dtmf:1",
+    ]);
+});
+
+test("webphone opens for an incoming call and rejects a second caller", async () => {
+    const SIP = mockPhoneConfig();
+    const phone = await mountWithCleanup(Webphone);
+    const invitation = new SIP.Inviter(phone.agent, {user: "+16313530000"});
+    phone.incoming(invitation);
+    expect(phone.state.open).toBe(true);
+    phone.incoming(new SIP.Inviter(phone.agent, {user: "101"}));
+    await contains(".o_voiceml_webphone .btn-success").click();
+    expect(phone.state.phase).toBe("active");
+    invitation.change(SIP.SessionState.Terminated);
+    expect(phone.state.phase).toBe(null);
+    expect.verifySteps(["reject:486"]);
+});
+
+test("webphone recovers registration after the SIP transport drops", async () => {
+    mockPhoneConfig();
+    const phone = await mountWithCleanup(Webphone);
+    await contains(".o_voiceml_webphone > button").click();
+    await waitFor(".o_voiceml_status_dot.registered");
+    phone.agent.connected = false;
+    phone.agent.delegate.onDisconnect();
+    expect(phone.state.status).toBe("failed");
+    await advanceTime(1000);
+    await waitFor(".o_voiceml_status_dot.registered");
+    expect.verifySteps(["reconnect"]);
+});
+
+test("webphone can find a contact and dial from favorites", async () => {
+    mockPhoneConfig();
+    onRpc("res.partner", "search_read", () => [
+        {id: 1, display_name: "Test Contact", phone_sanitized: "+16313530000"},
+    ]);
+    const phone = await mountWithCleanup(Webphone);
+    await contains(".o_voiceml_webphone > button").click();
+    await contains("button:contains(Contacts and favorites)").click();
+    await contains("input[aria-label='Find a contact']").edit("Test");
+    await contains("button:contains(Search)").click();
+    await contains("button[title='Toggle favorite']").click();
+    await contains("button:contains(+16313530000)").click();
+    expect(phone.state.remote).toBe("+16313530000");
+    expect.verifySteps(["dial:+16313530000"]);
 });
 
 test("webphone is unconfigured without an extension", async () => {
-    globalThis.SIP = fakeSIP();
+    const SIP = fakeSIP();
+    patchWithCleanup(globalThis, {SIP});
     onRpc("res.users", "voiceml_webphone", () => ({}));
     const phone = await mountWithCleanup(Webphone);
+    await contains(".o_voiceml_webphone > button").click();
+    await waitFor(".o_voiceml_webphone .text-muted");
     expect(phone.state.status).toBe("unconfigured");
-    expect(fakeSIP.created).toHaveLength(0);
+    expect(SIP.created).toHaveLength(0);
 });
 
 test("webphone codec modifier prefers opus, PCMU, PCMA and CN", async () => {

@@ -186,15 +186,17 @@ class VoiceMLCall(models.Model):
     def _voiceml_post_summary(self):
         if not self.partner_id:
             return
-        body = self.env._(
+        # the webhook user may not write partners; this posts a plain log note
+        self.partner_id.sudo()._message_log(body=self._voiceml_summary_body())
+
+    def _voiceml_summary_body(self):
+        return self.env._(
             "%(direction)s call %(status)s, %(duration)s s%(user)s.",
             direction=dict(self._fields["direction"].selection)[self.direction],
             status=dict(STATUSES)[self.status].lower(),
             duration=self.duration,
             user=f" ({self.user_id.name})" if self.user_id else "",
         )
-        # the webhook user may not write partners; this posts a plain log note
-        self.partner_id.sudo()._message_log(body=body)
 
     def _voiceml_notify_missed(self, user):
         """Tell the user they missed this call; the webhook user may not notify."""
@@ -328,11 +330,14 @@ class VoiceMLCall(models.Model):
 
     def action_open_record(self):
         self.ensure_one()
+        self.check_access("read")
         if not (self.record_model_id and self.record_res_id):
             return self.action_create_record()
+        model = self.record_model_id.sudo().model
+        self.env[model].browse(self.record_res_id).check_access("read")
         return {
             "type": "ir.actions.act_window",
-            "res_model": self.record_model_id.model,
+            "res_model": model,
             "res_id": self.record_res_id,
             "view_mode": "form",
         }
@@ -375,6 +380,10 @@ class VoiceMLCall(models.Model):
 
     @api.model
     def action_click_to_call(self, number):
+        return self._voiceml_click_to_call(number)
+
+    @api.model
+    def _voiceml_click_to_call(self, number, record=None):
         user = self.env.user
         company = self.env.company
         if not user.has_group("voiceml_connector.group_voiceml_user"):
@@ -423,8 +432,14 @@ class VoiceMLCall(models.Model):
                     StatusCallbackMethod="POST",
                 )
             )
+        values = {"user_id": user.id}
+        if record:
+            values.update(
+                record_model_id=self.env["ir.model"]._get_id(record._name),
+                record_res_id=record.id,
+            )
         self.sudo()._voiceml_log(
-            company, call.sid, "outbound", caller_id.phone, destination, user_id=user.id
+            company, call.sid, "outbound", caller_id.phone, destination, **values
         )
         return {
             "type": "ir.actions.client",

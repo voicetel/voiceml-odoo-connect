@@ -7,10 +7,9 @@ export function getSIP() {
 }
 
 export function makeUserAgent(config) {
-    const {UserAgent, WebSocketInterface} = getSIP();
+    const {UserAgent} = getSIP();
     return new UserAgent({
         uri: UserAgent.makeURI(`sip:${config.username}@${config.domain}`),
-        transportConstructor: WebSocketInterface,
         transportOptions: {server: `wss://${config.domain}`},
         authorizationUsername: config.username,
         authorizationPassword: config.password,
@@ -24,15 +23,21 @@ export function makeUserAgent(config) {
 
 export function makeTarget(number, domain) {
     const {UserAgent} = getSIP();
-    return UserAgent.makeURI(`sip:${number}@${domain}`);
+    return UserAgent.makeURI(`sip:${number.replaceAll("#", "%23")}@${domain}`);
 }
 
 export function sendDtmf(session, digits) {
-    // Sip.js 0.21 sends DTMF with an INFO request carrying RFC 4733.
-    session.info({
-        contentDisposition: "render",
-        contentType: "application/dtmf-relay",
-        content: `Signal=${digits}\r\nDuration=100`,
+    if (session.sessionDescriptionHandler.sendDtmf(digits)) {
+        return;
+    }
+    return session.info({
+        requestOptions: {
+            body: {
+                contentDisposition: "render",
+                contentType: "application/dtmf-relay",
+                content: `Signal=${digits}\r\nDuration=100`,
+            },
+        },
     });
 }
 
@@ -46,7 +51,7 @@ export function codecModifier(description) {
     if (audio === -1) {
         return Promise.resolve(description);
     }
-    const codec = {};
+    const codec = {0: "PCMU", 8: "PCMA", 13: "CN"};
     for (const line of lines) {
         const map = /^a=rtpmap:(\d+)\s+([^/\s]+)/.exec(line);
         if (map) {
@@ -68,18 +73,17 @@ export function codecModifier(description) {
     lines[audio] = parts.join(" ");
     const keep = new Set(kept);
     const filtered = lines.filter((line) => {
-        const known = /^a=(rtpmap|fmtp):(\d+)/.exec(line);
+        const known = /^a=(rtpmap|fmtp|rtcp-fb):(\d+)/.exec(line);
         return !known || keep.has(known[2]);
     });
     // Opus with forward error correction.
     const opus = payloads.find((payload) => codec[payload] === "opus");
     for (let i = 0; i < filtered.length; i++) {
-        if (
-            opus &&
-            filtered[i].startsWith(`a=fmtp:${opus}`) &&
-            !filtered[i].includes("useinbandfec=1")
-        ) {
-            filtered[i] = `${filtered[i]};useinbandfec=1`;
+        const line = filtered[i];
+        if (opus && line.startsWith(`a=fmtp:${opus} `)) {
+            filtered[i] = line.includes("useinbandfec=")
+                ? line.replace(/useinbandfec=[01]/, "useinbandfec=1")
+                : `${line};useinbandfec=1`;
         }
     }
     description.sdp = filtered.join("\r\n");

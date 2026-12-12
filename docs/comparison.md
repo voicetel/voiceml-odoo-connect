@@ -70,7 +70,7 @@ price.
 | Route a number to an AI agent          | Yes                                                   | Yes, with an AI add-on                          |
 | Call screening (press 1 to accept)     | **Yes**, per user                                     | Not found                                       |
 | Voicemail                              | Yes, per user                                         | Yes, per user and per call flow                 |
-| Click-to-call from phone fields        | Yes, in forms and lists                               | Yes, in forms                                   |
+| Click-to-call from phone fields        | Browser when registered; phone callback otherwise     | Yes, in forms                                   |
 | Caller ID per user and company default | Yes                                                   | Yes                                             |
 | Verify an external caller ID by call   | Yes                                                   | Yes (Twilio)                                    |
 | Browser softphone                      | Yes (sip.js)                                          | **Yes**                                         |
@@ -79,7 +79,8 @@ price.
 | Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                 | **Yes**                                         |
 | Queues, call parking                   | No                                                    | Yes, on FreeSWITCH                              |
 | Business hours and holidays            | Weekly schedule per number (no holidays)              | Yes, on FreeSWITCH                              |
-| Transfer, mute, keypad during a call   | Mute, DTMF and blind transfer in the browser phone    | **In the softphone**                            |
+| In-call controls                       | Mute, hold, DTMF and blind transfer in the browser    | **In the softphone**                            |
+| Softphone contacts and favorites       | Odoo contact search and browser-local favorites       | Yes                                             |
 | Record ordinary calls                  | Yes, per number                                       | **Yes**, per user and per call flow             |
 | Recordings stored in Odoo              | Yes, as attachments, with a live fallback             | At the provider by default; optional S3 storage |
 | Call prices and account balance        | Yes                                                   | Yes (Twilio, Telnyx)                            |
@@ -122,14 +123,15 @@ price.
 
 ## Odoo integration
 
-|                                                                  | VoiceML Connector                                                                                   | Oduist Connect                  |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Call log with contact matching                                   | Yes                                                                                                 | Yes                             |
-| Note on the contact when a call ends                             | Yes                                                                                                 | Yes, also on linked records     |
-| Link calls to leads, tickets, orders, invoices, tasks, employees | Create or link one record of a number's target model (any chatter model), manually or automatically | **Yes**, one bridge module each |
-| Create a lead or ticket automatically from a call                | Yes, from a number's record target                                                                  | **Yes**, by rule                |
-| Live call panel and incoming-call pop-up                         | No                                                                                                  | **Yes**                         |
-| Missed-call notification                                         | Yes                                                                                                 | Yes                             |
+|                                                   | VoiceML Connector                                                                                   | Oduist Connect                  |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Call log with contact matching                    | Yes                                                                                                 | Yes                             |
+| Note when a call ends                             | On the contact and on the linked lead or opportunity with the CRM add-on                            | Yes, also on linked records     |
+| Link calls to business records                    | Create or link one record of a number's target model (any chatter model), manually or automatically | **Yes**, one bridge module each |
+| CRM call history and automatic lead matching      | Optional [VoiceML CRM](../voiceml_crm/README.md) add-on: exact callback linking and unique matches  | Yes, with the CRM bridge        |
+| Create a lead or ticket automatically from a call | Yes, from a number's record target                                                                  | **Yes**, by rule                |
+| Live call panel and incoming-call pop-up          | The browser phone opens for incoming SIP calls                                                      | **Yes**                         |
+| Missed-call notification                          | Yes                                                                                                 | Yes                             |
 
 ## Security
 
@@ -171,7 +173,7 @@ Choose it if you need any of these today:
 - queues or call parking;
 - WhatsApp or RCS;
 - a provider other than VoiceML or Twilio, or a self-hosted PBX;
-- calls linked automatically to leads, tickets, orders and invoices;
+- dedicated call-history integrations for tickets, orders and invoices;
 - transcribing and summarising ordinary human calls (the platform transcribes the
   recording — the connector does not yet request or store it, and there is no summary);
 - Odoo 18.0 or 20.0.

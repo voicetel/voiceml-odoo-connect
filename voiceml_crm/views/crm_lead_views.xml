@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="crm_lead_view_form_voiceml" model="ir.ui.view">
+        <field name="name">crm.lead.form.voiceml</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button
+                    name="action_voiceml_calls"
+                    type="object"
+                    class="oe_stat_button"
+                    icon="fa-phone"
+                    groups="voiceml_connector.group_voiceml_user"
+                >
+                    <field
+                        name="voiceml_call_count"
+                        widget="statinfo"
+                        string="VoiceML Calls"
+                    />
+                </button>
+            </xpath>
+            <xpath expr="//header" position="inside">
+                <button
+                    name="action_voiceml_callback"
+                    type="object"
+                    string="Call via Callback"
+                    groups="voiceml_connector.group_voiceml_user"
+                    invisible="not phone"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

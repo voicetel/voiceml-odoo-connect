@@ -1,0 +1,82 @@
+from odoo import models
+from odoo.exceptions import UserError
+
+TERMINAL_STATUSES = {"completed", "busy", "failed", "no-answer", "canceled"}
+
+
+class VoiceMLCall(models.Model):
+    _inherit = "voiceml.call"
+
+    def _voiceml_matching_lead(self):
+        self.ensure_one()
+        # Webhook users do not have CRM access. Restrict the elevated lookup to
+        # active records of the call's exact company and the other party's number.
+        leads = self.env["crm.lead"].sudo()
+        number = self.from_number if self.direction == "inbound" else self.to_number
+        if not number:
+            return leads.browse()
+        matches = leads.search(
+            [
+                ("company_id", "=", self.company_id.id),
+                ("phone_sanitized", "=", number),
+                ("active", "=", True),
+                ("stage_id.is_won", "!=", True),
+            ],
+            limit=2,
+        )
+        return matches if len(matches) == 1 else leads.browse()
+
+    def _voiceml_link_lead(self, lead):
+        self.ensure_one()
+        self.sudo().write(
+            {
+                "record_model_id": self.env["ir.model"]._get_id("crm.lead"),
+                "record_res_id": lead.id,
+            }
+        )
+
+    def _voiceml_post_crm_summary(self, lead):
+        if lead and (not lead.company_id or lead.company_id == self.company_id):
+            lead.sudo()._message_log(body=self._voiceml_summary_body())
+
+    def _voiceml_post_summary(self):
+        super()._voiceml_post_summary()
+        if not self.record_model_id:
+            lead = self._voiceml_matching_lead()
+            if lead:
+                self._voiceml_link_lead(lead)
+        elif self.record_model_id.id == self.env["ir.model"]._get_id("crm.lead"):
+            lead = self.env["crm.lead"].sudo().browse(self.record_res_id).exists()
+        else:
+            return
+        self._voiceml_post_crm_summary(lead)
+
+    def action_voiceml_create_lead(self):
+        self.ensure_one()
+        self.check_access("read")
+        self.lock_for_update()
+        if self.record_model_id:
+            if self.record_model_id.id == self.env["ir.model"]._get_id("crm.lead"):
+                return self.action_open_record()
+            raise UserError(self.env._("This call is already linked to a record."))
+
+        number = self.from_number if self.direction == "inbound" else self.to_number
+        lead = (
+            self.env["crm.lead"]
+            .with_company(self.company_id)
+            .create(
+                {
+                    "name": self.env._(
+                        "Call with %s", self.partner_id.name or number or self.sid
+                    ),
+                    "type": "lead",
+                    "company_id": self.company_id.id,
+                    "partner_id": self.partner_id.id,
+                    "phone": number,
+                }
+            )
+        )
+        self._voiceml_link_lead(lead)
+        if self.status in TERMINAL_STATUSES:
+            self._voiceml_post_crm_summary(lead)
+        return self.action_open_record()

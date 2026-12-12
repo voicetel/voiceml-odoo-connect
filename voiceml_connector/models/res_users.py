@@ -57,12 +57,22 @@ class ResUsers(models.Model):
                     self.env._("The ring timeout is 5 to 600 seconds.")
                 )
 
+    @api.model
     def voiceml_webphone(self):
         """The current user's own webphone registration, and nothing else."""
-        self.ensure_one()
+        if not self.env.user.has_group("voiceml_connector.group_voiceml_user"):
+            return {}
         credential = (
             self.env["voiceml.sip.credential"]
             .sudo()
-            .search([("user_id", "=", self.id)], limit=1)
+            .search(
+                [
+                    ("user_id", "=", self.env.uid),
+                    ("company_id", "=", self.env.company.id),
+                    ("domain_id", "!=", False),
+                    ("password", "!=", False),
+                ],
+                limit=1,
+            )
         )
         return credential._voiceml_webphone() if credential else {}
