@@ -1,6 +1,6 @@
 import hashlib
 import logging
-from datetime import UTC, timedelta
+from datetime import timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 import voiceml
@@ -110,7 +110,7 @@ class VoiceMLBrowserCall(models.Model):
             return False
         if started.tzinfo is None:
             return False
-        started_utc = started.astimezone(UTC).replace(tzinfo=None)
+        started_utc = started.astimezone(timezone.utc).replace(tzinfo=None)
         return abs(self.create_date - started_utc) <= ORIGIN_TIME_TOLERANCE
 
     @api.model
