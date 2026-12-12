@@ -62,7 +62,12 @@ class ResUsers(models.Model):
         """The current user's own webphone registration, and nothing else."""
         if not self.env.user.has_group("voiceml_connector.group_voiceml_user"):
             return {}
-        credential = (
+        credential = self._voiceml_webphone_credential()
+        return credential._voiceml_webphone() if credential else {}
+
+    @api.model
+    def _voiceml_webphone_credential(self):
+        return (
             self.env["voiceml.sip.credential"]
             .sudo()
             .search(
@@ -75,4 +80,3 @@ class ResUsers(models.Model):
                 limit=1,
             )
         )
-        return credential._voiceml_webphone() if credential else {}

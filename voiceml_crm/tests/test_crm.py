@@ -1,3 +1,6 @@
+from datetime import UTC, timedelta
+from email.utils import format_datetime
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
@@ -149,7 +152,7 @@ class TestVoiceMLCrm(VoiceMLCase):
             {"sid": sid("SD", 1), "domain_name": "sip.example.com"}
         )
         credentials = self.env["voiceml.sip.credential.list"].create(
-            {"sid": sid("CL", 1), "friendly_name": "Users"}
+            {"sid": sid("CL", 1), "friendly_name": "+18029886911"}
         )
         self.env["voiceml.sip.credential"].create(
             {
@@ -176,11 +179,21 @@ class TestVoiceMLCrm(VoiceMLCase):
         self.assertFalse(calls.search(search))
         self.assertTrue(item.exists())
         item.next_check = item.create_date
+        created = item.create_date.replace(tzinfo=UTC)
+        self.assertFalse(
+            item._matches_origin(
+                SimpleNamespace(
+                    from_="+18029886911",
+                    date_created=format_datetime(created - timedelta(minutes=3)),
+                )
+            )
+        )
         remote = {
             "sid": item.sid,
             "account_sid": self.company.voiceml_account_sid,
             "direction": "outbound-dial",
-            "from": "101@sip.example.com",
+            "from": "+18029886911",
+            "date_created": format_datetime(created),
             "to": CALLER,
             "status": "completed",
             "duration": "42",
