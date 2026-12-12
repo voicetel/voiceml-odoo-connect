@@ -6,6 +6,7 @@ from . import voiceml_sip
 from . import voiceml_caller_id
 from . import voiceml_call
 from . import voiceml_browser_call
+from . import voiceml_recording_analysis
 from . import voiceml_agent
 from . import res_partner
 from . import voiceml_relay

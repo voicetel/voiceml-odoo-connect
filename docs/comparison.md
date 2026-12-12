@@ -104,7 +104,7 @@ price.
 | Tool safety                            | Arguments schema-checked twice; tools act only on the caller's own contact                                                                       | Depends on the vendor platform and the add-on                                               |
 | Limits                                 | Duration, turns, idle time, tool rounds                                                                                                          | Vendor-specific                                                                             |
 | Transcript and summary on the call     | Yes                                                                                                                                              | Yes                                                                                         |
-| Transcribe and summarise human calls   | No                                                                                                                                               | **Yes** (OpenAI, optionally ElevenLabs)                                                     |
+| Transcribe and summarise human calls   | Optional for saved recordings, with a model API that supports file transcription and chat completions                                            | **Yes** (OpenAI, optionally ElevenLabs)                                                     |
 | Extra services to run                  | One small relay process                                                                                                                          | None for ElevenLabs and Telnyx; a worker or sidecar for LiveKit, Pipecat, Dograh            |
 
 ## Messaging
@@ -123,15 +123,15 @@ price.
 
 ## Odoo integration
 
-|                                                   | VoiceML Connector                                                                                   | Oduist Connect                  |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Call log with contact matching                    | Yes                                                                                                 | Yes                             |
-| Note when a call ends                             | On the contact and on the linked lead or opportunity with the CRM add-on                            | Yes, also on linked records     |
-| Link calls to business records                    | Create or link one record of a number's target model (any chatter model), manually or automatically | **Yes**, one bridge module each |
-| CRM call history and automatic lead matching      | Optional [VoiceML CRM](../voiceml_crm/README.md) add-on: exact callback linking and unique matches  | Yes, with the CRM bridge        |
-| Create a lead or ticket automatically from a call | Yes, from a number's record target                                                                  | **Yes**, by rule                |
-| Live call panel and incoming-call pop-up          | The browser phone opens for incoming SIP calls                                                      | **Yes**                         |
-| Missed-call notification                          | Yes                                                                                                 | Yes                             |
+|                                                   | VoiceML Connector                                                                                                                        | Oduist Connect                  |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Call log with contact matching                    | Yes                                                                                                                                      | Yes                             |
+| Note when a call ends                             | On the contact and on the linked lead or opportunity with the CRM add-on                                                                 | Yes, also on linked records     |
+| Link calls to business records                    | Create or link one record of a number's target model (any chatter model), manually or automatically                                      | **Yes**, one bridge module each |
+| CRM call history and automatic lead matching      | Optional [VoiceML CRM](../voiceml_crm/README.md): callback and VoiceML browser call linking, unique matches, and recorded-call summaries | Yes, with the CRM bridge        |
+| Create a lead or ticket automatically from a call | Yes, from a number's record target                                                                                                       | **Yes**, by rule                |
+| Live call panel and incoming-call pop-up          | The browser phone opens for incoming SIP calls                                                                                           | **Yes**                         |
+| Missed-call notification                          | Yes                                                                                                                                      | Yes                             |
 
 ## Security
 
@@ -174,8 +174,6 @@ Choose it if you need any of these today:
 - WhatsApp or RCS;
 - a provider other than VoiceML or Twilio, or a self-hosted PBX;
 - dedicated call-history integrations for tickets, orders and invoices;
-- transcribing and summarising ordinary human calls (the platform transcribes the
-  recording — the connector does not yet request or store it, and there is no summary);
 - Odoo 18.0 or 20.0.
 
 ## Where VoiceML Connector does more

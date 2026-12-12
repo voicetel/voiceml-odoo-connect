@@ -68,6 +68,18 @@
                             <field name="voiceml_transcribe_voicemail" />
                         </setting>
                     </block>
+                    <block title="Recorded Calls" name="voiceml_recorded_calls">
+                        <setting
+                            company_dependent="1"
+                            help="Send saved human-call recordings to the configured model API for transcription and summarization. The API must support both file transcription and chat completions."
+                        >
+                            <field name="voiceml_analyze_calls" />
+                            <div class="mt8" invisible="not voiceml_analyze_calls">
+                                <label for="voiceml_speech_model" />
+                                <field name="voiceml_speech_model" />
+                            </div>
+                        </setting>
+                    </block>
                     <block title="SMS" name="voiceml_sms">
                         <setting
                             company_dependent="1"

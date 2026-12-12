@@ -21,4 +21,11 @@
         <field name="interval_number">2</field>
         <field name="interval_type">minutes</field>
     </record>
+    <record id="cron_analyze_recordings" model="ir.cron">
+        <field name="name">VoiceML: transcribe and summarize recorded calls</field>
+        <field name="model_id" ref="model_voiceml_call" />
+        <field name="code">model._cron_analyze_recordings()</field>
+        <field name="interval_number">5</field>
+        <field name="interval_type">minutes</field>
+    </record>
 </odoo>

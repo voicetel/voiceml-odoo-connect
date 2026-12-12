@@ -15,7 +15,9 @@ RELAY_GROUP = "voiceml_connector.group_voiceml_relay"
 class VoiceMLRelay(models.Model):
     """The JSON-2 surface of the call log for the relay user, and nothing else."""
 
-    _inherit = "voiceml.call"
+    # Recording analysis (voiceml_recording_analysis.py) also inherits
+    # voiceml.call; the two classes are independent concerns.
+    _inherit = "voiceml.call"  # pylint: disable=consider-merging-classes-inherited
 
     def _voiceml_relay_guard(self):
         if not self.env.user.has_group(RELAY_GROUP):
