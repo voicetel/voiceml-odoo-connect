@@ -14,4 +14,11 @@
         <field name="interval_number">5</field>
         <field name="interval_type">minutes</field>
     </record>
+    <record id="cron_reconcile_browser_calls" model="ir.cron">
+        <field name="name">VoiceML: confirm browser calls</field>
+        <field name="model_id" ref="model_voiceml_browser_call" />
+        <field name="code">model._cron_reconcile()</field>
+        <field name="interval_number">2</field>
+        <field name="interval_type">minutes</field>
+    </record>
 </odoo>

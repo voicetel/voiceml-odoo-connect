@@ -41,7 +41,7 @@ export class Webphone extends Component {
                 return;
             }
             detail.handled = true;
-            this.dial(detail.number);
+            this.dial(detail.number, detail.leadId);
         });
         onMounted(() => this.start());
         onWillUnmount(() => this.stop());
@@ -276,7 +276,7 @@ export class Webphone extends Component {
         this.dial(this.state.entry);
     }
 
-    dial(value) {
+    dial(value, leadId = false) {
         if (this.session) {
             this.notification.add(_t("Finish the current call before dialing again."));
             return;
@@ -294,6 +294,22 @@ export class Webphone extends Component {
         this.track(session, "outgoing", target.user);
         this.state.entry = "";
         this.runCallCommand(session, () => session.invite(), {clearOnFailure: true});
+        if (session.request?.callId && /^\+[1-9]\d{1,14}$/.test(target.user)) {
+            this.orm
+                .call("voiceml.call", "action_track_browser_call", [
+                    session.request.callId,
+                    target.user,
+                    leadId || false,
+                ])
+                .catch(() => {
+                    this.notification.add(
+                        _t("The browser call could not be queued for logging."),
+                        {
+                            type: "warning",
+                        }
+                    );
+                });
+        }
     }
 
     answer() {

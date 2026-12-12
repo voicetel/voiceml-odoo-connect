@@ -383,6 +383,39 @@ class VoiceMLCall(models.Model):
         return self._voiceml_click_to_call(number)
 
     @api.model
+    def _voiceml_browser_origin(self, number, lead_id, user):
+        """Optional business record related to an outgoing browser call."""
+        return None
+
+    @api.model
+    def action_track_browser_call(self, call_id, number, lead_id=False):
+        company = self.env.company
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            raise AccessError(self.env._("Only VoiceML users can track browser calls."))
+        if (
+            company.sudo().voiceml_provider != "voiceml"
+            or not isinstance(call_id, str)
+            or not re.fullmatch(r"[!-~]{1,255}", call_id)
+            or not isinstance(number, str)
+            or not E164.fullmatch(number)
+        ):
+            return False
+        config = self.env["res.users"].voiceml_webphone()
+        if not config:
+            return False
+        record = self._voiceml_browser_origin(number, lead_id, user)
+        self.env["voiceml.browser.call"].sudo()._enqueue(
+            company,
+            user,
+            call_id,
+            f"{config['username']}@{config['domain']}",
+            number,
+            record.id if record else False,
+        )
+        return True
+
+    @api.model
     def _voiceml_click_to_call(self, number, record=None):
         user = self.env.user
         company = self.env.company
