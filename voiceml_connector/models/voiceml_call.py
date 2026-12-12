@@ -401,15 +401,15 @@ class VoiceMLCall(models.Model):
             or not E164.fullmatch(number)
         ):
             return False
-        config = self.env["res.users"].voiceml_webphone()
-        if not config:
+        credential = user._voiceml_webphone_credential()
+        if not credential:
             return False
         record = self._voiceml_browser_origin(number, lead_id, user)
         self.env["voiceml.browser.call"].sudo()._enqueue(
             company,
             user,
             call_id,
-            f"{config['username']}@{config['domain']}",
+            credential,
             number,
             record.id if record else False,
         )

@@ -9,6 +9,11 @@ class CrmLead(models.Model):
         compute="_compute_voiceml_call_count",
         groups="voiceml_connector.group_voiceml_user",
     )
+    voiceml_latest_recorded_summary = fields.Text(
+        string="Latest Recorded Call Summary",
+        compute="_compute_voiceml_latest_recorded_summary",
+        groups="voiceml_connector.group_voiceml_user",
+    )
 
     def _voiceml_call_domain(self):
         return [
@@ -25,6 +30,17 @@ class CrmLead(models.Model):
         )
         for lead in self:
             lead.voiceml_call_count = counts.get(lead.id, 0)
+
+    @api.depends_context("uid", "company")
+    def _compute_voiceml_latest_recorded_summary(self):
+        calls = self.env["voiceml.call"]
+        for lead in self:
+            call = calls.search(
+                lead._voiceml_call_domain() + [("analysis_state", "=", "completed")],
+                order="date_end desc, id desc",
+                limit=1,
+            )
+            lead.voiceml_latest_recorded_summary = call.summary
 
     def action_voiceml_calls(self):
         self.ensure_one()

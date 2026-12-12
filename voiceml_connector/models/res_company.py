@@ -57,6 +57,8 @@ class ResCompany(models.Model):
     voiceml_llm_url = fields.Char("LLM Base URL", help="OpenAI-compatible https URL.")
     voiceml_llm_model = fields.Char("LLM Model")
     voiceml_llm_key = fields.Char("LLM API Key", groups="base.group_system", copy=False)
+    voiceml_analyze_calls = fields.Boolean("Transcribe and Summarize Recorded Calls")
+    voiceml_speech_model = fields.Char("Speech-to-Text Model")
     voiceml_fetch_prices = fields.Boolean("Fetch Call Prices")
     voiceml_balance = fields.Char("Balance", readonly=True, copy=False)
     voiceml_transcribe_voicemail = fields.Boolean(

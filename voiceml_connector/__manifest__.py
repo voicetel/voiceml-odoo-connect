@@ -9,7 +9,7 @@
     "application": True,
     "installable": True,
     "depends": ["base", "mail", "phone_validation", "rpc", "sms", "web"],
-    "external_dependencies": {"python": ["voiceml"]},
+    "external_dependencies": {"python": ["phonenumbers", "voiceml"]},
     "data": [
         "security/voiceml_groups.xml",
         "security/ir.model.access.csv",

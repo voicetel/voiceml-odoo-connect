@@ -156,6 +156,11 @@ class TestSip(VoiceMLCase):
                 "username": "101",
                 "password": credential.sudo().password,
                 "domain": "sip.example.com",
+                "wss_url": (
+                    "wss://sip.example.com:8443"
+                    if self.company.voiceml_provider == "voiceml"
+                    else "wss://sip.example.com"
+                ),
             },
         )
 
