@@ -172,7 +172,8 @@ Choose it if you need any of these today:
 - WhatsApp or RCS;
 - a provider other than VoiceML or Twilio, or a self-hosted PBX;
 - calls linked automatically to leads, tickets, orders and invoices;
-- transcription and summaries of ordinary human calls;
+- transcribing and summarising ordinary human calls (the platform transcribes the
+  recording — the connector does not yet request or store it, and there is no summary);
 - Odoo 18.0 or 20.0.
 
 ## Where VoiceML Connector does more
