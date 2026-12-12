@@ -1,4 +1,4 @@
-from datetime import UTC, timedelta
+from datetime import timedelta, timezone
 from email.utils import format_datetime
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -179,7 +179,7 @@ class TestVoiceMLCrm(VoiceMLCase):
         self.assertFalse(calls.search(search))
         self.assertTrue(item.exists())
         item.next_check = item.create_date
-        created = item.create_date.replace(tzinfo=UTC)
+        created = item.create_date.replace(tzinfo=timezone.utc)
         self.assertFalse(
             item._matches_origin(
                 SimpleNamespace(
