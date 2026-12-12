@@ -52,7 +52,10 @@ class TestApps(VoiceMLHttpCase):
     def test_invalid_markup_hangs_up(self):
         for markup in ("<Say>no root</Say>", "<Response>", "plain"):
             self.app.markup = markup
-            self.assertEqual([e.tag for e in self.render()], ["Hangup"])
+            with self.assertLogs(
+                "odoo.addons.voiceml_connector.controllers.main", "WARNING"
+            ):
+                self.assertEqual([e.tag for e in self.render()], ["Hangup"])
 
     def test_python(self):
         self.app.write(
@@ -63,7 +66,10 @@ class TestApps(VoiceMLHttpCase):
         )
         self.assertEqual([e.tag for e in self.render()], ["Say", "Hangup"])
         self.app.code = "response = 'not an element'"
-        self.assertEqual([e.tag for e in self.render()], ["Hangup"])
+        with self.assertLogs(
+            "odoo.addons.voiceml_connector.controllers.main", "WARNING"
+        ):
+            self.assertEqual([e.tag for e in self.render()], ["Hangup"])
 
     def test_python_escapes(self):
         for code in (
@@ -174,9 +180,10 @@ class TestAudioRoute(VoiceMLHttpCase):
             return json_response({}, 404)
 
         self.authenticate("vml_other", "vml_other123")
-        self.assertEqual(
-            self.url_open(f"/voiceml/audio/{call.id}/recording").status_code, 403
-        )
+        with self.assertLogs("odoo.http", "WARNING"):
+            self.assertEqual(
+                self.url_open(f"/voiceml/audio/{call.id}/recording").status_code, 403
+            )
         self.authenticate("vml_listen", "vml_listen123")
         self.gone = False
         with self.mock_api(handler):
