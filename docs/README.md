@@ -59,8 +59,8 @@ transport, is in the two add-ons; see [Twilio browser phone](twilio-browser-phon
 - **Click-to-call.** Every phone field gets a Call button. With a registered browser
   phone it dials from the browser. Otherwise it rings the user's own phone first, then
   dials the number with the user's caller ID.
-- **Business hours.** A number routed to a user can answer only inside a weekly
-  schedule; outside it, play a message or go to voicemail.
+- **Business hours.** A number routed to a user can answer only inside a weekly schedule
+  and its holidays, each one date; outside it, play a message or go to voicemail.
 - **Call log.** Every call is a `voiceml.call` record with direction, numbers, contact,
   user, status, duration and price, and a one-line note on the contact when it ends. A
   missed call notifies the user.

@@ -129,7 +129,7 @@ Give a scenario its own model script and switch Odoo off while the session is id
 | `test_markup.py`     | The element builder                                                                                                                               |
 | `test_client.py`     | The client factory and error mapping                                                                                                              |
 | `test_company.py`    | Settings constraints, protected endpoint fields, signature check, technical environments                                                          |
-| `test_records.py`    | Numbers, apps, caller IDs, user fields, access rights, records from calls                                                                         |
+| `test_records.py`    | Numbers, apps, caller IDs, user fields, access rights, records from calls, business hours and holidays                                            |
 | `test_sync.py`       | Sync: idempotence, removal, ignored numbers                                                                                                       |
 | `test_sip.py`        | SIP sync (skipped records, all-or-nothing failure), Route Calls, Rotate Password, the browser phone's registration values, remapping an extension |
 | `test_menus.py`      | Menu rendering, destinations, validation, one option per key, company checks                                                                      |

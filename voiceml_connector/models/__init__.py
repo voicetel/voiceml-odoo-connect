@@ -1,5 +1,6 @@
 from . import voiceml_target_mixin
 from . import voiceml_number
+from . import voiceml_holiday
 from . import voiceml_app
 from . import voiceml_menu
 from . import voiceml_sip

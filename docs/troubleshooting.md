@@ -85,7 +85,8 @@ if the number is missing.
 
 Check the number's **Timezone** and the day's hours. Equal opening and closing hours
 mean closed all day. A closing hour earlier than the opening hour means the day runs
-past midnight.
+past midnight. Then look at the number's **Holidays**: a date there closes the day, or
+opens it only between the holiday's own hours.
 
 ### A menu says "Sorry, this option is not available."
 

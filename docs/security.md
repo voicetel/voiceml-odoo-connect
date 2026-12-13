@@ -44,6 +44,7 @@ R = read, W = write, C = create, D = delete.
 | Model                         | User | Administrator | Webhook | Relay | Settings |
 | ----------------------------- | ---- | ------------- | ------- | ----- | -------- |
 | `voiceml.number`              | R    | RWCD          | R       |       |          |
+| `voiceml.holiday`             | R    | RWCD          | R       |       |          |
 | `voiceml.app`                 |      | RWCD          | R       |       |          |
 | `voiceml.caller.id`           | R    | RWCD          | RW      |       |          |
 | `voiceml.call`                | R    | RWCD          | RWC     |       |          |

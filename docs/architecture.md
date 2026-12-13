@@ -76,6 +76,7 @@ voiceml_connector/
 │   │                          the browser phone's registration and number format
 │   ├── res_partner.py         AI-call consent, outbound agent calls
 │   ├── voiceml_number.py      numbers, routing, business hours, inbound SMS
+│   ├── voiceml_holiday.py     a date on which a number's weekday schedule does not apply
 │   ├── voiceml_app.py         call-flow apps
 │   ├── voiceml_caller_id.py   caller IDs and verification
 │   ├── voiceml_call.py        the call log, recordings, prices, click-to-call
