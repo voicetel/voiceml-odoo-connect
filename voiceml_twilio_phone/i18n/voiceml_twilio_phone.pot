@@ -1,0 +1,232 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* voiceml_twilio_phone
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261203\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-13 01:44+0000\n"
+"PO-Revision-Date: 2026-12-13 01:44+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: voiceml_twilio_phone
+#. odoo-python
+#: code:addons/voiceml_twilio_phone/models/twilio_phone.py:0
+msgid "%s is not a valid phone number."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.constraint,message:voiceml_twilio_phone.constraint_voiceml_twilio_call_parent_uniq
+msgid "A browser leg dials one destination."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.constraint,message:voiceml_twilio_phone.constraint_voiceml_twilio_call_ticket_uniq
+msgid "A ticket is issued once."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_company__voiceml_twilio_signing_sid
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_config_settings__voiceml_twilio_signing_sid
+msgid "API Key SID"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_company__voiceml_twilio_signing_secret
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_config_settings__voiceml_twilio_signing_secret
+msgid "API Key Secret"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__parent_sid
+msgid "Browser Leg"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__caller_id
+msgid "Caller ID"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model,name:voiceml_twilio_phone.model_res_company
+msgid "Companies"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__company_id
+msgid "Company"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model,name:voiceml_twilio_phone.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__destination
+msgid "Destination"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__call_sid
+msgid "Dialed Leg"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_company__display_name
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_users__display_name
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_call__display_name
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#. odoo-python
+#: code:addons/voiceml_twilio_phone/models/twilio_phone.py:0
+msgid "Enter valid Twilio API Key and TwiML App SIDs."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#. odoo-javascript
+#: code:addons/voiceml_twilio_phone/static/src/webphone.esm.js:0
+msgid "Finish the current call before dialing again."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__done
+msgid "Finished"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_company__id
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_config_settings__id
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_users__id
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_call__id
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__id
+msgid "ID"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#. odoo-python
+#: code:addons/voiceml_twilio_phone/models/twilio_phone.py:0
+msgid "Only VoiceML users can place calls."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__record_res_id
+msgid "Record ID"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__record_model_id
+msgid "Record Type"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model_terms:ir.ui.view,arch_db:voiceml_twilio_phone.res_config_settings_view_form
+msgid ""
+"Register your Twilio users in the browser with a short-lived Voice SDK "
+"token. Calls from the browser also need the TwiML App's Voice URL to point "
+"at this Odoo."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model_terms:ir.ui.view,arch_db:voiceml_twilio_phone.res_config_settings_view_form
+msgid "Route Browser Calls to Odoo"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model_terms:ir.ui.view,arch_db:voiceml_twilio_phone.res_config_settings_view_form
+msgid ""
+"Set the TwiML App's Voice URL to this Odoo's /voiceml/webhook/twilio/app"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#. odoo-python
+#: code:addons/voiceml_twilio_phone/models/twilio_phone.py:0
+msgid "Set the Twilio browser transport and use an https base URL."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#. odoo-python
+#: code:addons/voiceml_twilio_phone/models/twilio_phone.py:0
+msgid "Sync a number, choose a caller ID and use an https base URL first."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#. odoo-python
+#: code:addons/voiceml_twilio_phone/models/twilio_phone.py:0
+msgid "The TwiML App now routes browser calls to Odoo."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#. odoo-javascript
+#: code:addons/voiceml_twilio_phone/static/src/webphone.esm.js:0
+msgid "The Twilio phone went offline: %s"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#. odoo-javascript
+#: code:addons/voiceml_twilio_phone/static/src/webphone.esm.js:0
+msgid "The phone could not complete the call action."
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__ticket
+msgid "Ticket"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_company__voiceml_twilio_phone_app_sid
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_config_settings__voiceml_twilio_phone_app_sid
+msgid "TwiML App SID"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model,name:voiceml_twilio_phone.model_voiceml_twilio_call
+msgid "Twilio Browser Call"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_company__voiceml_twilio_phone_enabled
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_res_config_settings__voiceml_twilio_phone_enabled
+msgid "Twilio Browser Transport"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model,name:voiceml_twilio_phone.model_res_users
+#: model:ir.model.fields,field_description:voiceml_twilio_phone.field_voiceml_twilio_call__user_id
+msgid "User"
+msgstr ""
+
+#. module: voiceml_twilio_phone
+#: model:ir.model,name:voiceml_twilio_phone.model_voiceml_call
+msgid "VoiceML Call"
+msgstr ""

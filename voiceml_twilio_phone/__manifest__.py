@@ -10,9 +10,7 @@
     "depends": ["voiceml_connector"],
     "data": ["views/res_config_settings_views.xml"],
     "assets": {
-        "web.assets_backend": [
-            "voiceml_twilio_phone/static/src/webphone.esm.js",
-            "voiceml_twilio_phone/static/src/webphone.xml",
-        ],
+        "web.assets_backend": ["voiceml_twilio_phone/static/src/**/*"],
+        "web.assets_unit_tests": ["voiceml_twilio_phone/static/tests/**/*"],
     },
 }
