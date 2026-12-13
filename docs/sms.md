@@ -10,6 +10,8 @@ SMS queue and the resend action all work as usual; only the transport changes.
 1. Switch on **Send SMS via VoiceML**.
 2. Choose the **Default SMS Number**, one of the company's synced numbers.
 
+Switching it on also shows **Send From** in the SMS composer.
+
 The switch is per company. Companies without it keep whatever SMS provider they had,
 including Odoo's own gateway or `sms_twilio` if that module is installed. When both this
 switch and `sms_twilio`'s provider selection are set for a company, this module wins.
@@ -23,11 +25,19 @@ switch and `sms_twilio`'s provider selection are set for a company, this module 
 
 ### Which number sends
 
-1. The number chosen in **Send From** in the composer, if it belongs to the sending
-   company.
-2. Otherwise the company's Default SMS Number.
+1. The number chosen in **Send From** in the composer.
+2. With **Send From** empty, the company's Default SMS Number.
 
-With no usable sender, or a base URL that is not `https`, the message fails with "Choose
+**Send From** is shown only when the current company sends through VoiceML, and it lists
+only that company's numbers that are not ignored.
+
+An explicit choice is never replaced. If the chosen number cannot send for the sending
+company (it belongs to another company, or has been marked ignored since), the message
+fails with "The number chosen in Send From cannot send for this company; choose one of
+the company's own VoiceML numbers that is not ignored." It is not sent from the default
+number instead.
+
+With no sender at all, or a base URL that is not `https`, the message fails with "Choose
 a default VoiceML number and use an https base URL."
 
 ### Send failures
@@ -69,6 +79,21 @@ applied only when the uuid, the company and the Message SID all match.
 
 The provider's error message is kept as the failure reason.
 
+### Receipts that were missed
+
+A receipt can reach Odoo before the transaction that sent the message is committed. The
+message's SID is not stored yet at that moment, so the receipt matches nothing and is
+lost. A scheduled job, **VoiceML: ask for missing SMS delivery receipts**, recovers
+these:
+
+- it runs every 10 minutes;
+- it looks at sent messages that are still waiting for a receipt and are between 2
+  minutes and 2 days old;
+- it asks the provider for each message's status and applies it like a receipt;
+- each message is asked for at most once an hour, the longest-waiting first, 50 per run.
+
+A message older than two days that never got a receipt stays as it is.
+
 ## Receiving
 
 Saving a number's routing sets its SMS URL to `/voiceml/webhook/sms`.
@@ -77,7 +102,9 @@ Saving a number's routing sets its SMS URL to `/voiceml/webhook/sms`.
 
 A message is processed only when `MessageSid` has the right form and `From` is an E.164
 number. Each message is stored once: its Message SID becomes the chatter message's
-identifier, and a repeated delivery is ignored.
+identifier, and a repeated delivery is ignored. Two deliveries of the same message that
+arrive at the same moment are serialised with a database lock, so the second one waits,
+sees the first and posts nothing.
 
 ### Inbound routing
 
@@ -96,7 +123,8 @@ The message is posted on the first of these that exists:
 
 - The body as escaped plain text, with the message type `sms`.
 - The author is the matched contact, when there is one.
-- Up to ten media attachments as `https://` links. Media is never downloaded.
+- At most ten media attachments as `https://` links, whatever `NumMedia` says. Media is
+  never downloaded.
 
 Followers of the record are notified as for any chatter comment.
 
@@ -109,9 +137,9 @@ Values**, a Python dictionary literal:
 {'priority': '2', 'description': 'Created from an inbound SMS'}
 ```
 
-Only stored, non-computed fields of that model can be set, with plain values; relational
-fields that hold several records, binary fields and technical fields are refused when
-you save.
+Only stored fields of that model can be set, with plain values; a many2one takes an id.
+Read-only computed fields, relational fields that hold several records, binary fields
+and technical fields are refused when you save.
 
 ## Limits
 

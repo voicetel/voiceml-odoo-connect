@@ -108,6 +108,34 @@ class TestVoiceMLCrm(VoiceMLCase):
         self.assertEqual(explicit.record_model_id.model, "res.partner")
         self.assertEqual(explicit.record_res_id, partner.id)
 
+    def test_won_and_companyless_leads_are_not_matched(self):
+        """Only an open lead of the call's own company is matched by number."""
+        won = self.env["crm.stage"].search([("is_won", "=", True)], limit=1)
+        self.assertTrue(won)
+        self.lead.stage_id = won
+        first = self._call(1)
+        self._finish(first)
+        self.assertFalse(first.record_model_id, "a won opportunity is closed")
+        self.lead.copy({"company_id": False})
+        second = self._call(2)
+        self._finish(second)
+        self.assertFalse(
+            second.record_model_id, "a lead of no company is nobody's to match"
+        )
+
+    def test_create_lead_on_a_call_linked_elsewhere(self):
+        partner = self.env["res.partner"].create({"name": "Explicit target"})
+        call = self._call(
+            1,
+            record_model_id=self.env["ir.model"]._get_id("res.partner"),
+            record_res_id=partner.id,
+        )
+        leads = self.env["crm.lead"].search_count([])
+        with self.assertRaisesRegex(UserError, "already linked to a record"):
+            call.with_user(self.user).action_voiceml_create_lead()
+        self.assertEqual(self.env["crm.lead"].search_count([]), leads)
+        self.assertEqual(call.record_res_id, partner.id)
+
     def test_crm_callback_links_exact_lead(self):
         duplicate = self.lead.copy()
         with self.mock_api(

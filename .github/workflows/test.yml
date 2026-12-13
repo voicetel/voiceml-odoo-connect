@@ -49,6 +49,9 @@ jobs:
           - container: ghcr.io/oca/oca-ci/py3.10-ocb19.0:latest
             name: test with OCB
             makepot: "true"
+          - container: ghcr.io/oca/oca-ci/py3.10-odoo19.0:latest
+            name: test with Odoo (Twilio profile)
+            provider: twilio
     services:
       postgres:
         image: postgres:13
@@ -60,6 +63,8 @@ jobs:
           - 5432:5432
     env:
       "OCA_ENABLE_CHECKLOG_ODOO": "1"
+      # the provider profile the whole suite runs under
+      VOICEML_TEST_PROVIDER: ${{ matrix.provider || 'voiceml' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

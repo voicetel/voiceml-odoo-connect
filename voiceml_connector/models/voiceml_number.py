@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from markupsafe import Markup
 
-from odoo import api, fields, models
+from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import plaintext2html
 
@@ -15,6 +15,10 @@ from ..tools import client
 E164 = re.compile(r"^\+[1-9][0-9]{6,14}$")
 PHONE_SID = re.compile(r"^PN[0-9A-Za-z]{32}$")
 MESSAGE_SID = re.compile(r"^(SM|MM)[0-9A-Za-z]{32}$")
+NUM_MEDIA = re.compile(r"[0-9]{1,2}")  # ASCII only: str.isdigit() accepts "²"
+MAX_MEDIA = 10
+# the provider documents at most ten simultaneous <Number> nouns in one <Dial>
+MAX_RING_GROUP = 10
 DESTINATIONS = ("user_id", "app_id", "agent_id", "menu_id")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 HOUR_FIELDS = tuple(f"{end}_{day}" for day in WEEKDAYS for end in ("open", "close"))
@@ -114,6 +118,10 @@ class VoiceMLNumber(models.Model):
                 raise ValidationError(
                     self.env._("The user must belong to the number's company.")
                 )
+            if len(number.ring_user_ids) > MAX_RING_GROUP:
+                raise ValidationError(
+                    self.env._("A ring group has at most %s members.", MAX_RING_GROUP)
+                )
             for member in number.ring_user_ids:
                 if number.company_id not in member.company_ids:
                     raise ValidationError(
@@ -147,14 +155,21 @@ class VoiceMLNumber(models.Model):
             local = now.astimezone(ZoneInfo(self.business_hours_tz))
         except ZoneInfoNotFoundError:
             return False
-        suffix = WEEKDAYS[local.weekday()]
-        open_, close = self[f"open_{suffix}"], self[f"close_{suffix}"]
+        today, yesterday = (
+            WEEKDAYS[(local.weekday() + shift) % 7] for shift in (0, -1)
+        )
         hour = local.hour + local.minute / 60
+        # a day that closes after midnight (open > close) owns the next morning
+        if self[f"close_{yesterday}"] < self[f"open_{yesterday}"] and (
+            hour < self[f"close_{yesterday}"]
+        ):
+            return True
+        open_, close = self[f"open_{today}"], self[f"close_{today}"]
         if open_ == close:
             return False
         if open_ < close:
             return open_ <= hour < close
-        return hour >= open_ or hour < close
+        return hour >= open_
 
     def write(self, vals):
         result = super().write(vals)
@@ -196,7 +211,7 @@ class VoiceMLNumber(models.Model):
         # target is chosen below from data this method validates itself
         env = self.sudo().env
         message_id = f"<voiceml-{sid}@{company.id}>"
-        if env["mail.message"].search_count([("message_id", "=", message_id)], limit=1):
+        if self._voiceml_sms_seen(message_id):
             return
         partner = env["voiceml.call"]._voiceml_partner(sender)
         target = self._voiceml_sms_target(
@@ -208,10 +223,8 @@ class VoiceMLNumber(models.Model):
             )
             partner = target
         count = params.get("NumMedia", "0")
-        links = [
-            params.get(f"MediaUrl{i}", "")
-            for i in range(min(int(count), 10) if count.isdigit() else 0)
-        ]
+        media = min(int(count), MAX_MEDIA) if NUM_MEDIA.fullmatch(count) else 0
+        links = [params.get(f"MediaUrl{i}", "") for i in range(media)]
         body = plaintext2html(params.get("Body", ""))
         for link in links:
             if link.startswith("https://") and " " not in link:
@@ -226,6 +239,24 @@ class VoiceMLNumber(models.Model):
             author_id=partner.id or False,
             message_id=message_id,
         )
+
+    @api.model
+    def _voiceml_sms_seen(self, message_id):
+        """True when this inbound message was already posted; race-safe.
+
+        The provider may deliver one message twice at the same moment. The
+        advisory lock makes the second request wait until the first one has
+        committed; it is taken with raw SQL because the ORM has no advisory
+        locks, and the only value is passed as a parameter. This transaction's
+        snapshot may predate that commit, so the check itself reads through a
+        fresh cursor.
+        """
+        self.env.cr.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [message_id])
+        with self.env.registry.cursor() as cr:
+            Message = api.Environment(cr, SUPERUSER_ID, {})["mail.message"]
+            return bool(
+                Message.search_count([("message_id", "=", message_id)], limit=1)
+            )
 
     @api.model
     def _voiceml_sms_target(self, env, company, sender, line, partner):

@@ -23,6 +23,12 @@ DIGITS = re.compile(r"^[0-9w#*]{1,32}$")
 LANGUAGE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 SORRY = "I am sorry, something went wrong. Please call again later."
 ROUNDS = 3  # tool rounds per turn before the model has to answer in words
+MAX_CALLS = 4  # tool calls run per model reply; any more are refused unrun
+TURN_SECONDS = 120.0  # the longest one turn may take, tools and speech included
+QUEUE = 64  # caller events waiting for their turn; any more are dropped
+QUEUED = ("setup", "prompt", "dtmf")  # the messages that can start something
+NAME = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+CODE = re.compile(r"\b[0-9]{3,6}\b")  # an error code inside a description
 MAX_MALFORMED = 10  # as many unidentified messages, and the socket is closed
 TRANSCRIPT_CHARS = 200000  # the most voiceml_relay_finish accepts
 
@@ -53,7 +59,7 @@ class Session:
         self.llm: LLM | None = None
         self.llm_transport = llm_transport
         self.call_sid = ""
-        self.events: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+        self.events: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(QUEUE)
         self.history: list[dict[str, Any]] = []
         self.transcript: list[str] = []
         self.tools: list[dict[str, Any]] = []  # what the model is offered
@@ -65,6 +71,7 @@ class Session:
         self.stop = False  # the socket is to be closed
         self.turn: asyncio.Task[None] | None = None  # the reply being made
         self.streaming = False  # and whether it is still speaking
+        self.sent = ""  # what went out of a message that is still open
         self.interrupted: str | None = None
         self.last: dict[str, Any] | None = None  # the reply the caller may cut
 
@@ -77,6 +84,10 @@ class Session:
             await self._loop()
         except Ended as end:
             await self._end(end)
+        except Exception as exc:  # a defect: still hang up, still report the call
+            self.outcome = "error"
+            self.log("session_failed", logging.ERROR, error=type(exc).__name__)
+            await self._end(Ended({"action": "hangup"}, SORRY))
         finally:
             reader.cancel()
             self._cancel_turn()
@@ -120,26 +131,7 @@ class Session:
                         return
                     continue
                 malformed = 0
-                kind = event["type"]
-                if kind == "interrupt":
-                    said = event.get("utteranceUntilInterrupt")
-                    said = said[:CHARS] if isinstance(said, str) else ""
-                    if self.streaming:
-                        self.interrupted = said
-                        self._cancel_turn()
-                    elif self.last and 0 < len(said) < len(self.last["content"]):
-                        # generated in full, but the caller heard only this much
-                        self.last["content"] = said
-                        self._record(f"(caller interrupted after: {said})")
-                elif kind in ("info", "error"):
-                    self.log(
-                        kind,
-                        logging.WARNING if kind == "error" else logging.INFO,
-                        name=str(event.get("name", ""))[:64],
-                        description=str(event.get("description", ""))[:200],
-                    )
-                else:
-                    await self.events.put(event)
+                self._received(event)
         except ConnectionClosed as exc:
             code = exc.rcvd.code if exc.rcvd else None
             if code not in (1000, 1001):
@@ -148,7 +140,42 @@ class Session:
         finally:
             self.stop = True
             self._cancel_turn()
-            await self.events.put(None)
+            if not self.events.full():  # a full queue is being read: no wake-up
+                self.events.put_nowait(None)
+
+    def _received(self, event: dict[str, Any]) -> None:
+        """Act on a message at once, or queue it for its turn; never wait."""
+        kind = event["type"]
+        if kind == "interrupt":
+            self._interrupt(event)
+        elif kind in ("info", "error"):
+            # the name and the code only: a description may quote the call
+            name, description = event.get("name"), str(event.get("description", ""))
+            code = CODE.search(description)
+            self.log(
+                kind,
+                logging.WARNING if kind == "error" else logging.INFO,
+                name=name if isinstance(name, str) and NAME.fullmatch(name) else "",
+                code=code[0] if code else "",
+                length=len(description),
+            )
+        elif kind not in QUEUED or (kind == "prompt" and not event.get("last")):
+            return  # nothing to answer: an interim transcript, or an unknown type
+        elif self.events.full():
+            self.log("event_dropped", logging.WARNING, type=kind)
+        else:
+            self.events.put_nowait(event)
+
+    def _interrupt(self, event: dict[str, Any]) -> None:
+        said = event.get("utteranceUntilInterrupt")
+        said = said[:CHARS] if isinstance(said, str) else ""
+        if self.streaming and self.sent:
+            self.interrupted = said
+            self._cancel_turn()
+        elif self.last and 0 < len(said) < len(self.last["content"]):
+            # generated in full, but the caller heard only this much
+            self.last["content"] = said
+            self._record(f"(caller interrupted after: {said})")
 
     async def _handle(self, event: dict[str, Any]) -> None:
         kind = event["type"]
@@ -161,8 +188,6 @@ class Session:
             digit = event.get("digit")
             if isinstance(digit, str) and len(digit) <= 16:
                 text = f"(caller pressed {digit})"
-        elif not event.get("last"):
-            return  # an interim transcript; the final one follows
         if isinstance(text, str) and text.strip():
             await self._user_turn(text)
 
@@ -230,67 +255,102 @@ class Session:
         self.turns += 1
         self._record(f"Caller: {text}")
         self.history.append({"role": "user", "content": text[:CHARS]})
-        self.turn = asyncio.create_task(self._respond())
+        turn = self.turn = asyncio.create_task(self._respond())
+        limit = min(self.deadline - time.monotonic(), TURN_SECONDS)
         try:
-            await self.turn
+            done, _ = await asyncio.wait({turn}, timeout=max(limit, 0.0))
+            if not done:  # a slow model may not outlive the call's limits
+                turn.cancel()
+                await asyncio.wait({turn})
         except asyncio.CancelledError:
-            self._cancel_turn()
-            await asyncio.gather(self.turn, return_exceptions=True)
+            turn.cancel()
+            await asyncio.gather(turn, return_exceptions=True)
             raise
         finally:
             self.turn = None
+        failure = None if turn.cancelled() else turn.exception()
+        if failure:
+            raise failure
+        if not done:
+            if time.monotonic() >= self.deadline - 0.1:
+                self._limit("max_duration")
+            self._fail("turn took too long")
         self._trim()
 
+    def _fail(self, error: str) -> None:
+        self.outcome = "error"
+        self.log("model_error", logging.ERROR, error=error)
+        raise Ended({"action": "hangup"}, SORRY)
+
     async def _respond(self) -> None:
-        assert self.llm is not None
-        for rounds in range(ROUNDS + 1):
-            spoken, reply, sent = "", {"content": "", "tool_calls": []}, False
-            self.streaming = True
-            try:
-                async for kind, data in self.llm.stream(
-                    self.history, self.tools if rounds < ROUNDS else []
-                ):
-                    if kind == "delta":
-                        if spoken:
-                            await self._text(spoken, last=False)
-                            sent = True
-                        spoken = data
-                    else:
-                        reply = data
-            except asyncio.CancelledError:
-                self.streaming = False
-                await self._truncate(spoken, sent)
-                return
-            except LLMError as exc:
-                self.outcome = "error"
-                self.log("model_error", logging.ERROR, error=str(exc))
-                raise Ended({"action": "hangup"}, SORRY) from exc
+        """Answer the caller; a cancelled reply keeps what was already said."""
+        try:
+            await self._rounds()
+        except asyncio.CancelledError:
             self.streaming = False
-            await self._complete(reply, spoken)
-            if not reply["tool_calls"]:
+            await self._truncate()
+        except LLMError as exc:
+            self.streaming = False
+            await self._truncate()  # the apology is a message of its own
+            self._fail(str(exc))
+
+    async def _rounds(self) -> None:
+        assert self.llm is not None
+        for number in range(ROUNDS + 1):
+            words_only = number == ROUNDS  # the tool rounds are used up
+            spoken = ""
+            reply: dict[str, Any] = {"content": "", "tool_calls": []}
+            self.sent, self.streaming = "", True
+            async for kind, data in self.llm.stream(
+                self.history, self.tools, words_only
+            ):
+                if kind == "delta":
+                    if spoken:
+                        await self._text(spoken, last=False)
+                        self.sent += spoken
+                    spoken = data
+                else:
+                    reply = data
+            self.streaming = False
+            calls = [] if words_only else reply["tool_calls"]
+            await self._complete(str(reply["content"]), calls, spoken)
+            if not calls:
+                if not reply["content"].strip():
+                    raise LLMError("tool calls after the last tool round")
                 return
 
-    async def _complete(self, reply: dict[str, Any], spoken: str) -> None:
-        content = str(reply["content"])
+    async def _complete(
+        self, content: str, calls: list[dict[str, Any]], spoken: str
+    ) -> None:
         if spoken:
             await self._text(spoken, last=True)
+        self.sent = ""
         if content.strip():
             self._record(f"Agent: {content}")
         message: dict[str, Any] = {"role": "assistant", "content": content[:CHARS]}
         self.history.append(message)
         self.last = message
-        if not reply["tool_calls"]:
+        if not calls:
             return
-        message["tool_calls"] = reply["tool_calls"]
-        for call in reply["tool_calls"]:
-            result = await self._tool(call)
-            self.history.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": call["id"],
-                    "content": json.dumps(result)[:CHARS],
-                }
+        # one call past the cap stays, to carry the news that the rest were not run
+        message["tool_calls"] = calls[: MAX_CALLS + 1]
+        for call in calls[:MAX_CALLS]:
+            self._answer(call, await self._tool(call))
+        if len(calls) > MAX_CALLS:
+            unrun = f"{len(calls) - MAX_CALLS} tool calls were not run"
+            self._answer(
+                calls[MAX_CALLS],
+                {"error": f"{unrun}: at most {MAX_CALLS} per reply"},
             )
+
+    def _answer(self, call: dict[str, Any], result: dict[str, Any]) -> None:
+        self.history.append(
+            {
+                "role": "tool",
+                "tool_call_id": call["id"],
+                "content": json.dumps(result)[:CHARS],
+            }
+        )
 
     async def _tool(self, call: dict[str, Any]) -> dict[str, Any]:
         function = call.get("function") or {}
@@ -312,7 +372,9 @@ class Session:
             )
         except OdooError as exc:
             self.log("tool_refused", logging.WARNING, tool=name, status=exc.status)
-            return {"error": "the tool could not be run"}
+            # Odoo's own words for a refusal, so the model can explain it
+            reason = exc.message[:200] if 400 <= exc.status < 500 else ""
+            return {"error": "the tool could not be run" + (reason and f": {reason}")}
         if not isinstance(result, dict):
             return {"error": "unexpected tool result"}
         if result.get("action") == "hangup":
@@ -336,14 +398,16 @@ class Session:
                 )
         return result
 
-    async def _truncate(self, spoken: str, sent: bool) -> None:
-        said = self.interrupted or ""
-        self.interrupted = None
+    async def _truncate(self) -> None:
+        """Close a reply cut short, keeping what the caller heard of it."""
+        said, self.interrupted = self.interrupted, None
+        sent, self.sent = self.sent, ""
         if sent:  # tokens already went out with last=false: end that message
             await self._text(" ", last=True)
-        if said:
-            self._record(f"Agent: {said}")
-            self.history.append({"role": "assistant", "content": said[:CHARS]})
+        kept = said or sent  # no word of how much was heard: all that was sent
+        if kept.strip():
+            self._record(f"Agent: {kept}")
+            self.history.append({"role": "assistant", "content": kept[:CHARS]})
 
     def _trim(self) -> None:
         body = self.history[1:]
@@ -378,7 +442,10 @@ class Session:
         """Deliver the transcript; retry, then log at error level if Odoo is down."""
         try:
             if self.call_sid:
-                summary = await self.llm.summarize(self.history) if self.llm else ""
+                # a caller who never said a word leaves nothing to summarize
+                summary = ""
+                if self.llm and self.turns:
+                    summary = await self.llm.summarize(self.history)
                 try:
                     await self.odoo.call(
                         "voiceml_relay_finish",

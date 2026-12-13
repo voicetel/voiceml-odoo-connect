@@ -19,12 +19,19 @@ class OdooError(Exception):
     """Odoo refused, or could not serve, a relay method."""
 
     def __init__(
-        self, method: str, status: int, message: str, retryable: bool = False
+        self,
+        method: str,
+        status: int,
+        message: str,
+        retryable: bool = False,
+        timed_out: bool = False,
     ) -> None:
         super().__init__(f"{method}: HTTP {status} {message[:200]}")
         self.method = method
-        self.status = status
+        self.status = status  # 0 when no answer was received
+        self.message = message
         self.retryable = retryable
+        self.timed_out = timed_out
 
 
 class Odoo:
@@ -72,12 +79,22 @@ class Odoo:
                 headers=headers,
             )
         except httpx.HTTPError as exc:
-            raise OdooError(method, 0, type(exc).__name__, retryable=True) from exc
-        if response.status_code == 200:
-            return response.json()
+            raise OdooError(
+                method,
+                0,
+                type(exc).__name__,
+                retryable=True,
+                timed_out=isinstance(exc, httpx.TimeoutException),
+            ) from exc
         try:
-            message = str(response.json().get("message", ""))
-        except ValueError:
-            message = ""
+            body = response.json()
+        except ValueError as exc:
+            if response.status_code == 200:
+                raise OdooError(method, 200, "not JSON") from exc
+            body = None
+        if response.status_code == 200:
+            return body
+        # a JSON-2 error body carries the exception's own words as "message"
+        message = str(body.get("message") or "") if isinstance(body, dict) else ""
         retryable = response.status_code in (408, 429) or response.status_code >= 500
         raise OdooError(method, response.status_code, message, retryable)

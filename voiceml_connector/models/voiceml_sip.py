@@ -53,8 +53,17 @@ class VoiceMLSipDomain(models.Model):
                 voice_method="POST",
             )
 
+    def _voiceml_push_name(self):
+        """Rename the domain at the provider; its call routing is left alone."""
+        for domain in self.filtered(lambda d: d.sid and d.friendly_name):
+            with client.client(domain.company_id) as sdk:
+                sdk.sip.domains.update(
+                    domain.sid, friendly_name=domain.friendly_name[:64]
+                )
+
     def action_push(self):
         self.ensure_one()
+        self.check_access("write")
         self._voiceml_push()
         return {
             "type": "ir.actions.client",
@@ -67,9 +76,9 @@ class VoiceMLSipDomain(models.Model):
 
     def write(self, vals):
         result = super().write(vals)
-        watched = {"domain_name", "friendly_name"}
-        if not self.env.context.get("voiceml_sync") and watched & set(vals):
-            self._voiceml_push()
+        # only Route Calls points the domain's calls at Odoo; a rename is a rename
+        if not self.env.context.get("voiceml_sync") and "friendly_name" in vals:
+            self._voiceml_push_name()
         return result
 
 
@@ -111,7 +120,9 @@ class VoiceMLSipCredential(models.Model):
         "res.company", required=True, default=lambda s: s.env.company
     )
 
-    @api.constrains("username", "domain_id", "credential_list_id")
+    @api.constrains(
+        "username", "domain_id", "credential_list_id", "user_id", "company_id"
+    )
     def _check_credential(self):
         for credential in self:
             if not USERNAME.match(credential.username or ""):
@@ -139,9 +150,23 @@ class VoiceMLSipCredential(models.Model):
             if credential.user_id and taken:
                 raise ValidationError(self.env._("That user already has an extension."))
 
+    def write(self, vals):
+        # the stored password belongs to the extension's user: handing the
+        # extension to someone else must not hand them the password as well
+        remapped = self.browse()
+        if "user_id" in vals and "password" not in vals:
+            remapped = self.sudo().filtered(
+                lambda c: c.password and c.user_id.id != (vals["user_id"] or False)
+            )
+        result = super().write(vals)
+        if remapped:
+            remapped.password = False
+        return result
+
     def action_rotate_password(self):
         """Generate a password, push it to VoiceML and keep it for the phone."""
         self.ensure_one()
+        self.check_access("write")
         password = secrets.token_urlsafe(12)
         with client.client(self.company_id) as sdk:
             sdk.sip.credential_lists.credentials(self.credential_list_id.sid).update(

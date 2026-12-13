@@ -7,27 +7,31 @@ flowchart LR
     caller([Caller]) <--> provider[VoiceML or Twilio]
     provider -- "signed webhooks (HTTPS)" --> odoo[Odoo + voiceml_connector]
     odoo -- "REST API (voiceml SDK)" --> provider
+    browser([Browser phone]) <-- "SIP over WebSocket (WSS)" --> provider
     provider <-- "ConversationRelay (WSS)" --> relay[voiceml_relay]
     relay -- "JSON-2 API, bearer key" --> odoo
     relay -- "chat completions (HTTPS)" --> llm[Language model]
+    odoo -- "recorded-call analysis (HTTPS)" --> llm
     odoo --- db[(PostgreSQL)]
 ```
 
-| Component           | Role                                                                                                  | State it keeps                            |
-| ------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `voiceml_connector` | Configuration, call routing webhooks, call log, recordings, SMS, agent definitions, the agent's tools | Everything, in the Odoo database          |
-| `voiceml_relay`     | The WebSocket endpoint for AI agent calls; talks to the language model                                | Nothing beyond the sessions it is running |
-| Provider            | Telephony, speech-to-text and text-to-speech                                                          | Numbers, recordings, call records         |
-| Language model      | Any OpenAI-compatible `/chat/completions` endpoint                                                    | None                                      |
+| Component           | Role                                                                                                                     | State it keeps                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `voiceml_connector` | Configuration, call routing webhooks, call log, recordings, SMS, the browser phone, agent definitions, the agent's tools | Everything, in the Odoo database                          |
+| `voiceml_crm`       | Optional add-on (needs `crm`): links calls to leads and opportunities                                                    | Nothing of its own; it adds computed fields to `crm.lead` |
+| `voiceml_relay`     | The WebSocket endpoint for AI agent calls; talks to the language model                                                   | Nothing beyond the sessions it is running                 |
+| Provider            | Telephony, SIP registration, speech-to-text and text-to-speech                                                           | Numbers, recordings, call records                         |
+| Language model      | Any OpenAI-compatible `/chat/completions` endpoint; recorded-call analysis also needs `/audio/transcriptions`            | None                                                      |
 
 ## Design rules
 
 These rules explain most of the code's shape.
 
 1. **One contract.** The code uses only what Twilio documents: TwiML verbs and
-   attributes, REST parameters, webhook parameters, ConversationRelay messages. There is
-   no provider-specific branch anywhere. A difference between providers is a value in
-   the [provider profile](provider-profiles.md).
+   attributes, REST parameters, webhook parameters, ConversationRelay messages. A
+   difference between providers is a value in the
+   [provider profile](provider-profiles.md), not a branch in the call paths. The one
+   exception is the logging of browser calls, which works on the VoiceML provider only.
 2. **Signature first.** Every webhook checks `X-Twilio-Signature` before it reads
    anything else, and answers an empty 403 on any doubt. No setting turns this off. The
    relay does the same for the WebSocket handshake, by asking Odoo.
@@ -35,8 +39,10 @@ These rules explain most of the code's shape.
    before it returns `<Connect>`. The relay learns everything about the call by sending
    the Call SID to Odoo. No call data travels in markup.
 4. **Secrets stay put.** The account's API key never leaves Odoo. The language model key
-   is handed to the relay only for a live session. The relay's Odoo key lives only in
-   the relay's environment.
+   is handed to the relay only for a live session, and is sent to the model API by the
+   recorded-call analysis job. The relay's Odoo key lives only in the relay's
+   environment. An extension's SIP password is sent only to the browser of the user who
+   owns the extension.
 5. **Least privilege.** Webhooks run as a technical user that holds one group and is
    scoped to one company. The relay authenticates as a second technical user that has no
    model access at all and can only call four guarded methods.
@@ -46,28 +52,36 @@ These rules explain most of the code's shape.
 7. **Every input is hostile.** SIDs match strict patterns, phone numbers must be E.164,
    statuses come from allow-lists, form values are length-capped, and unknown fields are
    ignored.
+8. **Endpoints are as sensitive as keys.** Only a system administrator can change where
+   the keys are sent: the provider, the API host, the LLM base URL and the relay URL.
 
 ## Inside `voiceml_connector`
 
 ```
 voiceml_connector/
 ├── controllers/main.py        every HTTP route: the webhook decorator, voice,
-│                              recording, caller-ID, audio, SMS, menu, SIP and AMD routes
+│                              recording, transcription, caller-ID, audio, SMS, menu,
+│                              SIP and AMD routes
 ├── models/
 │   ├── res_company.py         settings, signature check, sync, balance
 │   ├── res_config_settings.py the Settings screen
-│   ├── res_users.py           per-user phone, ring timeout, screening, greeting
+│   ├── res_users.py           per-user phone, ring timeout, screening, greeting,
+│   │                          the browser phone's registration and number format
 │   ├── res_partner.py         AI-call consent, outbound agent calls
-│   ├── voiceml_number.py      numbers, routing, inbound SMS
+│   ├── voiceml_number.py      numbers, routing, business hours, inbound SMS
 │   ├── voiceml_app.py         call-flow apps
 │   ├── voiceml_caller_id.py   caller IDs and verification
 │   ├── voiceml_call.py        the call log, recordings, prices, click-to-call
+│   ├── voiceml_browser_call.py  browser calls waiting for the provider's record
+│   ├── voiceml_recording_analysis.py  transcripts and summaries of recorded calls
 │   ├── voiceml_agent.py       agents, tool definitions, <Connect> markup
 │   ├── voiceml_menu.py        spoken menus and their options
 │   ├── voiceml_sip.py         SIP domains, credential lists, credentials
 │   ├── voiceml_relay.py       the four methods the relay may call, and the tools
 │   ├── voiceml_target_mixin.py  "create a record of this model with these defaults"
-│   └── sms.py                 SMS provider hook, tracker, composer field
+│   └── sms.py                 SMS provider hook, tracker, receipt reconciliation
+├── wizards/sms_composer.py    Send From in the SMS composer
+├── migrations/                upgrade steps for existing databases
 ├── tools/
 │   ├── client.py              the one place a REST client is made
 │   ├── profile.py             loads and validates the provider profile
@@ -88,7 +102,7 @@ voiceml_connector/
 they all behave the same way:
 
 1. The route accepts `POST` only, without CSRF, without a session cookie, as a public
-   route.
+   route. Odoo answers another method with `405`.
 2. It reads `AccountSid`, checks its format and finds the company
    (`res.company._voiceml_from_account_sid`).
 3. It rebuilds the URL the provider signed: `company.get_base_url()` + path + raw query
@@ -98,8 +112,10 @@ they all behave the same way:
    an empty body.
 5. It switches to the webhook technical user, limited to that company.
 6. It hands the handler a cleaned parameter dictionary: at most 100 fields, names
-   matching `^[A-Za-z][A-Za-z0-9]{0,40}$`, values cut at 1,600 characters.
-7. A handler returning bytes answers `text/xml`; returning nothing answers `204`.
+   matching `^[A-Za-z][A-Za-z0-9]{0,40}$`, values cut at 1,600 characters
+   (`TranscriptionText` at 20,000).
+7. A handler returning bytes answers `text/xml`; returning nothing answers `204`. An
+   error the handler does not catch becomes Odoo's `500`.
 
 ### The REST client
 
@@ -111,10 +127,27 @@ reachable as `__cause__`. Tests replace the module-level `HTTP_CLIENT` with an
 
 ### Scheduled jobs
 
-| Job                                        | Interval                                       | What it does                                                                                  |
-| ------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| VoiceML: download recordings and voicemail | Hourly, and at once after a recording callback | Downloads up to 20 pending recordings into attachments                                        |
-| VoiceML: read call prices                  | Every 5 minutes                                | For companies with **Fetch Call Prices** on: reads the price of up to 50 completed calls each |
+| Job                                              | Interval                                                   | What it does                                                                                                                                                                                                                    |
+| ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VoiceML: download recordings and voicemail       | Hourly, and at once after a recording callback             | Downloads the pending recordings and voicemail of up to 20 calls into attachments. When a full batch stored something, the next batch starts at once.                                                                           |
+| VoiceML: read call prices                        | Every 5 minutes                                            | For companies with **Fetch Call Prices** on: reads the price of up to 50 completed calls each, fewest polls first. A call is polled at most 12 times; one that ended more than seven days ago is given up.                      |
+| VoiceML: confirm browser calls                   | Every 2 minutes, and at once when a browser call is queued | Looks up to 50 queued browser calls up at the provider and logs the ones that have ended. A call the provider does not know is asked for again after 2, 4, 8 … up to 60 minutes, and dropped after two days.                    |
+| VoiceML: ask for missing SMS delivery receipts   | Every 10 minutes                                           | Asks the provider for the status of up to 50 sent messages that are still waiting for a receipt and are between 2 minutes and 2 days old. Each message is asked for at most once an hour.                                       |
+| VoiceML: transcribe and summarize recorded calls | Every 5 minutes                                            | For companies with **Transcribe and Summarize Recorded Calls** on: processes 2 recorded calls per run; when both slots were used, the next run starts at once. See [Configuration](configuration.md#10-recorded-call-analysis). |
+
+## Inside `voiceml_crm`
+
+```
+voiceml_crm/
+├── models/crm_lead.py       the call count, the latest recorded-call summary,
+│                            VoiceML Calls and Call via Callback
+├── models/voiceml_call.py   automatic lead matching, the chatter note on the lead,
+│                            Create CRM Lead, the lead of a browser call
+└── views/                   the lead form's button, stat button and tab; the call form
+```
+
+The add-on keeps no tables of its own. It links a call to a lead through the call's
+`record_model_id` and `record_res_id`, the same link **Create Record** uses.
 
 ## Inside `voiceml_relay`
 
@@ -167,8 +200,8 @@ sequenceDiagram
 
 - One provider account (Account SID) belongs to exactly one company; the constraint is
   database-wide.
-- Numbers, apps, caller IDs, agents and calls carry `company_id` and a multi-company
-  record rule.
+- Numbers, apps, caller IDs, agents, calls, menus and SIP records carry `company_id` and
+  a multi-company record rule.
 - A webhook finds its company from `AccountSid` and can only see that company's records.
 - The relay URL embeds the company id (`/ws/<company_id>`), and Odoo checks that the
   signed URL is exactly that company's configured relay URL.

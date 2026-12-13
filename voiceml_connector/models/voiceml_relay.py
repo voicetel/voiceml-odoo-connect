@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from odoo import fields, models
 from odoo.exceptions import AccessError, UserError
@@ -15,9 +16,14 @@ RELAY_GROUP = "voiceml_connector.group_voiceml_relay"
 class VoiceMLRelay(models.Model):
     """The JSON-2 surface of the call log for the relay user, and nothing else."""
 
-    # Recording analysis (voiceml_recording_analysis.py) also inherits
-    # voiceml.call; the two classes are independent concerns.
-    _inherit = "voiceml.call"  # pylint: disable=consider-merging-classes-inherited
+    _inherit = "voiceml.call"
+
+    relay_finished_at = fields.Datetime(
+        readonly=True, help="When the relay delivered the session's result."
+    )
+    recording_requested = fields.Boolean(
+        readonly=True, help="The provider was asked to record this agent call."
+    )
 
     def _voiceml_relay_guard(self):
         if not self.env.user.has_group(RELAY_GROUP):
@@ -70,6 +76,8 @@ class VoiceMLRelay(models.Model):
         return company._voiceml_verify(url, [], signature)
 
     def voiceml_relay_start(self, call_sid, company_id):
+        if type(company_id) is not int:  # never a call of whichever company
+            raise UserError(self.env._("Unknown agent call."))
         call = self._voiceml_relay_call(call_sid, company_id)
         agent, company = call.agent_id, call.company_id
         if not agent.active:
@@ -147,6 +155,10 @@ class VoiceMLRelay(models.Model):
         # caller ID is not identity: never move a login's reset mail on its say-so
         if call.partner_id.with_context(active_test=False).user_ids:
             raise UserError(self.env._("A person must update a contact with a login."))
+        # nor rename a company because its main number is on the display
+        companies = self.env["res.company"].sudo().with_context(active_test=False)
+        if companies.search_count([("partner_id", "=", call.partner_id.id)], limit=1):
+            raise UserError(self.env._("A person must update a company's own contact."))
         call.partner_id.write(args)
         return self._voiceml_contact(call)
 
@@ -198,7 +210,12 @@ class VoiceMLRelay(models.Model):
             raise UserError(
                 self.env._("The callback due date must be YYYY-MM-DD.")
             ) from exc
-        if due < fields.Date.context_today(self):
+        # "today" is the agent's day, not UTC's: west of UTC it starts later
+        try:
+            today = datetime.now(ZoneInfo(call.agent_id.call_timezone or "UTC")).date()
+        except ZoneInfoNotFoundError:
+            today = fields.Date.today()
+        if due < today:
             raise UserError(self.env._("The callback due date is in the past."))
         activity = call.partner_id.activity_schedule(
             act_type_xmlid="mail.mail_activity_data_todo",
@@ -237,9 +254,15 @@ class VoiceMLRelay(models.Model):
             or outcome not in OUTCOMES
         ):
             raise UserError(self.env._("Invalid relay result."))
-        if not call.transcript:  # a repeated delivery changes nothing
+        # a repeated delivery changes nothing, even after an empty transcript
+        if not call.relay_finished_at and not call.transcript:
             outcome = call.agent_outcome or outcome  # machine and error stand
             call.write(
-                {"transcript": transcript, "summary": summary, "agent_outcome": outcome}
+                {
+                    "transcript": transcript,
+                    "summary": summary,
+                    "agent_outcome": outcome,
+                    "relay_finished_at": fields.Datetime.now(),
+                }
             )
         return True

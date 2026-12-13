@@ -10,7 +10,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from ..tools import client, profile
 from ..tools.sms_api import SmsApiVoiceML
 from .voiceml_number import E164, PHONE_SID
-from .voiceml_sip import CREDENTIAL_SID, DOMAIN_SID, LIST_SID
+from .voiceml_sip import CREDENTIAL_SID, DOMAIN_SID, LIST_SID, USERNAME
 
 _logger = logging.getLogger(__name__)
 
@@ -19,6 +19,13 @@ HOSTNAME = re.compile(
     r"^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
 )
 TECHNICAL_USERS = ("user_voiceml_webhook", "user_voiceml_relay")
+# where the API key and the LLM key are sent: as sensitive as the keys
+ENDPOINT_FIELDS = (
+    "voiceml_provider",  # changing it moves the API host to the profile's
+    "voiceml_api_host",
+    "voiceml_llm_url",
+    "voiceml_relay_url",
+)
 
 
 def _plain_url(value, scheme):
@@ -158,11 +165,37 @@ class ResCompany(models.Model):
             if user:
                 user.sudo().company_ids = companies
 
+    def _voiceml_check_endpoints(self, changed):
+        """Only system administrators may move where the keys are sent."""
+        if changed and not (
+            self.env.is_superuser() or self.env.user.has_group("base.group_system")
+        ):
+            raise AccessError(
+                self.env._(
+                    "Only system administrators can change the provider, the "
+                    "API host, the LLM base URL and the relay URL."
+                )
+            )
+
     @api.model_create_multi
     def create(self, vals_list):
+        self._voiceml_check_endpoints(
+            any(vals.get(name) for vals in vals_list for name in ENDPOINT_FIELDS)
+        )
         companies = super().create(vals_list)
         self._voiceml_sync_technical_users()
         return companies
+
+    def write(self, vals):
+        self._voiceml_check_endpoints(
+            any(
+                (company[name] or False) != (vals[name] or False)
+                for name in ENDPOINT_FIELDS
+                if name in vals
+                for company in self
+            )
+        )
+        return super().write(vals)
 
     def _voiceml_check_admin(self):
         if not self.env.user.has_group("voiceml_connector.group_voiceml_admin"):
@@ -201,12 +234,18 @@ class ResCompany(models.Model):
                 if E164.match(c.phone_number or "")
             ]
         self._voiceml_sync_caller_ids(env, caller_ids)
+        sip, sip_error = None, None
         try:
-            with client.client(self) as sdk:
+            # all or nothing: a failure half way leaves the SIP records as they were
+            with client.client(self) as sdk, self.env.cr.savepoint():
                 sip = self._voiceml_sip_sync(env, sdk)
         except UserError as exc:  # an account without SIP still syncs its numbers
-            sip = None
-            _logger.info("SIP sync skipped: %s", exc)
+            sip_error = str(exc.args[0] if exc.args else exc)[:300]
+            _logger.warning(
+                "SIP sync failed for company %s, nothing changed: %s",
+                self.id,
+                sip_error,
+            )
         message = self.env._(
             "Synced %(apps)s apps and %(numbers)s numbers (%(added)s new).",
             apps=len(apps),
@@ -224,16 +263,38 @@ class ResCompany(models.Model):
                 lists=sip[1],
                 credentials=sip[2],
             )
-        return self._voiceml_notify(message, sticky=bool(removed))
+            if sip[3]:
+                message += " " + self.env._(
+                    "Skipped %s SIP records with an invalid domain or username; "
+                    "see the server log.",
+                    sip[3],
+                )
+        if sip_error:
+            message += " " + self.env._(
+                "SIP domains and extensions were not synced: %s", sip_error
+            )
+        sticky = bool(removed or sip_error or (sip and sip[3]))
+        return self._voiceml_notify(message, sticky=sticky)
 
     def _voiceml_sip_sync(self, env, sdk):
         """Sync SIP domains, credential lists and credentials; never push back."""
         Domain = env["voiceml.sip.domain"]
         List = env["voiceml.sip.credential.list"]
         Credential = env["voiceml.sip.credential"]
-        domains = {
+        skipped = 0
+        remote_domains = {
             d.sid: d for d in sdk.sip.domains.iter() if DOMAIN_SID.match(d.sid or "")
         }
+        # an item the local constraints would refuse is skipped on its own, and
+        # stays as it is locally, so that it cannot abort the rest of the sync
+        domains = {
+            sid: d
+            for sid, d in remote_domains.items()
+            if HOSTNAME.match(d.domain_name or "")
+        }
+        for sid in remote_domains.keys() - domains.keys():
+            skipped += 1
+            _logger.warning("SIP sync skipped domain %s: invalid domain name", sid)
         local = {d.sid: d for d in Domain.search([("company_id", "=", self.id)])}
         for sid, item in domains.items():
             values = {
@@ -244,7 +305,9 @@ class ResCompany(models.Model):
                 local[sid].write(values)
             else:
                 Domain.create({**values, "sid": sid, "company_id": self.id})
-        Domain.browse([d.id for d in local.values() if d.sid not in domains]).unlink()
+        Domain.browse(
+            [d.id for d in local.values() if d.sid not in remote_domains]
+        ).unlink()
         lists = {
             c.sid: c
             for c in sdk.sip.credential_lists.list(page_size=1000).credential_lists
@@ -261,7 +324,7 @@ class ResCompany(models.Model):
         local_credentials = {
             c.sid: c for c in Credential.search([("company_id", "=", self.id)])
         }
-        seen = set()
+        seen, synced = set(), 0
         for list_item in List.search([("company_id", "=", self.id)]):
             for item in (
                 sdk.sip.credential_lists.credentials(list_item.sid)
@@ -271,6 +334,13 @@ class ResCompany(models.Model):
                 if not CREDENTIAL_SID.match(item.sid or ""):
                     continue
                 seen.add(item.sid)
+                if not USERNAME.match(item.username or ""):
+                    skipped += 1
+                    _logger.warning(
+                        "SIP sync skipped credential %s: invalid username", item.sid
+                    )
+                    continue
+                synced += 1
                 values = {
                     "username": item.username,
                     "credential_list_id": list_item.id,
@@ -285,7 +355,7 @@ class ResCompany(models.Model):
         Credential.browse(
             [c.id for c in local_credentials.values() if c.sid not in seen]
         ).unlink()
-        return len(domains), len(lists), len(seen)
+        return len(domains), len(lists), synced, skipped
 
     def _voiceml_sync_numbers(self, env, remote):
         local = env["voiceml.number"].search([("company_id", "=", self.id)])

@@ -8,16 +8,39 @@ Parameter names are the ones Twilio documents for the corresponding request.
 All routes under `/voiceml/webhook/` share these rules (see
 [Architecture](architecture.md#the-webhook-decorator)):
 
-| Rule           | Detail                                                                                                     |
-| -------------- | ---------------------------------------------------------------------------------------------------------- |
-| Method         | `POST` only, `application/x-www-form-urlencoded`                                                           |
-| Authentication | `X-Twilio-Signature`, checked before anything else                                                         |
-| Company        | Found from `AccountSid`                                                                                    |
-| Signed URL     | `<company base URL><path>[?<query string>]`; the base URL must be `https://`                               |
-| On any failure | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL. |
-| Success        | `200` with `Content-Type: text/xml` when the route returns TwiML, otherwise `204`                          |
-| Parameters     | At most 100 fields; names must match `^[A-Za-z][A-Za-z0-9]{0,40}$`; values are cut at 1,600 characters     |
-| Runs as        | The webhook technical user, limited to the company                                                         |
+| Rule           | Detail                                                                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Method         | `POST` only, `application/x-www-form-urlencoded`. Another method is answered `405` by Odoo.                                                                    |
+| Authentication | `X-Twilio-Signature`, checked before anything else                                                                                                             |
+| Company        | Found from `AccountSid`                                                                                                                                        |
+| Signed URL     | `<company base URL><path>[?<query string>]`; the base URL must be `https://`                                                                                   |
+| On any failure | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL.                                                     |
+| Success        | `200` with `Content-Type: text/xml` when the route returns TwiML, otherwise `204`                                                                              |
+| Handler error  | An error a handler does not catch is answered `500` by Odoo, with the traceback in the server log                                                              |
+| Parameters     | At most 100 fields; names must match `^[A-Za-z][A-Za-z0-9]{0,40}$`; values are cut at 1,600 characters, except `TranscriptionText`, which is kept up to 20,000 |
+| Runs as        | The webhook technical user, limited to the company                                                                                                             |
+
+## Routes at a glance
+
+| Route                                         | Purpose                                                     |
+| --------------------------------------------- | ----------------------------------------------------------- |
+| `POST /voiceml/webhook/number`                | Voice URL of a number                                       |
+| `POST /voiceml/webhook/app/<app_id>`          | A call-flow app, called directly                            |
+| `POST /voiceml/webhook/screen/<user_id>`      | Call screening; the second step of a screened click-to-call |
+| `POST /voiceml/webhook/dial/<user_id>`        | `<Dial>` action of a call to a user or an extension         |
+| `POST /voiceml/webhook/sip`                   | Voice URL of a SIP domain                                   |
+| `POST /voiceml/webhook/ring/dial/<number_id>` | `<Dial>` action of a ring group                             |
+| `POST /voiceml/webhook/menu/<menu_id>`        | A spoken menu and its key presses                           |
+| `POST /voiceml/webhook/agent/<agent_id>/done` | `<Connect>` action of an agent call                         |
+| `POST /voiceml/webhook/voicemail`             | `<Record>` action and recording callback of voicemail       |
+| `POST /voiceml/webhook/recording`             | Recording callback of agent calls and recorded user calls   |
+| `POST /voiceml/webhook/transcription`         | Transcription callback of voicemail                         |
+| `POST /voiceml/webhook/call-status`           | Call status callback                                        |
+| `POST /voiceml/webhook/amd`                   | Answering machine detection callback                        |
+| `POST /voiceml/webhook/caller-id`             | Caller ID verification callback                             |
+| `POST /voiceml/webhook/sms`                   | SMS URL of a number                                         |
+| `POST /voiceml/webhook/sms-status/<uuid>`     | Delivery callback of one message                            |
+| `GET /voiceml/audio/<call_id>/<kind>`         | Plays a recording for a signed-in user                      |
 
 Identifiers are checked against these patterns before use:
 
@@ -42,15 +65,19 @@ The Voice URL of every managed number.
 | `From`    | Logged; matched to a contact    |
 | `CallSid` | The call record's identifier    |
 
-| Destination | Answer                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| User        | `<Dial timeout action><Number [url]>…</Number></Dial>`, or the voicemail document when the user has no phone |
-| App         | The app's rendered document                                                                                  |
-| Agent       | `<Connect action><ConversationRelay …/></Connect>`                                                           |
-| None        | `<Say>Sorry, this number cannot take calls right now.</Say><Hangup/>`                                        |
+| Destination | Answer                                                                                                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| User        | `<Dial timeout action><Number [url]>…</Number></Dial>`, or the voicemail document when the user has no phone. Outside the number's business hours: `<Say>` the closed message and `<Hangup/>`, or the voicemail document. |
+| App         | The app's rendered document                                                                                                                                                                                               |
+| Agent       | `<Connect action><ConversationRelay …/></Connect>`                                                                                                                                                                        |
+| Menu        | `<Gather numDigits="1" timeout action><Say>…</Say></Gather>`                                                                                                                                                              |
+| Ring group  | `<Dial timeout action>` with one `<Number [url]>` per member who has a phone, or the group's voicemail document when none has                                                                                             |
+| None        | `<Say>Sorry, this number cannot take calls right now.</Say><Hangup/>`                                                                                                                                                     |
 
 With **Record User Calls** on, the user branch adds `record="record-from-answer"` and
-`recordingStatusCallback` to the `<Dial>`.
+`recordingStatusCallback` to the `<Dial>`. With **Create a Record From Calls** on, every
+branch also logs the call and links a new record of the number's target model to it. The
+ring-group branch stores the group's members on the call.
 
 ### `POST /voiceml/webhook/app/<app_id>`
 
@@ -73,7 +100,8 @@ Reads `ParentCallSid` to name the caller in the prompt.
 
 ### `POST /voiceml/webhook/dial/<user_id>`
 
-The `<Dial>` action.
+The `<Dial>` action of every call to one user: `<Dial><Number>` from a number, from a
+menu option or from an agent transfer, and `<Dial><Sip>` to the user's extension.
 
 | Reads                           | Answer                                                                                                                                    |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -86,19 +114,33 @@ declined screening (`DialBridged=false`) is not a miss.
 
 Both the `<Record>` action and its recording status callback.
 
-| Request                              | Effect                                                                | Answer                                    |
-| ------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------- |
-| Has `RecordingStatus=completed`      | Stores `RecordingSid` as the call's voicemail, schedules the download | `204`                                     |
-| Has `RecordingStatus`, another value | None                                                                  | `204`                                     |
-| No `RecordingStatus`                 | None                                                                  | `<Say>Thank you, goodbye.</Say><Hangup/>` |
+| Request                              | Effect                                                                                                                    | Answer                                    |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Has `RecordingStatus=completed`      | Stores `RecordingSid` as the call's voicemail, schedules the download, notifies the call's user or its ring-group members | `204`                                     |
+| Has `RecordingStatus`, another value | None                                                                                                                      | `204`                                     |
+| No `RecordingStatus`                 | None                                                                                                                      | `<Say>Thank you, goodbye.</Say><Hangup/>` |
 
 Reads `CallSid`, `RecordingSid`, `RecordingStatus`.
 
 ### `POST /voiceml/webhook/recording`
 
-Recording status callback for agent calls. On `RecordingStatus=completed` it stores
-`RecordingSid` as the call's recording and schedules the download. Answers `204`. A call
-keeps the first recording of each kind; later ones are ignored.
+Recording status callback for agent calls (the agent's **Record Calls**) and for calls
+routed to a user (the number's **Record User Calls**). On `RecordingStatus=completed` it
+stores `RecordingSid` as the call's recording and schedules the download. Answers `204`.
+A call keeps the first recording of each kind; later ones are ignored.
+
+### `POST /voiceml/webhook/transcription`
+
+The `transcribeCallback` of a voicemail `<Record>`, used when the company has
+**Transcribe Voicemail** on.
+
+| Reads                 | Use                                                                |
+| --------------------- | ------------------------------------------------------------------ |
+| `TranscriptionStatus` | Only `completed` is processed                                      |
+| `CallSid`             | Finds the call                                                     |
+| `TranscriptionText`   | Stored as the call's voicemail transcript, up to 20,000 characters |
+
+Answers `204`. A call keeps its first transcription; later ones are ignored.
 
 ### `POST /voiceml/webhook/call-status`
 
@@ -126,15 +168,28 @@ Answers `204`.
 
 ### `POST /voiceml/webhook/sip`
 
-The voice URL of a SIP domain. `To` is `sip:<username>@<domain>`; Odoo looks up the
-credential and rings its user's extension with `<Dial><Sip>`. An unknown or unmapped
-extension, or a malformed `To`, hangs up.
+The voice URL of a SIP domain. `To` is `sip:<username>@<domain>`, optionally followed by
+a port, parameters and headers (`sip:101@sip.example.com:5060;transport=tls`); only the
+username and the domain are used. Odoo looks up the credential, logs the call for its
+user and rings the extension with `<Dial timeout action><Sip>`, where the action is
+`/voiceml/webhook/dial/<user_id>`. An unknown or unmapped extension, or a malformed
+`To`, hangs up.
 
 ### `POST /voiceml/webhook/menu/<menu_id>`
 
 Renders a menu. On the first request (no `Digits`) it answers the `<Gather>`; with
 `Digits` it answers that option's destination, or re-prompts with the invalid message
 when the key is unknown. A menu of another company answers `<Hangup/>`.
+
+| Option                                                | Answer                                                                            |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Dial a User                                           | The same document as an inbound call to that user; the user is stored on the call |
+| Dial a Number                                         | `<Dial><Number>…</Number></Dial>`                                                 |
+| Go to a Menu                                          | That menu's `<Gather>`                                                            |
+| Go to a Menu, but the menu belongs to another company | `<Say>Sorry, this option is not available.</Say><Hangup/>`                        |
+| Hang up                                               | `<Hangup/>`                                                                       |
+
+Reads `Digits` and `CallSid`.
 
 ### `POST /voiceml/webhook/ring/dial/<number_id>`
 
@@ -143,6 +198,8 @@ The `<Dial>` action of a ring group.
 | Reads                           | Answer                                                                                               |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `DialCallStatus`, `DialBridged` | `no-answer`, `busy`, `failed`, or `DialBridged=false`: the group's voicemail. Otherwise `<Hangup/>`. |
+
+A number of another company answers `<Hangup/>`.
 
 ### `POST /voiceml/webhook/agent/<agent_id>/done`
 
@@ -169,20 +226,21 @@ The `<Connect>` action of an agent call.
 }
 ```
 
-| Result                                               | Answer                                                |
-| ---------------------------------------------------- | ----------------------------------------------------- |
-| Valid transfer to one of the agent's handoff targets | The same document as an inbound call to that user     |
-| Anything else                                        | `<Say>Thank you for calling, goodbye.</Say><Hangup/>` |
+| Result                                                                    | Answer                                                                      |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| The agent is unknown or archived, or the call is not a call of this agent | `<Say>Thank you for calling, goodbye.</Say><Hangup/>`; nothing else is read |
+| Valid transfer to one of the agent's handoff targets                      | The same document as an inbound call to that user                           |
+| Anything else                                                             | `<Say>Thank you for calling, goodbye.</Say><Hangup/>`                       |
 
 ### `POST /voiceml/webhook/caller-id?caller_id=<id>`
 
 Status callback of a caller ID verification.
 
-| Reads                 | Use                                                        |
-| --------------------- | ---------------------------------------------------------- |
-| `caller_id` (query)   | The caller ID record; it must be waiting for a result      |
-| `VerificationStatus`  | `success` or `failed`                                      |
-| `OutgoingCallerIdSid` | Stored on success; must match the phone number SID pattern |
+| Reads                 | Use                                                                        |
+| --------------------- | -------------------------------------------------------------------------- |
+| `caller_id` (query)   | The caller ID record; it must be waiting for a result                      |
+| `VerificationStatus`  | Only `success` and `failed` are processed; any other value changes nothing |
+| `OutgoingCallerIdSid` | Stored on success; must match the phone number SID pattern                 |
 
 Answers `204`.
 
@@ -198,10 +256,11 @@ The SMS URL of every managed number.
 | `From`                              | Must be E.164; matched to a contact               |
 | `To`                                | The receiving number                              |
 | `Body`                              | Posted as escaped plain text                      |
-| `NumMedia`, `MediaUrl0`…`MediaUrl9` | Up to ten `https://` links, kept as links         |
+| `NumMedia`, `MediaUrl0`…`MediaUrl9` | At most ten `https://` links, kept as links       |
 
 Answers an empty `<Response/>`. A message that fails validation is dropped silently,
-with the same answer.
+with the same answer. Two deliveries of the same message at the same moment are
+serialised, so the message is posted once.
 
 ### `POST /voiceml/webhook/sms-status/<uuid>`
 
@@ -221,14 +280,19 @@ one tracker. Answers `204`. Status mapping is in [SMS](sms.md#delivery-receipts)
 
 ### `GET /voiceml/audio/<call_id>/<recording|voicemail>`
 
-Streams a recording from the provider for a signed-in user.
+Plays a recording from the provider for a signed-in user. Odoo fetches the whole file
+from the provider and then sends it; it does not stream it through.
 
-| Condition                                     | Answer                                             |
-| --------------------------------------------- | -------------------------------------------------- |
-| The call does not exist, or has no such audio | `404`                                              |
-| The user may not read the call                | `403`                                              |
-| The provider no longer has the file           | `410`, "This recording is gone from the provider." |
-| Otherwise                                     | `200`, `audio/wav`                                 |
+| Condition                                                       | Answer                                                |
+| --------------------------------------------------------------- | ----------------------------------------------------- |
+| The call does not exist, or has no such audio                   | `404`                                                 |
+| The user may not read the call                                  | `403`                                                 |
+| The provider no longer has the file                             | `410`, "This recording is gone from the provider."    |
+| Any other provider error                                        | `502`, "The provider did not deliver this recording." |
+| The file is larger than `voiceml_connector.max_recording_bytes` | `413`, "This recording is too large to play here."    |
+| Otherwise                                                       | `200`, `audio/wav`                                    |
+
+The error answers are `text/plain`.
 
 ## Relay-facing methods
 
@@ -246,7 +310,8 @@ valid `X-Twilio-Signature` for it. The API key never leaves Odoo.
 
 Refuses unless the call is an agent call of that company that has not ended and has no
 outcome yet, the agent is active and the company's language model settings are complete.
-Starts the recording when the agent records calls. Returns:
+Starts the recording when the agent records calls; a session that starts again for the
+same call does not ask for a second recording. Returns:
 
 ```json
 {
@@ -263,6 +328,7 @@ Starts the recording when the agent records calls. Returns:
   "llm": {"base_url": "https://…", "model": "…", "key": "…"},
   "profile": {
     "api_host": "…",
+    "sip_wss_port": 443,
     "relay_attributes": "*",
     "provider_attributes": "per_call",
     "send_digits": true,
@@ -271,21 +337,24 @@ Starts the recording when the agent records calls. Returns:
 }
 ```
 
-`context` is empty when the caller matches no contact.
+`context` is empty when the call has no contact. On an inbound call the contact is the
+one matched to the caller's number; on an outbound agent call it is the contact the call
+was placed for.
 
 ### `voiceml_relay_tool(call_sid, name, args)` → object
 
 Runs one tool for that call. Refuses a call that has ended or has an outcome, a tool
 that is not enabled on the call's agent or not allowed by the provider profile, and
 arguments that do not match the tool's schema. Results are in
-[AI voice agents](ai-agents.md#tools).
+[AI voice agents](ai-agents.md#tools). A refusal's message is returned in the error
+response, and the relay passes it on to the model.
 
 ### `voiceml_relay_finish(call_sid, transcript, summary, outcome)` → true
 
 Stores the transcript (up to 200,000 characters), the summary (up to 10,000) and the
 outcome (one of the eight outcome values) on the call. An outcome already recorded by
-the provider's callbacks (`machine`, `error`) is kept. A repeated delivery for a call
-that already has a transcript changes nothing.
+the provider's callbacks (`machine`, `error`) is kept. A repeated delivery changes
+nothing, even when the first one carried an empty transcript.
 
 Errors are returned as JSON-2 error responses; the relay treats any non-200 answer as a
 refusal.
