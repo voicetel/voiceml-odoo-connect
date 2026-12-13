@@ -393,6 +393,9 @@ Readable and writable by the user themselves.
 `voiceml_caller_id_id` accepts only a validated caller ID of one of the user's
 companies.
 
+`voiceml_ring_sip` is an administrator-only, company-dependent Boolean. On VoiceML, it
+adds the user's mapped SIP extension to direct calls. It defaults to off.
+
 With `voiceml_twilio_inbound`, `voiceml_ring_browser` (Boolean, company-dependent) is
 set by a VoiceML administrator, not by the user: on a Twilio company it makes calls
 routed to the user ring their browser as well.

@@ -19,6 +19,13 @@ class ResUsers(models.Model):
     _inherit = "res.users"
 
     voiceml_phone = fields.Char("VoiceML Phone", help="Your own phone, in E.164 form.")
+    voiceml_ring_sip = fields.Boolean(
+        "Ring VoiceML Browser",
+        company_dependent=True,
+        copy=False,
+        groups="voiceml_connector.group_voiceml_admin",
+        help="Ring the mapped SIP extension alongside the forwarding phone, if set.",
+    )
     voiceml_ring_timeout = fields.Integer("Ring Timeout", default=20)
     voiceml_caller_id_id = fields.Many2one(
         "voiceml.caller.id",
@@ -97,6 +104,25 @@ class ResUsers(models.Model):
             return {}
         credential = self._voiceml_webphone_credential()
         return credential._voiceml_webphone() if credential else {}
+
+    def _voiceml_inbound_uri(self, company):
+        """Use the same company and credential as the user's browser registration."""
+        self.ensure_one()
+        if not (
+            company.sudo().voiceml_provider == "voiceml"
+            and self.active
+            and not self.share
+            and company in self.company_ids
+            and self.with_company(company).voiceml_ring_sip
+        ):
+            return False
+        user = self.with_user(self).with_context(allowed_company_ids=[company.id])
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return False
+        credential = user._voiceml_webphone_credential()
+        if not credential or credential.domain_id.company_id != company:
+            return False
+        return f"sip:{credential.username}@{credential.domain_id.domain_name}"
 
     @api.model
     def _voiceml_webphone_credential(self):
