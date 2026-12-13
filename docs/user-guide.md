@@ -19,9 +19,8 @@ Open **My Preferences** (your name, top right) and the **VoiceML** tab.
 
 ## Receive a call
 
-When someone calls a company number that is routed to you, your own phone (your
-**VoiceML Phone**) rings. There is nothing to open in Odoo. The browser phone does not
-ring for these calls; it rings for calls to your extension. See
+When someone calls a company number routed to you, your **VoiceML Phone** rings if set.
+Your administrator can also enable ringing in Odoo. See
 [The browser phone](#the-browser-phone).
 
 If the number belongs to a ring group you are a member of, your phone rings together
@@ -42,13 +41,13 @@ voicemail cannot answer a business call: a voicemail system never presses 1.
 
 ### Voicemail
 
-If you do not answer within your ring timeout, are busy, or have no VoiceML Phone set,
-the caller hears your greeting and can leave a message of up to two minutes. A ring
-group has one shared greeting, and its voicemail notifies every member. When you miss a
-call you get a "Missed call from ..." notification; the voicemail notice follows
-separately if a message was left. You get a notification, "New voicemail from _name or
-number_", and the message appears on the call in **VoiceML › Calls**, as an attachment
-in the **Voicemail** field once it has been downloaded, and as text in the **Voicemail
+If you do not answer within your ring timeout, are busy, or have no destination set, the
+caller hears your greeting and can leave a message of up to two minutes. A ring group
+has one shared greeting, and its voicemail notifies every member. When you miss a call
+you get a "Missed call from ..." notification; the voicemail notice follows separately
+if a message was left. You get a notification, "New voicemail from _name or number_",
+and the message appears on the call in **VoiceML › Calls**, as an attachment in the
+**Voicemail** field once it has been downloaded, and as text in the **Voicemail
 Transcript** field when the company transcribes voicemail.
 
 ## Make a call
@@ -120,10 +119,10 @@ This is a blind transfer: you do not speak to the other person first.
 
 ### Which calls ring the browser phone
 
-Only calls to your extension (`sip:<extension>@<domain>`), for example from a
-colleague's extension. A call to a company number routed to you rings your **VoiceML
-Phone**. If you have an extension but no VoiceML Phone, callers of such a number go to
-your voicemail.
+Calls to your extension (`sip:<extension>@<domain>`) ring the browser. With **Ring
+VoiceML Browser** enabled for your company, calls routed to you also ring it, alongside
+your **VoiceML Phone** if set. Keep an Odoo tab open with the phone showing **Ready**.
+If screening is on, answer and press **1** on the keypad.
 
 This changes on a company whose provider is Twilio. There the browser phone is not a SIP
 extension: with the two Twilio add-ons installed, the phone panel registers with Twilio
