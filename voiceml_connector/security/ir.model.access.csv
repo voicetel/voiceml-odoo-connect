@@ -2,6 +2,9 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_number_user,number user,model_voiceml_number,group_voiceml_user,1,0,0,0
 access_number_admin,number admin,model_voiceml_number,group_voiceml_admin,1,1,1,1
 access_number_webhook,number webhook,model_voiceml_number,group_voiceml_webhook,1,0,0,0
+access_holiday_user,holiday user,model_voiceml_holiday,group_voiceml_user,1,0,0,0
+access_holiday_admin,holiday admin,model_voiceml_holiday,group_voiceml_admin,1,1,1,1
+access_holiday_webhook,holiday webhook,model_voiceml_holiday,group_voiceml_webhook,1,0,0,0
 access_app_admin,app admin,model_voiceml_app,group_voiceml_admin,1,1,1,1
 access_app_webhook,app webhook,model_voiceml_app,group_voiceml_webhook,1,0,0,0
 access_caller_id_user,caller id user,model_voiceml_caller_id,group_voiceml_user,1,0,0,0

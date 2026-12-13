@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.1.1.0.
+page describes the current version, 19.0.1.2.0.
 
 ## Status
 
@@ -22,10 +22,11 @@ does not settle.
   an AI agent.
 - **A ring group has at most ten members**, the number of simultaneous `<Number>` nouns
   the provider documents for one `<Dial>`.
-- **Business hours are weekly only.** A number's schedule is seven open/close pairs in
-  one timezone; there are no special days or holidays, and the check applies only to
-  calls routed to the number's user. It does not apply to ring groups, menus, apps,
-  agents or agent transfers. The agent's calling window is separate.
+- **Holidays do not recur.** A number's schedule is seven open/close pairs in one
+  timezone and a list of holidays, each one date. A holiday is not repeated on the same
+  date every year, and there are no schedules for parts of several days. The check
+  applies only to calls routed to the number's user. It does not apply to ring groups,
+  menus, apps, agents or agent transfers. The agent's calling window is separate.
 - **No WhatsApp, RCS or fax.**
 - **One language model per company**, not per agent. Recorded-call analysis uses the
   same base URL and model.

@@ -7,8 +7,8 @@
   resumes, sends DTMF and transfers, with a contact search and favourites. SIP calls to
   `sip:<extension>@<domain>` ring it; calls to a number routed to the user ring their
   own phone instead.
-- **Business hours**: answer calls to a user only inside a weekly schedule; outside it,
-  play a message or go to voicemail.
+- **Business hours**: answer calls to a user only inside a weekly schedule and its
+  holidays; outside it, play a message or go to voicemail.
 - **Call recording and transcription**: record ordinary calls to a user, and ask the
   provider to transcribe voicemail (US English). With **Transcribe and Summarize
   Recorded Calls** on, a stored recording gets a transcript and a summary, shown on the

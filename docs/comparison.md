@@ -10,7 +10,7 @@ the open; issues and pull requests are welcome.
 > **About this comparison.** The Oduist Connect column describes the public repository
 > `github.com/oduist/connect_addons_ng`, default branch `19.0`, as read on 2026-12-11,
 > using that project's own README, documentation and licence files. The VoiceML
-> Connector column describes version 19.0.1.1.0 of this repository, as of 2026-12-12. It
+> Connector column describes version 19.0.1.2.0 of this repository, as of 2026-12-13. It
 > is a feature-level description. Both projects change; if something here is out of
 > date, please open an issue and it will be corrected.
 
@@ -64,27 +64,27 @@ price.
 
 ## Calls
 
-|                                        | VoiceML Connector                                         | Oduist Connect                                  |
-| -------------------------------------- | --------------------------------------------------------- | ----------------------------------------------- |
-| Route a number to a user               | Yes                                                       | Yes                                             |
-| Route a number to a custom call flow   | Yes: markup template, Python snippet or model method      | Yes: the same three kinds                       |
-| Route a number to an AI agent          | Yes                                                       | Yes, with an AI add-on                          |
-| Call screening (press 1 to accept)     | **Yes**, per user                                         | Not found                                       |
-| Voicemail                              | Yes, per user                                             | Yes, per user and per call flow                 |
-| Click-to-call from phone fields        | Browser when registered; phone callback otherwise         | Yes, in forms                                   |
-| Caller ID per user and company default | Yes                                                       | Yes                                             |
-| Verify an external caller ID by call   | Yes                                                       | Yes (Twilio)                                    |
-| Browser softphone                      | Yes (sip.js)                                              | **Yes**                                         |
-| SIP domains, credentials, desk phones  | SIP domains, credential lists and credentials, synced     | **Yes**                                         |
-| Extensions                             | A credential per user, mapped to an extension             | **Yes**                                         |
-| Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                     | **Yes**                                         |
-| Queues, call parking                   | No                                                        | Yes, on FreeSWITCH                              |
-| Business hours and holidays            | Weekly schedule per number routed to a user (no holidays) | Yes, on FreeSWITCH                              |
-| In-call controls                       | Mute, hold, DTMF and blind transfer in the browser        | **In the softphone**                            |
-| Softphone contacts and favorites       | Odoo contact search and browser-local favorites           | Yes                                             |
-| Record ordinary calls                  | Yes, per number                                           | **Yes**, per user and per call flow             |
-| Recordings stored in Odoo              | Yes, as attachments, with a live fallback                 | At the provider by default; optional S3 storage |
-| Call prices and account balance        | Yes                                                       | Yes (Twilio, Telnyx)                            |
+|                                        | VoiceML Connector                                                         | Oduist Connect                                  |
+| -------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
+| Route a number to a user               | Yes                                                                       | Yes                                             |
+| Route a number to a custom call flow   | Yes: markup template, Python snippet or model method                      | Yes: the same three kinds                       |
+| Route a number to an AI agent          | Yes                                                                       | Yes, with an AI add-on                          |
+| Call screening (press 1 to accept)     | **Yes**, per user                                                         | Not found                                       |
+| Voicemail                              | Yes, per user                                                             | Yes, per user and per call flow                 |
+| Click-to-call from phone fields        | Browser when registered; phone callback otherwise                         | Yes, in forms                                   |
+| Caller ID per user and company default | Yes                                                                       | Yes                                             |
+| Verify an external caller ID by call   | Yes                                                                       | Yes (Twilio)                                    |
+| Browser softphone                      | Yes (sip.js)                                                              | **Yes**                                         |
+| SIP domains, credentials, desk phones  | SIP domains, credential lists and credentials, synced                     | **Yes**                                         |
+| Extensions                             | A credential per user, mapped to an extension                             | **Yes**                                         |
+| Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                                     | **Yes**                                         |
+| Queues, call parking                   | No                                                                        | Yes, on FreeSWITCH                              |
+| Business hours and holidays            | Weekly schedule per number routed to a user, and holidays on single dates | Yes, on FreeSWITCH                              |
+| In-call controls                       | Mute, hold, DTMF and blind transfer in the browser                        | **In the softphone**                            |
+| Softphone contacts and favorites       | Odoo contact search and browser-local favorites                           | Yes                                             |
+| Record ordinary calls                  | Yes, per number                                                           | **Yes**, per user and per call flow             |
+| Recordings stored in Odoo              | Yes, as attachments, with a live fallback                                 | At the provider by default; optional S3 storage |
+| Call prices and account balance        | Yes                                                                       | Yes (Twilio, Telnyx)                            |
 
 ## AI voice agents
 
@@ -164,7 +164,7 @@ price.
 | Type checking          | The relay passes `mypy --strict`                                                                                                        | Not determined                                                                                                      |
 | Documentation          | This set: 17 pages                                                                                                                      | A documentation site and an in-app guide                                                                            |
 | Maturity               | New. Tested against mock providers; verification on live accounts is in progress.                                                       | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
-| Releases               | 19.0.1.1.0                                                                                                                              | Versioned per module; no published releases                                                                         |
+| Releases               | 19.0.1.2.0                                                                                                                              | Versioned per module; no published releases                                                                         |
 
 ## Where Oduist Connect does more
 
