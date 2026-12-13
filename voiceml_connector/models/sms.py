@@ -1,8 +1,16 @@
+import logging
 from collections import defaultdict
+from datetime import timedelta
 
-from odoo import fields, models
+import voiceml
 
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+
+from ..tools import client
 from ..tools.sms_api import SmsApiVoiceML
+
+_logger = logging.getLogger(__name__)
 
 # Twilio's MessageStatus values, to sms.sms states (as sms_twilio maps them)
 SMS_STATES = {
@@ -26,6 +34,11 @@ ERROR_CODES = {
     "30007": "rejected",
     "30008": "not_delivered",
 }
+# a receipt can reach Odoo before the send is committed, and is then lost: ask
+# the provider again for messages still waiting this long, but not for ever
+RECONCILE_AFTER = timedelta(minutes=2)
+RECONCILE_UNTIL = timedelta(days=2)
+RECONCILE_EVERY = timedelta(hours=1)
 
 
 class SmsSms(models.Model):
@@ -68,6 +81,7 @@ class SmsTracker(models.Model):
 
     voiceml_sid = fields.Char("VoiceML SID", readonly=True)
     voiceml_company_id = fields.Many2one("res.company", readonly=True)
+    voiceml_checked = fields.Datetime("VoiceML Status Checked", readonly=True)
 
     def _voiceml_status(self, status, error_code, error_message):
         if status in SMS_ERRORS:
@@ -78,6 +92,62 @@ class SmsTracker(models.Model):
                 sms_known_failure_reason=error_message
             )._action_update_from_provider_error(failure or "unknown")
         return self._action_update_from_sms_state(SMS_STATES[status])
+
+    @api.model
+    def _voiceml_reconcile_receipts(self, limit=50):
+        """Ask the provider for the status of messages still awaiting a receipt.
+
+        Run by a scheduled action. Each message is asked for at most once per
+        hour, the longest-waiting first, ``limit`` messages per run.
+        """
+        now = fields.Datetime.now()
+        trackers = self.sudo().search(
+            [
+                ("voiceml_sid", "!=", False),
+                ("voiceml_company_id", "!=", False),
+                ("mail_notification_id.notification_status", "=", "pending"),
+                ("write_date", "<", now - RECONCILE_AFTER),
+                ("create_date", ">", now - RECONCILE_UNTIL),
+                "|",
+                ("voiceml_checked", "=", False),
+                ("voiceml_checked", "<", now - RECONCILE_EVERY),
+            ],
+            order="voiceml_checked ASC NULLS FIRST, id",
+            limit=limit,
+        )
+        for company, pending in trackers.grouped("voiceml_company_id").items():
+            try:
+                with client.client(company) as sdk:
+                    for tracker in pending:
+                        tracker._voiceml_reconcile_one(sdk)
+            except UserError as exc:
+                _logger.warning(
+                    "SMS receipts not reconciled for company %s: %s", company.id, exc
+                )
+        trackers.voiceml_checked = now
+        return len(trackers)
+
+    def _voiceml_reconcile_one(self, sdk):
+        self.ensure_one()
+        try:
+            message = sdk.messages.fetch(self.voiceml_sid)
+        except voiceml.ApiError as exc:
+            if exc.status_code in (401, 403):
+                raise
+            _logger.info("SMS %s status not read: %s", self.sms_uuid, exc.code)
+            return
+        status = str(message.status or "")
+        if status not in SMS_STATES and status not in SMS_ERRORS:
+            return
+        self._voiceml_status(
+            status,
+            str(message.error_code) if message.error_code else None,
+            message.error_message,
+        )
+        if status in SMS_ERRORS or SMS_STATES[status] == "sent":
+            self.env["sms.sms"].sudo().search(
+                [("uuid", "=", self.sms_uuid), ("to_delete", "=", False)]
+            ).to_delete = True
 
 
 class MailNotification(models.Model):

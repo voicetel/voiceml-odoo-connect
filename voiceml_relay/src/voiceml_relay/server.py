@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from http import HTTPStatus
@@ -10,7 +11,7 @@ import httpx
 from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.http11 import Request, Response
 
-from .config import Config, log
+from .config import Config, log, split_bind
 from .odoo import Odoo, OdooError
 from .session import Session
 
@@ -35,6 +36,9 @@ class Relay:
     ) -> None:
         self.config, self.odoo, self.llm_transport = config, odoo, llm_transport
         self.live = 0  # sessions being served, for the cap
+        # handshakes holding a slot until their session starts or they fail
+        self.pending: set[ServerConnection] = set()
+        self.watchers: set[asyncio.Task[None]] = set()
         self.server: Server | None = None
 
     async def process_request(
@@ -47,19 +51,44 @@ class Relay:
         company_id = company_of(path)
         if company_id is None:
             return connection.respond(HTTPStatus.NOT_FOUND, "")
-        if self.live >= self.config.max_sessions:
+        if self.live + len(self.pending) >= self.config.max_sessions:
             return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "")
-        url = f"wss://{request.headers.get('Host', '')}{path}"
-        signature = request.headers.get("X-Twilio-Signature", "")
-        if not SIGNATURE.fullmatch(signature):  # not worth a request to Odoo
+        hosts = request.headers.get_all("Host")
+        signatures = request.headers.get_all("X-Twilio-Signature")
+        if (  # not worth a request to Odoo
+            len(hosts) != 1
+            or len(signatures) != 1
+            or not SIGNATURE.fullmatch(signatures[0])
+        ):
             return connection.respond(HTTPStatus.FORBIDDEN, "")
+        self._reserve(connection)
+        status = HTTPStatus.FORBIDDEN
         try:
-            trusted = bool(
-                await self.odoo.call(
-                    "voiceml_relay_verify",
-                    {"company_id": company_id, "url": url, "signature": signature},
-                )
+            status = await self._verify(
+                company_id, f"wss://{hosts[0]}{path}", signatures[0]
             )
+        finally:
+            if status != HTTPStatus.OK:
+                self.pending.discard(connection)
+        return None if status == HTTPStatus.OK else connection.respond(status, "")
+
+    def _reserve(self, connection: ServerConnection) -> None:
+        """Hold a slot for the handshake; it is freed if no session follows."""
+
+        async def watch() -> None:
+            await connection.wait_closed()
+            self.pending.discard(connection)
+
+        self.pending.add(connection)
+        watcher = asyncio.create_task(watch())
+        self.watchers.add(watcher)
+        watcher.add_done_callback(self.watchers.discard)
+
+    async def _verify(self, company_id: int, url: str, signature: str) -> HTTPStatus:
+        """200 when Odoo confirms the signature, else the status to refuse with."""
+        payload = {"company_id": company_id, "url": url, "signature": signature}
+        try:
+            trusted = await self._ask(payload)
         except OdooError as exc:
             log(
                 "verify_unavailable",
@@ -67,17 +96,27 @@ class Relay:
                 company_id=company_id,
                 status=exc.status,
             )
-            return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "")
+            return HTTPStatus.SERVICE_UNAVAILABLE
         if not trusted:
             log("handshake_refused", logging.WARNING, company_id=company_id)
-            return connection.respond(HTTPStatus.FORBIDDEN, "")
-        return None
+            return HTTPStatus.FORBIDDEN
+        return HTTPStatus.OK
+
+    async def _ask(self, payload: dict[str, object]) -> bool:
+        try:
+            return bool(await self.odoo.call("voiceml_relay_verify", payload))
+        except OdooError as exc:
+            if exc.status or exc.timed_out:
+                raise
+        # no answer, and not for want of time: asking once more is harmless
+        return bool(await self.odoo.call("voiceml_relay_verify", payload))
 
     async def handle(self, connection: ServerConnection) -> None:
         request = connection.request
         company_id = company_of(request.path) if request else None
         if company_id is None:
             return  # the handshake was refused for anything but /ws/<id>
+        self.pending.discard(connection)  # the session takes the slot over
         self.live += 1
         try:
             await Session(
@@ -88,12 +127,14 @@ class Relay:
 
     async def serve(self) -> Server:
         """Listen on the configured address; the caller closes the server."""
-        host, _, port = self.config.bind.rpartition(":")
+        host, port = split_bind(self.config.bind)
         self.server = await serve(
             self.handle,
             host,
-            int(port),
+            port,
             process_request=self.process_request,
             max_size=self.config.max_frame_bytes,
+            # longer than a verify request, so a slow Odoo is answered with 503
+            open_timeout=self.config.timeout + 5,
         )
         return self.server

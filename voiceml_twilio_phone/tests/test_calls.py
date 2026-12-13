@@ -125,18 +125,19 @@ class TestTwilioCalls(VoiceMLHttpCase):
             self.Call.with_user(outsider).action_twilio_browser_call(DESTINATION)
 
     def test_ticket_needs_the_transport_and_a_caller_id(self):
-        # the caller ID preference is the user's own to write, so Odoo re-checks it
-        other = self.env["res.company"].create({"name": "Other"})
-        foreign = self.env["voiceml.caller.id"].create(
-            {"phone": OTHER_NUMBER, "kind": "external", "company_id": other.id}
+        # The preference is the user's own field, so it is not trusted when the
+        # call is placed, whether or not the connector would refuse the choice.
+        own = self.env["voiceml.caller.id"].create(
+            {"phone": OTHER_NUMBER, "kind": "external"}
         )
-        foreign.write({"state": "validated"})
-        self.user.sudo().voiceml_caller_id_id = foreign
+        own.write({"state": "validated"})
+        self.user.sudo().voiceml_caller_id_id = own
+        own.write({"state": "new"})  # no longer validated once it was chosen
         self._ticket()
         self.assertEqual(
             self.Ticket.sudo().search([]).caller_id,
             CALLER,
-            "a caller ID of another company is replaced by the company default",
+            "a caller ID that is no longer validated gives way to the default",
         )
         self.caller_id.write({"state": "new", "is_default": False})
         with self.assertRaisesRegex(UserError, "choose a caller ID"):

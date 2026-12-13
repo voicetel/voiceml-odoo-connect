@@ -1,0 +1,31 @@
+.o_voiceml_webphone_menu {
+    min-width: 17rem;
+    max-width: 22rem;
+}
+
+.o_voiceml_status_dot {
+    flex: 0 0 auto;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background-color: $text-muted;
+
+    &.registered {
+        background-color: $success;
+    }
+
+    &.registering,
+    &.loading {
+        background-color: $warning;
+    }
+
+    &.failed {
+        background-color: $danger;
+    }
+}
+
+.o_voiceml_keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: map-get($spacers, 1);
+}

@@ -1,8 +1,10 @@
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import httpx
+from freezegun import freeze_time
 
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 
 from odoo.addons.sms.tools.sms_api import SmsApi
 
@@ -102,6 +104,101 @@ class TestSms(VoiceMLHttpCase):
         ):
             composer.action_send_sms()
         self.assertEqual(sent[0]["From"], "+15005550007")
+
+    def test_composer_sender_choices(self):
+        Number = self.env["voiceml.number"].with_context(voiceml_sync=True)
+        far = self.env["res.company"].create({"name": "Far"})
+        foreign = Number.create(
+            {"phone": "+15005550008", "sid": sid("PN", 3), "company_id": far.id}
+        )
+        self.other_line.ignored = True
+        Composer = self.env["sms.composer"].with_context(
+            active_model="res.partner", active_id=self.partner.id
+        )
+        domain = Composer.fields_get(["voiceml_number_id"])["voiceml_number_id"][
+            "domain"
+        ]
+        self.assertEqual(Number.search(domain), self.line)
+        self.assertTrue(Form(Composer).voiceml_sms)
+        self.company.voiceml_sms = False
+        self.assertFalse(Form(Composer).voiceml_sms, "hidden without VoiceML SMS")
+        self.company.voiceml_sms = True
+        # a sender that cannot be used is refused, never replaced by the default
+        for sender in (self.other_line, foreign):
+            composer = Composer.create({"body": "Hi", "voiceml_number_id": sender.id})
+            with self.mock_api(lambda r: json_response({}, 500)) as requests:
+                composer.action_send_sms()
+            self.assertFalse(requests, "nothing is sent")
+            notification = self.notification()
+            self.assertEqual(notification.notification_status, "exception")
+            self.assertIn("Send From", notification.failure_reason)
+
+    def test_reconcile_receipts(self):
+        (form,) = self.send()
+        uuid = form["StatusCallback"].rsplit("/", 1)[1]
+        tracker = self.env["sms.tracker"].search([("sms_uuid", "=", uuid)])
+        Tracker = self.env["sms.tracker"]
+        status = {"status": "sent"}
+
+        def handler(request):
+            self.assertEqual(request.method, "GET")
+            self.assertTrue(request.url.path.endswith(f"/Messages/{sid('SM', 1)}.json"))
+            return json_response(
+                {
+                    "sid": sid("SM", 1),
+                    "account_sid": ACCOUNT_SID,
+                    "api_version": "2010-04-01",
+                    "to": CUSTOMER,
+                    "from": LINE,
+                    "body": "Hello <b>",
+                    "num_segments": "1",
+                    "num_media": "0",
+                    "direction": "outbound-api",
+                    "date_created": "Fri, 11 Dec 2026 11:00:00 +0000",
+                    "date_updated": "Fri, 11 Dec 2026 11:00:00 +0000",
+                    "uri": f"/Messages/{sid('SM', 1)}.json",
+                    **status,
+                }
+            )
+
+        now = datetime.now()
+        with self.mock_api(handler) as requests:
+            self.assertEqual(Tracker._voiceml_reconcile_receipts(), 0, "too recent")
+            with freeze_time(now + timedelta(minutes=5)):
+                self.assertEqual(Tracker._voiceml_reconcile_receipts(), 1)
+            self.assertEqual(self.notification().notification_status, "pending")
+            with freeze_time(now + timedelta(minutes=30)):
+                self.assertEqual(
+                    Tracker._voiceml_reconcile_receipts(), 0, "asked once an hour"
+                )
+            self.assertEqual(len(requests), 1)
+            status.update(status="undelivered", error_code=30003)
+            with freeze_time(now + timedelta(hours=2)):
+                self.assertEqual(Tracker._voiceml_reconcile_receipts(), 1)
+        notification = self.notification()
+        self.assertEqual(
+            (notification.notification_status, notification.failure_type),
+            ("bounce", "sms_invalid_destination"),
+        )
+        with self.mock_api(handler) as requests, freeze_time(now + timedelta(hours=4)):
+            self.assertEqual(Tracker._voiceml_reconcile_receipts(), 0, "settled")
+        self.assertFalse(requests)
+        self.assertTrue(tracker.voiceml_checked)
+
+    def test_reconcile_delivered(self):
+        (form,) = self.send()
+
+        def handler(request):
+            return json_response({"message": "gone", "code": 20404}, 404)
+
+        later = datetime.now() + timedelta(minutes=5)
+        with self.mock_api(handler), freeze_time(later):
+            self.assertEqual(self.env["sms.tracker"]._voiceml_reconcile_receipts(), 1)
+        self.assertEqual(
+            self.notification().notification_status,
+            "pending",
+            "a message the provider cannot find stays as it is",
+        )
 
     def test_send_errors(self):
         self.send(400, 21211)
@@ -221,6 +318,20 @@ class TestSms(VoiceMLHttpCase):
         self.assertNotIn("http://x/b", body)
         self.inbound(2, sender="not-a-number")
         self.inbound(3, MessageSid="XX1")
+        # a superscript two is a digit to str.isdigit() but not to int()
+        self.inbound(4, sender="+15005550124", NumMedia="\u00b2")
+        self.inbound(
+            5,
+            sender="+15005550124",
+            NumMedia="99",
+            **{f"MediaUrl{i}": f"https://media.example.com/{i}.jpg" for i in range(12)},
+        )
+        partner = self.env["res.partner"].search([("phone", "=", "+15005550124")])
+        bodies = partner.message_ids.filtered(lambda m: m.message_type == "sms")
+        self.assertEqual(len(bodies), 2)
+        body = "".join(bodies.mapped("body"))
+        self.assertIn("https://media.example.com/9.jpg", body)
+        self.assertNotIn("https://media.example.com/10.jpg", body, "ten at most")
 
     def test_inbound_threads_on_last_outbound(self):
         record = self.env["res.partner"].create({"name": "Deal"})

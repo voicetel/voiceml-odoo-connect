@@ -15,7 +15,10 @@ from .voiceml_number import E164
 
 _logger = logging.getLogger(__name__)
 RETRY_AFTER = timedelta(minutes=2)
+RETRY_MAXIMUM = timedelta(minutes=60)
 RETRY_WINDOW = timedelta(days=2)
+# how many calls one user may have waiting for the provider's confirmation
+MAX_PENDING = 20
 ORIGIN_TIME_TOLERANCE = timedelta(minutes=2)
 
 
@@ -33,6 +36,9 @@ class VoiceMLBrowserCall(models.Model):
     destination = fields.Char(required=True)
     lead_id = fields.Integer()
     next_check = fields.Datetime(required=True, default=fields.Datetime.now, index=True)
+    tries = fields.Integer(
+        default=0, help="Lookups the provider answered with: not found."
+    )
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "A browser call is tracked once.")
 
@@ -42,19 +48,36 @@ class VoiceMLBrowserCall(models.Model):
         candidates = self.sudo().search(
             [("next_check", "<=", now)], order="next_check, id", limit=limit
         )
-        for item in candidates.try_lock_for_update():
-            if item.create_date < now - RETRY_WINDOW:
-                item.unlink()
-                continue
-            item.next_check = now + RETRY_AFTER
+        locked = candidates.try_lock_for_update()
+        expired = locked.filtered(lambda item: item.create_date < now - RETRY_WINDOW)
+        expired.unlink()
+        # one provider client per company and run
+        for company, items in (locked - expired).grouped("company_id").items():
             try:
-                with client.client(item.company_id) as sdk:
-                    remote = sdk.calls.get(item.sid)
-            except UserError as exc:
-                if not isinstance(exc.__cause__, voiceml.NotFoundError):
-                    _logger.warning("Browser call %s lookup failed: %s", item.sid, exc)
-                continue
-            item._reconcile(remote)
+                with client.client(company) as sdk:
+                    for item in items:
+                        item._check(sdk, now)
+            except UserError as exc:  # one company's settings must not stop the rest
+                items.next_check = now + RETRY_AFTER
+                _logger.warning(
+                    "Browser calls of %s not checked: %s", company.name, exc
+                )
+
+    def _check(self, sdk, now):
+        """Look the call up; an unknown one is asked for less and less often."""
+        self.ensure_one()
+        self.next_check = now + RETRY_AFTER
+        try:
+            remote = sdk.calls.get(self.sid)
+        except voiceml.NotFoundError:
+            # 2, 4, 8 ... minutes, an hour at most: a made-up call costs little
+            wait = min(RETRY_AFTER * 2 ** min(self.tries, 10), RETRY_MAXIMUM)
+            self.write({"tries": self.tries + 1, "next_check": now + wait})
+            return
+        except (voiceml.VoiceMLError, ValueError) as exc:
+            _logger.warning("Browser call %s lookup failed: %s", self.sid, exc)
+            return
+        self._reconcile(remote)
 
     def _reconcile(self, remote):
         self.ensure_one()
@@ -123,6 +146,14 @@ class VoiceMLBrowserCall(models.Model):
         )
         if self.search_count([("sid", "=", sid)], limit=1):
             return
+        pending = self.search_count([("user_id", "=", user.id)], limit=MAX_PENDING)
+        if pending >= MAX_PENDING:
+            raise UserError(
+                self.env._(
+                    "Too many of your browser calls are waiting to be confirmed. "
+                    "Try again in a few minutes."
+                )
+            )
         address = f"{credential.username}@{credential.domain_id.domain_name}"
         caller_id = (credential.credential_list_id.friendly_name or "").strip()
         try:

@@ -8,8 +8,8 @@ separate provider setup. Users need access to both CRM and VoiceML.
 - **Call via Callback** rings your configured phone and then dials the lead. This links
   the call to the record directly, even if multiple leads share its number.
 - When an unlinked call in the VoiceML log ends, it links automatically if the other
-  party's number matches exactly one active, open lead or opportunity in the same
-  company. Existing record links take precedence. An ambiguous match stays unlinked.
+  party's number matches exactly one active lead or opportunity in the same company that
+  is not won. Existing record links take precedence. An ambiguous match stays unlinked.
 - Use **Create CRM Lead** on an unlinked call to create one under your normal CRM
   permissions. A linked call's status and duration appear in the lead's chatter.
 
@@ -25,8 +25,14 @@ base URL, language model, and API key if required. The API must support
 `/audio/transcriptions` and `/chat/completions`. Odoo uses a completed transcript from
 the phone provider when available. Otherwise it sends the saved WAV recording (up to 25
 MB) to the model API. It sends the transcript for summarization and stores both results
-on the call.
+on the call. This feature belongs to VoiceML Connector and works without this add-on;
+its settings and limits are described in
+[Recorded-call analysis](../docs/configuration.md#10-recorded-call-analysis).
 
 The **VoiceML** tab on a lead shows the latest processed call summary that the current
 user has permission to read. **VoiceML Calls** opens the history and the full
 transcripts.
+
+Installation, upgrading and the rest of the documentation are in
+[docs/](../docs/README.md); day-to-day use is in the
+[User guide](../docs/user-guide.md#calls-on-leads-and-opportunities).

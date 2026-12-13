@@ -120,10 +120,12 @@ class TestSip(VoiceMLCase):
         self.assertEqual(len(updates), 1)
         self.assertEqual(updates[0]["VoiceUrl"], f"{BASE_URL}/voiceml/webhook/sip")
         self.assertEqual(updates[0]["VoiceMethod"], "POST")
-        # editing the domain re-pushes; a sync-driven write does not
+        # renaming the domain renames it at the provider and leaves its routing
+        # alone; a sync-driven write pushes nothing
         with self.mock_api(handler):
             self.domain.write({"friendly_name": "Main"})
         self.assertEqual(len(updates), 2)
+        self.assertEqual(updates[1], {"FriendlyName": "Main"})
         with self.mock_api(handler):
             self.domain.with_context(voiceml_sync=True).write({"friendly_name": "X"})
         self.assertEqual(len(updates), 2)
@@ -214,3 +216,119 @@ class TestSip(VoiceMLCase):
                     "user_id": self.user.id,
                 }
             )
+
+    def test_sync_skips_invalid_records(self):
+        api = sip_api(
+            domains=[
+                {"sid": sid("SD", 2), "domain_name": "sync.example.com"},
+                {"sid": sid("SD", 3), "domain_name": "Upper.example.com"},
+            ],
+            lists=[{"sid": sid("CL", 2), "friendly_name": "Users"}],
+            credentials=[
+                {"sid": sid("CR", 1), "username": "101"},
+                {"sid": sid("CR", 2), "username": "+15005550006@x"},
+                {"sid": sid("CR", 3), "username": "102"},
+            ],
+        )
+        with (
+            self.mock_api(api),
+            self.assertLogs("odoo.addons.voiceml_connector", "WARNING") as logs,
+        ):
+            result = self.company.action_voiceml_sync()
+        message = result["params"]["message"]
+        self.assertIn("1 domains, 1 lists, 2 credentials", message)
+        self.assertIn("Skipped 2 SIP records", message)
+        self.assertTrue(result["params"]["sticky"])
+        self.assertEqual(len(logs.output), 2)
+        self.assertNotIn("+15005550006@x", "".join(logs.output))
+        credentials = self.env["voiceml.sip.credential"].search(
+            [("company_id", "=", self.company.id)]
+        )
+        self.assertEqual(set(credentials.mapped("username")), {"101", "102"})
+        self.assertFalse(
+            self.env["voiceml.sip.domain"].search(
+                [("domain_name", "=", "Upper.example.com")]
+            )
+        )
+
+    def test_sync_failure_changes_nothing(self):
+        good = sip_api(domains=[{"sid": sid("SD", 2), "domain_name": "a.example.com"}])
+
+        def handler(request):
+            if request.url.path.endswith("/SIP/CredentialLists.json"):
+                return json_response({"message": "no", "code": 20003}, 403)
+            return good(request)
+
+        with (
+            self.mock_api(handler),
+            self.assertLogs("odoo.addons.voiceml_connector", "WARNING"),
+        ):
+            result = self.company.action_voiceml_sync()
+        self.assertIn("were not synced", result["params"]["message"])
+        self.assertTrue(result["params"]["sticky"])
+        domains = self.env["voiceml.sip.domain"].search(
+            [("company_id", "=", self.company.id)]
+        )
+        self.assertEqual(
+            domains, self.domain, "the domain half of a failed sync is undone"
+        )
+
+    def test_plain_user_cannot_change_the_provider(self):
+        credential = self.env["voiceml.sip.credential"].create(
+            {
+                "sid": sid("CR", 13),
+                "username": "401",
+                "credential_list_id": self.list.id,
+                "domain_id": self.domain.id,
+                "password": "old",
+            }
+        )
+        with self.mock_api(sip_api()) as requests:
+            with self.assertRaises(AccessError):
+                credential.with_user(self.user).action_rotate_password()
+            with self.assertRaises(AccessError):
+                self.domain.with_user(self.user).action_push()
+        self.assertFalse(requests, "the provider is not called")
+        self.assertEqual(credential.password, "old")
+
+    def test_remap_is_validated_and_clears_the_password(self):
+        admin = new_test_user(
+            self.env,
+            "vml_sip_admin",
+            groups="base.group_user,voiceml_connector.group_voiceml_admin",
+        )
+        Credential = self.env["voiceml.sip.credential"]
+        owned = Credential.create(
+            {
+                "sid": sid("CR", 14),
+                "username": "501",
+                "credential_list_id": self.list.id,
+                "domain_id": self.domain.id,
+                "user_id": self.user.id,
+                "password": "secret",
+            }
+        )
+        spare = Credential.create(
+            {
+                "sid": sid("CR", 15),
+                "username": "502",
+                "credential_list_id": self.list.id,
+                "domain_id": self.domain.id,
+            }
+        )
+        # an administrator takes the extension over: its password does not follow
+        owned.with_user(admin).write({"user_id": admin.id})
+        self.assertFalse(owned.password)
+        self.assertEqual(admin.with_user(admin).voiceml_webphone(), {})
+
+        def handler(request):
+            return json_response({"sid": owned.sid, "username": "501"})
+
+        with self.mock_api(handler):
+            owned.with_user(admin).action_rotate_password()
+        self.assertEqual(admin.with_user(admin).voiceml_webphone()["username"], "501")
+        # writing the same user again keeps the password
+        owned.with_user(admin).write({"user_id": admin.id})
+        self.assertTrue(owned.password)
+        with self.assertRaisesRegex(ValidationError, "already has an extension"):
+            spare.write({"user_id": admin.id})

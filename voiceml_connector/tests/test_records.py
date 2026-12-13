@@ -275,3 +275,77 @@ class TestRecords(VoiceMLCase):
             self.number.with_user(self.user).write({"ignored": True})
         with self.assertRaises(AccessError):
             self.env["voiceml.app"].with_user(self.user).search([])
+
+    def test_business_hours_past_midnight(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        number = self.number.with_context(voiceml_sync=True)
+        # Thursday keeps 9 to 17; Friday opens at 22 and closes Saturday at 6
+        number.write(
+            {
+                "business_hours": True,
+                "business_hours_tz": "UTC",
+                "open_fri": 22.0,
+                "close_fri": 6.0,
+            }
+        )
+        # 2026-12-11 is a Friday
+        for day, hour, expected in (
+            (11, 1, False),  # Friday morning belongs to Thursday, which closed at 17
+            (11, 23, True),
+            (12, 1, True),  # Saturday morning is still Friday night
+            (12, 7, False),
+        ):
+            with self.subTest(day=day, hour=hour):
+                self.assertEqual(
+                    number._voiceml_open(
+                        datetime(2026, 12, day, hour, tzinfo=ZoneInfo("UTC"))
+                    ),
+                    expected,
+                )
+        # equal hours mean closed all day, also at that very hour
+        number.write({"open_fri": 9.0, "close_fri": 9.0})
+        self.assertFalse(
+            number._voiceml_open(datetime(2026, 12, 11, 9, tzinfo=ZoneInfo("UTC")))
+        )
+
+    def test_ring_group_size(self):
+        members = self.env["res.users"].create(
+            [{"name": f"Member {n}", "login": f"vml_ring_{n}"} for n in range(11)]
+        )
+        number = self.number.with_context(voiceml_sync=True)
+        number.ring_user_ids = [Command.set(members[:10].ids)]
+        with self.assertRaisesRegex(ValidationError, "at most 10 members"):
+            number.ring_user_ids = [Command.set(members.ids)]
+
+    def test_own_caller_id_is_checked(self):
+        CallerId = self.env["voiceml.caller.id"]
+        valid = CallerId.create({"phone": "+18029886911"})
+        valid.sudo().state = "validated"
+        unverified = CallerId.create({"phone": "+12084081911"})
+        far = self.env["res.company"].create({"name": "Far"})
+        foreign = CallerId.create({"phone": "+12165285911", "company_id": far.id})
+        foreign.sudo().state = "validated"
+        own = self.user.with_user(self.user)
+        own.write({"voiceml_caller_id_id": valid.id})
+        self.assertEqual(self.user.voiceml_caller_id_id, valid)
+        for caller_id in (unverified, foreign):
+            with self.assertRaisesRegex(ValidationError, "validated caller ID"):
+                own.write({"voiceml_caller_id_id": caller_id.id})
+
+    def test_dial_number(self):
+        self.company.country_id = self.env.ref("base.us")
+        Users = self.env["res.users"].with_user(self.user)
+        self.assertEqual(Users.voiceml_dial_number("(802) 988-6911"), "+18029886911")
+        self.assertEqual(Users.voiceml_dial_number("+18029886911"), "+18029886911")
+        self.assertEqual(Users.voiceml_dial_number(" 101 "), "101")
+        for garbage in ("", "call me", "1234567", "12ab", None, 101):
+            self.assertIs(Users.voiceml_dial_number(garbage), False)
+        outsider = new_test_user(self.env, "vml_outsider", groups="base.group_user")
+        self.assertIs(
+            self.env["res.users"]
+            .with_user(outsider)
+            .voiceml_dial_number("+18029886911"),
+            False,
+        )

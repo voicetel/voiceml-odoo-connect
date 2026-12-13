@@ -113,6 +113,13 @@ class VoiceMLAgent(models.Model):
     call_start = fields.Float("Calling Window Starts", default=9.0, help="Hour, 0-24.")
     call_end = fields.Float("Calling Window Ends", default=17.0, help="Hour, 0-24.")
     call_timezone = fields.Selection(_tzs, default="UTC", required=True)
+    call_use_partner_tz = fields.Boolean(
+        "Use the Contact's Timezone",
+        help="Check the calling window in the contact's own timezone when it has "
+        "one, instead of the calling timezone above. Leave this off unless your "
+        "contacts' timezones are maintained: Odoo fills a new contact's timezone "
+        "with the timezone of the user who creates it, not the contact's.",
+    )
     interruptible = fields.Selection(
         [
             ("any", "Any input"),
@@ -262,6 +269,8 @@ class VoiceMLAgent(models.Model):
         url = call.company_id._voiceml_signed_url("/voiceml/webhook/recording")
         if not (self.record_call and url):
             return
+        if call.recording_requested or call.recording_sid:
+            return  # asked once: a restarted session records no second file
         try:
             with client.client(call.company_id) as sdk:
                 sdk.calls.start_recording(
@@ -272,13 +281,17 @@ class VoiceMLAgent(models.Model):
                         recording_status_callback_event=["completed"],
                     ),
                 )
+            call.recording_requested = True
         except UserError as exc:
             _logger.warning("Recording of agent call %s not started: %s", call.sid, exc)
 
     def _voiceml_window_open(self, partner, now):
         self.ensure_one()
+        # the agent's calling timezone rules; a contact's timezone is Odoo's
+        # guess (its creator's) unless the agent is told that it is maintained
+        zone = (self.call_use_partner_tz and partner.tz) or self.call_timezone
         try:
-            local = now.astimezone(ZoneInfo(partner.tz or self.call_timezone))
+            local = now.astimezone(ZoneInfo(zone))
         except ZoneInfoNotFoundError:
             return False
         hour = local.hour + local.minute / 60

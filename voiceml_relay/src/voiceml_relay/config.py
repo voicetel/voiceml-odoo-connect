@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import sys
 from collections.abc import Mapping
@@ -29,17 +30,31 @@ class Config:
     max_sessions: int
     idle_timeout: float
     max_frame_bytes: int
-    timeout: float = 20.0  # seconds for one Odoo or model request
+    timeout: float = 20.0  # seconds for each network phase of a request
 
 
-def _number(env: Mapping[str, str], name: str, default: float, minimum: float) -> float:
+def _number(
+    env: Mapping[str, str], name: str, default: float, minimum: float, maximum: float
+) -> float:
     try:
         value = float(env.get(name) or default)
     except ValueError as exc:
         raise ConfigError(f"{name} must be a number") from exc
-    if not value >= minimum:  # also refuses nan
-        raise ConfigError(f"{name} must be at least {minimum:g}")
+    if not math.isfinite(value) or not minimum <= value <= maximum:
+        raise ConfigError(f"{name} must be between {minimum:g} and {maximum:g}")
     return value
+
+
+def split_bind(bind: str) -> tuple[str, int]:
+    """``host:port`` as a pair; an IPv6 host is written ``[::1]:8765``."""
+    host, _, port = bind.rpartition(":")
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+    elif ":" in host:
+        host = ""  # an IPv6 address without brackets cannot be told from a port
+    if not host or not port.isdecimal() or not int(port) < 65536:
+        raise ConfigError("RELAY_BIND must be host:port, or [ipv6]:port")
+    return host, int(port)
 
 
 def load(environ: Mapping[str, str] | None = None) -> Config:
@@ -50,10 +65,13 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
     parts = urlsplit(url)
     key = env.get("RELAY_ODOO_API_KEY") or ""
     problems = []
-    host, _, port = bind.rpartition(":")
-    if not host or not port.isdigit() or not 0 < int(port) < 65536:
-        problems.append("RELAY_BIND must be host:port")
-    if parts.scheme not in ("http", "https") or not parts.netloc or parts.path:
+    try:
+        if not split_bind(bind)[1]:  # port 0 is for tests: any free port
+            raise ConfigError("RELAY_BIND must name a port from 1 to 65535")
+    except ConfigError as exc:
+        problems.append(str(exc))
+    extra = parts.path or parts.query or parts.fragment or "?" in url or "#" in url
+    if parts.scheme not in ("http", "https") or not parts.netloc or extra:
         problems.append("RELAY_ODOO_URL must be an http(s) origin")
     if not key:
         problems.append("RELAY_ODOO_API_KEY is required")
@@ -63,10 +81,12 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
             odoo_url=url,
             odoo_db=env.get("RELAY_ODOO_DB") or "",
             odoo_key=key,
-            max_sessions=int(_number(env, "RELAY_MAX_SESSIONS", 100, 1)),
-            idle_timeout=_number(env, "RELAY_IDLE_TIMEOUT", 60, 1),
-            max_frame_bytes=int(_number(env, "RELAY_MAX_FRAME_BYTES", 65536, 1024)),
-            timeout=_number(env, "RELAY_TIMEOUT", 20, 1),
+            max_sessions=int(_number(env, "RELAY_MAX_SESSIONS", 100, 1, 100000)),
+            idle_timeout=_number(env, "RELAY_IDLE_TIMEOUT", 60, 1, 3600),
+            max_frame_bytes=int(
+                _number(env, "RELAY_MAX_FRAME_BYTES", 65536, 1024, 16 * 2**20)
+            ),
+            timeout=_number(env, "RELAY_TIMEOUT", 20, 1, 300),
         )
     except ConfigError as exc:
         problems.append(str(exc))

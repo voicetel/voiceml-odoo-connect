@@ -1,3 +1,5 @@
+import re
+
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
@@ -10,6 +12,7 @@ USER_FIELDS = [
     "voiceml_greeting",
     "voiceml_screen",
 ]
+EXTENSION = re.compile(r"[0-9]{1,6}")
 
 
 class ResUsers(models.Model):
@@ -56,6 +59,36 @@ class ResUsers(models.Model):
                 raise ValidationError(
                     self.env._("The ring timeout is 5 to 600 seconds.")
                 )
+
+    @api.constrains("voiceml_caller_id_id")
+    def _check_voiceml_caller_id(self):
+        # users write this field on themselves: the view domain is not enough
+        for user in self.sudo():
+            caller_id = user.voiceml_caller_id_id
+            if caller_id and (
+                caller_id.state != "validated"
+                or caller_id.company_id not in user.company_ids
+            ):
+                raise ValidationError(
+                    self.env._("Choose a validated caller ID of one of your companies.")
+                )
+
+    @api.model
+    def voiceml_dial_number(self, number):
+        """What the browser phone dials for ``number``, or False.
+
+        An E.164 number, formatted like click-to-call does (from the company's
+        country), or a short internal extension as it is.
+        """
+        if not self.env.user.has_group(
+            "voiceml_connector.group_voiceml_user"
+        ) or not isinstance(number, str):
+            return False
+        number = number.strip()[:64]
+        if EXTENSION.fullmatch(number):
+            return number
+        destination = number and self._phone_format(number=number)
+        return destination if destination and E164.match(destination) else False
 
     @api.model
     def voiceml_webphone(self):
