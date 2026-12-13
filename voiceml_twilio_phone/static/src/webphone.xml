@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<templates xml:space="preserve">
+    <t t-inherit="voiceml_connector.Webphone" t-inherit-mode="extension">
+        <!-- hold and blind transfer are SIP requests; a Twilio call has neither -->
+        <xpath expr="//button[@t-on-click='transfer']" position="attributes">
+            <attribute name="t-if">canTransfer</attribute>
+        </xpath>
+        <xpath expr="//button[@t-on-click='toggleHold']" position="attributes">
+            <attribute name="t-att-disabled">!canHold</attribute>
+        </xpath>
+    </t>
+</templates>
