@@ -6,6 +6,7 @@
     "website": "https://github.com/voicetel/voiceml-odoo",
     "author": "VoiceTel Communications",
     "license": "Other proprietary",
+    "installable": True,
     "depends": ["voiceml_twilio_phone"],
     "data": ["views/res_users_views.xml"],
     "assets": {
