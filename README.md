@@ -104,6 +104,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 - A **sip.js browser phone** in the Odoo web client for every user mapped to a SIP credential: dial, answer, reject, mute, hold, DTMF, blind transfer, contact search and favourites.
 - SIP domains, credential lists and credentials are **synced from the account**; administrators route a domain's calls to Odoo and rotate passwords from Odoo.
 - Inbound SIP calls to `sip:<extension>@<domain>` ring the mapped user's browser phone, with voicemail fallback.
+- Enable **Ring VoiceML Browser** on a user to ring that extension for calls to their assigned number, alone or alongside their forwarding phone.
 - A **Call button on every phone field.** With a registered browser phone it dials from the browser, in E.164 form; otherwise it rings the user's own phone first and then dials the number with the user's caller ID.
 - **Caller IDs:** account numbers, plus external numbers verified by a call.
 - **On a Twilio company**, two optional add-ons register the same phone panel with Twilio's Voice JavaScript SDK: calls from the browser are authorised by Odoo before they start and logged from Twilio's own call events, and a user can have calls to their number ring the browser next to their phone. See [Twilio browser phone](docs/twilio-browser-phone.md).

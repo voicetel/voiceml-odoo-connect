@@ -216,14 +216,14 @@ class TestWebhooks(VoiceMLHttpCase):
         ]
         self.assertEqual([e.tag for e in self.inbound(2)], ["Say", "Record"])
 
-    def test_sip_route(self):
+    def _map_browser(self):
         domain = self.env["voiceml.sip.domain"].create(
             {"sid": sid("SD", 1), "domain_name": "sip.example.com"}
         )
         clist = self.env["voiceml.sip.credential.list"].create(
             {"sid": sid("CL", 1), "friendly_name": "Users"}
         )
-        self.env["voiceml.sip.credential"].create(
+        return self.env["voiceml.sip.credential"].create(
             {
                 "sid": sid("CR", 1),
                 "username": "101",
@@ -232,6 +232,62 @@ class TestWebhooks(VoiceMLHttpCase):
                 "user_id": self.user.id,
             }
         )
+
+    def test_number_rings_mapped_browser_and_phone(self):
+        self.company.voiceml_provider = "voiceml"
+        credential = self._map_browser()
+        credential.password = "test-extension-password"
+        self.assertEqual([leg.tag for leg in self.inbound()[0]], ["Number"])
+        self.user.voiceml_ring_sip = True
+        self.number.with_context(voiceml_sync=True).record_calls = True
+        (dial,) = self.inbound(2)
+        sip, phone = dial
+        self.assertEqual((sip.tag, sip.text), ("Sip", "sip:101@sip.example.com"))
+        self.assertEqual((phone.tag, phone.text), ("Number", self.user.voiceml_phone))
+        for leg in dial:
+            self.assertEqual(
+                leg.get("url"), f"{BASE_URL}/voiceml/webhook/screen/{self.user.id}"
+            )
+        self.assertEqual(dial.get("record"), "record-from-answer")
+        self.assertEqual(dial.get("timeout"), "25")
+        self.inbound(2)
+        self.assertEqual(
+            self.env["voiceml.call"].search_count([("sid", "=", sid("CA", 2))]), 1
+        )
+        self.company.voiceml_provider = "twilio"
+        self.assertEqual([leg.tag for leg in self.inbound(3)[0]], ["Number"])
+
+    def test_browser_only_and_voicemail(self):
+        self.company.voiceml_provider = "voiceml"
+        self.user.write(
+            {"voiceml_phone": False, "voiceml_ring_sip": True, "voiceml_screen": False}
+        )
+        credential = self._map_browser()
+        self.assertIsNotNone(self.inbound().find("Record"))
+        credential.password = "test-extension-password"
+        (dial,) = self.inbound(2)
+        (sip,) = dial
+        self.assertEqual(sip.tag, "Sip")
+        self.assertIsNone(sip.get("url"))
+        action = f"/voiceml/webhook/dial/{self.user.id}"
+        self.assertEqual(dial.get("action"), BASE_URL + action)
+        missed = self.call(action, CallSid=sid("CA", 2), DialCallStatus="no-answer")
+        self.assertIsNotNone(missed.find("Record"))
+        with patch.object(type(self.number), "_voiceml_open", return_value=False):
+            self.assertIsNone(self.inbound(3).find("Dial"))
+        self.user.group_ids -= self.env.ref("voiceml_connector.group_voiceml_user")
+        self.assertIsNotNone(self.inbound(4).find("Record"))
+
+    def test_browser_opt_in_is_company_scoped(self):
+        self.company.voiceml_provider = "voiceml"
+        other = self.env["res.company"].create({"name": "Other"})
+        self.user.company_ids += other
+        self.user.with_company(other).voiceml_ring_sip = True
+        self._map_browser().password = "test-extension-password"
+        self.assertEqual([leg.tag for leg in self.inbound()[0]], ["Number"])
+
+    def test_sip_route(self):
+        self._map_browser()
         (dial,) = self.call(
             "/voiceml/webhook/sip",
             CallSid=sid("CA", 9),

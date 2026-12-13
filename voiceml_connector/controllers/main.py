@@ -164,7 +164,8 @@ class VoiceMLWebhooks(http.Controller):
         if number and not number._voiceml_open():
             return self._voiceml_closed(env, company, user, number)
         phone = user.voiceml_phone
-        if not phone:
+        uri = user._voiceml_inbound_uri(company)
+        if not (phone or uri):
             return self._voicemail(env, company, user)
         screen = user.voiceml_screen and company._voiceml_signed_url(
             f"/voiceml/webhook/screen/{user.id}"
@@ -178,7 +179,12 @@ class VoiceMLWebhooks(http.Controller):
             dial["recordingStatusCallback"] = company._voiceml_signed_url(
                 "/voiceml/webhook/recording"
             )
-        return response(E("Dial", E("Number", phone, url=screen or None), **dial))
+        legs = []
+        if uri:
+            legs.append(E("Sip", uri, url=screen or None))
+        if phone:
+            legs.append(E("Number", phone, url=screen or None))
+        return response(E("Dial", *legs, **dial))
 
     def _voiceml_closed(self, env, company, user, number):
         if number.closed_action == "voicemail":

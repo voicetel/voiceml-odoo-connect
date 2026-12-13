@@ -60,11 +60,8 @@ does not settle.
   the optional `voiceml_twilio_phone` add-on logs a call from the browser when Twilio
   reports the leg to the destination; see
   [Twilio browser phone](twilio-browser-phone.md).
-- **A number routed to a user never rings the SIP browser phone.** It rings the user's
-  VoiceML Phone. Only SIP calls to the extension ring the browser phone, so a user with
-  an extension but no VoiceML Phone sends callers of their number to voicemail. On a
-  Twilio company the optional `voiceml_twilio_inbound` add-on makes a number routed to a
-  user ring the browser too, for a user an administrator opted in.
+- **Ring groups dial phones only.** For individual users, an administrator can enable
+  **Ring VoiceML Browser** or, with `voiceml_twilio_inbound`, **Ring Twilio Browser**.
 - **Click-to-call dials any valid number.** Restrict destinations at the provider.
 - **Spoken prompts are English.** The fixed prompts ("Please leave a message after the
   tone.", the screening prompt, the goodbye, "Press N for …" in a menu) are not

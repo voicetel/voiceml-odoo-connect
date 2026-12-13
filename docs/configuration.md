@@ -104,9 +104,11 @@ the user form.
 A user can choose only a validated caller ID of one of their own companies; anything
 else is refused with "Choose a validated caller ID of one of your companies."
 
-A user without a VoiceML Phone goes straight to voicemail when a number routed to them
-is called. This is also true of a user who has an extension and a browser phone: the
-browser phone rings only for SIP calls to the extension, never for calls to a number.
+To ring the browser on VoiceML, select the receiving company and open **Settings › Users
+› VoiceML**. Enable **Ring VoiceML Browser** for a VoiceML user with a mapped SIP
+extension, domain and stored password. Assign the number to that **Ring User**. Keep
+**VoiceML Phone** set to ring both destinations, or clear it for browser-only calls.
+Without either destination, calls go to voicemail.
 
 ## 4. Numbers
 
@@ -345,8 +347,8 @@ How the browser phone behaves:
 - **The Call button.** With a registered phone, **Call** on a phone field dials from the
   browser. A field value the phone cannot dial falls back to the callback described in
   [Click-to-call](call-routing.md#click-to-call).
-- **Inbound.** Only SIP calls to `sip:<extension>@<domain>` ring the browser phone. A
-  call to a number routed to the user rings their VoiceML Phone.
+- **Inbound.** SIP calls to `sip:<extension>@<domain>` ring the browser. Enable **Ring
+  VoiceML Browser** to also receive calls routed to the user.
 - **Call log.** Calls from the browser phone are logged only on the VoiceML provider and
   only for `+`E.164 destinations, after the provider confirms the call. See
   [Calls from the browser phone](call-routing.md#calls-from-the-browser-phone).

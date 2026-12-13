@@ -49,7 +49,10 @@ When the number has **Record User Calls** on, the `<Dial>` also carries
 - `timeout` is the user's ring timeout.
 - `<Number url>` is present only when the user has **Screen Calls** on.
 - No `callerId` is set, so the user sees the original caller's number.
-- A user with no VoiceML Phone gets the voicemail document straight away.
+- With **Ring VoiceML Browser**, Odoo adds a `<Sip>` destination for the user's mapped
+  extension in this company. Screening uses the same `url` on both legs. Without a
+  VoiceML Phone, only the extension rings. Without either destination Odoo returns the
+  voicemail document.
 - On a Twilio company with the `voiceml_twilio_inbound` add-on, a user with **Ring
   Twilio Browser** is also dialled as `<Client>` with their identity, or only that way
   without a VoiceML Phone. Screening carries the same `url` on both. See
@@ -107,8 +110,7 @@ for a call to the user's phone. A `To` address that carries a port or parameters
 without a user, hangs up. The domain must have **Route Calls** pushed for its SIP calls
 to reach Odoo.
 
-This is the only path that rings the browser phone. A call to a number routed to a user
-dials the user's VoiceML Phone, not their extension.
+Direct SIP calls do not require **Ring VoiceML Browser**.
 
 ### To a ring group
 

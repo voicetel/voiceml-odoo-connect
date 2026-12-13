@@ -72,9 +72,8 @@ if the number is missing.
 
 ### The user's phone does not ring
 
-1. The user has no **VoiceML Phone**: the caller goes straight to voicemail. An
-   extension and a browser phone do not change that; calls to a number never ring the
-   browser phone.
+1. Check **VoiceML Phone** for forwarding. For browser calls, check **Ring VoiceML
+   Browser** in the number's company and confirm the user's extension shows **Ready**.
 2. The number is in a form the provider will not dial; it must be E.164.
 3. The provider refuses the destination (geographic permissions, an unverified number on
    a trial account). Check the provider's console.
