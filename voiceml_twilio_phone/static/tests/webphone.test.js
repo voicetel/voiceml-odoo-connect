@@ -245,18 +245,32 @@ test("a Twilio call error clears the call and a device error takes the phone off
     phone.state.entry = DESTINATION;
     await phone.dialEntry();
     await waitFor(REMOTE);
-    device.emit("error", {message: "the other side is busy"}, phone.session);
+    // The SDK reports a call error on the call and again on the device
+    const first = phone.session;
+    first.emit("error", {message: "error sent from gateway in hangup"});
     await until(gone(REMOTE));
+    await until(() => notifications.shown === 1);
     expect(phone.state.twilio).toBe(false);
     expect(phone.state.status).toBe("registered");
-    await until(() => notifications.shown === 1);
+    device.emit("error", {message: "error sent from gateway in hangup"}, first);
+    expect(notifications.shown).toBe(1);
+    // A second call fails the same way: one notification, the phone is free again
+    phone.state.entry = DESTINATION;
+    await phone.dialEntry();
+    await waitFor(REMOTE);
+    device.emit("error", {message: "the other side is busy"}, phone.session);
+    await until(() => notifications.shown === 2);
+    await until(gone(REMOTE));
+    expect(phone.session).toBe(null);
     device.emit("error", {message: "token expired"});
     expect(phone.state.status).toBe("failed");
-    await until(() => notifications.shown === 2);
+    await until(() => notifications.shown === 3);
     phone.stop();
     expect(device.destroyed).toBe(true);
     expect(phone.twilioDevice).toBe(null);
     expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        "notify:warning",
         `ticket:${DESTINATION}:false`,
         "notify:warning",
         "notify:warning",

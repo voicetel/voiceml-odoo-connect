@@ -178,6 +178,8 @@ patch(Webphone.prototype, {
                 this.state.phase = "active";
             }
         });
+        // A failed dial is reported on the call, then the call disconnects
+        call.on("error", (error) => this.onTwilioError(this.twilioDevice, error, call));
         call.on("disconnect", () => this.clearCall(call));
     },
 
