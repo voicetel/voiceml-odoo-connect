@@ -125,12 +125,24 @@ colleague's extension. A call to a company number routed to you rings your **Voi
 Phone**. If you have an extension but no VoiceML Phone, callers of such a number go to
 your voicemail.
 
+This changes on a company whose provider is Twilio. There the browser phone is not a SIP
+extension: with the two Twilio add-ons installed, the phone panel registers with Twilio
+and shows **Ready**. If an administrator selected **Ring Twilio Browser** on your user,
+a call to a number routed to you rings your browser and your **VoiceML Phone** at the
+same time; without a phone number, the browser alone. **Answer**, **Reject** and **Hang
+up** work as described above; hold and transfer are not offered. See
+[Twilio browser phone](twilio-browser-phone.md).
+
 ### Which browser calls are logged
 
 A call you make from the browser phone appears in **VoiceML › Calls** when all of this
 is true: your company uses the VoiceML provider, the number is in international form
 (`+…`), and the provider has confirmed the call. The entry appears after the call has
 ended, usually within a few minutes. Calls to extensions are not logged.
+
+On a Twilio company, with the `voiceml_twilio_phone` add-on, a call you place from the
+browser is logged from Twilio's own call events while the call is running, with its
+status and duration. On a lead or opportunity, the outcome is written to that record.
 
 If you see "Too many of your browser calls are waiting to be confirmed. Try again in a
 few minutes.", 20 of your calls are still waiting for the provider. The call itself went

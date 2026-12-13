@@ -15,13 +15,15 @@ flowchart LR
     odoo --- db[(PostgreSQL)]
 ```
 
-| Component           | Role                                                                                                                     | State it keeps                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| `voiceml_connector` | Configuration, call routing webhooks, call log, recordings, SMS, the browser phone, agent definitions, the agent's tools | Everything, in the Odoo database                          |
-| `voiceml_crm`       | Optional add-on (needs `crm`): links calls to leads and opportunities                                                    | Nothing of its own; it adds computed fields to `crm.lead` |
-| `voiceml_relay`     | The WebSocket endpoint for AI agent calls; talks to the language model                                                   | Nothing beyond the sessions it is running                 |
-| Provider            | Telephony, SIP registration, speech-to-text and text-to-speech                                                           | Numbers, recordings, call records                         |
-| Language model      | Any OpenAI-compatible `/chat/completions` endpoint; recorded-call analysis also needs `/audio/transcriptions`            | None                                                      |
+| Component                | Role                                                                                                                     | State it keeps                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `voiceml_connector`      | Configuration, call routing webhooks, call log, recordings, SMS, the browser phone, agent definitions, the agent's tools | Everything, in the Odoo database                          |
+| `voiceml_crm`            | Optional add-on (needs `crm`): links calls to leads and opportunities                                                    | Nothing of its own; it adds computed fields to `crm.lead` |
+| `voiceml_relay`          | The WebSocket endpoint for AI agent calls; talks to the language model                                                   | Nothing beyond the sessions it is running                 |
+| `voiceml_twilio_phone`   | Optional add-on: the browser phone on a Twilio company, on the Voice JavaScript SDK, and calls placed from the browser   | Dial tickets, until the provider reports the call         |
+| `voiceml_twilio_inbound` | Optional add-on: calls to a user ring the user's browser on Twilio                                                       | Nothing                                                   |
+| Provider                 | Telephony, SIP registration, speech-to-text and text-to-speech                                                           | Numbers, recordings, call records                         |
+| Language model           | Any OpenAI-compatible `/chat/completions` endpoint; recorded-call analysis also needs `/audio/transcriptions`            | None                                                      |
 
 ## Design rules
 
@@ -31,7 +33,10 @@ These rules explain most of the code's shape.
    attributes, REST parameters, webhook parameters, ConversationRelay messages. A
    difference between providers is a value in the
    [provider profile](provider-profiles.md), not a branch in the call paths. The one
-   exception is the logging of browser calls, which works on the VoiceML provider only.
+   exception is the browser phone: its SIP transport logs a call on the VoiceML provider
+   only, and on Twilio two optional add-ons carry it on Twilio's Voice JavaScript SDK
+   and log the call from Twilio's own events. See
+   [Twilio browser phone](twilio-browser-phone.md).
 2. **Signature first.** Every webhook checks `X-Twilio-Signature` before it reads
    anything else, and answers an empty 403 on any doubt. No setting turns this off. The
    relay does the same for the WebSocket handshake, by asking Odoo.
@@ -42,7 +47,9 @@ These rules explain most of the code's shape.
    is handed to the relay only for a live session, and is sent to the model API by the
    recorded-call analysis job. The relay's Odoo key lives only in the relay's
    environment. An extension's SIP password is sent only to the browser of the user who
-   owns the extension.
+   owns the extension. With the Twilio add-ons, the signing key never leaves Odoo
+   either: it signs five-minute access tokens, and a dial ticket names a call without
+   carrying anything the browser could reuse.
 5. **Least privilege.** Webhooks run as a technical user that holds one group and is
    scoped to one company. The relay authenticates as a second technical user that has no
    model access at all and can only call four guarded methods.
@@ -95,6 +102,12 @@ voiceml_connector/
 ├── static/src/webphone/       the sip.js browser phone
 └── static/lib/sip.js/         vendored sip.js (MIT)
 ```
+
+Two optional add-ons extend the connector without changing any of its files.
+`voiceml_twilio_phone` adds settings on the company, the dial-ticket model and three
+webhooks, and patches the phone panel; `voiceml_twilio_inbound` adds a per-user setting
+and overrides `_dial_user` of the webhook controller. They are described in
+[Twilio browser phone](twilio-browser-phone.md).
 
 ### The webhook decorator
 

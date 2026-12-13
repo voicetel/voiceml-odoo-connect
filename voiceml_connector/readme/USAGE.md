@@ -33,6 +33,7 @@
 - **Calls and recordings**: every call is logged on the contact with its recording,
   voicemail, transcript, summary and price; a missed call notifies the user. Calls from
   the browser phone are logged on the VoiceML provider, for international-format
-  numbers, once the provider confirms them.
+  numbers, once the provider confirms them; on Twilio, the optional
+  `voiceml_twilio_phone` add-on logs them from Twilio's call events.
 - **CRM**: with the `voiceml_crm` add-on, leads and opportunities show their calls and
   the latest recorded-call summary, and offer **Call via Callback**.

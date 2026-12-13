@@ -50,6 +50,10 @@ When the number has **Record User Calls** on, the `<Dial>` also carries
 - `<Number url>` is present only when the user has **Screen Calls** on.
 - No `callerId` is set, so the user sees the original caller's number.
 - A user with no VoiceML Phone gets the voicemail document straight away.
+- On a Twilio company with the `voiceml_twilio_inbound` add-on, a user with **Ring
+  Twilio Browser** is also dialled as `<Client>` with their identity, or only that way
+  without a VoiceML Phone. Screening carries the same `url` on both. See
+  [Twilio browser phone](twilio-browser-phone.md).
 
 ### Business hours
 
@@ -303,6 +307,11 @@ A queued call enters the call log only after the provider confirms it:
 
 A blind transfer from the phone is a SIP `REFER`. When the other side accepts it, the
 phone ends its own leg; when it refuses, the call continues.
+
+On a Twilio company the browser phone is not a SIP client. With the
+`voiceml_twilio_phone` add-on, Odoo authorises each call before it starts, Twilio dials
+the destination, and the call is logged from Twilio's call events:
+[Twilio browser phone](twilio-browser-phone.md).
 
 ## Outbound agent call
 

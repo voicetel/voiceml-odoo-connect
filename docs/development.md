@@ -6,13 +6,15 @@
 .
 ├── voiceml_connector/      the Odoo module
 ├── voiceml_crm/            optional Odoo add-on: calls on leads and opportunities
+├── voiceml_twilio_phone/   optional Odoo add-on: the browser phone on Twilio (transport, outbound calls)
+├── voiceml_twilio_inbound/ optional Odoo add-on: calls to a user ring the browser on Twilio
 ├── voiceml_relay/          the relay service (a separate Python package)
 ├── docker/odoo/            Odoo 19.0 image with the voiceml package
 ├── docker/odoo-test/       the same, plus Chrome for browser tests
 ├── compose.yaml            PostgreSQL + Odoo + relay for local development
 ├── requirements.txt        Python dependencies, generated from the manifests
 ├── docs/                   this documentation
-├── .pre-commit-config.yaml lint and formatting for all three components
+├── .pre-commit-config.yaml lint and formatting for every component
 └── .github/workflows/      pre-commit, Odoo test and relay test workflows
 ```
 
@@ -69,8 +71,10 @@ docker run --rm --network vml-test \
   -e HOST=vml-db -e USER=odoo -e PASSWORD=odoo \
   -e VOICEML_TEST_PROVIDER=voiceml \
   -v "$PWD":/mnt/extra-addons:ro voiceml-odoo:chrome \
-  odoo -d test -i voiceml_connector,voiceml_crm --test-enable \
-       --test-tags /voiceml_connector,/voiceml_crm --stop-after-init
+  odoo -d test -i voiceml_connector,voiceml_crm,voiceml_twilio_phone,voiceml_twilio_inbound \
+       --test-enable \
+       --test-tags /voiceml_connector,/voiceml_crm,/voiceml_twilio_phone,/voiceml_twilio_inbound \
+       --stop-after-init
 ```
 
 Run it a second time with `VOICEML_TEST_PROVIDER=twilio`. The variable selects the
@@ -138,6 +142,25 @@ must stay equal to the connector's.
 | `test_crm.py` | Automatic lead matching and the chatter note, ambiguous and explicit targets, Call via Callback, Create CRM Lead, browser calls linked to a lead, recorded-call analysis and the summary on the lead |
 
 Markup is always asserted by parsing the XML, never by comparing strings.
+
+`voiceml_twilio_phone/tests/` and `voiceml_twilio_inbound/tests/` extend the connector's
+fixtures:
+
+| File                        | Covers                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| `test_registration.py`      | The access token: claims, signature, who gets one                                            |
+| `test_calls.py`             | The dial authorization, every Twilio webhook route, the identity check, the call logged once |
+| `test_inbound.py`           | The inbound markup: opt-in, screening, forwarding, business hours, voicemail                 |
+| `test_js.py` in each add-on | Runs its Hoot tests in a real browser                                                        |
+
+Two rules the hosted jobs enforce:
+
+- A module's browser tests must be listed in its manifest under `web.assets_unit_tests`.
+  Without that entry the suite id matches nothing, and the browser test waits out its
+  whole timeout.
+- Any `WARNING` in the test log that `checklog-odoo.cfg` does not ignore fails the job.
+  A test that provokes a warning wraps it in `assertLogs`, and a new model needs an
+  access rule, or Odoo warns when it is installed.
 
 ### Benchmarks
 
@@ -230,4 +253,5 @@ module in the repository and commits them when it has a push token.
 
 `voiceml_connector/README.rst` is generated from the fragments in
 `voiceml_connector/readme/` by a pre-commit hook. Edit the fragments, not the generated
-file. `voiceml_crm/README.md` is written by hand.
+file. `voiceml_crm/README.md`, `voiceml_twilio_phone/README.md` and
+`voiceml_twilio_inbound/README.md` are written by hand.

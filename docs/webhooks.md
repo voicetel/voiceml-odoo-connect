@@ -22,25 +22,28 @@ All routes under `/voiceml/webhook/` share these rules (see
 
 ## Routes at a glance
 
-| Route                                         | Purpose                                                     |
-| --------------------------------------------- | ----------------------------------------------------------- |
-| `POST /voiceml/webhook/number`                | Voice URL of a number                                       |
-| `POST /voiceml/webhook/app/<app_id>`          | A call-flow app, called directly                            |
-| `POST /voiceml/webhook/screen/<user_id>`      | Call screening; the second step of a screened click-to-call |
-| `POST /voiceml/webhook/dial/<user_id>`        | `<Dial>` action of a call to a user or an extension         |
-| `POST /voiceml/webhook/sip`                   | Voice URL of a SIP domain                                   |
-| `POST /voiceml/webhook/ring/dial/<number_id>` | `<Dial>` action of a ring group                             |
-| `POST /voiceml/webhook/menu/<menu_id>`        | A spoken menu and its key presses                           |
-| `POST /voiceml/webhook/agent/<agent_id>/done` | `<Connect>` action of an agent call                         |
-| `POST /voiceml/webhook/voicemail`             | `<Record>` action and recording callback of voicemail       |
-| `POST /voiceml/webhook/recording`             | Recording callback of agent calls and recorded user calls   |
-| `POST /voiceml/webhook/transcription`         | Transcription callback of voicemail                         |
-| `POST /voiceml/webhook/call-status`           | Call status callback                                        |
-| `POST /voiceml/webhook/amd`                   | Answering machine detection callback                        |
-| `POST /voiceml/webhook/caller-id`             | Caller ID verification callback                             |
-| `POST /voiceml/webhook/sms`                   | SMS URL of a number                                         |
-| `POST /voiceml/webhook/sms-status/<uuid>`     | Delivery callback of one message                            |
-| `GET /voiceml/audio/<call_id>/<kind>`         | Plays a recording for a signed-in user                      |
+| Route                                         | Purpose                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------ |
+| `POST /voiceml/webhook/number`                | Voice URL of a number                                              |
+| `POST /voiceml/webhook/app/<app_id>`          | A call-flow app, called directly                                   |
+| `POST /voiceml/webhook/screen/<user_id>`      | Call screening; the second step of a screened click-to-call        |
+| `POST /voiceml/webhook/dial/<user_id>`        | `<Dial>` action of a call to a user or an extension                |
+| `POST /voiceml/webhook/sip`                   | Voice URL of a SIP domain                                          |
+| `POST /voiceml/webhook/twilio/app`            | With `voiceml_twilio_phone`: the TwiML App's Voice URL             |
+| `POST /voiceml/webhook/twilio/status`         | With `voiceml_twilio_phone`: events of the leg to the destination  |
+| `POST /voiceml/webhook/twilio/dial`           | With `voiceml_twilio_phone`: the `<Dial>` action of a browser call |
+| `POST /voiceml/webhook/ring/dial/<number_id>` | `<Dial>` action of a ring group                                    |
+| `POST /voiceml/webhook/menu/<menu_id>`        | A spoken menu and its key presses                                  |
+| `POST /voiceml/webhook/agent/<agent_id>/done` | `<Connect>` action of an agent call                                |
+| `POST /voiceml/webhook/voicemail`             | `<Record>` action and recording callback of voicemail              |
+| `POST /voiceml/webhook/recording`             | Recording callback of agent calls and recorded user calls          |
+| `POST /voiceml/webhook/transcription`         | Transcription callback of voicemail                                |
+| `POST /voiceml/webhook/call-status`           | Call status callback                                               |
+| `POST /voiceml/webhook/amd`                   | Answering machine detection callback                               |
+| `POST /voiceml/webhook/caller-id`             | Caller ID verification callback                                    |
+| `POST /voiceml/webhook/sms`                   | SMS URL of a number                                                |
+| `POST /voiceml/webhook/sms-status/<uuid>`     | Delivery callback of one message                                   |
+| `GET /voiceml/audio/<call_id>/<kind>`         | Plays a recording for a signed-in user                             |
 
 Identifiers are checked against these patterns before use:
 
@@ -243,6 +246,17 @@ Status callback of a caller ID verification.
 | `OutgoingCallerIdSid` | Stored on success; must match the phone number SID pattern                 |
 
 Answers `204`.
+
+### Twilio browser phone routes
+
+With the `voiceml_twilio_phone` add-on installed, three more routes carry a call placed
+from the browser on a Twilio company: `/voiceml/webhook/twilio/app` answers the TwiML
+App from a single-use ticket, `/voiceml/webhook/twilio/status` receives the call
+progress events of the leg to the destination, and `/voiceml/webhook/twilio/dial`
+receives the outcome of the `<Dial>`. With `voiceml_twilio_inbound`,
+`/voiceml/webhook/number` and `/voiceml/webhook/dial/<user_id>` also serve a user rung
+in the browser. They follow the common rules above and are described in
+[Twilio browser phone](twilio-browser-phone.md#webhooks).
 
 ## Messaging routes
 

@@ -7,7 +7,9 @@ paths.
 
 The provider names themselves do appear outside that file, in three places: the **Voice
 Provider** selection in the settings, the schema that checks the file, and the logging
-of browser calls, which is done on the VoiceML provider only.
+of browser calls, which is done on the VoiceML provider only. Outside the connector and
+the relay, two optional add-ons exist for one provider only: the
+[Twilio browser phone](twilio-browser-phone.md).
 
 ## The file
 
@@ -66,8 +68,10 @@ because its list names them; removing one from the list would stop it being sent
 | `press_keys` tool                                | Not available          | Available        |
 | `switch_language` tool                           | Not available          | Available        |
 
-One difference is not in the file: calls placed from the browser phone are added to the
-call log on the VoiceML provider only.
+Two differences are not in the file. Calls placed from the SIP browser phone are added
+to the call log on the VoiceML provider only. And the SIP browser phone cannot register
+on Twilio: there, the optional `voiceml_twilio_phone` and `voiceml_twilio_inbound`
+add-ons put the same phone panel on Twilio's Voice JavaScript SDK.
 
 Everything else is identical: the routes, the markup, the REST calls, the signature
 check, SMS, recordings, recorded-call analysis, the relay protocol.

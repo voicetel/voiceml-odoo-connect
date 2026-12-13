@@ -1,16 +1,19 @@
 # Third-party notices
 
-The voiceml_connector and voiceml_crm Odoo modules and the voiceml_relay service use
-third-party software that keeps its own licence.
+The voiceml_connector and voiceml_crm Odoo modules, the voiceml_twilio_phone and
+voiceml_twilio_inbound add-ons and the voiceml_relay service use third-party software
+that keeps its own licence.
 
 ## Vendored in this repository
 
-| Package                       | Used by                           | Licence | Upstream                                  | Files                                  |
-| ----------------------------- | --------------------------------- | ------- | ----------------------------------------- | -------------------------------------- |
-| `sip.js` (SIP over WebSocket) | voiceml_connector (browser phone) | MIT     | https://github.com/onsip/SIP.js (v0.21.2) | `voiceml_connector/static/lib/sip.js/` |
+| Package                                  | Used by                                        | Licence                                | Upstream                                           | Files                                           |
+| ---------------------------------------- | ---------------------------------------------- | -------------------------------------- | -------------------------------------------------- | ----------------------------------------------- |
+| `sip.js` (SIP over WebSocket)            | voiceml_connector (browser phone)              | MIT                                    | https://github.com/onsip/SIP.js (v0.21.2)          | `voiceml_connector/static/lib/sip.js/`          |
+| `twilio-voice.js` (Voice JavaScript SDK) | voiceml_twilio_phone (browser phone on Twilio) | Apache-2.0; BSD-3-Clause and MIT parts | https://github.com/twilio/twilio-voice.js (2.19.1) | `voiceml_twilio_phone/static/lib/twilio-voice/` |
 
-The licence text travels with the bundle as
-`voiceml_connector/static/lib/sip.js/sip.min.js.LICENSE.txt`.
+The licence texts travel with the bundles as
+`voiceml_connector/static/lib/sip.js/sip.min.js.LICENSE.txt` and
+`voiceml_twilio_phone/static/lib/twilio-voice/LICENSE.md`.
 
 ## Installed from package indexes
 

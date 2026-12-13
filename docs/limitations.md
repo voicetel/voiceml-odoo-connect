@@ -52,14 +52,18 @@ does not settle.
 - **Click-to-call logs the user's leg.** For a callback, the status and duration
   describe the call to the user's phone, not whether the destination answered. The call
   stays Queued until it ends.
-- **Browser calls are logged late and not always.** A call from the browser phone is
+- **Browser calls are logged late and not always.** A call from the SIP browser phone is
   logged only on the VoiceML provider, only for a `+`E.164 destination, and only after
-  the provider confirms it. Calls to extensions, and every browser call on Twilio, are
-  not logged. A call the provider never reports is dropped after two days. A user can
-  have 20 calls waiting.
-- **A number routed to a user never rings the browser phone.** It rings the user's
+  the provider confirms it. Calls to extensions are not logged. A call the provider
+  never reports is dropped after two days. A user can have 20 calls waiting. On Twilio,
+  the optional `voiceml_twilio_phone` add-on logs a call from the browser when Twilio
+  reports the leg to the destination; see
+  [Twilio browser phone](twilio-browser-phone.md).
+- **A number routed to a user never rings the SIP browser phone.** It rings the user's
   VoiceML Phone. Only SIP calls to the extension ring the browser phone, so a user with
-  an extension but no VoiceML Phone sends callers of their number to voicemail.
+  an extension but no VoiceML Phone sends callers of their number to voicemail. On a
+  Twilio company the optional `voiceml_twilio_inbound` add-on makes a number routed to a
+  user ring the browser too, for a user an administrator opted in.
 - **Click-to-call dials any valid number.** Restrict destinations at the provider.
 - **Spoken prompts are English.** The fixed prompts ("Please leave a message after the
   tone.", the screening prompt, the goodbye, "Press N for …" in a menu) are not
@@ -153,8 +157,11 @@ does not settle.
 ## Provider differences
 
 Under the VoiceML profile, `press_keys`, `switch_language`, per-agent speech providers,
-`interruptible` and `speechTimeout` are not available. Browser calls are logged on the
-VoiceML provider only. See [Provider profiles](provider-profiles.md).
+`interruptible` and `speechTimeout` are not available. The SIP browser phone does not
+register on Twilio: a Twilio company needs the two optional add-ons for a browser phone,
+and a Twilio browser call offers neither hold nor blind transfer. See
+[Provider profiles](provider-profiles.md) and
+[Twilio browser phone](twilio-browser-phone.md).
 
 ## Administration
 

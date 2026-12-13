@@ -120,6 +120,11 @@ placed from the browser.
 
 ## The browser phone
 
+This section is about the SIP browser phone. On a company whose provider is Twilio the
+phone is the one the two optional add-ons provide; see
+[Twilio browser phone](twilio-browser-phone.md) and the two entries at the end of this
+section.
+
 ### There is no phone icon
 
 The icon appears only when the user has an extension with a domain and a stored
@@ -186,6 +191,20 @@ had another account, direction, destination or origin, and the call was dropped.
 The user has 20 calls waiting for the provider. The call itself was placed; only its log
 entry was not queued. If calls stay waiting, check that the confirm job is active and
 that the account's credentials still work.
+
+### On Twilio, the phone shows "No phone extension" or stays "Offline"
+
+The panel registers with Twilio only when **Settings › VoiceML › Account** has **Twilio
+Browser Transport** switched on, an API key SID and secret, and a TwiML App SID. Without
+them the panel is unconfigured and **Call** places a click-to-call by callback.
+**Offline** means Twilio refused the registration or cannot be reached: check the API
+key pair and the application SID, then reload.
+
+### On Twilio, every call from the browser ends at once
+
+**Route Browser Calls to Odoo** was not pressed, so the TwiML App's Voice URL does not
+point at this Odoo. Check too that you have a validated **Outgoing Caller ID** of the
+company, or that the company has a default one.
 
 ## Recordings and voicemail
 

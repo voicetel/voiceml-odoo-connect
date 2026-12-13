@@ -222,14 +222,15 @@ the call log that talks to the model API, and `voiceml.call` is its only user.
 
 Public methods:
 
-| Method                                                      | Use                                                                                                                                               |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action_click_to_call(number)`                              | Place a click-to-call by callback for the current user                                                                                            |
-| `action_track_browser_call(call_id, number, lead_id=False)` | Called by the browser phone after it sent a call: queues the call until the provider confirms it. Returns `False` when the call cannot be logged. |
-| `action_listen()`                                           | Open the live audio URL of whichever audio was not downloaded                                                                                     |
-| `action_create_record()`                                    | Create a record of the number's target model and link it; on a linked call, open the linked record                                                |
-| `action_open_record()`                                      | Open the linked record, after checking the user may read it                                                                                       |
-| `voiceml_relay_verify/start/tool/finish`                    | The relay's methods; see [Webhook reference](webhooks.md#relay-facing-methods)                                                                    |
+| Method                                                      | Use                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action_click_to_call(number)`                              | Place a click-to-call by callback for the current user                                                                                                                                                                                    |
+| `action_track_browser_call(call_id, number, lead_id=False)` | Called by the browser phone after it sent a call: queues the call until the provider confirms it. Returns `False` when the call cannot be logged.                                                                                         |
+| `action_twilio_browser_call(number, lead_id=False)`         | With `voiceml_twilio_phone`. Authorizes one call from the browser on a Twilio company: formats the number, checks the caller ID and the record the call was placed from, and returns `{ticket, to}`, or `False` when the transport is off |
+| `action_listen()`                                           | Open the live audio URL of whichever audio was not downloaded                                                                                                                                                                             |
+| `action_create_record()`                                    | Create a record of the number's target model and link it; on a linked call, open the linked record                                                                                                                                        |
+| `action_open_record()`                                      | Open the linked record, after checking the user may read it                                                                                                                                                                               |
+| `voiceml_relay_verify/start/tool/finish`                    | The relay's methods; see [Webhook reference](webhooks.md#relay-facing-methods)                                                                                                                                                            |
 
 `voiceml_crm` adds no fields to `voiceml.call`. It adds the method
 `action_voiceml_create_lead()` (**Create CRM Lead**), links an ending call to its
@@ -253,6 +254,27 @@ system administrators have access to the model.
 | `lead_id`             | Integer                | The lead the call was started from, when `voiceml_crm` is installed                         |
 | `next_check`          | Datetime, required     | When the provider is asked next                                                             |
 | `tries`               | Integer                | Lookups the provider answered with "not found"; each one doubles the wait, up to 60 minutes |
+
+## `voiceml.twilio.call`: dial tickets for calls from the browser on Twilio
+
+With the `voiceml_twilio_phone` add-on. One row per call a user is about to place from
+the browser. `voiceml.call.action_twilio_browser_call(number, lead_id=False)` writes it
+and answers the browser with its ticket and nothing else. Only system administrators
+have access to the model. See [Twilio browser phone](twilio-browser-phone.md).
+
+| Field             | Type                   | Notes                                                                                  |
+| ----------------- | ---------------------- | -------------------------------------------------------------------------------------- |
+| `ticket`          | Char, required, unique | 32 random characters; what the browser sends back through Twilio                       |
+| `company_id`      | Many2one res.company   | Required                                                                               |
+| `user_id`         | Many2one res.users     | Required. Who asked for the call                                                       |
+| `destination`     | Char, required         | The number dialled, E.164                                                              |
+| `caller_id`       | Char, required         | The caller ID the destination sees                                                     |
+| `record_model_id` | Many2one ir.model      | The type of the record the call was placed from                                        |
+| `record_res_id`   | Integer                | That record                                                                            |
+| `parent_sid`      | Char, unique           | The browser's own leg, once the ticket has been used                                   |
+| `call_sid`        | Char                   | The leg to the destination, once Twilio has reported it; it becomes the `voiceml.call` |
+| `done`            | Boolean                | The dial is over, or Twilio reported its outcome                                       |
+| `create_date`     | Datetime               | A ticket is refused after two minutes; rows older than a day are removed               |
 
 ## `voiceml.agent`: AI voice agents
 
@@ -314,23 +336,27 @@ values are plain: text, numbers, booleans or `None`.
 
 ### `res.company`
 
-| Field                          | Type                             | Notes                                                                            |
-| ------------------------------ | -------------------------------- | -------------------------------------------------------------------------------- |
-| `voiceml_provider`             | Selection, required              | `voiceml` or `twilio`. Default `voiceml`. Changed by system administrators only. |
-| `voiceml_api_host`             | Char, computed, stored, editable | From the profile. Changed by system administrators only.                         |
-| `voiceml_account_sid`          | Char, unique                     |                                                                                  |
-| `voiceml_api_key`              | Char                             | System administrators only                                                       |
-| `voiceml_relay_url`            | Char                             | `wss://`. Changed by system administrators only.                                 |
-| `voiceml_llm_url`              | Char                             | `https://`. Changed by system administrators only.                               |
-| `voiceml_llm_model`            | Char                             |                                                                                  |
-| `voiceml_llm_key`              | Char                             | System administrators only                                                       |
-| `voiceml_analyze_calls`        | Boolean                          | Transcribe and Summarize Recorded Calls                                          |
-| `voiceml_speech_model`         | Char                             | Speech-to-Text Model                                                             |
-| `voiceml_fetch_prices`         | Boolean                          |                                                                                  |
-| `voiceml_balance`              | Char                             | Read-only                                                                        |
-| `voiceml_transcribe_voicemail` | Boolean                          | Transcribe Voicemail                                                             |
-| `voiceml_sms`                  | Boolean                          | Send SMS via VoiceML                                                             |
-| `voiceml_sms_number_id`        | Many2one voiceml.number          | Default SMS Number                                                               |
+| Field                           | Type                             | Notes                                                                                                                   |
+| ------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `voiceml_provider`              | Selection, required              | `voiceml` or `twilio`. Default `voiceml`. Changed by system administrators only.                                        |
+| `voiceml_api_host`              | Char, computed, stored, editable | From the profile. Changed by system administrators only.                                                                |
+| `voiceml_account_sid`           | Char, unique                     |                                                                                                                         |
+| `voiceml_api_key`               | Char                             | System administrators only                                                                                              |
+| `voiceml_relay_url`             | Char                             | `wss://`. Changed by system administrators only.                                                                        |
+| `voiceml_llm_url`               | Char                             | `https://`. Changed by system administrators only.                                                                      |
+| `voiceml_llm_model`             | Char                             |                                                                                                                         |
+| `voiceml_llm_key`               | Char                             | System administrators only                                                                                              |
+| `voiceml_analyze_calls`         | Boolean                          | Transcribe and Summarize Recorded Calls                                                                                 |
+| `voiceml_speech_model`          | Char                             | Speech-to-Text Model                                                                                                    |
+| `voiceml_fetch_prices`          | Boolean                          |                                                                                                                         |
+| `voiceml_balance`               | Char                             | Read-only                                                                                                               |
+| `voiceml_transcribe_voicemail`  | Boolean                          | Transcribe Voicemail                                                                                                    |
+| `voiceml_sms`                   | Boolean                          | Send SMS via VoiceML                                                                                                    |
+| `voiceml_sms_number_id`         | Many2one voiceml.number          | Default SMS Number                                                                                                      |
+| `voiceml_twilio_phone_enabled`  | Boolean                          | With `voiceml_twilio_phone`. Twilio Browser Transport. System administrators only                                       |
+| `voiceml_twilio_signing_sid`    | Char                             | With `voiceml_twilio_phone`. Twilio API key SID. System administrators only                                             |
+| `voiceml_twilio_signing_secret` | Char                             | With `voiceml_twilio_phone`. Twilio API key secret, not copied when a company is duplicated. System administrators only |
+| `voiceml_twilio_phone_app_sid`  | Char                             | With `voiceml_twilio_phone`. TwiML App SID. System administrators only                                                  |
 
 Each has a related field of the same name on `res.config.settings`.
 
@@ -349,12 +375,17 @@ Readable and writable by the user themselves.
 `voiceml_caller_id_id` accepts only a validated caller ID of one of the user's
 companies.
 
-Public methods, both for the browser phone and both limited to VoiceML users:
+With `voiceml_twilio_inbound`, `voiceml_ring_browser` (Boolean, company-dependent) is
+set by a VoiceML administrator, not by the user: on a Twilio company it makes calls
+routed to the user ring their browser as well.
 
-| Method                        | Use                                                                                                                                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `voiceml_webphone()`          | The current user's own registration values (`username`, `password`, `domain`, `wss_url`) in the current company, and nothing else. Empty when the user has no extension with a domain and a stored password. |
-| `voiceml_dial_number(number)` | What the browser phone dials for `number`: the E.164 form of a phone number, formatted from the company's country; an extension of up to six digits as it is; `False` for anything else.                     |
+Public methods, all for the browser phone and all limited to VoiceML users:
+
+| Method                          | Use                                                                                                                                                                                                                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `voiceml_webphone()`            | The current user's own registration values (`username`, `password`, `domain`, `wss_url`) in the current company, and nothing else. Empty when the user has no extension with a domain and a stored password.                                   |
+| `voiceml_dial_number(number)`   | What the browser phone dials for `number`: the E.164 form of a phone number, formatted from the company's country; an extension of up to six digits as it is; `False` for anything else.                                                       |
+| `voiceml_twilio_registration()` | With `voiceml_twilio_phone`. What the browser phone on a Twilio company needs to register: `{provider, token}`, a five-minute access token for the user and the company, or `{}` and `{provider}` alone when there is nothing to register with |
 
 ### `res.partner`
 

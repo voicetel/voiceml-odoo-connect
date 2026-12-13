@@ -347,6 +347,15 @@ How the browser phone behaves:
   only for `+`E.164 destinations, after the provider confirms the call. See
   [Calls from the browser phone](call-routing.md#calls-from-the-browser-phone).
 
+#### On a Twilio company
+
+The SIP browser phone cannot register on Twilio. Two optional add-ons put the same phone
+panel on Twilio's Voice JavaScript SDK. A system administrator switches on **Settings ›
+VoiceML › Account › Twilio Browser Transport**, enters a Twilio API key pair and a TwiML
+App SID, and presses **Route Browser Calls to Odoo**. For incoming calls a VoiceML
+administrator selects **Ring Twilio Browser** on the user's form. Setup, the call paths
+and the limits are in [Twilio browser phone](twilio-browser-phone.md).
+
 ## 8. SMS
 
 **Settings › VoiceML › SMS**
