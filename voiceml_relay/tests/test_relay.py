@@ -702,6 +702,7 @@ async def test_odoo_outage(
         "three failures, then through"
     )
     rig.odoo.calls.clear()
+    rig.model.script = [text("b")]  # answered in words: the session waits for the close
     ws = await opened(rig)
     await prompt(ws, "two")
     await reply(ws)

@@ -101,6 +101,12 @@ is triggered by changes under `voiceml_relay/`, to the workflow file, and to
 `voiceml_connector/tools/jsonschema.py`, because the relay's copy of the schema subset
 must stay equal to the connector's.
 
+Run the suite on both Python versions before proposing a relay change. They resolve
+different major versions of `websockets` (16 on Python 3.10, 17 on 3.12), and the order
+in which the two ends of a loopback connection resume differs, so a test that depends on
+the session still running when the client acts can pass on one and fail on the other.
+Give a scenario its own model script and switch Odoo off while the session is idle.
+
 ## How the tests are built
 
 ### Odoo
