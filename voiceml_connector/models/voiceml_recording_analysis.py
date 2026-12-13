@@ -13,6 +13,10 @@ MAX_AUDIO_BYTES = 25_000_000
 MAX_TRANSCRIPT_CHARS = 100_000
 MAX_SUMMARY_CHARS = 8_000
 MAX_ATTEMPTS = 4
+# Only calls this recent are analysed: switching the feature on never sends
+# the whole call history to the model API, and no call is retried forever.
+MAX_AGE_DAYS = 7
+ANALYSIS_MIXIN = "voiceml.recording.analysis.mixin"
 SUMMARY_PROMPT = (
     "Summarize this recorded call in its original language. "
     "Report the outcome and agreed next steps using only the transcript. "
@@ -26,15 +30,15 @@ def _required_text(value):
     return value.strip()
 
 
-class VoiceMLRecordingAnalysis(models.Model):
+class VoiceMLRecordingAnalysis(models.AbstractModel):
     """Transcription and summarisation of ordinary recorded calls.
 
-    A separate ``_inherit`` of ``voiceml.call`` from the relay surface in
-    ``voiceml_relay.py``; the two are independent concerns.
+    The part of ``voiceml.call`` that talks to the model API, kept apart from
+    the call log itself; ``voiceml.call`` is its only user.
     """
 
-    # pylint: disable=consider-merging-classes-inherited
-    _inherit = "voiceml.call"
+    _name = ANALYSIS_MIXIN
+    _description = "VoiceML Recording Analysis"
 
     analysis_state = fields.Selection(
         [
@@ -49,10 +53,11 @@ class VoiceMLRecordingAnalysis(models.Model):
     analysis_retry_at = fields.Datetime(readonly=True)
 
     @api.model
-    def _cron_analyze_recordings(self, limit=5):
+    def _cron_analyze_recordings(self, limit=2):
         now = fields.Datetime.now()
         calls = self.sudo().search(
             [
+                ("create_date", ">=", now - timedelta(days=MAX_AGE_DAYS)),
                 ("company_id.voiceml_analyze_calls", "=", True),
                 ("company_id.voiceml_llm_url", "!=", False),
                 ("company_id.voiceml_llm_model", "!=", False),
@@ -70,7 +75,17 @@ class VoiceMLRecordingAnalysis(models.Model):
         )
         with httpx.Client(timeout=60) as http:
             for call in calls.try_lock_for_update():
-                call._analyze_recording(http, now)
+                try:
+                    # each call stands alone: one failing never undoes another
+                    with self.env.cr.savepoint():
+                        call._analyze_recording(http, now)
+                except Exception:
+                    _logger.exception("Recording analysis of %s broke", call.sid)
+                    call._analysis_failed(now)
+        if len(calls) == limit:
+            # more may wait: go on in a new transaction, so that a stopped
+            # worker loses the paid work of one small batch at most
+            self.env.ref("voiceml_connector.cron_analyze_recordings").sudo()._trigger()
 
     def _analyze_recording(self, http, now):
         self.ensure_one()
@@ -116,18 +131,19 @@ class VoiceMLRecordingAnalysis(models.Model):
             _logger.warning(
                 "Recording analysis failed for %s (%s)", self.sid, type(exc).__name__
             )
-            attempts = self.analysis_attempts + 1
-            self.write(
-                {
-                    "analysis_attempts": attempts,
-                    "analysis_retry_at": now + timedelta(minutes=15 * attempts),
-                    "analysis_state": "failed"
-                    if attempts >= MAX_ATTEMPTS
-                    else "pending",
-                }
-            )
+            self._analysis_failed(now)
         else:
             self.write({"analysis_state": "completed", "analysis_retry_at": False})
+
+    def _analysis_failed(self, now):
+        attempts = self.analysis_attempts + 1
+        self.write(
+            {
+                "analysis_attempts": attempts,
+                "analysis_retry_at": now + timedelta(minutes=15 * attempts),
+                "analysis_state": "failed" if attempts >= MAX_ATTEMPTS else "pending",
+            }
+        )
 
     def _provider_recording_transcript(self):
         """Reuse a provider transcription of the recording when one exists.

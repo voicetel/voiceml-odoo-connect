@@ -21,6 +21,13 @@
         <field name="interval_number">2</field>
         <field name="interval_type">minutes</field>
     </record>
+    <record id="cron_reconcile_sms_receipts" model="ir.cron">
+        <field name="name">VoiceML: ask for missing SMS delivery receipts</field>
+        <field name="model_id" ref="sms.model_sms_tracker" />
+        <field name="code">model._voiceml_reconcile_receipts()</field>
+        <field name="interval_number">10</field>
+        <field name="interval_type">minutes</field>
+    </record>
     <record id="cron_analyze_recordings" model="ir.cron">
         <field name="name">VoiceML: transcribe and summarize recorded calls</field>
         <field name="model_id" ref="model_voiceml_call" />

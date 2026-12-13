@@ -30,7 +30,9 @@ export class VoiceMLCallButton extends Component {
                 handled: false,
             };
             this.env.bus.trigger("voiceml:dial", request);
-            if (request.handled) {
+            // The browser phone answers with a promise: it takes the call only
+            // when the number can be dialed from it.
+            if (await request.handled) {
                 return;
             }
             const result = await this.orm.call("voiceml.call", "action_click_to_call", [

@@ -5,14 +5,23 @@
 ```
 .
 ├── voiceml_connector/      the Odoo module
+├── voiceml_crm/            optional Odoo add-on: calls on leads and opportunities
+├── voiceml_twilio_phone/   optional Odoo add-on: the browser phone on Twilio (transport, outbound calls)
+├── voiceml_twilio_inbound/ optional Odoo add-on: calls to a user ring the browser on Twilio
 ├── voiceml_relay/          the relay service (a separate Python package)
 ├── docker/odoo/            Odoo 19.0 image with the voiceml package
 ├── docker/odoo-test/       the same, plus Chrome for browser tests
 ├── compose.yaml            PostgreSQL + Odoo + relay for local development
+├── requirements.txt        Python dependencies, generated from the manifests
 ├── docs/                   this documentation
-├── .pre-commit-config.yaml lint and formatting for both components
+├── .pre-commit-config.yaml lint and formatting for every component
 └── .github/workflows/      pre-commit, Odoo test and relay test workflows
 ```
+
+`voiceml_crm` is small: two model files (`crm_lead.py`, `voiceml_call.py`), two views
+and one test file. It depends on `crm` and `voiceml_connector` and extends
+`voiceml.call` through the hooks the connector leaves for it (`_voiceml_browser_origin`,
+`_voiceml_post_summary`, `_voiceml_click_to_call(number, record=…)`).
 
 The tooling comes from the OCA addons repository template (Odoo 19.0, ruff). The relay
 shares the ruff configuration and is excluded from the Odoo-only pylint hooks.
@@ -24,7 +33,7 @@ shares the ruff configuration and is excluded from the Odoo-only pylint hooks.
 - **Odoo module**: OCA guidelines. User-facing strings go through `self.env._`.
 - **Relay**: typed, checked with `mypy --strict`.
 - **Markup** is built only with `tools/markup.py`. Never concatenate XML.
-- **Provider differences** go in the provider profile, never in an `if`.
+- **Provider differences** go in the provider profile, not in an `if` in a call path.
 - **Every outbound HTTP request has a timeout.**
 - **No `cr.commit()`** in module code.
 - **Tests never touch the network.**
@@ -46,8 +55,9 @@ is enough), or they are silently skipped.
 
 ### 2. Running the Odoo tests
 
-The suite needs Odoo 19.0, PostgreSQL, the `voiceml` package and, for the one browser
-test, Chrome and `websocket-client`. The two Dockerfiles provide all of it:
+The suite needs Odoo 19.0 with the `crm` module, PostgreSQL, the `voiceml` package and,
+for the one browser test, Chrome and `websocket-client`. The two Dockerfiles provide all
+of it:
 
 ```bash
 docker network create vml-test
@@ -61,12 +71,18 @@ docker run --rm --network vml-test \
   -e HOST=vml-db -e USER=odoo -e PASSWORD=odoo \
   -e VOICEML_TEST_PROVIDER=voiceml \
   -v "$PWD":/mnt/extra-addons:ro voiceml-odoo:chrome \
-  odoo -d test -i voiceml_connector --test-enable \
-       --test-tags /voiceml_connector --stop-after-init
+  odoo -d test -i voiceml_connector,voiceml_crm,voiceml_twilio_phone,voiceml_twilio_inbound \
+       --test-enable \
+       --test-tags /voiceml_connector,/voiceml_crm,/voiceml_twilio_phone,/voiceml_twilio_inbound \
+       --stop-after-init
 ```
 
 Run it a second time with `VOICEML_TEST_PROVIDER=twilio`. The variable selects the
 provider profile the whole suite runs under.
+
+Continuous integration does the same. The `tests` workflow runs the suite on Odoo and on
+OCB under the VoiceML profile, and a third matrix entry sets
+`VOICEML_TEST_PROVIDER=twilio` to run it on Odoo under the Twilio profile.
 
 To check coexistence with Odoo's Twilio SMS module, install both:
 `-i voiceml_connector,sms_twilio`.
@@ -76,9 +92,14 @@ To check coexistence with Odoo's Twilio SMS module, install both:
 ```bash
 cd voiceml_relay
 pip install -e '.[test]'
-pytest --cov
+pytest --cov --cov-fail-under=95
 mypy
 ```
+
+The `relay` workflow runs these on Python 3.10 and 3.12 and fails below 95% coverage. It
+is triggered by changes under `voiceml_relay/`, to the workflow file, and to
+`voiceml_connector/tools/jsonschema.py`, because the relay's copy of the schema subset
+must stay equal to the connector's.
 
 ## How the tests are built
 
@@ -93,25 +114,53 @@ mypy
 - Webhook tests sign real HTTP requests with `voiceml.webhooks.compute_signature` and
   post them to the running test server.
 
-| File                 | Covers                                                               |
-| -------------------- | -------------------------------------------------------------------- |
-| `test_install.py`    | The module installs; manifest values                                 |
-| `test_profile.py`    | Profile loading and schema failures                                  |
-| `test_jsonschema.py` | The schema subset                                                    |
-| `test_markup.py`     | The element builder                                                  |
-| `test_client.py`     | The client factory and error mapping                                 |
-| `test_company.py`    | Settings constraints, signature check, technical environments        |
-| `test_records.py`    | Numbers, apps, caller IDs, user fields, access rights                |
-| `test_sync.py`       | Sync: idempotence, removal, ignored numbers                          |
-| `test_webhooks.py`   | The routing matrix through signed requests; signature failures       |
-| `test_apps.py`       | Markup, Python and method apps; sandbox escape attempts              |
-| `test_calls.py`      | Status ordering, recordings, prices, click-to-call, the audio route  |
-| `test_sms.py`        | Sending, receipts, inbound threading and deduplication               |
-| `test_agents.py`     | Agents, consent, calling window, the relay methods, the JSON-2 route |
-| `test_js.py`         | Runs the Hoot test of the Call button                                |
-| `test_benchmarks.py` | Load tests and profiling; excluded from the normal run               |
+| File                 | Covers                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `common.py`          | The fixtures above; not a test file                                                                                                               |
+| `test_install.py`    | The module installs; manifest values                                                                                                              |
+| `test_profile.py`    | Profile loading and schema failures                                                                                                               |
+| `test_jsonschema.py` | The schema subset                                                                                                                                 |
+| `test_markup.py`     | The element builder                                                                                                                               |
+| `test_client.py`     | The client factory and error mapping                                                                                                              |
+| `test_company.py`    | Settings constraints, protected endpoint fields, signature check, technical environments                                                          |
+| `test_records.py`    | Numbers, apps, caller IDs, user fields, access rights, records from calls                                                                         |
+| `test_sync.py`       | Sync: idempotence, removal, ignored numbers                                                                                                       |
+| `test_sip.py`        | SIP sync (skipped records, all-or-nothing failure), Route Calls, Rotate Password, the browser phone's registration values, remapping an extension |
+| `test_menus.py`      | Menu rendering, destinations, validation, one option per key, company checks                                                                      |
+| `test_webhooks.py`   | The routing matrix through signed requests; signature failures                                                                                    |
+| `test_apps.py`       | Markup, Python and method apps; sandbox escape attempts                                                                                           |
+| `test_calls.py`      | Status ordering, recordings, prices, click-to-call, browser calls, the audio route                                                                |
+| `test_sms.py`        | Sending, Send From, receipts and their reconciliation, inbound threading and deduplication                                                        |
+| `test_agents.py`     | Agents, consent, calling window, the relay methods, the JSON-2 route                                                                              |
+| `test_js.py`         | Runs the Hoot tests in `static/tests/call_button.test.js` (the Call button and the browser phone)                                                 |
+| `test_benchmarks.py` | Load tests and profiling; excluded from the normal run                                                                                            |
+
+`voiceml_crm/tests/` has one file:
+
+| File          | Covers                                                                                                                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test_crm.py` | Automatic lead matching and the chatter note, ambiguous and explicit targets, Call via Callback, Create CRM Lead, browser calls linked to a lead, recorded-call analysis and the summary on the lead |
 
 Markup is always asserted by parsing the XML, never by comparing strings.
+
+`voiceml_twilio_phone/tests/` and `voiceml_twilio_inbound/tests/` extend the connector's
+fixtures:
+
+| File                        | Covers                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| `test_registration.py`      | The access token: claims, signature, who gets one                                            |
+| `test_calls.py`             | The dial authorization, every Twilio webhook route, the identity check, the call logged once |
+| `test_inbound.py`           | The inbound markup: opt-in, screening, forwarding, business hours, voicemail                 |
+| `test_js.py` in each add-on | Runs its Hoot tests in a real browser                                                        |
+
+Two rules the hosted jobs enforce:
+
+- A module's browser tests must be listed in its manifest under `web.assets_unit_tests`.
+  Without that entry the suite id matches nothing, and the browser test waits out its
+  whole timeout.
+- Any `WARNING` in the test log that `checklog-odoo.cfg` does not ignore fails the job.
+  A test that provokes a warning wraps it in `assertLogs`, and a new model needs an
+  access rule, or Odoo warns when it is installed.
 
 ### Benchmarks
 
@@ -130,8 +179,9 @@ those fails a test.
 
 `tests/test_relay.py` starts a real server on a loopback port. `FakeOdoo` and `FakeLLM`
 are `httpx.MockTransport` handlers with switches for every failure the relay must
-survive (Odoo down, a refused tool, a model error, a slow stream). Each test runs once
-per provider profile.
+survive (Odoo down, a refused tool, a model error, a slow stream). Each test that uses
+the `rig` fixture runs once per provider profile. `tests/test_package.py` covers the
+command-line entry point. A normal run collects 104 tests.
 
 ## Extending
 
@@ -178,24 +228,30 @@ Add a key to both profiles and to the schema file, read it through
 
 ## The JSON Schema subset
 
-Both components validate with the same small implementation instead of an external
-package. Supported keywords: `type`, `enum`, `const`, `required`, `properties`,
-`additionalProperties` (boolean), `items`, `minLength`, `maxLength`, `pattern`,
-`minimum`, `maximum`, `maxItems`, `oneOf`. A schema using any other keyword is refused,
-so a rule cannot be dropped silently.
+The connector and the relay validate with the same small implementation instead of an
+external package; the relay's copy accepts exactly the connector's subset. Supported
+keywords: `type`, `enum`, `const`, `required`, `properties`, `additionalProperties`
+(boolean), `items`, `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`,
+`maxItems`, `oneOf`, plus the annotations `title` and `description`. A schema using any
+other keyword is refused, so a rule cannot be dropped silently.
 
 ## Translations
 
-The template is `voiceml_connector/i18n/voiceml_connector.pot`. Regenerate it after
-changing strings:
+The templates are `voiceml_connector/i18n/voiceml_connector.pot` and
+`voiceml_crm/i18n/voiceml_crm.pot`. Regenerate them after changing strings, against a
+database that has both modules installed:
 
 ```bash
-odoo -d test -i voiceml_connector --i18n-export=/tmp/voiceml_connector.pot \
-     --modules=voiceml_connector --stop-after-init
+odoo i18n export -d test -o /tmp/voiceml_connector.pot voiceml_connector
+odoo i18n export -d test -o /tmp/voiceml_crm.pot voiceml_crm
 ```
+
+On a push to the `19.0` branch, the `tests` workflow exports the templates of every
+module in the repository and commits them when it has a push token.
 
 ## Module README
 
 `voiceml_connector/README.rst` is generated from the fragments in
 `voiceml_connector/readme/` by a pre-commit hook. Edit the fragments, not the generated
-file.
+file. `voiceml_crm/README.md`, `voiceml_twilio_phone/README.md` and
+`voiceml_twilio_inbound/README.md` are written by hand.

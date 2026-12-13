@@ -16,12 +16,14 @@ services:
       USER: odoo
       PASSWORD: odoo
     ports:
-      - "8069:8069"
+      - "127.0.0.1:8069:8069"
     volumes:
       - .:/mnt/extra-addons:ro
       - odoo:/var/lib/odoo
   relay:
     build: voiceml_relay
+    # the relay delivers each live call's transcript before it exits
+    stop_grace_period: 120s
     depends_on:
       - odoo
     environment:
@@ -30,7 +32,7 @@ services:
       RELAY_ODOO_DB: ${RELAY_ODOO_DB:-odoo}
       RELAY_ODOO_API_KEY: ${RELAY_ODOO_API_KEY:-}
     ports:
-      - "8765:8765"
+      - "127.0.0.1:8765:8765"
 volumes:
   db:
   odoo:

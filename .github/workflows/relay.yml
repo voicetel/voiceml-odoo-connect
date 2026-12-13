@@ -6,12 +6,14 @@ on:
       - "19.0*"
     paths:
       - "voiceml_relay/**"
+      - "voiceml_connector/tools/jsonschema.py"
       - ".github/workflows/relay.yml"
   push:
     branches:
       - "19.0"
     paths:
       - "voiceml_relay/**"
+      - "voiceml_connector/tools/jsonschema.py"
       - ".github/workflows/relay.yml"
 
 concurrency:

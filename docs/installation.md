@@ -2,16 +2,20 @@
 
 ## What you need
 
-| Item                  | Detail                                                                                                    |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| Odoo                  | 19.0 Community, PostgreSQL                                                                                |
-| Python package        | `voiceml` in Odoo's Python environment (0.9.5 is the tested version)                                      |
-| Provider account      | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                    |
-| Public URL for Odoo   | `https://`, reachable by the provider                                                                     |
-| For AI agents         | `voiceml_relay` on a public `wss://` URL, and an OpenAI-compatible chat completions endpoint with its key |
-| Standard Odoo modules | `base`, `mail`, `phone_validation`, `sms`, `web`, and `rpc` (installed automatically with `base`)         |
+| Item                             | Detail                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Odoo                             | 19.0 Community, PostgreSQL                                                                                         |
+| Python packages                  | `voiceml` (0.9.5 is the tested version), `phonenumbers` and `httpx` in Odoo's Python environment                   |
+| Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                             |
+| Public URL for Odoo              | `https://`, reachable by the provider                                                                              |
+| For the browser phone on VoiceML | A SIP domain with registration enabled; browsers that may use the microphone and reach the domain's WebSocket port |
+| For the browser phone on Twilio  | The two optional add-ons, a Twilio API key pair and a TwiML App on the account; browser microphone permission      |
+| For AI agents                    | `voiceml_relay` on a public `wss://` URL, and an OpenAI-compatible chat completions endpoint with its key          |
+| For recorded-call analysis       | A model API with `/audio/transcriptions` and `/chat/completions`                                                   |
+| Standard Odoo modules            | `base`, `mail`, `phone_validation`, `rpc`, `sms`, `web`; `crm` for the optional `voiceml_crm` add-on               |
 
-Calls, click-to-call, voicemail and SMS work without the relay. Only AI agents need it.
+Calls, click-to-call, the browser phone, voicemail, SMS and recorded-call analysis work
+without the relay. Only AI agents need it.
 
 ## Try it locally with Docker Compose
 
@@ -23,26 +27,29 @@ docker compose up --build
 ```
 
 - Odoo listens on `http://localhost:8069`; the repository is mounted as an addons path,
-  so `voiceml_connector` appears in the Apps list.
+  so `voiceml_connector` and `voiceml_crm` appear in the Apps list.
 - The relay listens on port 8765. It exits at start until `RELAY_ODOO_API_KEY` is set
   (see [Mint the relay's API key](#mint-the-relays-api-key)); set `RELAY_ODOO_DB` to
   your database name as well.
 
-This file is for development. It publishes both ports, uses a fixed database password
-and has no TLS. Webhooks need a public `https://` URL, so a local stack can only receive
-calls through a tunnel or a reverse proxy.
+This file is for development. It publishes both ports on `127.0.0.1` only, uses a fixed
+database password and has no TLS. Webhooks need a public `https://` URL, so a local
+stack can only receive calls through a tunnel or a reverse proxy.
 
-## Install the module
+## Install the modules
 
-1. Put `voiceml_connector` on Odoo's addons path.
-2. Install the Python dependency in the environment Odoo runs in:
+1. Put `voiceml_connector` on Odoo's addons path, and `voiceml_crm` beside it if you
+   want calls on leads and opportunities. For the browser phone on a Twilio company, put
+   `voiceml_twilio_phone` and `voiceml_twilio_inbound` beside them as well.
+2. Install the Python dependencies in the environment Odoo runs in:
 
    ```bash
-   pip install voiceml==0.9.5
+   pip install voiceml==0.9.5 phonenumbers httpx
    ```
 
-   On the official `odoo:19.0` image, Debian's `typing_extensions` is too old and cannot
-   be removed by pip; `docker/odoo/Dockerfile` shows the working install:
+   `requirements.txt` at the repository root lists them. On the official `odoo:19.0`
+   image, Debian's `typing_extensions` is too old and cannot be removed by pip;
+   `docker/odoo/Dockerfile` shows the working install:
 
    ```dockerfile
    FROM odoo:19.0
@@ -54,10 +61,17 @@ calls through a tunnel or a reverse proxy.
    ```
 
 3. Update the Apps list and install **VoiceML Connector**.
+4. Optionally install **VoiceML CRM**. It needs Odoo's **CRM** app and installs it if it
+   is missing. It has no settings of its own; see
+   [VoiceML CRM](../voiceml_crm/README.md).
+5. For the browser phone on a Twilio company, optionally install **VoiceML Twilio
+   Browser Phone** and **VoiceML Twilio Incoming Calls**, then follow
+   [Twilio browser phone](twilio-browser-phone.md#setup).
 
-Installing creates four groups, two technical users (`__voiceml_webhook__`, inactive;
-`__voiceml_relay__`, active with no password), two scheduled jobs and the list of agent
-tools.
+Installing the connector creates four groups, two technical users
+(`__voiceml_webhook__`, inactive; `__voiceml_relay__`, active with no password), five
+scheduled jobs (listed in [Architecture](architecture.md#scheduled-jobs)) and the list
+of agent tools.
 
 If you also use Odoo's `sms_twilio` module, both can be installed together. Companies
 with **Send SMS via VoiceML** switched on use this module; every other company keeps its
@@ -88,7 +102,7 @@ The relay is a Python 3.10+ package with two dependencies (`httpx`, `websockets`
 
 ```bash
 docker build -t voiceml-relay voiceml_relay
-docker run -d --name voiceml-relay -p 127.0.0.1:8765:8765 \
+docker run -d --name voiceml-relay --stop-timeout 120 -p 127.0.0.1:8765:8765 \
   -e RELAY_BIND=0.0.0.0:8765 \
   -e RELAY_ODOO_URL=https://odoo.example.com \
   -e RELAY_ODOO_DB=production \
@@ -97,7 +111,9 @@ docker run -d --name voiceml-relay -p 127.0.0.1:8765:8765 \
 ```
 
 The image runs as a non-root user, listens on `0.0.0.0:8765` and has a health check on
-`/health`.
+`/health`. The health check follows the port of `RELAY_BIND`. `--stop-timeout 120` gives
+the relay time to deliver the transcripts of live calls when it is stopped; see
+[Operating it](relay.md#operating-it).
 
 ### Without Docker
 
@@ -117,8 +133,9 @@ it as `wss://`. Two details matter because of the handshake signature:
 - **Preserve the `Host` header.** The relay rebuilds the signed URL as
   `wss://<Host header><path>` and Odoo compares it, character for character, with
   `<Relay URL>/ws/<company id>`.
-- **Do not rewrite the path.** If the relay is published under a prefix, include the
-  prefix in the company's Relay URL and forward the full path.
+- **Serve the relay at the root of its host.** The relay answers only `/ws/<company id>`
+  and `/health`. A path prefix is not supported: do not publish it under a sub-path and
+  do not rewrite the path.
 
 An nginx example:
 
@@ -138,7 +155,7 @@ server {
 }
 ```
 
-With this, the company's **Relay URL** is `wss://relay.example.com`.
+With this, the company's **Relay URL** is `wss://relay.example.com`, without a path.
 
 Use `https://` for `RELAY_ODOO_URL` unless the relay and Odoo share a private network;
 the API key is sent on every request.
@@ -168,23 +185,33 @@ curl -i https://relay.example.com/ws/1          # 403: no valid signature
 curl -i https://relay.example.com/anything      # 404
 ```
 
-A `503` on `/ws/<id>` means the relay could not reach Odoo, or its session cap is
-reached.
+The `403` comes from the relay itself: a request without exactly one well-formed
+`X-Twilio-Signature` header is refused before Odoo is asked. A `503` on `/ws/<id>` means
+the relay could not reach Odoo, or its session cap is reached.
 
 ## After installing
 
 Continue with [Configuration](configuration.md): enter the account, press **Sync
-Account**, route the numbers, set each user's phone.
+Account**, route the numbers, set each user's phone, and map extensions to users for the
+browser phone.
 
 ## Upgrading
 
-Update the code, restart Odoo with `-u voiceml_connector`, and restart the relay. The
-relay stops cleanly on `SIGTERM`: it closes its sockets and delivers the transcript of
-every live call before it exits, so give it a stop timeout of 30 seconds or more. Calls
-in progress are disconnected by a restart.
+Update the code, restart Odoo with `-u voiceml_connector,voiceml_crm` (leave
+`voiceml_crm` out if it is not installed), and restart the relay.
+
+Upgrading to 19.0.1.1.0 runs a migration that updates the "own calls" record rule on
+existing databases, so that ring-group members can read the calls that rang them. The
+rule is loaded once and never overwritten by a plain module update, which is why a
+migration carries the change. New databases get the rule at installation.
+
+The relay stops cleanly on `SIGTERM`: it closes its sockets and delivers the transcript
+of every live call before it exits. Give it a stop timeout of 120 seconds
+(`compose.yaml` sets `stop_grace_period: 120s`). Calls in progress are disconnected by a
+restart.
 
 ## Uninstalling
 
-Uninstalling the module removes its models and data. It does not change anything on the
-provider: numbers keep pointing at the Odoo webhook URLs until you change them in the
-provider's console.
+Uninstalling the connector removes its models and data, and uninstalls `voiceml_crm`
+with it. It does not change anything on the provider: numbers keep pointing at the Odoo
+webhook URLs until you change them in the provider's console.

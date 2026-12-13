@@ -39,6 +39,13 @@ class VoiceMLMenu(models.Model):
                     self.env._("The gather timeout is 1 to 30 seconds.")
                 )
 
+    @api.constrains("company_id")
+    def _check_company(self):
+        options = self.option_ids | self.env["voiceml.menu.option"].search(
+            [("submenu_id", "in", self.ids)]
+        )
+        options._check_option()
+
     def _voiceml_prompt(self):
         self.ensure_one()
         parts = [self.welcome or ""]
@@ -78,7 +85,11 @@ class VoiceMLMenuOption(models.Model):
     submenu_id = fields.Many2one("voiceml.menu", "Go to a Menu")
     action = fields.Selection([("hangup", "Hang up")])
 
-    @api.constrains("digit", "user_id", "phone", "submenu_id", "action")
+    _digit_uniq = models.Constraint(
+        "UNIQUE (menu_id, digit)", "Each key can be used only once in a menu."
+    )
+
+    @api.constrains("menu_id", "digit", "user_id", "phone", "submenu_id", "action")
     def _check_option(self):
         for option in self:
             if not DIGIT.match(option.digit or ""):
@@ -91,4 +102,13 @@ class VoiceMLMenuOption(models.Model):
             if option.phone and not E164.match(option.phone):
                 raise ValidationError(
                     self.env._("Use an E.164 number, such as +15005550006.")
+                )
+            company = option.menu_id.company_id
+            if option.user_id and company not in option.user_id.company_ids:
+                raise ValidationError(
+                    self.env._("The user must belong to the menu's company.")
+                )
+            if option.submenu_id and option.submenu_id.company_id != company:
+                raise ValidationError(
+                    self.env._("The submenu must belong to the menu's company.")
                 )

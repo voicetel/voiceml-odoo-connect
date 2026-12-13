@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import dataclasses
 import json
 import logging
+import pathlib
+import re
 import statistics
+import sys
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -15,6 +19,7 @@ from typing import Any, cast
 import httpx
 import pytest
 import websockets.asyncio.client
+import websockets.asyncio.server
 from voiceml_relay.config import (
     Config,
     ConfigError,
@@ -22,10 +27,12 @@ from voiceml_relay.config import (
     load,
     log,
     setup_logging,
+    split_bind,
 )
+from voiceml_relay.llm import LLM
 from voiceml_relay.odoo import Odoo
 from voiceml_relay.server import Relay
-from voiceml_relay.session import ROUNDS, SORRY, Session
+from voiceml_relay.session import MAX_CALLS, QUEUE, ROUNDS, SORRY, Session
 from websockets.asyncio.client import ClientConnection
 from websockets.asyncio.server import ServerConnection
 from websockets.exceptions import ConnectionClosed, ConnectionClosedOK, InvalidStatus
@@ -127,10 +134,14 @@ class FakeOdoo:
         self.refusing: set[str] = set()
         self.results: dict[str, Any] = {}
         self.plain = False  # answer an error status with text, not JSON
-        self.slow = 0.0  # seconds a tool call is held up
+        self.slow = 0.0  # seconds a request is held up
+        self.slow_on = "voiceml_relay_tool"  # and the method that is
+        self.refusal = "not enabled"  # why a refused tool was refused
+        self.garbled = False  # answer 200 with a body that is not JSON
+        self.failure: type[httpx.TransportError] = httpx.ConnectError
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
-        if self.slow and request.url.path.endswith("/voiceml_relay_tool"):
+        if self.slow and request.url.path.endswith("/" + self.slow_on):
             await asyncio.sleep(self.slow)
         return self.respond(request)
 
@@ -146,7 +157,9 @@ class FakeOdoo:
                 if self.plain:
                     return httpx.Response(self.status, text="<html>down</html>")
                 return httpx.Response(self.status, json={"message": "down"})
-            raise httpx.ConnectError("odoo is down")
+            raise self.failure("odoo is down")
+        if self.garbled:
+            return httpx.Response(200, text="<html>a proxy's page</html>")
         if method == "voiceml_relay_verify":
             trusted = payload["url"] == self.url and payload["signature"] == SIGNATURE
             return httpx.Response(200, json=trusted)
@@ -156,7 +169,7 @@ class FakeOdoo:
             return httpx.Response(200, json=self.started)
         if method == "voiceml_relay_tool":
             if payload["name"] in self.refusing:
-                return httpx.Response(403, json={"message": "not enabled"})
+                return httpx.Response(403, json={"message": self.refusal})
             default = {"echo": payload["args"]}
             return httpx.Response(200, json=self.results.get(payload["name"], default))
         return httpx.Response(200, json=True)
@@ -200,7 +213,9 @@ class FakeLLM:
             lines.append(
                 "data: " + json.dumps({"choices": [{"delta": {"tool_calls": [chunk]}}]})
             )
-        lines.append("data: [DONE]")
+        lines += step.get("tail", [])  # raw events after the scripted ones
+        if step.get("done", True):
+            lines.append("data: [DONE]")
         if self.pace or self.latency:
             return httpx.Response(200, content=self.paced(lines))
         return httpx.Response(200, content=self.encode(lines))
@@ -359,8 +374,9 @@ async def test_handshake(rig: Rig) -> None:
     async with httpx.AsyncClient() as http:
         health = await http.get(f"http://{rig.base}/health")
     assert (health.status_code, health.text) == (200, "ok\n")
-    rig.odoo.down, rig.odoo.status = 1, 0
+    rig.odoo.down, rig.odoo.status = 2, 0
     assert await refused(rig) == 503, "nothing is trusted while Odoo cannot be asked"
+    assert not rig.odoo.down, "an unanswered verify is asked once more"
     ws = await connect(rig)
     await say(ws, {"type": "setup", "callSid": CALL_SID})
     await asyncio.sleep(0.02)
@@ -563,7 +579,7 @@ async def test_tool_refused_by_odoo(rig: Rig) -> None:
     assert answer == {
         "role": "tool",
         "tool_call_id": "call_1",
-        "content": '{"error": "the tool could not be run"}',
+        "content": '{"error": "the tool could not be run: not enabled"}',
     }
 
 
@@ -577,7 +593,10 @@ async def test_tool_rounds_are_bounded(rig: Rig) -> None:
     await ws.close()
     await settled(rig.odoo)
     assert len(rig.odoo.named("voiceml_relay_tool")) == ROUNDS
-    assert "tools" not in rig.model.requests[ROUNDS], "the last round answers in words"
+    last = rig.model.requests[ROUNDS]
+    assert last["tool_choice"] == "none", "the last round answers in words"
+    assert "tools" in last, "a history holding tool messages still names the tools"
+    assert all("tool_choice" not in request for request in rig.model.requests[:ROUNDS])
 
 
 async def test_interrupt(rig: Rig) -> None:
@@ -655,7 +674,9 @@ async def test_idle_limit(rig: Rig) -> None:
     ws = await opened(rig)  # a caller who never says a word
     frames = await frames_until(ws, "end")
     assert frames == [{"type": "end", "handoffData": HANGUP}]
-    assert (await settled(rig.odoo))["outcome"] == "idle"
+    finish = await settled(rig.odoo)
+    assert (finish["outcome"], finish["summary"]) == ("idle", "")
+    assert not rig.model.requests, "a call without a turn is not summarized"
 
 
 async def test_odoo_outage(
@@ -722,7 +743,9 @@ async def test_unreadable_frames(rig: Rig) -> None:
 
 
 async def test_model_failures(rig: Rig, caplog: pytest.LogCaptureFixture) -> None:
-    for step in (503, "not a stream", "data: {broken}\n\n"):
+    silent = {"raw": ["data: {}"], "deltas": [" "]}
+    steps: list[Any] = [503, "not a stream", "data: {broken}\n\n", text(), silent]
+    for step in steps:
         rig.odoo.calls.clear()
         rig.model.script = [step]
         ws = await opened(rig)
@@ -733,17 +756,6 @@ async def test_model_failures(rig: Rig, caplog: pytest.LogCaptureFixture) -> Non
         await closed(ws)
         assert (await settled(rig.odoo))["outcome"] == "error"
     assert "model_error" in caplog.text and "llm-secret" not in caplog.text
-    rig.model.script = [text()]
-    ws = await opened(rig)
-    await prompt(ws, "one")
-    rig.model.script = [text(), text("later")]
-    ws = await opened(rig)
-    await prompt(ws, "one")  # answered with silence
-    await asyncio.sleep(0.05)
-    await prompt(ws, "two")
-    assert tokens(await reply(ws)) == [("later", True)], "the turn still ended"
-    await ws.close()
-    await settled(rig.odoo)
 
 
 async def test_history(rig: Rig) -> None:
@@ -792,6 +804,17 @@ def test_config() -> None:
         ("RELAY_MAX_FRAME_BYTES", "10"),
         ("RELAY_TIMEOUT", "nan"),
         ("RELAY_TIMEOUT", "0"),
+        ("RELAY_MAX_SESSIONS", "inf"),
+        ("RELAY_MAX_SESSIONS", "1e30"),
+        ("RELAY_IDLE_TIMEOUT", "-inf"),
+        ("RELAY_MAX_FRAME_BYTES", "1e12"),
+        ("RELAY_TIMEOUT", "1e9"),
+        ("RELAY_ODOO_URL", "https://o?db=x"),
+        ("RELAY_ODOO_URL", "https://o?"),
+        ("RELAY_ODOO_URL", "https://o#top"),
+        ("RELAY_BIND", "::1:8765"),
+        ("RELAY_BIND", "[::1]:port"),
+        ("RELAY_BIND", "[]:8765"),
     ):
         with pytest.raises(ConfigError, match=field):
             load({**ENV, field: value})
@@ -805,6 +828,8 @@ def test_config() -> None:
     )
     assert (tuned.max_sessions, tuned.odoo_db, tuned.idle_timeout) == (5, "base", 60.0)
     assert (config.timeout, tuned.timeout) == (20.0, 7.0)
+    assert split_bind(load({**ENV, "RELAY_BIND": "[::1]:8765"}).bind) == ("::1", 8765)
+    assert split_bind("0.0.0.0:8765") == ("0.0.0.0", 8765)
 
 
 def test_log_is_one_json_object() -> None:
@@ -851,6 +876,24 @@ def test_jsonschema() -> None:
     ):
         with pytest.raises(jsonschema.SchemaError):
             jsonschema.validate(value, schema)
+    fitting: list[tuple[dict[str, Any], Any]] = [
+        ({"enum": ["a", "b"]}, "b"),
+        ({"const": 1}, 1),
+        ({"type": "number", "minimum": 1, "maximum": 3}, 3),
+        ({"type": "array", "maxItems": 2, "items": ARG}, [{"value": 1}]),
+        ({"type": "array"}, [1, "any"]),
+        ({"oneOf": [{"const": 1}, {"type": "string"}]}, "x"),
+        ({"$schema": "https://json-schema.org/draft/2020-12/schema"}, None),
+    ]
+    for rule, fit in fitting:
+        assert jsonschema.validate(fit, rule) == fit
+    misfitting: list[tuple[dict[str, Any], Any]] = [
+        ({"oneOf": [{"type": "integer"}, {"minimum": 1}]}, 2),  # both forms match
+        ({"maxLength": 1}, "ab"),
+    ]
+    for rule, misfit in misfitting:
+        with pytest.raises(jsonschema.SchemaError):
+            jsonschema.validate(misfit, rule)
     assert jsonschema.validate("x", {"type": ["integer", "string"]}) == "x"
     assert jsonschema.validate(2, {"title": "T"}) == 2
 
@@ -911,7 +954,7 @@ async def test_error_pages_and_odd_answers(rig: Rig) -> None:
     await closed(ws)
     assert rig.odoo.named("voiceml_relay_finish") == []
     rig.odoo.started = start(rig.profile)
-    rig.model.script = [{"raw": ["data: {}"], "deltas": ["fine"]}]
+    rig.model.script = [{"raw": ["data: {}", "data: [1]"], "deltas": ["fine"]}]
     rig.model.summary = 503
     ws = await opened(rig)
     await prompt(ws, "one")
@@ -1022,3 +1065,486 @@ async def test_first_token_latency(rig: Rig) -> None:
         f"p95 {p95 * 1000:.1f} ms"
     )
     assert median < 0.5 and len(rig.odoo.named("voiceml_relay_finish")) == count
+
+
+def fields(caplog: pytest.LogCaptureFixture, event: str) -> list[dict[str, Any]]:
+    """The structured fields of every captured ``event`` record."""
+    return [
+        cast(dict[str, Any], record.__dict__["fields"])
+        for record in caplog.records
+        if record.getMessage() == event
+    ]
+
+
+async def raw_status(rig: Rig, headers: list[str], stay: float | None = None) -> int:
+    """The status of a hand-written upgrade request; ``stay`` hangs up early."""
+    host, port = rig.base.split(":")
+    reader, writer = await asyncio.open_connection(host, int(port))
+    request = [
+        "GET /ws/1 HTTP/1.1",
+        *headers,
+        "Upgrade: websocket",
+        "Connection: Upgrade",
+        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+        "Sec-WebSocket-Version: 13",
+        "\r\n",
+    ]
+    writer.write("\r\n".join(request).encode())
+    try:
+        if stay is not None:
+            await asyncio.sleep(stay)
+            return 0
+        return int((await asyncio.wait_for(reader.readline(), 3)).split()[1])
+    finally:
+        writer.close()
+        await writer.wait_closed()
+
+
+async def idle(relay: Relay) -> None:
+    """Every slot is free again."""
+    for _ in range(300):
+        if not relay.live and not relay.pending and not relay.watchers:
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError(f"slots leaked: {relay.live} live, {len(relay.pending)} held")
+
+
+async def test_repeated_headers_are_refused(rig: Rig) -> None:
+    host, signed = f"Host: {rig.base}", f"X-Twilio-Signature: {SIGNATURE}"
+    assert await raw_status(rig, [host, signed]) == 101
+    assert await raw_status(rig, [host, signed, signed]) == 403
+    assert await raw_status(rig, [host, host, signed]) == 403
+    assert await raw_status(rig, [signed]) == 403
+    assert len(rig.odoo.named("voiceml_relay_verify")) == 1, (
+        "an ambiguous request is never put to Odoo"
+    )
+
+
+async def test_slots_are_reserved_and_released(rig: Rig) -> None:
+    rig.odoo.slow, rig.odoo.slow_on = 0.1, "voiceml_relay_verify"
+    burst = await asyncio.gather(
+        *(connect(rig) for _ in range(5)), return_exceptions=True
+    )
+    through = [ws for ws in burst if isinstance(ws, ClientConnection)]
+    statuses = [
+        error.response.status_code
+        for error in burst
+        if isinstance(error, InvalidStatus)
+    ]
+    assert (len(through), statuses) == (2, [503] * 3), "a burst cannot pass the cap"
+    assert len(rig.odoo.named("voiceml_relay_verify")) == 2, (
+        "nothing over the cap is put to Odoo"
+    )
+    for ws in through:
+        await ws.close()
+    await idle(rig.relay)
+    rig.odoo.slow = 0.0
+    assert await refused(rig, signature="d3Jvbmctc2lnbmF0dXJlLWhlcmU=") == 403
+    rig.odoo.down, rig.odoo.status = 1, 503
+    assert await refused(rig) == 503
+    rig.odoo.garbled = True
+    assert await refused(rig) == 503, "a 200 that is not JSON is a failure, not a 500"
+    rig.odoo.garbled = False
+    await idle(rig.relay)
+    rig.odoo.slow = 0.2  # a caller that gives up while Odoo is being asked
+    signed = [f"Host: {rig.base}", f"X-Twilio-Signature: {SIGNATURE}"]
+    await raw_status(rig, signed, stay=0.05)
+    await idle(rig.relay)
+    rig.odoo.slow = 0.0
+    ws = await opened(rig)
+    assert (rig.relay.live, len(rig.relay.pending)) == (1, 0)
+    await ws.close()
+    await settled(rig.odoo)
+    await idle(rig.relay)
+
+
+async def test_verify_is_retried_once(rig: Rig) -> None:
+    rig.odoo.down, rig.odoo.status = 1, 0
+    ws = await opened(rig)
+    assert len(rig.odoo.named("voiceml_relay_verify")) == 2
+    await ws.close()
+    await settled(rig.odoo)
+
+
+async def test_slow_verify_is_a_503(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    options: dict[str, Any] = {}
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        options.update(kwargs)
+        return websockets.asyncio.server.serve(*args, **kwargs)
+
+    monkeypatch.setattr("voiceml_relay.server.serve", spy)
+    quick = dataclasses.replace(rig.config, timeout=0.2)
+    async with stack(quick, rig.profile) as slow:
+        assert options["open_timeout"] == 5.2, "longer than a request to Odoo"
+        slow.odoo.slow, slow.odoo.slow_on = 0.2, "voiceml_relay_verify"
+        slow.odoo.down, slow.odoo.status = 2, 0
+        slow.odoo.failure = httpx.ReadTimeout
+        with caplog.at_level(logging.ERROR, logger="voiceml_relay"):
+            assert await refused(slow) == 503
+        assert fields(caplog, "verify_unavailable") == [{"company_id": 1, "status": 0}]
+        assert slow.odoo.down == 1, "a request that ran out of time is not repeated"
+        await idle(slow.relay)
+
+
+async def test_stream_error_event_after_a_partial_reply(rig: Rig) -> None:
+    failure = 'data: {"error": {"message": "overloaded", "code": 529}}'
+    rig.model.script = [{"deltas": ["let ", "me"], "tail": [failure]}]
+    ws = await opened(rig)
+    await prompt(ws, "Help")
+    frames = await frames_until(ws, "end")
+    assert tokens(frames) == [("let ", False), (" ", True), (SORRY, True)], (
+        "the apology is a message of its own"
+    )
+    await closed(ws)
+    finish = await settled(rig.odoo)
+    assert finish["outcome"] == "error"
+    assert finish["transcript"] == "Caller: Help\nAgent: let "
+
+
+async def test_stream_without_an_ending(rig: Rig) -> None:
+    hello = json.dumps({"choices": [{"delta": {"content": "Hello"}}]})
+    rig.model.script = [
+        f"data: {hello}",  # no blank line, no [DONE]
+        f"data: {hello}\n\ndata: [DONE]",
+        {"deltas": ["Hi ", "there"], "done": False},
+    ]
+    ws = await opened(rig)
+    for expected in ([("Hello", True)], [("Hello", True)]):
+        await prompt(ws, "Hello")
+        assert tokens(await reply(ws)) == expected
+    await ws.close()
+    await settled(rig.odoo)
+    ws = await opened(rig)
+    await prompt(ws, "Hello")
+    assert tokens(await reply(ws)) == [("Hi ", False), ("there", True)]
+    await ws.close()
+
+
+async def test_unreadable_deltas_are_model_errors(
+    rig: Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    number = 'data: {"choices": [{"delta": {"content": 5}}]}'
+    keyed = {"index": "0", "id": "call_1", "function": {"name": "find_contact"}}
+    for step in ({"raw": [number]}, {"tool_calls": [keyed]}):
+        rig.odoo.calls.clear()
+        rig.model.script = [step]
+        ws = await opened(rig)
+        await prompt(ws, "one")
+        with caplog.at_level(logging.ERROR, logger="voiceml_relay"):
+            frames = await frames_until(ws, "end")
+        assert tokens(frames) == [(SORRY, True)]
+        await closed(ws)
+        assert (await settled(rig.odoo))["outcome"] == "error"
+    assert len(fields(caplog, "model_error")) == 2
+
+
+async def test_tool_call_shapes(rig: Rig) -> None:
+    def part(name: str, arguments: str, **more: Any) -> dict[str, Any]:
+        return {"function": {"name": name, "arguments": arguments}, **more}
+
+    rig.model.script = [
+        # no index: a new id starts a new call; a null index is no index
+        {
+            "tool_calls": [
+                part("find_contact", "{}", id="a"),
+                part("transfer", '{"value"', id="b", index=None),
+                part("", ": 7}", id="b"),
+            ]
+        },
+        # the name repeated with every part, and no id at all
+        {
+            "tool_calls": [
+                part("find_contact", "", index=0),
+                part("find_contact", "{}", index=0),
+            ]
+        },
+        text("Done."),
+    ]
+    ws = await opened(rig)
+    await prompt(ws, "Help")
+    assert tokens(await reply(ws)) == [("Done.", True)]
+    await ws.close()
+    await settled(rig.odoo)
+    ran = [
+        (call["name"], call["args"]) for call in rig.odoo.named("voiceml_relay_tool")
+    ]
+    assert ran == [
+        ("find_contact", {}),
+        ("transfer", {"value": 7}),
+        ("find_contact", {}),
+    ]
+    answers = [
+        message["tool_call_id"]
+        for message in rig.model.streams()[-1]
+        if message["role"] == "tool"
+    ]
+    assert answers == ["a", "b", "call_relay_0"], "an answer always names its call"
+    assert rig.model.streams()[-1][-2]["tool_calls"][0]["id"] == "call_relay_0"
+
+
+async def test_tool_calls_per_reply_are_capped(rig: Rig) -> None:
+    many = [
+        {"index": number, "id": f"call_{number}", "function": {"name": "find_contact"}}
+        for number in range(MAX_CALLS + 2)
+    ]
+    rig.model.script = [{"tool_calls": many}, text("Done.")]
+    ws = await opened(rig)
+    await prompt(ws, "Help")
+    assert tokens(await reply(ws)) == [("Done.", True)]
+    await ws.close()
+    await settled(rig.odoo)
+    assert len(rig.odoo.named("voiceml_relay_tool")) == MAX_CALLS
+    second = rig.model.streams()[1]
+    assert len(second[2]["tool_calls"]) == MAX_CALLS + 1
+    answers = [message for message in second if message["role"] == "tool"]
+    assert [answer["tool_call_id"] for answer in answers] == [
+        f"call_{number}" for number in range(MAX_CALLS + 1)
+    ], "every call kept in the history is answered"
+    assert json.loads(answers[-1]["content"]) == {
+        "error": f"2 tool calls were not run: at most {MAX_CALLS} per reply"
+    }
+
+
+async def test_tools_after_the_last_round_are_not_run(rig: Rig) -> None:
+    rig.model.script = [tool("find_contact", {}) for _ in range(ROUNDS + 1)]
+    ws = await opened(rig)
+    await prompt(ws, "Keep looking")
+    frames = await frames_until(ws, "end")
+    assert tokens(frames) == [(SORRY, True)], "never silence"
+    await closed(ws)
+    assert (await settled(rig.odoo))["outcome"] == "error"
+    assert len(rig.odoo.named("voiceml_relay_tool")) == ROUNDS
+    assert len(rig.model.streams()) == ROUNDS + 1
+
+
+async def test_interrupt_of_the_previous_reply_spares_the_next(rig: Rig) -> None:
+    rig.model.script = [text("First reply here."), text("Second.")]
+    ws = await opened(rig)
+    await prompt(ws, "one")
+    await reply(ws)
+    rig.model.latency = 0.2
+    await prompt(ws, "two")
+    await asyncio.sleep(0.05)  # the new turn has not said a word yet
+    await say(ws, {"type": "interrupt", "utteranceUntilInterrupt": "First"})
+    assert tokens(await reply(ws)) == [("Second.", True)]
+    await ws.close()
+    finish = await settled(rig.odoo)
+    assert "(caller interrupted after: First)" in finish["transcript"]
+    assert finish["transcript"].endswith("Agent: Second.")
+
+
+async def test_a_turn_cannot_outlive_the_call(rig: Rig) -> None:
+    rig.odoo.started["agent"]["max_duration"] = 0.5
+    rig.model.pace = 0.2
+    rig.model.script = [text(*(f"word{number} " for number in range(10)))]
+    ws = await opened(rig)
+    started = time.monotonic()
+    await prompt(ws, "Tell me everything")
+    frames = await frames_until(ws, "end")
+    assert time.monotonic() - started < 1.5, "the stream was not waited for"
+    spoken = tokens(frames)
+    assert spoken[0] == ("word0 ", False) and spoken[-1] == (" ", True)
+    assert frames[-1] == {"type": "end", "handoffData": HANGUP}
+    finish = await settled(rig.odoo)
+    assert finish["outcome"] == "max_duration"
+    assert finish["transcript"].startswith("Caller: Tell me everything\nAgent: word0 ")
+
+
+async def test_a_turn_is_bounded(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr("voiceml_relay.session.TURN_SECONDS", 0.1)
+    rig.model.latency = 1.0
+    rig.model.script = [text("too late")]
+    ws = await opened(rig)
+    await prompt(ws, "Hello")
+    with caplog.at_level(logging.ERROR, logger="voiceml_relay"):
+        frames = await frames_until(ws, "end")
+    assert tokens(frames) == [(SORRY, True)]
+    assert (await settled(rig.odoo))["outcome"] == "error"
+    assert fields(caplog, "model_error")[0]["error"] == "turn took too long"
+
+
+async def test_only_whole_events_are_queued(
+    rig: Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    session = Session(rig.config, rig.client, cast(ServerConnection, object()), 1)
+    for event in (
+        {"type": "prompt", "voicePrompt": "Hel", "last": False},
+        {"type": "future", "x": 1},
+    ):
+        session._received(event)
+    assert session.events.empty()
+    press = {"type": "dtmf", "digit": "1"}
+    with caplog.at_level(logging.WARNING, logger="voiceml_relay"):
+        for _ in range(QUEUE + 3):
+            session._received(press)
+    assert session.events.qsize() == QUEUE, "the queue is bounded"
+    assert (
+        fields(caplog, "event_dropped")
+        == [{"call_sid": "", "company_id": 1, "type": "dtmf"}] * 3
+    )
+    # a flooded session still takes its turns in order, and still ends
+    rig.model.latency = 0.2
+    rig.model.script = [text("a"), text("b")]
+    ws = await opened(rig)
+    await prompt(ws, "one")
+    for _ in range(QUEUE + 10):
+        await say(ws, press)
+    frames = await frames_until(ws, "end")
+    assert tokens(frames) == [("a", True), ("b", True)]
+    assert (await settled(rig.odoo))["outcome"] == "max_turns"
+
+
+async def test_a_defect_still_ends_the_call(
+    rig: Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    rig.odoo.started["tools"][0]["schema"] = 5  # not a schema at all
+    rig.model.script = [tool("find_contact", {})]
+    ws = await opened(rig)
+    await prompt(ws, "secret words")
+    with caplog.at_level(logging.INFO, logger="voiceml_relay"):
+        frames = await frames_until(ws, "end")
+        finish = await settled(rig.odoo)
+    assert tokens(frames) == [(SORRY, True)]
+    assert frames[-1] == {"type": "end", "handoffData": HANGUP}
+    assert finish["outcome"] == "error"
+    failed = fields(caplog, "session_failed")
+    assert [entry["error"] for entry in failed] == ["TypeError"]
+    assert "secret words" not in caplog.text and "Traceback" not in caplog.text
+
+
+async def test_hangup_and_bad_frames_during_a_tool(rig: Rig) -> None:
+    rig.odoo.slow = 0.3
+    rig.model.script = [tool("find_contact", {}), text("never spoken")]
+    ws = await opened(rig)
+    await prompt(ws, "Look me up")
+    await asyncio.sleep(0.05)  # the tool call is in flight
+    for _ in range(10):
+        await ws.send("garbage")
+    with pytest.raises(ConnectionClosed) as caught:
+        await asyncio.wait_for(ws.recv(), 3)
+    assert caught.value.rcvd and caught.value.rcvd.code == 1000, "a clean close"
+    finish = await settled(rig.odoo)
+    assert finish["outcome"] == "completed"
+    assert finish["transcript"] == "Caller: Look me up\nAgent: used find_contact"
+    await idle(rig.relay)
+
+
+async def test_a_cut_reply_keeps_what_was_sent(rig: Rig) -> None:
+    rig.model.pace = 0.1
+    rig.model.script = [text("Hi ", "there", " again"), text("Sure."), text("a", "b")]
+    ws = await opened(rig)
+    await prompt(ws, "Hello")
+    await asyncio.wait_for(ws.recv(), 3)
+    await say(ws, {"type": "interrupt", "utteranceUntilInterrupt": ""})
+    assert tokens(await reply(ws)) == [(" ", True)]
+    await prompt(ws, "Go on")
+    assert tokens(await reply(ws)) == [("Sure.", True)]
+    assert rig.model.streams()[1][2] == {"role": "assistant", "content": "Hi "}
+    await ws.close()
+    finish = await settled(rig.odoo)
+    assert finish["transcript"].split("\n")[1] == "Agent: Hi "
+    rig.odoo.calls.clear()
+    ws = await opened(rig)
+    await prompt(ws, "Hello")
+    await asyncio.wait_for(ws.recv(), 3)
+    await ws.close()  # a hangup in the middle of the reply
+    finish = await settled(rig.odoo)
+    assert finish["transcript"] == "Caller: Hello\nAgent: a"
+
+
+async def test_unusable_model_address(rig: Rig) -> None:
+    rig.odoo.started["llm"]["base_url"] = "https://llm.example.com:port/v1"
+    ws = await opened(rig)
+    await prompt(ws, "Hello")
+    frames = await frames_until(ws, "end")
+    assert tokens(frames) == [(SORRY, True)]
+    finish = await settled(rig.odoo)
+    assert (finish["outcome"], finish["summary"]) == ("error", "")
+    assert finish["transcript"] == "Caller: Hello", "the transcript is still delivered"
+    model = LLM(1.0, "https://llm.example.com:port/v1", "m", "k")
+    try:
+        assert await model.summarize([{"role": "user", "content": "Hello"}]) == ""
+    finally:
+        await model.aclose()
+
+
+async def test_refusal_reaches_the_model(rig: Rig) -> None:
+    rig.odoo.refusing = {"find_contact"}
+    rig.odoo.refusal = "The callback due date is in the past. " + "x" * 300
+    rig.model.script = [tool("find_contact", {}), text("Ok.")] * 2
+    ws = await opened(rig)
+    await prompt(ws, "Help")
+    assert tokens(await reply(ws)) == [("Ok.", True)]
+    rig.odoo.down, rig.odoo.status = 1, 500  # a fault, not a refusal
+    await prompt(ws, "Again")
+    assert tokens(await reply(ws)) == [("Ok.", True)]
+    await ws.close()
+    await settled(rig.odoo)
+    refused_, faulted = (
+        json.loads(message["content"])["error"]
+        for message in rig.model.streams()[-1]
+        if message["role"] == "tool"
+    )
+    assert refused_.startswith(
+        "the tool could not be run: The callback due date is in the past. xxx"
+    )
+    assert len(refused_) == len("the tool could not be run: ") + 200
+    assert faulted == "the tool could not be run", "a server fault is not quoted"
+
+
+async def test_provider_messages_are_not_logged(
+    rig: Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    ws = await opened(rig)
+    quoted = "Invalid message received, code: 64107, my card number is"
+    with caplog.at_level(logging.INFO, logger="voiceml_relay"):
+        await say(ws, {"type": "error", "description": quoted})
+        await say(ws, {"type": "info", "name": "my card number", "description": 5})
+        await say(ws, {"type": "info", "name": "tokensPlayed", "value": "my card"})
+        await asyncio.sleep(0.05)
+    await ws.close()
+    assert "card" not in caplog.text
+    shared = {"call_sid": CALL_SID, "company_id": 1}
+    assert fields(caplog, "error") == [
+        {**shared, "name": "", "code": "64107", "length": len(quoted)}
+    ]
+    assert fields(caplog, "info") == [
+        {**shared, "name": "", "code": "", "length": 1},
+        {**shared, "name": "tokensPlayed", "code": "", "length": 0},
+    ]
+
+
+def test_jsonschema_matches_the_connector() -> None:
+    root = pathlib.Path(__file__).resolve().parents[2]
+    source = root / "voiceml_connector" / "tools" / "jsonschema.py"
+    if not source.exists():
+        pytest.skip("the connector is not beside the relay in this checkout")
+    known = [
+        ast.literal_eval(node.value)
+        for node in ast.parse(source.read_text()).body
+        if isinstance(node, ast.Assign)
+        and [getattr(target, "id", "") for target in node.targets] == ["_KNOWN"]
+    ]
+    assert known == [jsonschema.KNOWN], "both sides accept the same keywords"
+
+
+async def test_health_check_follows_the_bind(rig: Rig) -> None:
+    dockerfile = pathlib.Path(__file__).resolve().parents[1] / "Dockerfile"
+    lines = dockerfile.read_text().splitlines()
+    assert "USER relay" in lines, "the image does not run as root"
+    found = re.fullmatch(r'\s*CMD python -c "(.+)"', lines[-2])
+    assert found and "HEALTHCHECK" in lines[-3]
+    for bind, status in ((rig.base, 0), ("127.0.0.1:1", 1)):
+        check = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-c",
+            found[1],
+            env={"RELAY_BIND": bind},
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        assert await check.wait() == status

@@ -6,9 +6,11 @@
         <field name="inherit_id" ref="sms.sms_composer_view_form" />
         <field name="arch" type="xml">
             <field name="template_id" position="after">
+                <field name="voiceml_sms" invisible="1" />
                 <field
                     name="voiceml_number_id"
                     options="{'no_create': True}"
+                    invisible="not voiceml_sms"
                     groups="voiceml_connector.group_voiceml_user"
                 />
             </field>

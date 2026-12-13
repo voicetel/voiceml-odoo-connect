@@ -1,8 +1,11 @@
 from xml.etree import ElementTree as ET
 
+from psycopg2 import IntegrityError
+
 from odoo import Command
 from odoo.exceptions import ValidationError
 from odoo.tests import new_test_user, tagged
+from odoo.tools import mute_logger
 
 from .common import BASE_URL, VoiceMLHttpCase, sid
 
@@ -111,3 +114,57 @@ class TestMenus(VoiceMLHttpCase):
             self.env["voiceml.menu.option"].create(
                 {"menu_id": self.menu.id, "digit": "8", "label": "Bad", "phone": "555"}
             )
+
+    @mute_logger("odoo.sql_db")
+    def test_one_option_per_key(self):
+        with self.assertRaises(IntegrityError), self.cr.savepoint():
+            self.env["voiceml.menu.option"].create(
+                {
+                    "menu_id": self.menu.id,
+                    "digit": "1",
+                    "label": "Again",
+                    "action": "hangup",
+                }
+            )
+        self.env["voiceml.menu.option"].create(
+            {
+                "menu_id": self.submenu.id,
+                "digit": "1",
+                "label": "Other menu",
+                "action": "hangup",
+            }
+        )
+
+    def test_destinations_stay_in_the_company(self):
+        far = self.env["res.company"].create({"name": "Far"})
+        far_menu = self.env["voiceml.menu"].create(
+            {"name": "Far", "welcome": "X", "company_id": far.id}
+        )
+        stranger = new_test_user(
+            self.env,
+            "vml_menu_stranger",
+            groups="base.group_user",
+            company_id=far.id,
+            company_ids=far.ids,
+        )
+        Option = self.env["voiceml.menu.option"]
+        with self.assertRaisesRegex(ValidationError, "user must belong"):
+            Option.create(
+                {
+                    "menu_id": self.menu.id,
+                    "digit": "4",
+                    "label": "Stranger",
+                    "user_id": stranger.id,
+                }
+            )
+        with self.assertRaisesRegex(ValidationError, "submenu must belong"):
+            Option.create(
+                {
+                    "menu_id": self.menu.id,
+                    "digit": "5",
+                    "label": "Far",
+                    "submenu_id": far_menu.id,
+                }
+            )
+        with self.assertRaisesRegex(ValidationError, "menu's company"):
+            self.menu.company_id = far

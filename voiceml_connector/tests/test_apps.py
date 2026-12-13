@@ -3,6 +3,7 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
+from odoo import Command
 from odoo.exceptions import ValidationError
 from odoo.tests import new_test_user, tagged
 
@@ -199,4 +200,53 @@ class TestAudioRoute(VoiceMLHttpCase):
         )
         self.assertEqual(
             self.url_open(f"/voiceml/audio/{call.id + 99}/voicemail").status_code, 404
+        )
+
+    def test_audio_limits_errors_and_ring_members(self):
+        member = new_test_user(
+            self.env,
+            "vml_member",
+            password="vml_member123",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        call = self.env["voiceml.call"].create(
+            {
+                "sid": sid("CA", 2),
+                "company_id": self.company.id,
+                "direction": "inbound",
+                "ring_user_ids": [Command.set(member.ids)],
+                "voicemail_sid": sid("RE", 2),
+            }
+        )
+        url = f"/voiceml/audio/{call.id}/voicemail"
+        self.authenticate("vml_member", "vml_member123")
+        with self.mock_api(lambda request: httpx.Response(200, content=b"RIFF")):
+            response = self.url_open(url)
+            self.assertEqual(
+                (response.status_code, response.content),
+                (200, b"RIFF"),
+                "a ring group member hears the group's voicemail",
+            )
+            self.env["ir.config_parameter"].sudo().set_param(
+                "voiceml_connector.max_recording_bytes", 3
+            )
+            response = self.url_open(url)
+        self.assertEqual(
+            (response.status_code, response.text),
+            (413, "This recording is too large to play here."),
+        )
+        with self.mock_api(lambda request: json_response({"code": 20404}, 404)):
+            response = self.url_open(url)
+        self.assertEqual(
+            (response.status_code, response.text),
+            (410, "This recording is gone from the provider."),
+        )
+        with (
+            self.mock_api(lambda request: json_response({"message": "down"}, 500)),
+            self.assertLogs("odoo.addons.voiceml_connector", "WARNING"),
+        ):
+            response = self.url_open(url)
+        self.assertEqual(
+            (response.status_code, response.text),
+            (502, "The provider did not deliver this recording."),
         )

@@ -6,7 +6,7 @@ from xml.etree import ElementTree as ET
 
 import voiceml
 
-from odoo import http
+from odoo import Command, http
 from odoo.exceptions import UserError
 from odoo.http import request
 from odoo.tools.safe_eval import safe_eval
@@ -21,10 +21,16 @@ from ..tools.markup import E, response
 
 _logger = logging.getLogger(__name__)
 PARAM_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}$")
-SIP_URI = re.compile(r"^sip:([^@\s]+)@([^@\s]+)$")
+# sip:user@host[:port][;parameters][?headers]; only the user and the host count
+SIP_URI = re.compile(
+    r"^sip:([^@\s:;?]+)@([A-Za-z0-9.-]+)(?::[0-9]{1,5})?(?:;[^?\s]*)?(?:\?\S*)?$"
+)
 SMS_UUID = re.compile(r"^[0-9a-f]{32}$")
+RECORD_ID = re.compile(r"^[0-9]{1,9}$")  # ASCII digits only, unlike str.isdigit
 MAX_PARAMS = 100
 MAX_VALUE = 1600  # the longest concatenated SMS body
+# the few fields that are longer by nature, each with its own limit
+MAX_VALUES = {"TranscriptionText": 20000}
 # the only shape a relay may hand back when it ends a session
 HANDOFF = {
     "type": "object",
@@ -41,7 +47,7 @@ def _params():
     """The form fields with plausible names and sizes; everything else dropped."""
     form = request.httprequest.form
     return {
-        key: value[:MAX_VALUE]
+        key: value[: MAX_VALUES.get(key, MAX_VALUE)]
         for key, value in list(form.items())[:MAX_PARAMS]
         if PARAM_NAME.match(key)
     }
@@ -114,48 +120,52 @@ class VoiceMLWebhooks(http.Controller):
             limit=1,
         )
         sid = params.get("CallSid", "")
-        if number.user_id:
-            user = number.user_id
+
+        def log(**values):
+            """Log the call and, when the number asks for it, make its record."""
             call = env["voiceml.call"]._voiceml_log(
-                company,
-                sid,
-                "inbound",
-                params.get("From"),
-                number.phone,
-                user_id=user.id,
+                company, sid, "inbound", params.get("From"), number.phone, **values
             )
             if call and number.call_record:
                 call._voiceml_link_record(number, sudo=True)
+            return call
+
+        if number.user_id:
+            user = number.user_id
+            log(user_id=user.id)
             return self._dial_user(
                 env, company, user, record=number.record_calls, number=number
             )
         if number.app_id:
+            if number.call_record:  # an app call is logged for its record only
+                log()
             return self._render_app(env, number.app_id, params)
         if number.agent_id:
-            return number.agent_id._voiceml_connect(params)
+            document = number.agent_id._voiceml_connect(params)
+            if number.call_record:
+                log(agent_id=number.agent_id.id)  # the agent logged it; link it
+            return document
         if number.menu_id:
-            call = env["voiceml.call"]._voiceml_log(
-                company, sid, "inbound", params.get("From"), number.phone
-            )
-            if call and number.call_record:
-                call._voiceml_link_record(number, sudo=True)
+            log()
             return number.menu_id._voiceml_document(company)
-        if number.sudo().ring_user_ids:
-            call = env["voiceml.call"]._voiceml_log(
-                company, sid, "inbound", params.get("From"), number.phone
-            )
-            if call and number.call_record:
-                call._voiceml_link_record(number, sudo=True)
+        members = number.sudo().ring_user_ids
+        if members:
+            # the members are kept on the call: each may see it and its voicemail
+            # (the webhook user has no access to res.users)
+            call = log().sudo()
+            if call and not call.ring_user_ids:
+                call.ring_user_ids = [Command.set(members.ids)]
             return self._dial_group(env, company, number)
         return hangup(env, env._("Sorry, this number cannot take calls right now."))
 
     def _dial_user(self, env, company, user, record=False, number=None):
         user = user.sudo()  # the webhook user has no access to res.users
+        # the schedule first: a closed number plays its message to everyone
+        if number and not number._voiceml_open():
+            return self._voiceml_closed(env, company, user, number)
         phone = user.voiceml_phone
         if not phone:
             return self._voicemail(env, company, user)
-        if number and not number._voiceml_open():
-            return self._voiceml_closed(env, company, user, number)
         screen = user.voiceml_screen and company._voiceml_signed_url(
             f"/voiceml/webhook/screen/{user.id}"
         )
@@ -306,7 +316,7 @@ class VoiceMLWebhooks(http.Controller):
         credential = env["voiceml.sip.credential"].search(
             [
                 ("username", "=", username),
-                ("domain_id.domain_name", "=", domain_name),
+                ("domain_id.domain_name", "=", domain_name.lower()),
                 ("company_id", "=", company.id),
             ],
             limit=1,
@@ -359,19 +369,26 @@ class VoiceMLWebhooks(http.Controller):
             return hangup(env)
         digit = params.get("Digits")
         if digit is not None:
-            option = menu.option_ids.filtered(lambda item: item.digit == digit)
+            # the first match: a doubled key in the data must not fail the call
+            option = menu.option_ids.filtered(lambda item: item.digit == digit)[:1]
             if option:
-                return self._menu_destination(env, company, option)
+                return self._menu_destination(env, company, option, params)
         return menu._voiceml_document(company, invalid=digit is not None)
 
-    def _menu_destination(self, env, company, option):
+    def _menu_destination(self, env, company, option, params):
         option = option.sudo()  # user_id is a res.users link
         if option.user_id:
+            call = _call(env, params.get("CallSid"))
+            if call:
+                # the call is now this user's: to see, and to be told about
+                call.user_id = option.user_id
             return self._dial_user(env, company, option.user_id)
         if option.phone:
             return response(E("Dial", E("Number", option.phone)))
-        if option.submenu_id:
+        if option.submenu_id.company_id == company:
             return option.submenu_id._voiceml_document(company)
+        if option.submenu_id:  # a menu of another company is never played
+            return hangup(env, env._("Sorry, this option is not available."))
         return hangup(env)
 
     @webhook("/voiceml/webhook/agent/<int:agent_id>/done")
@@ -380,12 +397,15 @@ class VoiceMLWebhooks(http.Controller):
             [("id", "=", agent_id), ("company_id", "=", company.id)], limit=1
         )
         call = _call(env, params.get("CallSid"))
-        if call and params.get("SessionStatus") == "failed" and not call.agent_outcome:
+        if not agent or not agent.active or not call or call.agent_id != agent:
+            # an unknown or archived agent, or a call that is not this agent's
+            return hangup(env, env._("Thank you for calling, goodbye."))
+        if params.get("SessionStatus") == "failed" and not call.agent_outcome:
             _logger.warning(
                 "Agent session of %s failed: %s", call.sid, params.get("ErrorCode", "")
             )
             call.agent_outcome = "error"
-        try:  # every form value is already capped at 1600 characters
+        try:  # this form value is already capped at 1600 characters
             handoff = validate(json.loads(params.get("HandoffData") or "null"), HANDOFF)
         except (ValueError, SchemaError, RecursionError):
             handoff = None
@@ -458,7 +478,7 @@ class VoiceMLWebhooks(http.Controller):
         caller_id_id = request.httprequest.args.get("caller_id", "")
         caller_id = env["voiceml.caller.id"].search(
             [
-                ("id", "=", int(caller_id_id) if caller_id_id.isdigit() else 0),
+                ("id", "=", int(caller_id_id) if RECORD_ID.match(caller_id_id) else 0),
                 ("company_id", "=", company.id),
                 ("state", "=", "pending"),
             ]
@@ -495,13 +515,25 @@ class VoiceMLAudio(http.Controller):
             with client.client(call.company_id) as sdk:
                 audio = sdk.recordings.get_audio(recording_sid)
         except UserError as exc:
-            if isinstance(exc.__cause__, voiceml.GoneError):
-                return request.make_response(
-                    request.env._("This recording is gone from the provider."),
-                    status=410,
+            if isinstance(exc.__cause__, (voiceml.GoneError, voiceml.NotFoundError)):
+                return self._plain(
+                    request.env._("This recording is gone from the provider."), 410
                 )
-            raise
+            _logger.warning("Recording %s not played: %s", recording_sid, exc)
+            return self._plain(
+                request.env._("The provider did not deliver this recording."), 502
+            )
+        # the client hands over the whole file, so its size is known only now
+        if len(audio.content) > call._voiceml_max_recording_bytes():
+            return self._plain(
+                request.env._("This recording is too large to play here."), 413
+            )
         return request.make_response(audio.content, [("Content-Type", "audio/wav")])
+
+    def _plain(self, message, status):
+        return request.make_response(
+            message, [("Content-Type", "text/plain; charset=utf-8")], status=status
+        )
 
 
 class VoiceMLMessaging(http.Controller):

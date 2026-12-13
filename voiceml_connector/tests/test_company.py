@@ -127,3 +127,43 @@ class TestCompany(VoiceMLCase):
         settings.voiceml_fetch_prices = True
         settings.execute()
         self.assertTrue(self.company.voiceml_fetch_prices)
+
+    def test_endpoints_need_a_system_administrator(self):
+        manager = new_test_user(
+            self.env,
+            "vml_erp_manager",
+            groups="base.group_user,base.group_erp_manager,"
+            "voiceml_connector.group_voiceml_admin",
+        )
+        company = self.company.with_user(manager)
+        company.write({"voiceml_fetch_prices": True})
+        for field, value in (
+            ("voiceml_api_host", "api.example.com"),
+            ("voiceml_llm_url", "https://llm.example.com/v1"),
+            ("voiceml_relay_url", "wss://relay.example.com"),
+        ):
+            with (
+                self.subTest(field=field),
+                self.assertRaisesRegex(AccessError, "system administrators"),
+            ):
+                company.write({field: value})
+            # an unchanged value is not a change
+            company.write({field: self.company[field]})
+        other = "twilio" if self.company.voiceml_provider == "voiceml" else "voiceml"
+        with self.assertRaisesRegex(AccessError, "system administrators"):
+            company.write({"voiceml_provider": other})
+        with self.assertRaisesRegex(AccessError, "system administrators"):
+            self.env["res.company"].with_user(manager).create(
+                {"name": "Elsewhere", "voiceml_api_host": "api.example.com"}
+            )
+        system = new_test_user(
+            self.env, "vml_system", groups="base.group_user,base.group_system"
+        )
+        self.company.with_user(system).write(
+            {
+                "voiceml_api_host": "api.example.com",
+                "voiceml_llm_url": "https://llm.example.com/v1",
+                "voiceml_relay_url": "wss://relay.example.com",
+            }
+        )
+        self.assertEqual(self.company.voiceml_api_host, "api.example.com")

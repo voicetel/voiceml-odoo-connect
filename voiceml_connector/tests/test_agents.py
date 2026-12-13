@@ -312,10 +312,16 @@ class TestAgents(AgentSetup, VoiceMLCase):
                 open_,
                 f"{hour}:{minute:02d}",
             )
+        # a contact's timezone is its creator's by default, so it does not count
         partner.tz = "America/New_York"
+        self.assertTrue(agent._voiceml_window_open(partner, moment(13, 0)))
+        self.assertFalse(agent._voiceml_window_open(partner, moment(18, 0)))
+        # until the agent is told that contacts' timezones are maintained
+        agent.call_use_partner_tz = True
         self.assertTrue(agent._voiceml_window_open(partner, moment(14, 30)))
         self.assertFalse(agent._voiceml_window_open(partner, moment(13, 0)))
         partner.tz = False
+        self.assertTrue(agent._voiceml_window_open(partner, moment(13, 0)))
         agent.write({"call_start": 22, "call_end": 6})
         for hour, open_ in ((23, True), (12, False), (5, True), (6, False)):
             self.assertEqual(
@@ -397,8 +403,10 @@ class TestAgents(AgentSetup, VoiceMLCase):
         with at(20):
             self.refused("calling window")
         self.partner.tz = "America/New_York"
+        self.agent.call_use_partner_tz = True
         with at(13):
             self.refused("calling window")
+        self.agent.call_use_partner_tz = False
         self.partner.tz = False
         self.partner.company_id = self.env["res.company"].create({"name": "Far"})
         with (
@@ -697,6 +705,45 @@ class TestAgentWebhooks(AgentSetup, VoiceMLHttpCase):
         self.call(path, **{**handoff, "HandoffData": ""})
         self.assertEqual(call.agent_outcome, "error", "set once")
 
+    def test_agent_done_for_another_agents_call(self):
+        """A done webhook touches only a call of its own, active agent."""
+        other = self.agent.copy({"name": "Sales"})
+        call = self.agent_call(1)
+        data = {
+            "CallSid": sid("CA", 1),
+            "SessionStatus": "failed",
+            "HandoffData": json.dumps(
+                {"action": "transfer", "user_id": self.target.id}
+            ),
+        }
+        goodbye = [("Say", "Thank you for calling, goodbye."), ("Hangup", None)]
+        root = self.call(f"/voiceml/webhook/agent/{other.id}/done", **data)
+        self.assertEqual([(el.tag, el.text) for el in root], goodbye)
+        self.assertFalse(call.handoff_target_id or call.agent_outcome)
+        self.agent.active = False
+        root = self.call(f"/voiceml/webhook/agent/{self.agent.id}/done", **data)
+        self.assertEqual([(el.tag, el.text) for el in root], goodbye)
+        self.assertFalse(call.handoff_target_id or call.agent_outcome)
+
+    def test_machine_hangup_failure_is_acknowledged(self):
+        """An unreadable answer to the hang-up never fails the webhook."""
+        call = self.agent_call(31, direction="outbound")
+        for path, extra in (
+            ("/voiceml/webhook/amd", {}),
+            ("/voiceml/webhook/call-status", {"CallStatus": "in-progress"}),
+        ):
+            call.agent_outcome = False
+            with (
+                self.mock_api(lambda request: json_response([1])),
+                self.assertLogs("odoo.addons.voiceml_connector", "ERROR"),
+            ):
+                response = self.post(
+                    path,
+                    {"CallSid": sid("CA", 31), "AnsweredBy": "machine_start", **extra},
+                )
+            self.assertEqual(response.status_code, 204, path)
+            self.assertEqual(call.agent_outcome, "machine")
+
 
 @tagged("post_install", "-at_install")
 class TestRelayMethods(AgentSetup, VoiceMLCase):
@@ -789,11 +836,24 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         self.assertEqual(
             recordings[0].get_list("RecordingStatusCallbackEvent"), ["completed"]
         )
+        # a restarted session asks for no second recording
+        with self.mock_api(no_provider_call):
+            self.relay().voiceml_relay_start(sid("CA", 1), self.company.id)
+        # a start that failed is asked for again, once
+        retried = self.agent_call(7)
         with (
             self.mock_api(lambda request: json_response({"message": "down"}, 500)),
             self.assertLogs("odoo.addons.voiceml_connector", "WARNING"),
         ):
-            self.relay().voiceml_relay_start(sid("CA", 1), self.company.id)
+            self.relay().voiceml_relay_start(sid("CA", 7), self.company.id)
+        self.assertFalse(retried.recording_requested)
+        with self.mock_api(handler) as requests:
+            self.relay().voiceml_relay_start(sid("CA", 7), self.company.id)
+            self.relay().voiceml_relay_start(sid("CA", 7), self.company.id)
+        self.assertEqual(len(requests), 1)
+        for company_id in (None, True, str(self.company.id)):
+            with self.assertRaisesRegex(UserError, "Unknown agent call"):
+                self.relay().voiceml_relay_start(sid("CA", 1), company_id)
         self.company.voiceml_llm_key = False
         with self.assertRaisesRegex(UserError, "language model"):
             self.relay().voiceml_relay_start(sid("CA", 1), self.company.id)
@@ -952,6 +1012,16 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
             self.tool("update_contact", {"name": "Thief"})
         self.assertEqual(self.target.partner_id.email, before)
 
+    def test_update_contact_spares_companies(self):
+        """A caller showing the company's main number cannot rename the company."""
+        own = self.company.partner_id
+        self.agent_call(1, partner_id=own.id)
+        before = (own.name, own.email)
+        for args in ({"name": "Thief Ltd"}, {"email": "thief@example.com"}):
+            with self.assertRaisesRegex(UserError, "company's own contact"):
+                self.tool("update_contact", args)
+        self.assertEqual((own.name, own.email), before)
+
     def test_schedule_callback(self):
         self.agent_call(1, partner_id=self.partner.id)
         done = self.tool(
@@ -981,6 +1051,26 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
             with self.subTest(args=args), self.assertRaises(UserError):
                 self.tool("schedule_callback", args)
         self.assertEqual(len(self.partner.activity_ids), 1)
+
+    def test_schedule_callback_today_is_the_agents_day(self):
+        """West of UTC "today" is still yesterday's date in UTC terms."""
+        self.agent_call(1, partner_id=self.partner.id)
+        self.agent.call_timezone = "Pacific/Honolulu"
+        args = {"user_id": self.target.id, "due_date": "2026-12-11"}
+        clock = "odoo.addons.voiceml_connector.models.voiceml_relay.datetime"
+        with patch(clock) as now:
+            # 05:00 UTC on the 12th is 19:00 on the 11th in Honolulu
+            now.now.side_effect = lambda zone: datetime(
+                2026, 12, 12, 5, 0, tzinfo=UTC
+            ).astimezone(zone)
+            self.assertEqual(
+                self.tool("schedule_callback", args)["due_date"], "2026-12-11"
+            )
+            with self.assertRaisesRegex(UserError, "in the past"):
+                self.tool("schedule_callback", {**args, "due_date": "2026-12-10"})
+            self.agent.call_timezone = "UTC"
+            with self.assertRaisesRegex(UserError, "in the past"):
+                self.tool("schedule_callback", args)
 
     def test_call_tools(self):
         self.agent_call()
@@ -1074,6 +1164,14 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         machine = self.agent_call(2, agent_outcome="machine", status="completed")
         self.relay().voiceml_relay_finish(sid("CA", 2), "t", "s", "completed")
         self.assertEqual((machine.transcript, machine.agent_outcome), ("t", "machine"))
+        # a session without a word is finished too: nothing arrives after it
+        silent = self.agent_call(3)
+        self.relay().voiceml_relay_finish(sid("CA", 3), "", "", "error")
+        self.assertTrue(silent.relay_finished_at)
+        silent.status = "completed"
+        self.relay().voiceml_relay_finish(sid("CA", 3), "late", "late", "completed")
+        self.assertFalse(silent.transcript or silent.summary)
+        self.assertEqual(silent.agent_outcome, "error")
 
     def test_tool_query_count(self):
         self.agent_call()

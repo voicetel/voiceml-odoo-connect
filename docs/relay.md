@@ -7,21 +7,38 @@ Odoo and forgets the call.
 
 ## Configuration
 
-Everything comes from environment variables. The process exits with status 2 and a
-message naming every problem when they are invalid.
+Everything comes from environment variables. When they are invalid, the process prints
+one line naming every problem and exits with status 2.
 
-| Variable                | Default          | Meaning                                                                                        |
-| ----------------------- | ---------------- | ---------------------------------------------------------------------------------------------- |
-| `RELAY_BIND`            | `127.0.0.1:8765` | `host:port` to listen on                                                                       |
-| `RELAY_ODOO_URL`        | required         | Origin of the Odoo instance: scheme and host, no path. `http` or `https`.                      |
-| `RELAY_ODOO_DB`         | empty            | Odoo database name, sent as `X-Odoo-Database`. Needed when Odoo serves more than one database. |
-| `RELAY_ODOO_API_KEY`    | required         | API key of the relay technical user                                                            |
-| `RELAY_MAX_SESSIONS`    | `100`            | Concurrent sessions; further handshakes get `503`. At least 1.                                 |
-| `RELAY_IDLE_TIMEOUT`    | `60`             | Seconds without input before the agent ends the call. At least 1.                              |
-| `RELAY_MAX_FRAME_BYTES` | `65536`          | Largest WebSocket frame accepted. At least 1,024.                                              |
-| `RELAY_TIMEOUT`         | `20`             | Seconds allowed for one request to Odoo or to the language model. At least 1.                  |
+| Variable                | Default          | Meaning                                                                                                   |
+| ----------------------- | ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `RELAY_BIND`            | `127.0.0.1:8765` | `host:port` to listen on. An IPv6 address is written in brackets: `[::1]:8765`. The port is 1 to 65535.   |
+| `RELAY_ODOO_URL`        | required         | Origin of the Odoo instance: scheme and host, no path, query string or fragment. `http` or `https`.       |
+| `RELAY_ODOO_DB`         | empty            | Odoo database name, sent as `X-Odoo-Database`. Needed when Odoo serves more than one database.            |
+| `RELAY_ODOO_API_KEY`    | required         | API key of the relay technical user                                                                       |
+| `RELAY_MAX_SESSIONS`    | `100`            | 1 to 100,000. Counts live sessions plus handshakes that are being verified; further handshakes get `503`. |
+| `RELAY_IDLE_TIMEOUT`    | `60`             | 1 to 3,600. Seconds without input before the agent ends the call.                                         |
+| `RELAY_MAX_FRAME_BYTES` | `65536`          | 1,024 to 16,777,216 (16 MiB). Largest WebSocket frame accepted.                                           |
+| `RELAY_TIMEOUT`         | `20`             | 1 to 300. Seconds allowed for each network phase of a request to Odoo or to the language model.           |
 
-The Docker image sets `RELAY_BIND` to `0.0.0.0:8765`.
+`RELAY_TIMEOUT` is a network timeout for each phase of a request (connecting, sending,
+waiting for the next bytes), not for the whole request: a model that keeps sending is
+not cut off by it. A turn is bounded separately, by 120 seconds and by what is left of
+the call's maximum duration, whichever is shorter.
+
+The messages for invalid values:
+
+| Message                                        | Cause                                                        |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| RELAY_BIND must be host:port, or [ipv6]:port   | The bind address cannot be read                              |
+| RELAY_BIND must name a port from 1 to 65535    | Port 0                                                       |
+| RELAY_ODOO_URL must be an http(s) origin       | Missing, another scheme, or a path, query string or fragment |
+| RELAY_ODOO_API_KEY is required                 | Missing                                                      |
+| _NAME_ must be a number                        | A value that is not a number                                 |
+| _NAME_ must be between _minimum_ and _maximum_ | A number outside its range, or not finite                    |
+
+The Docker image sets `RELAY_BIND` to `0.0.0.0:8765`. Its health check follows the port
+of `RELAY_BIND`, so another bind needs no change other than publishing that port.
 
 The language model's URL, model name and key are not configured here. Odoo sends them
 for each session, from the company's settings.
@@ -34,16 +51,28 @@ for each session, from the company's settings.
 | `GET /ws/<company_id>` | WebSocket upgrade, after the handshake check below |
 | Any other path         | `404`                                              |
 
+The paths are fixed. A path prefix is not supported, so the relay must be served at the
+root of its host: the company's Relay URL is `wss://<host>` and nothing more.
+
 ### Handshake check
 
 Before it accepts an upgrade, the relay:
 
-1. answers `503` if the session cap is reached;
-2. answers `403` at once if `X-Twilio-Signature` is missing or cannot be a signature (it
-   must be 28 Base64 characters);
-3. rebuilds the URL as `wss://<Host header><path>`;
-4. calls Odoo's `voiceml_relay_verify` with the company id, that URL and the signature;
-5. answers `403` if Odoo says no, `503` if Odoo cannot be reached.
+1. answers `503` if live sessions plus handshakes in progress have reached the session
+   cap;
+2. answers `403` at once, without asking Odoo, if `X-Twilio-Signature` is missing,
+   repeated, or cannot be a signature (it must be 28 Base64 characters), or if the
+   `Host` header is missing or repeated;
+3. reserves a session slot for this handshake. The slot passes to the session when the
+   upgrade succeeds and is freed when the handshake fails or the connection closes;
+4. rebuilds the URL as `wss://<Host header><path>`;
+5. calls Odoo's `voiceml_relay_verify` with the company id, that URL and the signature.
+   If no answer was received, and not because of a timeout, it asks once more;
+6. answers `403` if Odoo says no, `503` if Odoo cannot be reached or answers with an
+   error.
+
+Because the slot is reserved before Odoo is asked, the cap is exact: a burst of
+handshakes cannot start more sessions than `RELAY_MAX_SESSIONS`.
 
 Odoo accepts only the exact URL `<company relay URL>/ws/<company id>` with a valid
 signature. The account's API key stays in Odoo.
@@ -56,27 +85,31 @@ stateDiagram-v2
     WaitingForSetup --> Live: setup with a known Call SID
     WaitingForSetup --> [*]: no setup within the idle timeout, or Odoo refuses the call
     Live --> Live: prompt, dtmf, interrupt
-    Live --> Ending: tool ends or transfers, a limit, a model error
+    Live --> Ending: tool ends or transfers, a limit, a model error, an internal fault
     Live --> Finishing: socket closed
     Ending --> Finishing: farewell and end sent
-    Finishing --> [*]: summary, then voiceml_relay_finish
+    Finishing --> [*]: summary if the caller spoke, then voiceml_relay_finish
 ```
 
 ### Messages from the provider
 
-| Type        | Fields used               | Handling                                                                                                                                  |
-| ----------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup`     | `callSid`                 | Calls `voiceml_relay_start`. A malformed or unknown Call SID closes the socket.                                                           |
-| `prompt`    | `voicePrompt`, `last`     | With `last: true`, a caller turn. Interim transcripts are ignored.                                                                        |
-| `dtmf`      | `digit`                   | A caller turn reading "(caller pressed N)"                                                                                                |
-| `interrupt` | `utteranceUntilInterrupt` | Cuts the reply to what the caller heard: cancels it if it is still being generated, shortens it in the history if it was already complete |
-| `info`      | `name`, `description`     | Logged                                                                                                                                    |
-| `error`     | `description`             | Logged as a warning                                                                                                                       |
-| other       |                           | Ignored                                                                                                                                   |
+| Type        | Fields used               | Handling                                                                                                        |
+| ----------- | ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `setup`     | `callSid`                 | Calls `voiceml_relay_start`. A malformed or unknown Call SID closes the socket.                                 |
+| `prompt`    | `voicePrompt`, `last`     | With `last: true`, a caller turn. Interim transcripts are ignored.                                              |
+| `dtmf`      | `digit`                   | A caller turn reading "(caller pressed N)"                                                                      |
+| `interrupt` | `utteranceUntilInterrupt` | Handled at once, not queued; see [Interruptions](#interruptions)                                                |
+| `info`      | `name`, `description`     | Logged, but never the description itself: only the name, an error code found in the description, and its length |
+| `error`     | `description`             | Logged as a warning, in the same reduced form                                                                   |
+| other       |                           | Ignored                                                                                                         |
 
 A frame that is not a JSON object with a string `type` counts as malformed. Ten
 malformed frames in a row end the session. A frame larger than `RELAY_MAX_FRAME_BYTES`
 closes the connection.
+
+`setup`, final `prompt` and `dtmf` messages wait in a queue for their turn. The queue
+holds 64 of them; a message that arrives while it is full is dropped and logged as
+`event_dropped`.
 
 ### Messages to the provider
 
@@ -88,42 +121,80 @@ closes the connection.
 | `end`        | The session is over. `handoffData` is a JSON string: `{"action": "hangup"}` or `{"action": "transfer", "user_id": N}` |
 
 The relay does not say goodbye itself. After `end`, Odoo's `<Connect>` action answers
-with the goodbye, so it is spoken once and in full. Only after a language model failure
-does the relay first send "I am sorry, something went wrong. Please call again later."
+with the goodbye, so it is spoken once and in full. Only after a failure does the relay
+first send "I am sorry, something went wrong. Please call again later." That happens
+when:
+
+- the language model request fails, or its stream carries an error event;
+- the model's reply is empty: no words and no tool calls;
+- the model asks for tools again after the last tool round;
+- a turn takes longer than 120 seconds;
+- the session hits an internal fault (logged as `session_failed`).
+
+In each case the outcome is `error`.
 
 ### A caller turn
 
-1. Check the turn and duration limits; past either, say goodbye and end.
+1. Check the turn and duration limits; past either, end the session.
 2. Append the caller's text to the history and the transcript.
 3. Stream `/chat/completions` with the enabled tools.
 4. Forward text as it arrives. One piece is held back so the last one can be marked
    `last: true`.
 5. If the reply contains tool calls, validate each against its schema, call
-   `voiceml_relay_tool`, append the result, and go back to step 3. After three rounds
-   the next request offers no tools.
-6. Trim the history to the last 24 messages, cutting at a caller turn.
+   `voiceml_relay_tool`, append the result, and go back to step 3. At most four tool
+   calls of one reply are run; if there were more, the model is told how many were not
+   run.
+6. After three tool rounds, the next request still lists the tools but sets
+   `tool_choice` to `"none"`, so the model answers in words.
+7. Trim the history to the last 24 messages, cutting at a caller turn.
 
-Turns are handled one at a time. Input that arrives during a turn waits for it.
+Turns are handled one at a time. Input that arrives during a turn waits for it. A turn
+may take 120 seconds at most, or what is left of the call's maximum duration if that is
+less.
+
+When Odoo refuses a tool with a client error (HTTP 4xx), the first 200 characters of its
+message are given to the model with the error, so the agent can tell the caller why.
+Other failures give the model "the tool could not be run" only.
+
+### Interruptions
+
+An `interrupt` message says how much of the agent's speech the caller heard.
+
+- **A reply is being generated and some of it was sent.** The relay cancels it, closes
+  the open message, and keeps what the caller heard in the history and the transcript.
+  When the provider reports an empty utterance, the text that was already sent is kept.
+- **A reply is being generated but nothing was sent yet**, or **the reply was already
+  complete.** Nothing is cancelled. If the reported utterance is shorter than the last
+  complete reply, that reply is shortened to it in the history, and the transcript gets
+  the line "(caller interrupted after: …)".
 
 ### Finishing
 
 When the session ends for any reason, the relay:
 
 1. asks the model for a summary of at most two sentences (one non-streaming request, 120
-   tokens). A failure gives an empty summary.
+   tokens). A failure gives an empty summary. The request is skipped, and the summary is
+   empty, when the caller never took a turn.
 2. calls `voiceml_relay_finish` with the transcript (the last 200,000 characters), the
-   summary and the outcome. This call is retried up to four times, waiting 0.5, 1 and 2
-   seconds, on connection errors and on HTTP 408, 429 and 5xx.
+   summary and the outcome. This call is made up to four times, waiting 0.5, 1 and 2
+   seconds between attempts, on connection errors and on HTTP 408, 429 and 5xx.
 3. logs `finish_failed` at error level if Odoo still refuses. The transcript is then
    lost.
+
+With the default `RELAY_TIMEOUT` of 20 seconds the worst case is about 20 seconds for
+the summary, then four finish attempts of about 20 seconds each with 3.5 seconds of
+waiting between them: roughly 105 seconds for a session whose model and Odoo both stop
+answering. A higher `RELAY_TIMEOUT` lengthens this in proportion.
 
 ## The language model
 
 Any endpoint that implements OpenAI's chat completions API works.
 
 - Streaming requests send `model`, `messages`, `stream: true` and, when the agent has
-  tools, `tools` in function-calling form.
-- The response must be server-sent events ending with `data: [DONE]`.
+  tools, `tools` in function-calling form. The request after the last tool round adds
+  `tool_choice: "none"`.
+- The response must be server-sent events. `data: [DONE]` ends the stream; a stream that
+  simply ends is accepted too. An event with an `error` member fails the turn.
 - Text deltas and tool-call deltas are both supported; tool-call arguments may arrive in
   pieces.
 - The summary request sends `max_tokens`.
@@ -142,39 +213,51 @@ One JSON object per line on standard error:
 ```
 
 Session events carry `call_sid` and `company_id`. Prompts, transcripts and keys are
-never logged.
+never logged. The description of a provider `info` or `error` message is not logged
+either, because it may quote the call: the log line has `name`, `code` and `length`
+only.
 
-| Event                | Level   | Meaning                                               |
-| -------------------- | ------- | ----------------------------------------------------- |
-| `listening`          | info    | The server started                                    |
-| `session_started`    | info    | Setup accepted; lists the tool names                  |
-| `session_finished`   | info    | Outcome and number of turns                           |
-| `info`               | info    | An `info` message from the provider                   |
-| `handshake_refused`  | warning | A handshake failed the signature check                |
-| `start_refused`      | warning | Odoo refused `voiceml_relay_start`                    |
-| `tool_refused`       | warning | Odoo refused a tool call                              |
-| `odoo_retry`         | warning | A retry of `voiceml_relay_finish`                     |
-| `socket_closed`      | warning | The socket closed with a code other than 1000 or 1001 |
-| `malformed_frames`   | warning | Ten malformed frames in a row                         |
-| `error`              | warning | An `error` message from the provider                  |
-| `verify_unavailable` | error   | Odoo could not be reached during a handshake          |
-| `model_error`        | error   | The language model request failed                     |
-| `finish_failed`      | error   | The transcript could not be delivered                 |
+| Event                | Level   | Meaning                                                                                                                    |
+| -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `listening`          | info    | The server started; carries `bind` and `max_sessions`                                                                      |
+| `session_started`    | info    | Setup accepted; lists the tool names                                                                                       |
+| `session_finished`   | info    | Outcome and number of turns                                                                                                |
+| `info`               | info    | An `info` message from the provider: `name`, `code`, `length`                                                              |
+| `handshake_refused`  | warning | Odoo did not confirm a handshake's signature                                                                               |
+| `start_refused`      | warning | Odoo refused `voiceml_relay_start`; carries the HTTP `status`                                                              |
+| `tool_refused`       | warning | Odoo refused a tool call; carries `tool` and `status`                                                                      |
+| `odoo_retry`         | warning | A retry of `voiceml_relay_finish`; carries `status` and `attempt`                                                          |
+| `socket_closed`      | warning | The socket closed with a code other than 1000 or 1001                                                                      |
+| `malformed_frames`   | warning | Ten malformed frames in a row                                                                                              |
+| `event_dropped`      | warning | A caller event arrived while 64 were already waiting                                                                       |
+| `error`              | warning | An `error` message from the provider: `name`, `code`, `length`                                                             |
+| `verify_unavailable` | error   | Odoo could not be reached, or answered with an error, during a handshake; carries `status` (0 when no answer was received) |
+| `model_error`        | error   | The language model request failed, the reply was unusable, or a turn took too long; carries `error`                        |
+| `session_failed`     | error   | An internal fault ended the session; carries the error's type                                                              |
+| `finish_failed`      | error   | The transcript could not be delivered                                                                                      |
+
+A handshake refused by the relay itself (a missing or repeated header, a malformed
+signature, a wrong path, the session cap) is not logged.
 
 ## Operating it
 
-- **TLS.** The relay serves plain WebSocket; terminate TLS in front of it. See
+- **TLS.** The relay serves plain WebSocket; terminate TLS in front of it, at the root
+  of a host name. See
   [TLS and the reverse proxy](installation.md#tls-and-the-reverse-proxy).
 - **Scaling.** Sessions are independent and hold no shared state, so several relay
   processes can sit behind one load balancer. A WebSocket stays on the process that
   accepted it.
-- **Capacity.** One process handles `RELAY_MAX_SESSIONS` calls. The measured time from a
-  caller's final prompt to the first token sent, excluding the model's own latency, is a
-  few tens of milliseconds at 100 concurrent sessions.
+- **Capacity.** One process handles `RELAY_MAX_SESSIONS` calls, counting handshakes that
+  are being verified. The measured time from a caller's final prompt to the first token
+  sent, excluding the model's own latency, is a few tens of milliseconds at 100
+  concurrent sessions.
 - **Restarts.** On `SIGTERM` or `SIGINT` the relay closes every socket and waits for
-  each session to deliver its transcript before it exits. Give the process a stop
-  timeout of at least 30 seconds. A process that is killed outright loses the
-  transcripts of the calls it was serving.
+  each session to deliver its transcript before it exits. With the defaults that can
+  take about 105 seconds when Odoo and the model are both unreachable (see
+  [Finishing](#finishing)), so give the process a stop timeout of 120 seconds:
+  `compose.yaml` sets `stop_grace_period: 120s`, and with `docker run` use
+  `--stop-timeout 120`. A process that is killed outright loses the transcripts of the
+  calls it was serving.
 - **Odoo outages.** New handshakes are refused with `503` while Odoo is down. Live calls
   continue to talk; tools fail and the model is told so.
 - **Key rotation.** Mint a new key, restart the relay with it, then delete the old key
@@ -185,10 +268,11 @@ never logged.
 ```bash
 cd voiceml_relay
 pip install -e '.[test]'
-pytest --cov
+pytest --cov --cov-fail-under=95
 mypy
 ```
 
 The tests start a real server on a loopback port and fake Odoo and the language model
-with `httpx` mock transports; nothing touches the network. Load tests are marked
-`benchmark` and skipped by default; run them with `pytest -m benchmark`.
+with `httpx` mock transports; nothing touches the network. Continuous integration runs
+the same two commands on Python 3.10 and 3.12 and fails below 95% coverage. Load tests
+are marked `benchmark` and skipped by default; run them with `pytest -m benchmark`.

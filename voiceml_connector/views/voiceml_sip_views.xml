@@ -4,18 +4,23 @@
         <field name="name">voiceml.sip.domain.form</field>
         <field name="model">voiceml.sip.domain</field>
         <field name="arch" type="xml">
-            <form>
+            <form create="0">
                 <header>
                     <button
                         name="action_push"
                         type="object"
                         string="Route Calls"
                         class="btn-primary"
+                        groups="voiceml_connector.group_voiceml_admin"
                     />
                 </header>
                 <sheet>
                     <h1>
-                        <field name="domain_name" placeholder="sip.example.com" />
+                        <field
+                            name="domain_name"
+                            placeholder="sip.example.com"
+                            readonly="1"
+                        />
                     </h1>
                     <group>
                         <field name="friendly_name" />
@@ -30,7 +35,7 @@
         <field name="name">voiceml.sip.domain.list</field>
         <field name="model">voiceml.sip.domain</field>
         <field name="arch" type="xml">
-            <list>
+            <list create="0">
                 <field name="domain_name" />
                 <field name="friendly_name" />
             </list>
@@ -40,7 +45,7 @@
         <field name="name">voiceml.sip.credential.list.form</field>
         <field name="model">voiceml.sip.credential.list</field>
         <field name="arch" type="xml">
-            <form>
+            <form create="0">
                 <sheet>
                     <group>
                         <field name="friendly_name" />
@@ -49,7 +54,7 @@
                     </group>
                     <group string="Credentials" name="credentials">
                         <field name="credential_ids">
-                            <list>
+                            <list create="0">
                                 <field name="username" />
                                 <field name="user_id" />
                                 <field name="domain_id" />
@@ -64,7 +69,7 @@
         <field name="name">voiceml.sip.credential.list.tree</field>
         <field name="model">voiceml.sip.credential.list</field>
         <field name="arch" type="xml">
-            <list>
+            <list create="0">
                 <field name="friendly_name" />
             </list>
         </field>
@@ -73,13 +78,14 @@
         <field name="name">voiceml.sip.credential.form</field>
         <field name="model">voiceml.sip.credential</field>
         <field name="arch" type="xml">
-            <form>
+            <form create="0">
                 <header>
                     <button
                         name="action_rotate_password"
                         type="object"
                         string="Rotate Password"
                         class="btn-primary"
+                        groups="voiceml_connector.group_voiceml_admin"
                     />
                 </header>
                 <sheet>
@@ -102,7 +108,7 @@
         <field name="name">voiceml.sip.credential.list.view</field>
         <field name="model">voiceml.sip.credential</field>
         <field name="arch" type="xml">
-            <list>
+            <list create="0">
                 <field name="username" />
                 <field name="user_id" />
                 <field name="domain_id" />

@@ -1,0 +1,88 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* voiceml_crm
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261203\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 23:48+0000\n"
+"PO-Revision-Date: 2026-12-12 23:48+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: voiceml_crm
+#: model_terms:ir.ui.view,arch_db:voiceml_crm.crm_lead_view_form_voiceml
+msgid "Call via Callback"
+msgstr ""
+
+#. module: voiceml_crm
+#. odoo-python
+#: code:addons/voiceml_crm/models/voiceml_call.py:0
+msgid "Call with %s"
+msgstr ""
+
+#. module: voiceml_crm
+#: model_terms:ir.ui.view,arch_db:voiceml_crm.voiceml_call_view_form_crm
+msgid "Create CRM Lead"
+msgstr ""
+
+#. module: voiceml_crm
+#: model:ir.model.fields,field_description:voiceml_crm.field_crm_lead__display_name
+#: model:ir.model.fields,field_description:voiceml_crm.field_voiceml_call__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: voiceml_crm
+#: model:ir.model.fields,field_description:voiceml_crm.field_crm_lead__id
+#: model:ir.model.fields,field_description:voiceml_crm.field_voiceml_call__id
+msgid "ID"
+msgstr ""
+
+#. module: voiceml_crm
+#: model:ir.model.fields,field_description:voiceml_crm.field_crm_lead__voiceml_latest_recorded_summary
+msgid "Latest Recorded Call Summary"
+msgstr ""
+
+#. module: voiceml_crm
+#: model:ir.model,name:voiceml_crm.model_crm_lead
+msgid "Lead"
+msgstr ""
+
+#. module: voiceml_crm
+#. odoo-python
+#: code:addons/voiceml_crm/models/crm_lead.py:0
+msgid "Switch to the lead's company before calling."
+msgstr ""
+
+#. module: voiceml_crm
+#. odoo-python
+#: code:addons/voiceml_crm/models/voiceml_call.py:0
+msgid "This call is already linked to a record."
+msgstr ""
+
+#. module: voiceml_crm
+#: model_terms:ir.ui.view,arch_db:voiceml_crm.crm_lead_view_form_voiceml
+msgid "VoiceML"
+msgstr ""
+
+#. module: voiceml_crm
+#: model:ir.model,name:voiceml_crm.model_voiceml_call
+msgid "VoiceML Call"
+msgstr ""
+
+#. module: voiceml_crm
+#. odoo-python
+#: code:addons/voiceml_crm/models/crm_lead.py:0
+#: model_terms:ir.ui.view,arch_db:voiceml_crm.crm_lead_view_form_voiceml
+msgid "VoiceML Calls"
+msgstr ""
+
+#. module: voiceml_crm
+#: model:ir.model.fields,field_description:voiceml_crm.field_crm_lead__voiceml_call_count
+msgid "Voiceml Call Count"
+msgstr ""

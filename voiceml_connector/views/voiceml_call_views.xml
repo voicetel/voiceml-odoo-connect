@@ -31,6 +31,11 @@
                             <field name="to_number" />
                             <field name="partner_id" />
                             <field name="user_id" />
+                            <field
+                                name="ring_user_ids"
+                                widget="many2many_tags"
+                                invisible="not ring_user_ids"
+                            />
                         </group>
                         <group>
                             <field name="status" />
@@ -51,12 +56,13 @@
                             invisible="not voicemail_transcript"
                         />
                         <field name="audio_skipped" invisible="1" />
+                        <field name="voicemail_skipped" invisible="1" />
                         <button
                             name="action_listen"
                             type="object"
                             string="Listen"
                             icon="fa-play"
-                            invisible="not audio_skipped"
+                            invisible="not audio_skipped and not voicemail_skipped"
                         />
                         <field name="sid" />
                     </group>

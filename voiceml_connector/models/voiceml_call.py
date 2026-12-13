@@ -4,14 +4,17 @@ import re
 from datetime import timedelta
 
 import voiceml
+from psycopg2.errors import UniqueViolation
 from voiceml.models import CreateCallRequest, UpdateCallRequest
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import mute_logger
 
 from ..tools import client
 from ..tools.markup import E, response
 from .voiceml_number import E164
+from .voiceml_recording_analysis import ANALYSIS_MIXIN
 
 _logger = logging.getLogger(__name__)
 CALL_SID = re.compile(r"^CA[0-9A-Za-z]{32}$")
@@ -42,10 +45,22 @@ OUTCOMES = (
 )
 MACHINE_ANSWERS = ("machine", "fax")  # Twilio AnsweredBy values that are not a person
 MAX_RECORDING_BYTES = 50 * 1024 * 1024
+MAX_AUDIO_TRIES = 5
+# a price that has not arrived after this many polls is given up on
+MAX_PRICE_TRIES = 12
+# how the browser phone names a call: a SIP Call-ID made of plain token characters
+BROWSER_CALL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._~+@-]{4,127}")
+DURATION = re.compile(r"[0-9]{1,6}")
+# per kind of audio: the fields that say it was given up on, and how often it failed
+AUDIO_STATE = {
+    "recording": ("audio_skipped", "audio_tries"),
+    "voicemail": ("voicemail_skipped", "voicemail_tries"),
+}
 
 
 class VoiceMLCall(models.Model):
     _name = "voiceml.call"
+    _inherit = [ANALYSIS_MIXIN]
     _description = "VoiceML Call"
     _order = "id desc"
     _rec_name = "sid"
@@ -60,18 +75,34 @@ class VoiceMLCall(models.Model):
     to_number = fields.Char("To", readonly=True)
     partner_id = fields.Many2one("res.partner", readonly=True, index="btree_not_null")
     user_id = fields.Many2one("res.users", readonly=True, index="btree_not_null")
+    ring_user_ids = fields.Many2many(
+        "res.users",
+        "voiceml_call_ring_user_rel",
+        "call_id",
+        "user_id",
+        "Ring Group",
+        readonly=True,
+        help="The ring group members this call rang; each of them may see it.",
+    )
     status = fields.Selection(STATUSES, default="queued", required=True, readonly=True)
     date_end = fields.Datetime("Ended", readonly=True)
     duration = fields.Integer(readonly=True, help="Seconds.")
     price = fields.Float(readonly=True, digits=(12, 5))
     price_unit = fields.Char(readonly=True)
     price_done = fields.Boolean(readonly=True)
+    price_tries = fields.Integer(readonly=True, default=0)
     recording_sid = fields.Char(readonly=True)
     recording_id = fields.Many2one("ir.attachment", readonly=True)
     voicemail_sid = fields.Char(readonly=True)
     voicemail_id = fields.Many2one("ir.attachment", readonly=True)
-    audio_skipped = fields.Boolean(readonly=True, help="Download failed or too large.")
-    audio_tries = fields.Integer(readonly=True)
+    audio_skipped = fields.Boolean(
+        "Recording Skipped", readonly=True, help="Download failed or too large."
+    )
+    audio_tries = fields.Integer("Recording Tries", readonly=True, default=0)
+    voicemail_skipped = fields.Boolean(
+        readonly=True, help="Download failed or too large."
+    )
+    voicemail_tries = fields.Integer(readonly=True, default=0)
     agent_id = fields.Many2one("voiceml.agent", readonly=True, index="btree_not_null")
     handoff_target_id = fields.Many2one("res.users", readonly=True)
     agent_outcome = fields.Selection([(o, o) for o in OUTCOMES], readonly=True)
@@ -103,24 +134,30 @@ class VoiceMLCall(models.Model):
     def _voiceml_link_record(self, number, sudo=False):
         """Create the number's target record for this call and link it."""
         self.ensure_one()
-        if self.record_model_id:
-            return self.env[number.target_model_id.model]
+        if self.record_model_id:  # linked once: the record it already has
+            model = self.record_model_id.sudo().model
+            return self.env[model].browse(self.record_res_id)
+        outbound = self.direction == "outbound"
+        other = self.to_number if outbound else self.from_number
         partner = self.partner_id
-        if not partner and self.from_number:  # an unknown caller becomes a contact
+        if not partner and other:  # an unknown other party becomes a contact
+            if not sudo:  # a person needs the right to create contacts
+                self.env["res.partner"].check_access("create")
             partner = (
-                self.env["res.partner"]
-                .sudo()
-                .create({"name": self.from_number, "phone": self.from_number})
+                self.env["res.partner"].sudo().create({"name": other, "phone": other})
             )
             self.sudo().partner_id = partner
-        who = (partner.name or self.from_number or self.to_number or "?").strip()
+        who = (partner.name or other or "?").strip()
+        name = (
+            self.env._("Call to %s", who)
+            if outbound
+            else self.env._("Call from %s", who)
+        )
         if sudo:
-            record = number._voiceml_make_record(
-                self.company_id, partner, self.env._("Call from %s", who)
-            )
+            record = number._voiceml_make_record(self.company_id, partner, name)
         else:
             model, values = number._voiceml_record_values(
-                self.company_id, partner, self.env._("Call from %s", who)
+                self.company_id, partner, name
             )
             record = model.create(values)
         self.sudo().write(
@@ -136,21 +173,38 @@ class VoiceMLCall(models.Model):
         if not CALL_SID.match(sid or ""):
             return self.browse()
         if call is None:
-            call = self.search([("sid", "=", sid)], limit=1)
+            call = self.search_fetch(
+                [("sid", "=", sid)], ["agent_id", "user_id", "partner_id"], limit=1
+            )
         if call:
-            return call
+            return call._voiceml_fill(values)
         other = from_number if direction == "inbound" else to_number
-        return self.create(
-            {
-                "sid": sid,
-                "company_id": company.id,
-                "direction": direction,
-                "from_number": from_number if E164.match(from_number or "") else False,
-                "to_number": to_number if E164.match(to_number or "") else False,
-                "partner_id": self._voiceml_partner(other).id,
-                **values,
-            }
-        )
+        new = {
+            "sid": sid,
+            "company_id": company.id,
+            "direction": direction,
+            "from_number": from_number if E164.match(from_number or "") else False,
+            "to_number": to_number if E164.match(to_number or "") else False,
+            "partner_id": self._voiceml_partner(other).id,
+            **values,
+        }
+        try:
+            # a provider retry or a racing status callback may log the SID first
+            with mute_logger("odoo.sql_db"), self.env.cr.savepoint():
+                return self.create(new)
+        except UniqueViolation:
+            return self.search([("sid", "=", sid)], limit=1)._voiceml_fill(values)
+
+    def _voiceml_fill(self, values):
+        """Keep what a later request knows and the logged call still lacks."""
+        missing = {
+            name: values[name]
+            for name in ("agent_id", "user_id", "partner_id")
+            if self and values.get(name) and not self[name]
+        }
+        if missing:
+            self.write(missing)
+        return self
 
     def _voiceml_status(self, params):
         self.ensure_one()
@@ -164,9 +218,7 @@ class VoiceMLCall(models.Model):
             duration = params.get("CallDuration", "")
             values.update(
                 date_end=fields.Datetime.now(),
-                duration=int(duration)
-                if duration.isdigit() and len(duration) < 7
-                else 0,
+                duration=int(duration) if DURATION.fullmatch(duration) else 0,
             )
         self.write(values)
         if STATUS_RANK[status] == 4:
@@ -180,7 +232,9 @@ class VoiceMLCall(models.Model):
         try:
             with client.client(self.company_id) as sdk:
                 sdk.calls.update(self.sid, UpdateCallRequest(status="completed"))
-        except UserError as exc:
+        except (UserError, ValueError) as exc:
+            # a provider failure, a timeout or an unreadable answer: the webhook
+            # that reported the machine must still be acknowledged
             _logger.error("Could not hang up %s: %s", self.sid, exc)
 
     def _voiceml_post_summary(self):
@@ -237,47 +291,95 @@ class VoiceMLCall(models.Model):
             )
 
     def _voiceml_voicemail_targets(self):
-        """Who to tell about a voicemail: the call's user, or a ring group."""
+        """Who to tell about a voicemail: the call's user, or its ring group."""
         self.ensure_one()
         if self.user_id or self.handoff_target_id:
             return self.user_id or self.handoff_target_id
-        number = self._voiceml_number()
-        return number.sudo().ring_user_ids if number else self.env["res.users"]
+        return self.sudo().ring_user_ids
+
+    @api.model
+    def _voiceml_max_recording_bytes(self):
+        """The size limit of one audio file; a bad setting falls back, loudly."""
+        raw = (
+            self.env["ir.config_parameter"]
+            .sudo()
+            .get_param("voiceml_connector.max_recording_bytes")
+        )
+        if not raw:
+            return MAX_RECORDING_BYTES
+        try:
+            maximum = int(raw)
+        except ValueError:
+            maximum = 0
+        if maximum <= 0:
+            _logger.warning(
+                "voiceml_connector.max_recording_bytes is not a positive number; "
+                "using %d",
+                MAX_RECORDING_BYTES,
+            )
+            return MAX_RECORDING_BYTES
+        return maximum
 
     @api.model
     def _cron_fetch_audio(self, limit=20):
         calls = self.search(
             [
-                ("audio_skipped", "=", False),
                 "|",
+                "&",
                 "&",
                 ("recording_sid", "!=", False),
                 ("recording_id", "=", False),
+                ("audio_skipped", "=", False),
+                "&",
                 "&",
                 ("voicemail_sid", "!=", False),
                 ("voicemail_id", "=", False),
+                ("voicemail_skipped", "=", False),
             ],
-            order="audio_tries, id desc",
+            order="audio_tries NULLS FIRST, voicemail_tries NULLS FIRST, id desc",
             limit=limit,
         )
-        maximum = int(
-            self.env["ir.config_parameter"]
-            .sudo()
-            .get_param("voiceml_connector.max_recording_bytes", MAX_RECORDING_BYTES)
-        )
+        maximum = self._voiceml_max_recording_bytes()
+        stored = 0
         for company, company_calls in calls.grouped("company_id").items():
             try:
                 with client.client(company) as sdk:
                     for call in company_calls:
-                        call._voiceml_fetch(sdk, maximum)
+                        stored += call._voiceml_fetch_safely(sdk, maximum)
             except UserError as exc:  # one company's settings must not stop the rest
                 _logger.warning("Audio of %s not fetched: %s", company.name, exc)
+        if stored and len(calls) == limit:
+            # more may wait: go on in a new transaction, so that a stopped
+            # worker loses one batch at most
+            self.env.ref("voiceml_connector.cron_fetch_audio").sudo()._trigger()
+
+    def _voiceml_fetch_safely(self, sdk, maximum):
+        """Fetch one call's audio; its failure never undoes another call's."""
+        try:
+            with self.env.cr.savepoint():
+                return self._voiceml_fetch(sdk, maximum)
+        except Exception:
+            _logger.exception("Audio of call %s not stored", self.sid)
+            for kind in self._voiceml_audio_wanted():
+                self._voiceml_audio_failed(kind)
+            return 0
+
+    def _voiceml_audio_wanted(self):
+        return [
+            kind
+            for kind, (skipped, _tries) in AUDIO_STATE.items()
+            if self[f"{kind}_sid"] and not self[f"{kind}_id"] and not self[skipped]
+        ]
+
+    def _voiceml_audio_failed(self, kind, give_up=False):
+        skipped, tries = AUDIO_STATE[kind]
+        count = self[tries] + 1
+        self.write({tries: count, skipped: give_up or count >= MAX_AUDIO_TRIES})
 
     def _voiceml_fetch(self, sdk, maximum):
-        for kind in ("recording", "voicemail"):
+        stored = 0
+        for kind in self._voiceml_audio_wanted():
             sid = self[f"{kind}_sid"]
-            if not sid or self[f"{kind}_id"]:
-                continue
             try:
                 audio = sdk.recordings.get_audio(sid)
             except voiceml.VoiceMLError as exc:
@@ -285,8 +387,7 @@ class VoiceMLCall(models.Model):
                     "Recording %s of %s not downloaded: %s", sid, self.sid, exc
                 )
                 gone = isinstance(exc, (voiceml.GoneError, voiceml.NotFoundError))
-                self.audio_tries += 1
-                self.audio_skipped = gone or self.audio_tries >= 5
+                self._voiceml_audio_failed(kind, give_up=gone)
                 continue
             if len(audio.content) > maximum:
                 _logger.warning(
@@ -295,7 +396,7 @@ class VoiceMLCall(models.Model):
                     self.sid,
                     len(audio.content),
                 )
-                self.audio_skipped = True
+                self[AUDIO_STATE[kind][0]] = True
                 continue
             self[f"{kind}_id"] = self.env["ir.attachment"].create(
                 {
@@ -306,17 +407,29 @@ class VoiceMLCall(models.Model):
                     "res_id": self.id,
                 }
             )
+            stored += 1
+        return stored
 
     def action_listen(self):
+        """Play what was not downloaded, straight from the provider."""
         self.ensure_one()
-        kind = (
-            "recording" if self.recording_sid and not self.recording_id else "voicemail"
-        )
-        return {"type": "ir.actions.act_url", "url": f"/voiceml/audio/{self.id}/{kind}"}
+        missing = [
+            kind
+            for kind in AUDIO_STATE
+            if self[f"{kind}_sid"] and not self[f"{kind}_id"]
+        ]
+        if not missing:
+            raise UserError(self.env._("This call has no audio to listen to."))
+        return {
+            "type": "ir.actions.act_url",
+            "url": f"/voiceml/audio/{self.id}/{missing[0]}",
+        }
 
     def action_create_record(self):
         """Create a record of the call's number target and link it to the call."""
         self.ensure_one()
+        if self.record_model_id and self.record_res_id:
+            return self.action_open_record()  # linked once; never a blank form
         number = self._voiceml_number()
         if not number or not number.target_model_id:
             raise UserError(self.env._("This call's number has no record target."))
@@ -348,13 +461,17 @@ class VoiceMLCall(models.Model):
         for company in self.env["res.company"].search(
             [("voiceml_fetch_prices", "=", True)]
         ):
+            unpriced = [
+                ("company_id", "=", company.id),
+                ("price_done", "=", False),
+                ("status", "=", "completed"),
+            ]
+            # a price that did not arrive within a week never will
+            self.search([*unpriced, ("date_end", "<", since)]).price_done = True
+            # fewest polls first, then oldest: no call waits behind a hopeless one
             calls = self.search(
-                [
-                    ("company_id", "=", company.id),
-                    ("price_done", "=", False),
-                    ("date_end", ">=", since),
-                    ("status", "=", "completed"),
-                ],
+                [*unpriced, ("date_end", ">=", since)],
+                order="price_tries NULLS FIRST, id",
                 limit=batch,
             )
             if not calls:
@@ -374,7 +491,10 @@ class VoiceMLCall(models.Model):
             self.price_done = True  # the provider no longer has the call
             return
         except (voiceml.VoiceMLError, TypeError, ValueError):
-            return  # not priced yet, or a failure the next run retries
+            # not priced yet, or a failure: a later run retries, a few times
+            tries = self.price_tries + 1
+            self.write({"price_tries": tries, "price_done": tries >= MAX_PRICE_TRIES})
+            return
         unit = (remote.price_unit or "")[:3]
         self.write({"price": amount, "price_unit": unit, "price_done": True})
 
@@ -396,7 +516,7 @@ class VoiceMLCall(models.Model):
         if (
             company.sudo().voiceml_provider != "voiceml"
             or not isinstance(call_id, str)
-            or not re.fullmatch(r"[!-~]{1,255}", call_id)
+            or not BROWSER_CALL_ID.fullmatch(call_id)
             or not isinstance(number, str)
             or not E164.fullmatch(number)
         ):
@@ -428,8 +548,16 @@ class VoiceMLCall(models.Model):
             raise UserError(
                 self.env._("Set your VoiceML phone in your preferences first.")
             )
-        caller_id = user.voiceml_caller_id_id or self.env["voiceml.caller.id"].search(
-            [("company_id", "=", company.id), ("is_default", "=", True)], limit=1
+        # the user's own caller ID counts only while validated and of this company
+        caller_id = user.voiceml_caller_id_id.filtered(
+            lambda item: item.state == "validated" and item.company_id == company
+        ) or self.env["voiceml.caller.id"].search(
+            [
+                ("company_id", "=", company.id),
+                ("state", "=", "validated"),
+                ("is_default", "=", True),
+            ],
+            limit=1,
         )
         line = self.env["voiceml.number"].search(
             [("company_id", "=", company.id), ("ignored", "=", False)], limit=1

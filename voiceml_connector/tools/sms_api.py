@@ -33,14 +33,24 @@ class SmsApiVoiceML(SmsApiBase):
             for message in messages:
                 for number in message.get("numbers") or []:
                     sender = senders.get(number["uuid"])
-                    if not sender or sender.company_id != company:
-                        sender = default_sender
+                    if sender and (sender.company_id != company or sender.ignored):
+                        # never send from another number than the one chosen
+                        results.append(self._refused_sender(number["uuid"]))
+                        continue
+                    sender = sender or default_sender
                     results.append(
                         self._send_one(
                             sdk, company, sender, number, message.get("content") or ""
                         )
                     )
         return results
+
+    def _refused_sender(self, uuid):
+        reason = self.env._(
+            "The number chosen in Send From cannot send for this company; "
+            "choose one of the company's own VoiceML numbers that is not ignored."
+        )
+        return {"uuid": uuid, "state": "unknown", "failure_reason": reason}
 
     def _send_one(self, sdk, company, sender, number, body):
         uuid = number["uuid"]

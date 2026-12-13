@@ -165,6 +165,14 @@ class TestWebhooks(VoiceMLHttpCase):
             ("Dial", "30", f"{BASE_URL}/voiceml/webhook/ring/dial/{self.number.id}"),
         )
         self.assertEqual([leg.text for leg in dial], ["+15005550200", "+15005550201"])
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        self.assertEqual(call.ring_user_ids, self.user | second)
+        self.assertFalse(call.user_id, "who answers is not known; nobody is guessed")
+        self.assertEqual(
+            self.env["voiceml.call"].with_user(self.user).search([]),
+            call,
+            "a member sees the group's call",
+        )
         # nobody answers: the group voicemail
         self.number.with_context(voiceml_sync=True).ring_greeting = "All busy."
         path = f"/voiceml/webhook/ring/dial/{self.number.id}"
@@ -196,6 +204,11 @@ class TestWebhooks(VoiceMLHttpCase):
             set(notices.partner_ids.ids),
             set((self.user.partner_id | second.partner_id).ids),
         )
+        # the members are those the call rang, not the group as it is today
+        self.number.with_context(voiceml_sync=True).ring_user_ids = [
+            Command.unlink(second.id)
+        ]
+        self.assertEqual(call._voiceml_voicemail_targets(), self.user | second)
         # a group with no reachable member goes straight to voicemail
         empty = new_test_user(self.env, "vml_ring_none", groups="base.group_user")
         self.number.with_context(voiceml_sync=True).ring_user_ids = [
@@ -237,6 +250,62 @@ class TestWebhooks(VoiceMLHttpCase):
         for to in ("sip:999@sip.example.com", "+1555000", ""):
             (hangup,) = self.call("/voiceml/webhook/sip", CallSid=sid("CA", 9), To=to)
             self.assertEqual(hangup.tag, "Hangup", to)
+        # a port, parameters and headers are not part of the address
+        for to in (
+            "sip:101@sip.example.com:5060",
+            "sip:101@SIP.example.com;transport=tls",
+            "sip:101@sip.example.com:5061;transport=tls;user=phone?X-Trace=1",
+        ):
+            (dial,) = self.call("/voiceml/webhook/sip", CallSid=sid("CA", 9), To=to)
+            self.assertEqual((dial.tag, dial[0].text), ("Dial", to), to)
+        for to in (
+            "sip:101@sip.example.com:port",
+            "sip:101:secret@sip.example.com",
+            "sip:101@sip.example.com@evil.example",
+            "sip:101@sip.example.com 5060",
+        ):
+            (hangup,) = self.call("/voiceml/webhook/sip", CallSid=sid("CA", 9), To=to)
+            self.assertEqual(hangup.tag, "Hangup", to)
+
+    def test_sip_route_ignores_other_companies(self):
+        """The same extension of another company is not this account's."""
+        far = self.env["res.company"].create({"name": "Far"})
+        domain = self.env["voiceml.sip.domain"].create(
+            {"sid": sid("SD", 2), "domain_name": "sip.example.com"}
+        )
+        clist = self.env["voiceml.sip.credential.list"].create(
+            {"sid": sid("CL", 2), "friendly_name": "Users"}
+        )
+        credential = self.env["voiceml.sip.credential"].create(
+            {
+                "sid": sid("CR", 2),
+                "username": "101",
+                "credential_list_id": clist.id,
+                "domain_id": domain.id,
+                "user_id": self.user.id,
+            }
+        )
+        (dial,) = self.call(
+            "/voiceml/webhook/sip", CallSid=sid("CA", 9), To="sip:101@sip.example.com"
+        )
+        self.assertEqual(dial.tag, "Dial")
+        # stored columns moved in place: no constraint or provider push in the way
+        for table in (
+            "voiceml_sip_credential",
+            "voiceml_sip_domain",
+            "voiceml_sip_credential_list",
+        ):
+            self.env.cr.execute(
+                f'UPDATE "{table}" SET company_id = %s WHERE company_id = %s',
+                (far.id, self.company.id),
+            )
+        self.env.invalidate_all()
+        self.assertEqual(credential.company_id, far)
+        (hangup,) = self.call(
+            "/voiceml/webhook/sip", CallSid=sid("CA", 8), To="sip:101@sip.example.com"
+        )
+        self.assertEqual(hangup.tag, "Hangup")
+        self.assertFalse(self.env["voiceml.call"].search([("sid", "=", sid("CA", 8))]))
 
     def test_missed_call_notification(self):
         self.inbound()  # log the call, so the missed notice names the caller
@@ -303,6 +372,215 @@ class TestWebhooks(VoiceMLHttpCase):
         ) as clock:
             clock.now.return_value = fixed
             self.assertEqual(self.inbound(3)[0].tag, "Dial")
+
+    def test_closed_message_for_a_user_without_phone(self):
+        """The schedule comes first: a closed number plays its message."""
+        self.user.voiceml_phone = False
+        self.number.with_context(voiceml_sync=True).write(
+            {"business_hours": True, "open_fri": 9.0, "close_fri": 17.0}
+        )
+        fixed = datetime(2026, 12, 11, 20, 0, tzinfo=ZoneInfo("UTC"))
+        with patch(
+            "odoo.addons.voiceml_connector.models.voiceml_number.datetime"
+        ) as clock:
+            clock.now.return_value = fixed
+            self.assertEqual([e.tag for e in self.inbound()], ["Say", "Hangup"])
+            clock.now.return_value = fixed.replace(hour=12)
+            say, record = self.inbound(2)
+        self.assertEqual((say.text, record.tag), ("Leave a message for Ann.", "Record"))
+
+    def _menu(self, **option):
+        menu = self.env["voiceml.menu"].create(
+            {
+                "name": "Main",
+                "option_ids": [Command.create({"digit": "1", "label": "x", **option})],
+            }
+        )
+        self.number.with_context(voiceml_sync=True).write(
+            {"user_id": False, "menu_id": menu.id}
+        )
+        return menu
+
+    def test_menu_user_owns_the_call(self):
+        """A caller a menu sends to a user is that user's call and voicemail."""
+        menu = self._menu(user_id=self.user.id)
+        self.inbound()
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        self.assertFalse(call.user_id)
+        (dial,) = self.call(
+            f"/voiceml/webhook/menu/{menu.id}", CallSid=sid("CA", 1), Digits="1"
+        )
+        self.assertEqual(dial.tag, "Dial")
+        self.assertEqual(call.user_id, self.user)
+        self.assertEqual(self.env["voiceml.call"].with_user(self.user).search([]), call)
+        self.call(
+            f"/voiceml/webhook/dial/{self.user.id}",
+            CallSid=sid("CA", 1),
+            DialCallStatus="no-answer",
+        )
+        self.post(
+            "/voiceml/webhook/voicemail",
+            {
+                "CallSid": sid("CA", 1),
+                "RecordingSid": sid("RE", 7),
+                "RecordingStatus": "completed",
+            },
+        )
+        for subject in ("Missed call", "New voicemail"):
+            notice = self.env["mail.message"].search([("subject", "=", subject)])
+            self.assertEqual(notice.partner_ids, self.user.partner_id, subject)
+
+    def test_menu_survives_bad_data(self):
+        menu = self._menu(phone="+15005550999")
+        # data no constraint lets in any more: a doubled key, a foreign submenu
+        self.env.cr.execute(
+            "ALTER TABLE voiceml_menu_option "
+            "DROP CONSTRAINT IF EXISTS voiceml_menu_option_digit_uniq"
+        )
+        far = self.env["res.company"].create({"name": "Far"})
+        foreign = self.env["voiceml.menu"].create({"name": "Far menu"})
+        self.env["voiceml.menu.option"].create(
+            [
+                {"menu_id": menu.id, "digit": "2", "label": "y", "action": "hangup"},
+                {
+                    "menu_id": menu.id,
+                    "digit": "3",
+                    "label": "z",
+                    "submenu_id": foreign.id,
+                },
+            ]
+        )
+        self.env.flush_all()
+        self.env.cr.execute(
+            "UPDATE voiceml_menu_option SET digit = '1' WHERE menu_id = %s "
+            "AND digit = '2'",
+            (menu.id,),
+        )
+        self.env.cr.execute(
+            "UPDATE voiceml_menu SET company_id = %s WHERE id = %s",
+            (far.id, foreign.id),
+        )
+        self.env.invalidate_all()
+        path = f"/voiceml/webhook/menu/{menu.id}"
+        (dial,) = self.call(path, CallSid=sid("CA", 1), Digits="1")
+        self.assertEqual((dial.tag, dial[0].text), ("Dial", "+15005550999"))
+        say, hangup = self.call(path, CallSid=sid("CA", 1), Digits="3")
+        self.assertEqual(
+            (say.text, hangup.tag), ("Sorry, this option is not available.", "Hangup")
+        )
+
+    def test_call_record_for_apps_and_agents(self):
+        """Create a Record From Calls works whatever the number routes to."""
+        app = self.env["voiceml.app"].create(
+            {
+                "name": "Hi",
+                "app_type": "markup",
+                "markup": "<Response><Hangup/></Response>",
+            }
+        )
+        agent = self.env["voiceml.agent"].create({"name": "Support"})
+        self.company.voiceml_relay_url = "wss://relay.example.com"
+        target = {
+            "target_model_id": self.env["ir.model"]._get("res.partner").id,
+            "call_record": True,
+        }
+        routes = (({"app_id": app.id}, "Hangup"), ({"agent_id": agent.id}, "Connect"))
+        for n, (route, tag) in enumerate(routes, start=1):
+            self.number.with_context(voiceml_sync=True).write(
+                {"user_id": False, "app_id": False, **route, **target}
+            )
+            self.assertEqual(self.inbound(n)[0].tag, tag)
+            call = self.env["voiceml.call"].search([("sid", "=", sid("CA", n))])
+            record = self.env["res.partner"].browse(call.record_res_id)
+            self.assertEqual(
+                (call.record_model_id.model, record.name, record.parent_id),
+                ("res.partner", "Call from Caller Co", self.partner),
+                route,
+            )
+        self.assertEqual(call.agent_id, agent)
+        # without the switch an app call makes no record
+        self.number.with_context(voiceml_sync=True).write(
+            {"agent_id": False, "app_id": app.id, "call_record": False}
+        )
+        self.inbound(3)
+        self.assertFalse(
+            self.env["voiceml.call"].search([("sid", "=", sid("CA", 3))]).record_res_id
+        )
+
+    def test_log_keeps_what_a_later_request_knows(self):
+        """A status callback that logs the call first loses nothing."""
+        path = "/voiceml/webhook/call-status"
+        self.post(
+            path,
+            {
+                "CallSid": sid("CA", 1),
+                "CallStatus": "ringing",
+                "Direction": "inbound",
+                "To": LINE,
+            },
+        )
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        self.assertFalse(call.user_id or call.partner_id)
+        self.inbound()
+        self.assertEqual((call.user_id, call.status), (self.user, "ringing"))
+        other = new_test_user(self.env, "vml_later", groups="base.group_user")
+        Call = self.env["voiceml.call"]
+        again = Call._voiceml_log(
+            self.company,
+            sid("CA", 1),
+            "inbound",
+            CALLER,
+            LINE,
+            user_id=other.id,
+            partner_id=self.partner.id,
+        )
+        self.assertEqual(
+            (again, call.user_id, call.partner_id),
+            (call, self.user, self.partner),
+            "what is known stays; what is missing is filled",
+        )
+        # the lookup missed a call logged meanwhile: the SID is still logged once
+        raced = Call._voiceml_log(
+            self.company, sid("CA", 1), "inbound", CALLER, LINE, call=Call.browse()
+        )
+        self.assertEqual(raced, call)
+        self.assertEqual(Call.search_count([("sid", "=", sid("CA", 1))]), 1)
+
+    def test_strict_numbers_in_requests(self):
+        """Digits of other scripts pass str.isdigit; they are not numbers."""
+        caller_id = self.env["voiceml.caller.id"].create({"phone": "+15005550300"})
+        caller_id.sudo().state = "pending"
+        response = self.post(
+            "/voiceml/webhook/caller-id",
+            {"VerificationStatus": "failed"},
+            "caller_id=%C2%B2",
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(caller_id.state, "pending")
+        self.inbound()
+        response = self.post(
+            "/voiceml/webhook/call-status",
+            {"CallSid": sid("CA", 1), "CallStatus": "completed", "CallDuration": "²"},
+        )
+        self.assertEqual(response.status_code, 204)
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        self.assertEqual((call.status, call.duration), ("completed", 0))
+
+    def test_long_transcription_is_kept(self):
+        self.inbound()
+        text = "word " * 2400  # 12,000 characters: longer than any other field
+        self.post(
+            "/voiceml/webhook/transcription",
+            {
+                "CallSid": sid("CA", 1),
+                "TranscriptionStatus": "completed",
+                "TranscriptionText": text + "x" * 20000,
+                "From": CALLER + "9" * 2000,
+            },
+        )
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        self.assertEqual(len(call.voicemail_transcript), 20000)
+        self.assertTrue(call.voicemail_transcript.startswith(text))
 
     def test_user_without_phone_goes_to_voicemail(self):
         self.user.voiceml_phone = False
