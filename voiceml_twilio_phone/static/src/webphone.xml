@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<templates xml:space="preserve">
+    <t t-inherit="voiceml_connector.Webphone" t-inherit-mode="extension">
+        <xpath expr="//span[@class='fw-bold small']/t[@t-else]" position="before">
+            <t t-elif="state.status === 'twilio_ready'">Twilio connected</t>
+        </xpath>
+    </t>
+</templates>
