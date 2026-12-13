@@ -111,6 +111,11 @@ class TestTwilioCalls(VoiceMLHttpCase):
             (DESTINATION, CALLER, self.user, self.company),
         )
         self.assertFalse(row.parent_sid or row.call_sid or row.record_model_id)
+        # tickets hold who is about to call whom: system administrators only
+        with self.assertRaises(AccessError):
+            self.Ticket.with_user(self.user).check_access("read")
+        boss = new_test_user(self.env, "vml_twilio_boss", groups="base.group_system")
+        self.assertEqual(self.Ticket.with_user(boss).search_count([]), 1)
         with self.assertRaisesRegex(UserError, "valid phone"):
             self._ticket("abc")
         outsider = new_test_user(
@@ -177,17 +182,20 @@ class TestTwilioCalls(VoiceMLHttpCase):
         )
 
     def test_app_request_refuses_what_it_should(self):
-        for overrides in (
+        refusals = (
             {"Ticket": "x" * 32},
             {"Ticket": "short"},
             {"From": "client:someone_else"},
             {"From": self.user._voiceml_twilio_identity(self.company)},
             {"CallSid": "not-a-sid"},
-        ):
-            response = self.post(APP, self._browser(**overrides))
-            self.assertEqual(
-                (response.status_code, tags(response)), (200, ["Hangup"]), overrides
-            )
+        )
+        with self.assertLogs("odoo.addons.voiceml_twilio_phone", "WARNING") as logs:
+            for overrides in refusals:
+                response = self.post(APP, self._browser(**overrides))
+                self.assertEqual(
+                    (response.status_code, tags(response)), (200, ["Hangup"]), overrides
+                )
+        self.assertEqual(len(logs.output), len(refusals))
         self.assertFalse(self.Ticket.sudo().search([("parent_sid", "!=", False)]))
         self.assertEqual(
             self.post(
@@ -201,15 +209,21 @@ class TestTwilioCalls(VoiceMLHttpCase):
     def test_ticket_is_used_once_and_expires(self):
         params = self._browser()
         self.assertEqual(tags(self.post(APP, params)), ["Dial"])
-        self.assertEqual(tags(self.post(APP, params)), ["Hangup"])
+        with self.assertLogs("odoo.addons.voiceml_twilio_phone", "WARNING") as logs:
+            self.assertEqual(tags(self.post(APP, params)), ["Hangup"])
+        self.assertEqual(len(logs.output), 1)
         # a ticket that sat unused is refused after two minutes
         self.Ticket.sudo().search([]).unlink()
         params = self._browser()
-        with patch(
-            "odoo.addons.voiceml_twilio_phone.models.twilio_phone.TICKET_TTL",
-            timedelta(seconds=-1),
+        with (
+            self.assertLogs("odoo.addons.voiceml_twilio_phone", "WARNING") as logs,
+            patch(
+                "odoo.addons.voiceml_twilio_phone.models.twilio_phone.TICKET_TTL",
+                timedelta(seconds=-1),
+            ),
         ):
             self.assertEqual(tags(self.post(APP, params)), ["Hangup"])
+        self.assertEqual(len(logs.output), 1)
 
     def test_leg_events_log_the_call_once(self):
         self.post(APP, self._browser())
