@@ -1,1 +1,1 @@
-from . import test_registration
+from . import test_calls, test_js, test_registration
