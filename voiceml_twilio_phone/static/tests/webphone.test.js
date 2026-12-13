@@ -111,6 +111,10 @@ function mockTwilio(token = "tok") {
         provider: "twilio",
         token,
     }));
+    // The connector asks the server for the number to dial, as for a SIP call
+    onRpc("res.users", "voiceml_dial_number", ({args}) =>
+        args[0].replace(/[^\d+]/g, "")
+    );
     onRpc("voiceml.call", "action_twilio_browser_call", ({args}) => {
         expect.step(`ticket:${args[0]}:${args[1]}`);
         return {ticket: TICKET, to: DESTINATION};
@@ -170,8 +174,9 @@ test("Twilio webphone registers with the token and dials through the device", as
     await until(gone(REMOTE));
     expect(phone.state.phase).toBe(null);
     expect(phone.state.twilio).toBe(false);
+    // The number is normalized by Odoo before the ticket is asked for
     expect.verifySteps([
-        "ticket:+1 631-353-0000:false",
+        `ticket:${DESTINATION}:false`,
         "mute:true",
         "digits:1",
         "disconnect",
