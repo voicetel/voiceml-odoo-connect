@@ -136,6 +136,10 @@ a number routed to an app, an agent, a ring group or a menu.
 - Equal opening and closing hours mean closed all day.
 - A closing hour earlier than the opening hour means the day closes after midnight: the
   schedule then covers the next morning up to the closing hour.
+- **Holidays** replace the weekday's hours for one date, in the number's timezone. Leave
+  the hours equal to close the whole day, or give the date its own hours; a closing hour
+  earlier than the opening closes after midnight, as on a weekday. A date has one
+  holiday, and holidays apply only while **Answer Within Hours** is on.
 - When closed, the caller hears the **Message When Closed** (the first 500 characters)
   and the call ends, or goes to the user's voicemail when **When Closed** is set to
   that.

@@ -373,6 +373,33 @@ class TestWebhooks(VoiceMLHttpCase):
             clock.now.return_value = fixed
             self.assertEqual(self.inbound(3)[0].tag, "Dial")
 
+    def test_holiday_hours(self):
+        """A holiday replaces the weekday's hours on the inbound route."""
+        self.number.with_context(voiceml_sync=True).write(
+            {"business_hours": True, "business_hours_tz": "UTC"}
+        )
+        # 2026-12-11 is a Friday, open 9 to 17; the holiday is open 13 to 14
+        self.env["voiceml.holiday"].create(
+            {
+                "number_id": self.number.id,
+                "name": "Staff party",
+                "date": "2026-12-11",
+                "open": 13.0,
+                "close": 14.0,
+            }
+        )
+        for hour, expected in (
+            (12, ["Say", "Hangup"]),
+            (13, ["Dial"]),
+            (15, ["Say", "Hangup"]),
+        ):
+            fixed = datetime(2026, 12, 11, hour, 0, tzinfo=ZoneInfo("UTC"))
+            with patch(
+                "odoo.addons.voiceml_connector.models.voiceml_number.datetime"
+            ) as clock:
+                clock.now.return_value = fixed
+                self.assertEqual([e.tag for e in self.inbound(hour)], expected)
+
     def test_closed_message_for_a_user_without_phone(self):
         """The schedule comes first: a closed number plays its message."""
         self.user.voiceml_phone = False

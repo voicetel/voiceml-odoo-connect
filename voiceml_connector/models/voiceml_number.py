@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from markupsafe import Markup
@@ -71,6 +71,7 @@ class VoiceMLNumber(models.Model):
         default="message",
         required=True,
     )
+    holiday_ids = fields.One2many("voiceml.holiday", "number_id", "Holidays", copy=True)
     closed_message = fields.Text(
         "Message When Closed",
         default="We are closed right now. Please call back during business hours.",
@@ -145,8 +146,21 @@ class VoiceMLNumber(models.Model):
                         self.env._("Open and close hours are 0 to 24.")
                     )
 
+    def _voiceml_hours(self, day):
+        """The hours that apply to ``day``: a holiday's, else the weekday's."""
+        self.ensure_one()
+        for holiday in self.holiday_ids:
+            if holiday.date == day:
+                return holiday.open, holiday.close
+        weekday = WEEKDAYS[day.weekday()]
+        return self[f"open_{weekday}"], self[f"close_{weekday}"]
+
     def _voiceml_open(self, now=None):
-        """True when the schedule allows a call now, in the number's timezone."""
+        """True when the schedule allows a call now, in the number's timezone.
+
+        A holiday replaces the weekday's hours for its date. A day that closes
+        after midnight (opening later than it closes) owns the next morning.
+        """
         self.ensure_one()
         if not self.business_hours:
             return True
@@ -155,16 +169,13 @@ class VoiceMLNumber(models.Model):
             local = now.astimezone(ZoneInfo(self.business_hours_tz))
         except ZoneInfoNotFoundError:
             return False
-        today, yesterday = (
-            WEEKDAYS[(local.weekday() + shift) % 7] for shift in (0, -1)
-        )
+        today = local.date()
         hour = local.hour + local.minute / 60
         # a day that closes after midnight (open > close) owns the next morning
-        if self[f"close_{yesterday}"] < self[f"open_{yesterday}"] and (
-            hour < self[f"close_{yesterday}"]
-        ):
+        open_, close = self._voiceml_hours(today - timedelta(days=1))
+        if open_ > close and hour < close:
             return True
-        open_, close = self[f"open_{today}"], self[f"close_{today}"]
+        open_, close = self._voiceml_hours(today)
         if open_ == close:
             return False
         if open_ < close:

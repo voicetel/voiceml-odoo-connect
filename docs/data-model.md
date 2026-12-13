@@ -34,38 +34,56 @@ erDiagram
 
 Created and removed by Sync. Record name: the number.
 
-| Field                     | Type                   | Notes                                                                                                     |
-| ------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| `phone`                   | Char, required         | E.164. Read-only.                                                                                         |
-| `sid`                     | Char, required, unique | `PN…`. Read-only.                                                                                         |
-| `friendly_name`           | Char                   | From the provider. Read-only.                                                                             |
-| `company_id`              | Many2one res.company   | Required                                                                                                  |
-| `ignored`                 | Boolean                | Leave this number's configuration alone                                                                   |
-| `user_id`                 | Many2one res.users     | Ring User. Internal users of the number's company only.                                                   |
-| `app_id`                  | Many2one voiceml.app   | Same company                                                                                              |
-| `agent_id`                | Many2one voiceml.agent | Same company                                                                                              |
-| `menu_id`                 | Many2one voiceml.menu  | Same company. Routes the number to a spoken menu.                                                         |
-| `ring_user_ids`           | Many2many res.users    | Ring group members; at most 10, all of the number's company                                               |
-| `ring_timeout`            | Integer                | Rings For: seconds the group rings. 5 to 600, default 20.                                                 |
-| `ring_greeting`           | Text                   | Group voicemail greeting. Default "No one is available right now. Please leave a message after the tone." |
-| `record_calls`            | Boolean                | Record User Calls: record calls routed to a user                                                          |
-| `call_record`             | Boolean                | Create a Record From Calls: create a target record for each call                                          |
-| `business_hours`          | Boolean                | Answer Within Hours: answer calls to the user only inside the schedule                                    |
-| `business_hours_tz`       | Selection, required    | Timezone of the schedule. Default `UTC`.                                                                  |
-| `open_mon` … `open_sun`   | Float                  | Opening hour per weekday, 0 to 24. Default 9 on Monday to Friday, 0 on Saturday and Sunday.               |
-| `close_mon` … `close_sun` | Float                  | Closing hour per weekday, 0 to 24. Default 17 on Monday to Friday, 0 on Saturday and Sunday.              |
-| `closed_action`           | Selection, required    | When Closed: `message` (default) or `voicemail`                                                           |
-| `closed_message`          | Text                   | Message When Closed. Default "We are closed right now. Please call back during business hours."           |
-| `target_model_id`         | Many2one ir.model      | Target of inbound SMS and of records from calls; a model with a chatter                                   |
-| `target_defaults`         | Text                   | Python dictionary literal of default values                                                               |
+| Field                     | Type                     | Notes                                                                                                     |
+| ------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `phone`                   | Char, required           | E.164. Read-only.                                                                                         |
+| `sid`                     | Char, required, unique   | `PN…`. Read-only.                                                                                         |
+| `friendly_name`           | Char                     | From the provider. Read-only.                                                                             |
+| `company_id`              | Many2one res.company     | Required                                                                                                  |
+| `ignored`                 | Boolean                  | Leave this number's configuration alone                                                                   |
+| `user_id`                 | Many2one res.users       | Ring User. Internal users of the number's company only.                                                   |
+| `app_id`                  | Many2one voiceml.app     | Same company                                                                                              |
+| `agent_id`                | Many2one voiceml.agent   | Same company                                                                                              |
+| `menu_id`                 | Many2one voiceml.menu    | Same company. Routes the number to a spoken menu.                                                         |
+| `ring_user_ids`           | Many2many res.users      | Ring group members; at most 10, all of the number's company                                               |
+| `ring_timeout`            | Integer                  | Rings For: seconds the group rings. 5 to 600, default 20.                                                 |
+| `ring_greeting`           | Text                     | Group voicemail greeting. Default "No one is available right now. Please leave a message after the tone." |
+| `record_calls`            | Boolean                  | Record User Calls: record calls routed to a user                                                          |
+| `call_record`             | Boolean                  | Create a Record From Calls: create a target record for each call                                          |
+| `business_hours`          | Boolean                  | Answer Within Hours: answer calls to the user only inside the schedule                                    |
+| `business_hours_tz`       | Selection, required      | Timezone of the schedule. Default `UTC`.                                                                  |
+| `open_mon` … `open_sun`   | Float                    | Opening hour per weekday, 0 to 24. Default 9 on Monday to Friday, 0 on Saturday and Sunday.               |
+| `close_mon` … `close_sun` | Float                    | Closing hour per weekday, 0 to 24. Default 17 on Monday to Friday, 0 on Saturday and Sunday.              |
+| `holiday_ids`             | One2many voiceml.holiday | Dates on which the weekday's hours do not apply, while `business_hours` is on                             |
+| `closed_action`           | Selection, required      | When Closed: `message` (default) or `voicemail`                                                           |
+| `closed_message`          | Text                     | Message When Closed. Default "We are closed right now. Please call back during business hours."           |
+| `target_model_id`         | Many2one ir.model        | Target of inbound SMS and of records from calls; a model with a chatter                                   |
+| `target_defaults`         | Text                     | Python dictionary literal of default values                                                               |
 
 The weekday suffixes are `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`. Equal opening
 and closing hours mean closed that day; a closing hour below the opening hour means the
-day runs past midnight.
+day runs past midnight. A holiday replaces the weekday's hours for its date.
 
 Constraints: valid phone and SID; at most one of `user_id`, `app_id`, `agent_id`,
 `menu_id` and a non-empty `ring_user_ids`; the agent, the user and every ring-group
 member belong to the number's company; a ring group has at most 10 members.
+
+## `voiceml.holiday`: a date with its own schedule
+
+Created and removed by a VoiceML administrator on the number's form. Record name: the
+occasion and the date.
+
+| Field       | Type                    | Notes                                                                      |
+| ----------- | ----------------------- | -------------------------------------------------------------------------- |
+| `number_id` | Many2one voiceml.number | Required. The number whose schedule the date replaces.                     |
+| `name`      | Char                    | Occasion                                                                   |
+| `date`      | Date, required          | A calendar date in the number's timezone. One holiday per number and date. |
+| `open`      | Float                   | Opening hour, 0 to 24. Default 0.                                          |
+| `close`     | Float                   | Closing hour, 0 to 24. Default 0. Equal to `open`: closed all day.         |
+
+The hours follow the weekday's rules: equal hours close the day, and a closing hour
+below the opening hour closes after midnight. Without hours, a holiday has no evening
+that runs past midnight.
 
 ## `voiceml.sip.domain`, `.credential.list`, `.credential`: extensions
 

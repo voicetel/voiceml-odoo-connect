@@ -1,6 +1,9 @@
+from psycopg2 import IntegrityError
+
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
+from odoo.tools import mute_logger
 
 from ..tools import client
 from .common import FakeApi, VoiceMLCase, sid
@@ -309,6 +312,111 @@ class TestRecords(VoiceMLCase):
         self.assertFalse(
             number._voiceml_open(datetime(2026, 12, 11, 9, tzinfo=ZoneInfo("UTC")))
         )
+
+    def test_holidays(self):
+        from datetime import date, datetime
+        from zoneinfo import ZoneInfo
+
+        number = self.number.with_context(voiceml_sync=True)
+        number.write({"business_hours": True, "business_hours_tz": "UTC"})
+        holidays = self.env["voiceml.holiday"]
+        utc = ZoneInfo("UTC")
+
+        def add(day, name="", **hours):
+            return holidays.create(
+                {
+                    "number_id": number.id,
+                    "name": name,
+                    "date": date(2026, 12, day),
+                    **hours,
+                }
+            )
+
+        def open_on(day, hour, tz="UTC"):
+            return number._voiceml_open(
+                datetime(2026, 12, day, hour, tzinfo=ZoneInfo(tz))
+            )
+
+        # 2026-12-18 is a Friday (open 9 to 17) and the 19th a Saturday (closed)
+        party = add(18, "Christmas party")
+        self.assertFalse(open_on(18, 10), "a holiday closes a working day")
+        self.assertTrue(open_on(11, 10), "the other Fridays are unchanged")
+        party.write({"open": 10.0, "close": 13.0})
+        self.assertFalse(open_on(18, 9))
+        self.assertTrue(open_on(18, 12), "the holiday's own hours replace the day's")
+        self.assertFalse(open_on(18, 14))
+        add(19, "Inventory", open=8.0, close=11.0)
+        self.assertTrue(open_on(19, 9), "a holiday opens a closed day for its hours")
+        self.assertFalse(open_on(19, 12))
+
+        # a holiday night owns the next morning, as a weekday's does
+        add(31, "New Year's Eve", open=20.0, close=2.0)  # a Thursday
+        self.assertTrue(open_on(31, 23))
+        self.assertTrue(number._voiceml_open(datetime(2027, 1, 1, 1, tzinfo=utc)))
+        self.assertFalse(number._voiceml_open(datetime(2027, 1, 1, 3, tzinfo=utc)))
+
+        # a holiday without hours has no night, so it cancels the weekday's
+        number.write({"open_fri": 22.0, "close_fri": 6.0})
+        self.assertTrue(open_on(11, 23))
+        self.assertTrue(open_on(12, 1), "Saturday morning is Friday night")
+        add(11, "Closed Friday")
+        self.assertFalse(open_on(11, 23))
+        self.assertFalse(open_on(12, 1))
+
+        # a holiday is a date in the number's timezone: Friday 25 December at
+        # 00:30 in UTC is still Thursday 24 December at 16:30 in Los Angeles
+        number.write(
+            {
+                "open_fri": 9.0,
+                "close_fri": 17.0,
+                "business_hours_tz": "America/Los_Angeles",
+            }
+        )
+        christmas = add(24, "Christmas Day")
+        thursday_noon = datetime(2026, 12, 24, 20, 30, tzinfo=utc)
+        thursday_evening = datetime(2026, 12, 25, 0, 30, tzinfo=utc)
+        friday_morning = datetime(2026, 12, 25, 18, 30, tzinfo=utc)
+        self.assertFalse(number._voiceml_open(thursday_noon))
+        self.assertFalse(
+            number._voiceml_open(thursday_evening),
+            "the date is taken in the number's timezone, not in UTC",
+        )
+        self.assertTrue(number._voiceml_open(friday_morning))
+        christmas.unlink()
+        self.assertTrue(number._voiceml_open(thursday_evening))
+
+        # without a schedule there is nothing for a holiday to override
+        number.business_hours = False
+        self.assertTrue(open_on(18, 23) and open_on(19, 12))
+        number.business_hours = True
+
+        with self.assertRaisesRegex(ValidationError, "0 to 24"):
+            party.close = 25.0
+        # VoiceML users read the holidays and cannot change them
+        holidays = self.env["voiceml.holiday"].search([])
+        self.assertTrue(holidays)
+        self.assertEqual(
+            self.env["voiceml.holiday"].with_user(self.user).search_count([]),
+            len(holidays),
+        )
+        with self.assertRaises(AccessError):
+            holidays[:1].with_user(self.user).write({"name": "Mine"})
+
+    @mute_logger("odoo.sql_db")
+    def test_holiday_date_unique(self):
+        from datetime import date
+
+        holiday = self.env["voiceml.holiday"].create(
+            {"number_id": self.number.id, "date": date(2026, 12, 25)}
+        )
+        with self.assertRaises(IntegrityError), self.cr.savepoint():
+            self.env["voiceml.holiday"].create(
+                {"number_id": self.number.id, "date": date(2026, 12, 25)}
+            )
+        self.assertEqual(self.env["voiceml.holiday"].search_count([]), 1)
+        self.assertIn("2026", holiday.display_name)
+        holiday.name = "Christmas Day"
+        self.assertTrue(holiday.display_name.startswith("Christmas Day"))
 
     def test_ring_group_size(self):
         members = self.env["res.users"].create(

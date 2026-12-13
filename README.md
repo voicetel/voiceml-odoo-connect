@@ -7,12 +7,12 @@ This repository connects Odoo 19.0 Community to [VoiceML](https://voiceml.voicet
 ![Odoo](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)
 ![Python](https://img.shields.io/badge/relay-python%20%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
-![Tests](https://img.shields.io/badge/tests-197%20Odoo%20%2B%20104%20relay-brightgreen)
+![Tests](https://img.shields.io/badge/tests-200%20Odoo%20%2B%20104%20relay-brightgreen)
 ![Calling](https://img.shields.io/badge/calling-PSTN%20%2B%20SIP%20%2F%20WebRTC-blue)
 ![Messaging](https://img.shields.io/badge/messaging-SMS-blue)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
 
-> **Status:** version 19.0.1.1.0. The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout. See [Current limitations](#current-limitations) and [Verification](#verification).
+> **Status:** version 19.0.1.2.0. The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout. See [Current limitations](#current-limitations) and [Verification](#verification).
 
 ## 📚 Table of Contents
 
@@ -95,7 +95,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 - **Call screening:** the user hears who is calling and presses 1 to accept, so a mobile's own voicemail never takes the call.
 - **Ring groups** ring up to ten members at once; the first to answer takes the call, and every member can see the call and its voicemail.
 - **Spoken menus** built in Odoo: a welcome message and one option per key (dial a user, dial a number, open a submenu, hang up).
-- **Business hours:** a weekly schedule per number, including hours that run past midnight, with a closed message or voicemail.
+- **Business hours:** a weekly schedule per number, including hours that run past midnight, and holidays that close a date or give it its own hours; outside the schedule, a closed message or voicemail.
 - **Apps** for custom call flows: a sandboxed Jinja markup template, a `safe_eval` Python snippet, or a `voiceml_route_*` model method in your own module.
 - **Voicemail** per user and per ring group, with a custom greeting, a notification, and optional transcription by the provider.
 
@@ -154,7 +154,7 @@ Read these before deploying. The full list is in [`docs/limitations.md`](docs/li
 - **Live verification is not complete.** The suites run against mock providers and a mocked SIP stack. Behaviour that the providers' published documentation does not settle is marked *unverified live* in the documentation.
 - **SIP is for the browser phone only.** Desk-phone provisioning, SIP trunking and BYOC are not managed here.
 - **No attended transfer, conferencing, queues or call parking.**
-- **Business hours are weekly only**, without holidays, and apply to calls routed to a user.
+- **Holidays do not recur.** Business hours are a weekly schedule plus single dates; a holiday is not repeated every year. They apply to calls routed to a user.
 - **SMS is text only when sending.** Inbound media is kept as links and is never fetched. No WhatsApp, RCS or fax.
 - **Spoken system prompts are English** (voicemail, screening, goodbye).
 - **Click-to-call by callback logs the user's leg**, not whether the destination answered.
