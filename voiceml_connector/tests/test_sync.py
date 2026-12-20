@@ -15,8 +15,14 @@ class TestSync(VoiceMLCase):
         app = self.env["voiceml.app"].create({"name": "Menu"})
         api = FakeApi(
             numbers=[
-                number_payload(1),
-                number_payload(2),
+                number_payload(
+                    1,
+                    capabilities={"voice": True, "sms": True, "mms": False},
+                ),
+                number_payload(
+                    2,
+                    capabilities={"voice": True, "sms": True, "mms": True},
+                ),
                 number_payload(3),
                 {"sid": "bad", "phone_number": "1"},
             ],
@@ -32,6 +38,14 @@ class TestSync(VoiceMLCase):
             sorted(numbers.mapped("phone")),
             ["+15005550001", "+15005550002", "+15005550003"],
         )
+        first = numbers.filtered(lambda number: number.sid == sid("PN", 1))
+        second = numbers.filtered(lambda number: number.sid == sid("PN", 2))
+        third = numbers.filtered(lambda number: number.sid == sid("PN", 3))
+        self.assertTrue(first.voiceml_capabilities_synced)
+        self.assertTrue(first.voiceml_sms_capable)
+        self.assertFalse(first.voiceml_mms_capable)
+        self.assertTrue(second.voiceml_mms_capable)
+        self.assertFalse(third.voiceml_capabilities_synced)
         self.assertTrue(app.sid)
         caller_ids = self.env["voiceml.caller.id"].search([])
         self.assertEqual(len(caller_ids), 4)

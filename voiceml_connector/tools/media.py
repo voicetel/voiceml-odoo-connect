@@ -1,5 +1,6 @@
 """Scope-checked, authenticated downloads of inbound message media."""
 
+import mimetypes
 import re
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
@@ -13,6 +14,7 @@ from . import client, profile
 
 # Twilio documents at most ten media files totaling 5 MB per message.
 MAX_MEDIA_BYTES = 5_000_000
+MAX_MEDIA_COUNT = 10
 
 
 class MediaRetry(Exception):
@@ -56,6 +58,15 @@ class Medium:
 def _mimetype(value):
     value = (value or "").split(";", 1)[0].strip().lower()
     return ALIASES.get(value, value)
+
+
+def resolved_mimetype(name, declared):
+    """A supported outbound MIME type, or None; never overrides a bad type."""
+    value = _mimetype(declared)
+    if value and value != "application/octet-stream":
+        return value if value in EXTENSIONS else None
+    guessed = _mimetype(mimetypes.guess_type(name or "")[0])
+    return guessed if guessed in EXTENSIONS else None
 
 
 def _status(exc):

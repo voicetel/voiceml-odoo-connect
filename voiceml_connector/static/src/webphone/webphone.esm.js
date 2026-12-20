@@ -188,6 +188,7 @@ export class Webphone extends Component {
             threads: [],
             thread: null,
             draft: "",
+            attachments: [],
             sending: false,
             messagesOpen: false,
             // The number whose card is open
@@ -2030,6 +2031,7 @@ export class Webphone extends Component {
             this.state.tab = "messages";
         }
         this.state.draft = "";
+        this.state.attachments = [];
         const thread = await this.orm.call("res.users", "voiceml_phone_thread", [
             number,
         ]);
@@ -2045,6 +2047,7 @@ export class Webphone extends Component {
 
     closeThread() {
         this.state.thread = null;
+        this.state.attachments = [];
         this.refreshThreads();
     }
 
@@ -2074,28 +2077,97 @@ export class Webphone extends Component {
         return this.dial(this.state.thread?.number);
     }
 
+    async attachFiles(ev) {
+        const input = ev?.target;
+        const files = Array.from(input?.files || []);
+        if (input) {
+            input.value = "";
+        }
+        if (!files.length) {
+            return;
+        }
+        if (this.state.practice) {
+            this.notification.add(_t("Practice: files are not uploaded."));
+            return;
+        }
+        for (const file of files) {
+            if (this.state.attachments.length >= 10) {
+                this.notification.add(
+                    _t("A picture message can carry at most 10 files.")
+                );
+                break;
+            }
+            try {
+                const bytes = new Uint8Array(await file.arrayBuffer());
+                let binary = "";
+                for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+                    binary += String.fromCharCode(
+                        ...bytes.subarray(offset, offset + 0x8000)
+                    );
+                }
+                this.attachmentKey = (this.attachmentKey || 0) + 1;
+                this.state.attachments.push({
+                    id: this.attachmentKey,
+                    name: file.name || "attachment",
+                    mimetype: file.type || "",
+                    image: (file.type || "").startsWith("image/"),
+                    data: btoa(binary),
+                });
+            } catch {
+                this.notification.add(_t("Could not read that file."), {
+                    type: "warning",
+                });
+            }
+        }
+    }
+
+    removeAttachment(ev) {
+        const id = Number(ev.currentTarget.dataset.id);
+        this.state.attachments = this.state.attachments.filter(
+            (attachment) => attachment.id !== id
+        );
+    }
+
     async sendText() {
         const thread = this.state.thread;
         const body = this.state.draft.trim();
-        if (!thread || !body || this.state.sending) {
+        const attachments = this.state.attachments;
+        if (!thread || (!body && !attachments.length) || this.state.sending) {
             return;
         }
         if (this.state.practice) {
             // A practice text reaches nobody either
             this.notification.add(_t("Practice: the text would be sent now."));
             this.state.draft = "";
+            this.state.attachments = [];
             return;
         }
         this.state.sending = true;
         try {
-            const updated = await this.orm.call("res.users", "voiceml_phone_text", [
-                thread.number,
-                body,
-            ]);
+            const payload = attachments.map(({name, mimetype, data}) => ({
+                name,
+                mimetype,
+                data,
+            }));
+            const args = [thread.number, body];
+            if (payload.length) {
+                args.push(payload);
+            }
+            const updated = await this.orm.call(
+                "res.users",
+                "voiceml_phone_text",
+                args
+            );
             this.state.draft = "";
+            this.state.attachments = [];
             if (this.state.thread?.number === thread.number) {
                 this.showThread(updated);
             }
+        } catch (error) {
+            this.notification.add(
+                error?.data?.message || _t("Could not send the text."),
+                {type: "warning"}
+            );
         } finally {
             this.state.sending = false;
         }

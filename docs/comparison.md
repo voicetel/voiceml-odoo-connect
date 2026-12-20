@@ -10,7 +10,7 @@ the open; issues and pull requests are welcome.
 > **About this comparison.** The Oduist Connect column describes the public repository
 > `github.com/oduist/connect_addons_ng`, default branch `19.0`, as read on 2026-12-11,
 > using that project's own README, documentation and licence files. The VoiceML
-> Connector column describes version 19.0.2.16.0 of this repository, as of 2026-12-20.
+> Connector column describes version 19.0.2.17.0 of this repository, as of 2026-12-20.
 > It is a feature-level description. Both projects change; if something here is out of
 > date, please open an issue and it will be corrected.
 
@@ -122,6 +122,7 @@ price.
 | Create a record from an inbound SMS       | Yes, any model with a chatter, per number                                                                                  | Yes, contacts and leads |
 | Coexists with Odoo's `sms_twilio`         | Yes, per company                                                                                                           | Not determined          |
 | Inbound picture messages                  | Downloaded attachments; images inline, other supported formats as downloads                                                | Shown inline            |
+| Outbound picture messages                 | Composer and browser panel, capability-checked and queued, up to ten supported attachments totaling 5 MB                   | Not determined          |
 | WhatsApp                                  | No                                                                                                                         | **Yes**, with templates |
 | RCS                                       | No                                                                                                                         | Yes, on Telnyx          |
 
@@ -162,12 +163,12 @@ price.
 
 |                        | VoiceML Connector                                                                                                                  | Oduist Connect                                                                                                      |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Automated tests        | 248 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 83 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
+| Automated tests        | 253 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 84 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
 | Continuous integration | Workflows for linting, for the Odoo suite under both provider profiles, and for the relay's tests, types and 95% coverage floor    | A documentation build; no test workflow in the repository                                                           |
 | Type checking          | The relay passes `mypy --strict`                                                                                                   | Not determined                                                                                                      |
 | Documentation          | This set: 17 pages                                                                                                                 | A documentation site and an in-app guide                                                                            |
 | Maturity               | New. Tested against mock providers; verification on live accounts is in progress.                                                  | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
-| Releases               | 19.0.2.16.0                                                                                                                        | Versioned per module; no published releases                                                                         |
+| Releases               | 19.0.2.17.0                                                                                                                        | Versioned per module; no published releases                                                                         |
 
 ## Where Oduist Connect does more
 

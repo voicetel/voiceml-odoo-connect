@@ -131,9 +131,12 @@ class FakeApi:
         return json_response({"message": f"unexpected {request.method} {path}"}, 500)
 
 
-def number_payload(n, phone=None):
-    return {
+def number_payload(n, phone=None, capabilities=None):
+    payload = {
         "sid": sid("PN", n),
         "phone_number": phone or f"+1500555{n:04d}",
         "friendly_name": f"Line {n}",
     }
+    if capabilities is not None:
+        payload["capabilities"] = capabilities
+    return payload

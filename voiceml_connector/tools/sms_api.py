@@ -2,6 +2,8 @@ import logging
 
 import voiceml
 
+from odoo.exceptions import UserError
+
 from odoo.addons.sms.tools.sms_api import SmsApiBase
 
 from . import client
@@ -23,8 +25,8 @@ class SmsApiVoiceML(SmsApiBase):
     def _send_sms_batch(self, messages, delivery_reports_url=False):
         company = self.company
         uuids = [n["uuid"] for m in messages for n in m.get("numbers") or []]
-        senders = {
-            sms.uuid: sms.voiceml_number_id
+        sms_by_uuid = {
+            sms.uuid: sms
             for sms in self.env["sms.sms"].sudo().search([("uuid", "in", uuids)])
         }
         default_sender = company.sudo().voiceml_sms_number_id
@@ -32,7 +34,8 @@ class SmsApiVoiceML(SmsApiBase):
         with client.client(company) as sdk:
             for message in messages:
                 for number in message.get("numbers") or []:
-                    sender = senders.get(number["uuid"])
+                    sms = sms_by_uuid.get(number["uuid"])
+                    sender = sms.voiceml_number_id if sms else None
                     if sender and (sender.company_id != company or sender.ignored):
                         # never send from another number than the one chosen
                         results.append(self._refused_sender(number["uuid"]))
@@ -40,7 +43,12 @@ class SmsApiVoiceML(SmsApiBase):
                     sender = sender or default_sender
                     results.append(
                         self._send_one(
-                            sdk, company, sender, number, message.get("content") or ""
+                            sdk,
+                            company,
+                            sender,
+                            number,
+                            message.get("content") or "",
+                            sms=sms,
                         )
                     )
         return results
@@ -52,7 +60,7 @@ class SmsApiVoiceML(SmsApiBase):
         )
         return {"uuid": uuid, "state": "unknown", "failure_reason": reason}
 
-    def _send_one(self, sdk, company, sender, number, body):
+    def _send_one(self, sdk, company, sender, number, body, sms=None):
         uuid = number["uuid"]
         callback = company._voiceml_signed_url(f"/voiceml/webhook/sms-status/{uuid}")
         if not sender or not callback:
@@ -60,14 +68,54 @@ class SmsApiVoiceML(SmsApiBase):
                 "Choose a default VoiceML number and use an https base URL."
             )
             return {"uuid": uuid, "state": "unknown", "failure_reason": reason}
+        media_urls = []
         try:
+            if sms and sms.voiceml_attachment_ids:
+                if not company.sudo().voiceml_sms:
+                    return {
+                        "uuid": uuid,
+                        "state": "unknown",
+                        "failure_reason": self.env._(
+                            "Attachments require VoiceML SMS for this company."
+                        ),
+                    }
+                attachments = self.env["sms.sms"]._voiceml_checked_media(
+                    sms.voiceml_attachment_ids, self.env.user, company
+                )
+                if not sender._voiceml_can_mms(sdk):
+                    return {
+                        "uuid": uuid,
+                        "state": "unknown",
+                        "failure_reason": self.env._(
+                            "This number cannot send picture messages."
+                        ),
+                    }
+                media_urls = [
+                    company._voiceml_mms_media_url(sms.uuid, attachment.id)
+                    for attachment in attachments
+                ]
+                if not all(media_urls):
+                    raise UserError(
+                        self.env._(
+                            "Odoo's base URL must use https and "
+                            "the API key must be set."
+                        )
+                    )
+            kwargs = {"media_url": media_urls} if media_urls else {}
             sent = sdk.messages.create(
                 to=number["number"] or "",
                 from_=sender.phone,
-                body=body,
+                body=body if body or not media_urls else None,
                 status_callback=callback,
                 status_callback_method="POST",
+                **kwargs,
             )
+        except UserError as exc:
+            return {
+                "uuid": uuid,
+                "state": "unknown",
+                "failure_reason": str(exc),
+            }
         except voiceml.ApiError as exc:
             state = SEND_ERRORS.get(
                 exc.code,

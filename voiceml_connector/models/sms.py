@@ -1,13 +1,15 @@
+import base64
 import logging
 from collections import defaultdict
 from datetime import timedelta
 
 import voiceml
 
-from odoo import api, fields, models
+from odoo import Command, api, fields, models
 from odoo.exceptions import UserError
 
 from ..tools import client
+from ..tools import media as media_tools
 from ..tools.sms_api import SmsApiVoiceML
 
 _logger = logging.getLogger(__name__)
@@ -47,12 +49,194 @@ class SmsSms(models.Model):
     voiceml_number_id = fields.Many2one(
         "voiceml.number", "VoiceML Sender", ondelete="set null"
     )
+    voiceml_company_id = fields.Many2one(
+        "res.company", "VoiceML Company", readonly=True, index=True
+    )
+    voiceml_attachment_ids = fields.Many2many(
+        "ir.attachment",
+        "voiceml_sms_attachment_rel",
+        "sms_id",
+        "attachment_id",
+        string="VoiceML Media",
+        copy=False,
+    )
+
+    def _get_sms_company(self):
+        self.ensure_one()
+        return self.voiceml_company_id or super()._get_sms_company()
+
+    def unlink(self):
+        # The provider media token may still fetch during its one-hour life;
+        # detach immutable snapshots so record deletion does not cascade them.
+        snapshots = (
+            self.sudo().mapped("voiceml_attachment_ids").filtered("voiceml_sms_uuid")
+        )
+        if snapshots:
+            snapshots.sudo().write({"res_model": False, "res_id": 0})
+        return super().unlink()
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        context_company = self.env.context.get("voiceml_company_id")
+        ids = self.env.context.get("voiceml_attachment_ids")
+        if not context_company and ids:
+            context_company = self.env.company.id
+        prepared = []
+        for vals in vals_list:
+            vals = dict(vals)
+            origin_company = context_company
+            if vals.get("mail_message_id"):
+                message = (
+                    self.env["mail.message"].sudo().browse(vals["mail_message_id"])
+                )
+                if message.exists() and message.record_company_id:
+                    origin_company = message.record_company_id.id
+            if origin_company and not vals.get("voiceml_company_id"):
+                vals["voiceml_company_id"] = origin_company
+            prepared.append(vals)
+        sms = super().create(prepared)
+        if ids:
+            originals = self.env["ir.attachment"].sudo().browse(ids).exists()
+            if originals:
+                for row in sms:
+                    row_company = row._get_sms_company()
+                    snapshots = (
+                        self.env["ir.attachment"]
+                        .sudo()
+                        .create(
+                            [
+                                {
+                                    "name": attachment.name,
+                                    "datas": base64.b64encode(attachment.raw or b""),
+                                    "mimetype": media_tools.resolved_mimetype(
+                                        attachment.name, attachment.mimetype
+                                    )
+                                    or attachment.mimetype
+                                    or "application/octet-stream",
+                                    "type": "binary",
+                                    "description": f"Outbound MMS {attachment.id}",
+                                    "res_model": "sms.sms",
+                                    "res_id": row.id,
+                                    "company_id": attachment.company_id.id
+                                    or row_company.id,
+                                    "voiceml_sms_uuid": row.uuid,
+                                }
+                                for attachment in originals
+                            ]
+                        )
+                    )
+                    row.write({"voiceml_attachment_ids": [Command.set(snapshots.ids)]})
+        return sms
+
+    def send(self, unlink_failed=False, unlink_sent=True, raise_exception=False):
+        if self.env.context.get("voiceml_defer_mms") and self.filtered(
+            "voiceml_attachment_ids"
+        ):
+            # Let the composer transaction commit attachments and signed URLs
+            # before the provider is asked to fetch them.
+            return
+        return super().send(
+            unlink_failed=unlink_failed,
+            unlink_sent=unlink_sent,
+            raise_exception=raise_exception,
+        )
+
+    @api.model
+    def _voiceml_checked_media(self, attachments, user, company):
+        """Validate readable, supported, bounded files for one MMS message."""
+        requested = len(attachments)
+        attachments = attachments.sudo().exists()
+        if len(attachments) != requested:
+            raise UserError(self.env._("An attached file no longer exists."))
+        if len(attachments) > media_tools.MAX_MEDIA_COUNT:
+            raise UserError(
+                self.env._(
+                    "A picture message can carry at most %s files.",
+                    media_tools.MAX_MEDIA_COUNT,
+                )
+            )
+        total = 0
+        for attachment in attachments:
+            if not attachment.with_user(user).has_access("read"):
+                raise UserError(self.env._("You may not attach this file."))
+            if attachment.company_id and attachment.company_id != company:
+                raise UserError(self.env._("Choose files from the message's company."))
+            if attachment.type != "binary":
+                raise UserError(self.env._("Attachments must be uploaded files."))
+            if not media_tools.resolved_mimetype(attachment.name, attachment.mimetype):
+                raise UserError(
+                    self.env._("This file type cannot be sent as a picture message.")
+                )
+            size = attachment.file_size or len(attachment.raw or b"")
+            if size <= 0:
+                raise UserError(self.env._("An attached file is empty."))
+            total += size
+            if total > media_tools.MAX_MEDIA_BYTES:
+                raise UserError(
+                    self.env._("A picture message can carry at most 5 MB of media.")
+                )
+        return attachments
+
+    def _voiceml_media_urls(self, company):
+        """Signed, expiring public media URLs for this queued message."""
+        attachments = self.env["sms.sms"]._voiceml_checked_media(
+            self.voiceml_attachment_ids, self.env.user, company
+        )
+        urls = []
+        for attachment in attachments:
+            url = company._voiceml_mms_media_url(self.uuid, attachment.id)
+            if not url:
+                raise UserError(
+                    self.env._(
+                        "Odoo's base URL must use https and the API key must be set."
+                    )
+                )
+            urls.append(url)
+        return urls
+
+    @api.model
+    def _voiceml_link_message_attachments(self, messages, attachments, user, company):
+        """Put readable copies of queued media on the conversation messages."""
+        if not messages:
+            self._voiceml_checked_media(attachments, user, company)
+            return
+        for message in messages:
+            message_company = message.record_company_id or company
+            checked = self._voiceml_checked_media(attachments, user, message_company)
+            if not checked:
+                continue
+            model = message.model or "mail.message"
+            res_id = message.res_id if message.model and message.res_id else message.id
+            copies = (
+                self.env["ir.attachment"]
+                .sudo()
+                .create(
+                    [
+                        {
+                            "name": attachment.name,
+                            "datas": base64.b64encode(attachment.raw or b""),
+                            "mimetype": media_tools.resolved_mimetype(
+                                attachment.name, attachment.mimetype
+                            ),
+                            "res_model": model,
+                            "res_id": res_id,
+                            "company_id": attachment.company_id.id
+                            or message_company.id,
+                        }
+                        for attachment in checked
+                    ]
+                )
+            )
+            message.sudo().write(
+                {"attachment_ids": [Command.link(copy.id) for copy in copies]}
+            )
 
     def _split_by_api(self):
         mine = defaultdict(lambda: self.browse())
         for sms in self:
             company = sms._get_sms_company()
-            if company.voiceml_sms:
+            if company.voiceml_sms or sms.voiceml_attachment_ids:
+                # Never route a queued MMS to the non-VoiceML text-only API.
                 mine[company] |= sms
         for company, sms in mine.items():
             sms_api = SmsApiVoiceML(self.env)
@@ -83,7 +267,29 @@ class SmsTracker(models.Model):
     voiceml_company_id = fields.Many2one("res.company", readonly=True)
     voiceml_checked = fields.Datetime("VoiceML Status Checked", readonly=True)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        prepared = []
+        for vals in vals_list:
+            vals = dict(vals)
+            if vals.get("sms_uuid") and not vals.get("voiceml_company_id"):
+                sms = (
+                    self.env["sms.sms"]
+                    .sudo()
+                    .search([("uuid", "=", vals["sms_uuid"])], limit=1)
+                )
+                if sms:
+                    vals["voiceml_company_id"] = sms._get_sms_company().id
+            prepared.append(vals)
+        return super().create(prepared)
+
     def _voiceml_status(self, status, error_code, error_message):
+        if (
+            self.mail_notification_id
+            and self.mail_notification_id.notification_status == "sent"
+        ):
+            # Delivery is terminal: a repeated or delayed error cannot undo it.
+            return
         if status in SMS_ERRORS:
             failure = ERROR_CODES.get(error_code) or (
                 "not_delivered" if status == "undelivered" else None

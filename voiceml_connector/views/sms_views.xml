@@ -14,6 +14,14 @@
                     groups="voiceml_connector.group_voiceml_user"
                 />
             </field>
+            <xpath expr="//field[@name='mass_keep_log']" position="before">
+                <field
+                    name="voiceml_attachment_ids"
+                    widget="many2many_binary"
+                    invisible="not voiceml_sms"
+                    groups="voiceml_connector.group_voiceml_user"
+                />
+            </xpath>
         </field>
     </record>
 </odoo>

@@ -1137,7 +1137,12 @@ conversation open beside it stays open, on the **Messages** tab.
   [What is posted](sms.md#what-is-posted)). Images show inline; other allowed formats
   have a paperclip download link. The panel includes an attachment only when both it and
   its target record are readable by the current user. Unsupported or out-of-scope items
-  remain links. Sending pictures is not offered yet.
+  remain links.
+- **Sending pictures.** The paperclip button beside the reply box attaches up to ten
+  supported pictures or files totaling 5 MB, with previews and remove buttons; a picture
+  message can have no text. The message appears immediately on the conversation; its
+  provider delivery is queued after the attachments are committed. The sending number
+  must report MMS capability, and practice mode uploads nothing.
 
 ## Number card
 
@@ -1912,7 +1917,9 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **A reply is posted on the conversation's record** with the user's own rights: a user
   who may read that record but not post on it, or who may not create contacts when a new
   number needs one, is refused by Odoo.
-- **Text only.** Pictures received show as links in the text; the panel sends none.
+- **Pictures are bounded.** Inbound and outbound media use the same ten-file, 5 MB,
+  passive-format rules; outbound pictures also require an MMS-capable sending number
+  (see [Picture messages](sms.md#picture-messages-mms)). Text-only SMS is unchanged.
 - **The number card is bounded.** Its history is the latest twelve calls and texts, and
   its texts come from the latest 500 texts the user may read, as the conversations do.
   Related records are counted for six models only (leads, sales orders, purchase orders,

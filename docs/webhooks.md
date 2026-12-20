@@ -360,14 +360,26 @@ a committed message's retry is deduplicated and does not download or attach it a
 Per-message delivery callback. `<uuid>` is the 32-character hexadecimal identifier of
 the Odoo SMS.
 
-| Reads                            | Use                                                   |
-| -------------------------------- | ----------------------------------------------------- |
-| `MessageStatus` (or `SmsStatus`) | Mapped to Odoo's SMS state                            |
-| `MessageSid` (or `SmsSid`)       | Must equal the SID stored when the message was sent   |
-| `ErrorCode`, `ErrorMessage`      | Mapped to a failure type on `failed` or `undelivered` |
+| Reads                            | Use                                                              |
+| -------------------------------- | ---------------------------------------------------------------- |
+| `MessageStatus` (or `SmsStatus`) | Mapped to Odoo's SMS state                                       |
+| `MessageSid` (or `SmsSid`)       | Binds an early tracker's first SID, or must equal its stored SID |
+| `ErrorCode`, `ErrorMessage`      | Mapped to a failure type on `failed` or `undelivered`            |
 
-The callback is applied only when the uuid, the company and the Message SID all match
-one tracker. Answers `204`. Status mapping is in [SMS](sms.md#delivery-receipts).
+The callback is applied only when the uuid and company match one tracker and its stored
+SID is empty or equals `MessageSid`. The tracker's company is stored when it is created,
+so a callback arriving before the create-message response can bind the SID; repeat and
+backwards statuses do not overwrite a delivered notification. Answers `204`. Status
+mapping is in [SMS](sms.md#delivery-receipts).
+
+### `GET`/`HEAD /voiceml/media/<company_id>/<sms_uuid>/<attachment_id>`
+
+The signed public media URL sent to the provider for an outbound MMS attachment. It is
+not session-authenticated: the HMAC-SHA256 `token` is bound to the company, SMS uuid,
+attachment id and `expires` timestamp (one hour), using the company's API key. The route
+serves only that existing binary attachment, with `nosniff`, a sanitized filename and
+its normalized content type. Missing, mismatched, tampered or expired tokens answer
+`404`. `HEAD` returns the headers without the body.
 
 ## User-facing route
 

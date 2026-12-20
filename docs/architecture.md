@@ -111,7 +111,7 @@ voiceml_connector/
 │   ├── profile.py             loads and validates the provider profile
 │   ├── markup.py              E() and response(): the TwiML builder
 │   ├── jsonschema.py          the JSON Schema subset the module uses
-│   ├── media.py               scoped, bounded inbound-media downloads
+│   ├── media.py               scoped media downloads and MIME validation
 │   └── sms_api.py             the SMS sender
 ├── data/                      provider profile + schema, technical users, crons, tools
 ├── security/                  groups, access rights, record rules
@@ -165,7 +165,11 @@ reachable as `__cause__`. Tests replace the module-level `HTTP_CLIENT` with an
 host and exact current account/message/media path. Every redirect is checked before it
 is followed, and the raw response stream is capped at the message's remaining byte
 budget. Downloads finish before any contact or target record is created; temporary
-failures use the webhook's `503` retry path.
+failures use the webhook's `503` retry path. The same module's MIME allow-list validates
+outbound MMS attachments. The composer and browser panel queue `sms.sms` rows with those
+attachments and defer their send; `controllers/main.py`'s public `/voiceml/media/...`
+route verifies the company-signed expiry token and serves the linked binary file to the
+provider.
 
 ### Scheduled jobs
 

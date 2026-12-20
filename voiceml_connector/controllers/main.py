@@ -16,6 +16,7 @@ from ..models.voiceml_app import JINJA
 from ..models.voiceml_call import CALL_SID, MACHINE_ANSWERS, STATUS_RANK
 from ..models.voiceml_number import MESSAGE_SID, PHONE_SID
 from ..tools import client
+from ..tools import media as media_tools
 from ..tools.jsonschema import SchemaError, validate
 from ..tools.markup import E, response
 from ..tools.media import MediaRetry
@@ -593,6 +594,54 @@ class VoiceMLMessaging(http.Controller):
         env["voiceml.number"]._voiceml_receive_sms(company, params)
         return response()
 
+    @http.route(
+        "/voiceml/media/<int:company_id>/<string:sms_uuid>/<int:attachment_id>",
+        type="http",
+        auth="public",
+        methods=["GET", "HEAD"],
+        csrf=False,
+        save_session=False,
+    )
+    def mms_media(self, company_id, sms_uuid, attachment_id, expires=None, token=None):
+        company = request.env["res.company"].sudo().browse(company_id).exists()
+        if (
+            not company
+            or not SMS_UUID.match(sms_uuid)
+            or not company._voiceml_mms_token_valid(
+                sms_uuid, attachment_id, expires, token
+            )
+        ):
+            raise request.not_found()
+        attachment = request.env["ir.attachment"].sudo().browse(attachment_id).exists()
+        if (
+            not attachment
+            or attachment.type != "binary"
+            or attachment.voiceml_sms_uuid != sms_uuid
+        ):
+            raise request.not_found()
+        sms = request.env["sms.sms"].sudo().search([("uuid", "=", sms_uuid)], limit=1)
+        if sms and attachment not in sms.voiceml_attachment_ids:
+            raise request.not_found()
+        mimetype = media_tools.resolved_mimetype(attachment.name, attachment.mimetype)
+        if not mimetype or attachment.file_size > media_tools.MAX_MEDIA_BYTES:
+            raise request.not_found()
+        filename = (
+            re.sub(r"[^A-Za-z0-9._-]+", "_", attachment.name or "").strip("._")
+            or f"attachment-{attachment.id}"
+        )[:100]
+        stream = request.env["ir.binary"]._get_stream_from(
+            attachment, "raw", filename=filename, mimetype=mimetype
+        )
+        size = stream.size if stream.size is not None else attachment.file_size
+        if not size or size > media_tools.MAX_MEDIA_BYTES:
+            raise request.not_found()
+        stream.public = False
+        return stream.get_response(
+            as_attachment=False,
+            content_security_policy="default-src 'none'",
+            max_age=300,
+        )
+
     @webhook("/voiceml/webhook/sms-status/<string:uuid>")
     def sms_status(self, env, company, params, uuid):
         status = params.get("MessageStatus") or params.get("SmsStatus")
@@ -612,13 +661,17 @@ class VoiceMLMessaging(http.Controller):
                 [
                     ("sms_uuid", "=", uuid),
                     ("voiceml_company_id", "=", company.id),
+                    "|",
                     ("voiceml_sid", "=", message_sid),
+                    ("voiceml_sid", "=", False),
                 ],
                 limit=1,
             )
         )
         if not tracker:
             return None
+        if not tracker.voiceml_sid:
+            tracker.voiceml_sid = message_sid
         tracker._voiceml_status(
             status, params.get("ErrorCode"), params.get("ErrorMessage")
         )

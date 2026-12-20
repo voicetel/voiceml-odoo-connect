@@ -11,6 +11,7 @@ from . import voiceml_agent
 from . import res_partner
 from . import voiceml_relay
 from . import sms
+from . import ir_attachment
 from . import mail_message
 from . import voiceml_sms_read
 from . import res_company

@@ -1099,10 +1099,51 @@
                                     class="text-muted small"
                                 >No texts yet.</li>
                             </ul>
+                            <div
+                                t-if="state.attachments.length"
+                                class="o_voiceml_pending_attachments d-flex flex-wrap gap-1 mb-1"
+                            >
+                                <span
+                                    t-foreach="state.attachments"
+                                    t-as="attachment"
+                                    t-key="attachment.id"
+                                    class="badge text-bg-light d-inline-flex align-items-center gap-1"
+                                >
+                                    <i
+                                        t-attf-class="fa {{ attachment.image ? 'fa-file-image-o' : 'fa-paperclip' }}"
+                                    />
+                                    <span
+                                        class="text-truncate"
+                                        style="max-width: 10rem;"
+                                        t-esc="attachment.name"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="btn-close"
+                                        style="font-size: 0.6rem;"
+                                        t-att-data-id="attachment.id"
+                                        t-att-title="'Remove ' + attachment.name"
+                                        t-on-click="removeAttachment"
+                                    />
+                                </span>
+                            </div>
                             <form
                                 class="input-group input-group-sm"
                                 t-on-submit.prevent="sendText"
                             >
+                                <label
+                                    class="btn btn-outline-secondary"
+                                    title="Attach pictures or files"
+                                >
+                                    <i class="fa fa-paperclip" />
+                                    <input
+                                        class="d-none"
+                                        type="file"
+                                        multiple="multiple"
+                                        accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,audio/mpeg,audio/ogg,audio/wav,video/mp4,video/webm"
+                                        t-on-change="attachFiles"
+                                    />
+                                </label>
                                 <textarea
                                     class="form-control"
                                     rows="2"
