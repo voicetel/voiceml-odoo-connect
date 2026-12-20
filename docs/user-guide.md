@@ -70,6 +70,8 @@ and anywhere else. What it does depends on whether you have a browser phone:
 - **Your browser phone is registered** (it shows **Ready**): the number is dialled from
   the browser, and you talk through your headset. If the phone cannot dial what is in
   the field, the callback below is used instead.
+- **Your browser phone is in [practice](#practising)**: the call is a practice call in
+  the dialer, and reaches nobody.
 - **You chose to [place calls from your phone](#calls-from-your-phone)** in the browser
   phone, or **you have no browser phone**: Odoo calls you back on your own phone.
 
@@ -92,9 +94,11 @@ If you see an error instead:
 
 ## The browser phone
 
-When an administrator has set up the browser phone for your company, a phone icon
-appears in the top-right corner of the web client. Without it there is no icon. Click it
-to open the dialer. You need a browser that allows microphone access.
+A phone icon in the top-right corner of the web client opens the dialer. You need a
+browser that allows microphone access. Until an administrator has set up the browser
+phone for your company, the dialer says "The browser phone is not set up. Ask an
+administrator to turn it on.", and you can still [practise](#practising) with a
+simulated phone.
 
 The line at the top shows the phone's state:
 
@@ -106,13 +110,14 @@ The line at the top shows the phone's state:
 | Sign-in refused | The phone server refused this browser's sign-in; see below                                    |
 
 The bell next to the state mutes the ringer: incoming calls still open the dialer, but
-the browser plays no ringtone. When you have a **VoiceML Phone**, the laptop icon next
-to it chooses where your calls are placed; see
-[Calls from your phone](#calls-from-your-phone). The screen icon turns on
-[desktop alerts](#desktop-alerts). Both are remembered for you in this browser. The
-minus-circle icon turns on [Do Not Disturb](#do-not-disturb) for an hour, or off again;
-while it is on, the dialer shows "Do not disturb: nothing rings you." The sliders icon
-opens the [audio devices and phone checks](#audio-devices-and-phone-checks).
+the browser plays no ringtone. The graduation cap starts and ends
+[practice](#practising). When you have a **VoiceML Phone**, the laptop icon chooses
+where your calls are placed; see [Calls from your phone](#calls-from-your-phone). The
+screen icon turns on [desktop alerts](#desktop-alerts). Both are remembered for you in
+this browser. The minus-circle icon turns on [Do Not Disturb](#do-not-disturb) for an
+hour, or off again; while it is on, the dialer shows "Do not disturb: nothing rings
+you." The sliders icon opens the
+[audio devices and phone checks](#audio-devices-and-phone-checks).
 
 When there is no call, the dialer has five tabs: **Keypad**, **Recent**, **Favorites**,
 [**Messages**](#texting-from-the-browser-phone) and [**Activities**](#call-activities),
@@ -499,6 +504,35 @@ Twilio, and is not shown during a call.
   **Plan a follow-up to-do for tomorrow** for a to-do "Follow up on the call" on the
   same record. **Done** marks the activity done, as **Mark Done** in the chatter does:
   what you wrote is posted on the record.
+
+### Practising
+
+Practice is a simulated phone for learning the dialer. Your calls reach nobody and are
+not logged. It works the same on VoiceML and Twilio, and needs no setup.
+
+- **Start it** with the graduation cap at the top of the dialer ("Practice with a
+  simulated phone"), or with **Practice** when the dialer says the browser phone is not
+  set up. The dialer shows "Practice: calls are simulated and reach nobody. Nothing is
+  logged.", and the phone icon a **Practice** badge. While you practise, calls to you do
+  not ring this tab.
+- **Call** as usual: from the keypad, a contact or a colleague, **Recent**,
+  **Favorites**, the number card, a conversation, an activity, or the **Call** button
+  next to a phone number. The call rings and is answered after about two seconds.
+- **Incoming call** makes a practice caller (`+15005550006`) ring you: answer or reject
+  it. Press it during a call to practise a second call.
+- **Mute**, **Hold**, the keypad, **Hold and answer**, **Hold and dial**, **Switch** and
+  **Consult first, then transfer** work as on a real call. **Transfer** and the transfer
+  after a consultation only say what would happen ("Practice: the call would be
+  transferred now.") and end the practice call.
+- **Park**, **Record** and calls from your phone are not available in practice.
+- **Leave it** with **Leave practice**, or the graduation cap again: the dialer signs in
+  your real phone, if your company has one. You cannot switch during a call: the dialer
+  says "Finish the current call before switching." A reload of the page also ends
+  practice.
+
+Everything else in the dialer is real: an activity you mark done or reschedule, or a
+call you log by hand, is saved on its record, and your favourites are your own. Only a
+text is held back: in practice a reply in **Messages** is not sent.
 
 ### Which calls ring the browser phone
 

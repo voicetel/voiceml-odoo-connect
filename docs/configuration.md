@@ -341,9 +341,15 @@ To set up the browser phone for a company:
    (`voiceml_twilio_phone`) as well. Without it the panel says "The browser phone is not
    set up." and **Call** places a click-to-call by callback.
 
-The phone icon appears for a user once the company's browser phone is switched on and
-complete, Odoo's base URL is `https://`, and the user is an internal user with the
-VoiceML / User group. Users reload the page after a change.
+The phone icon appears for every internal user with the VoiceML / User group. The phone
+signs in once the company's browser phone is switched on and complete and Odoo's base
+URL is `https://`; until then the panel says "The browser phone is not set up." Users
+reload the page after a change.
+
+[Practice](browser-phone.md#practice-mode), a simulated phone for training, needs none
+of this: every VoiceML user can start it from the panel, also in a company without a
+browser phone. Its calls reach nobody and are not logged. There is nothing to configure
+for it, and it cannot be switched off.
 
 ### Recording
 

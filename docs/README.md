@@ -68,7 +68,8 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   elsewhere; the **Activities** tab lists the user's call activities to call, reschedule
   or mark done. A user with **Ring Browser Phone** has calls to them ring the browser,
   alone or next to their own phone; **Do Not Disturb** stops anything ringing them for a
-  while.
+  while. Practice mode swaps the phone for a simulated one, with no setup, for training:
+  its calls reach nobody and are not logged.
 - **Click-to-call.** Every phone field gets a Call button. With a registered browser
   phone it dials from the browser. Otherwise it rings the user's own phone first, then
   dials the number with the user's caller ID.

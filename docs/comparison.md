@@ -10,7 +10,7 @@ the open; issues and pull requests are welcome.
 > **About this comparison.** The Oduist Connect column describes the public repository
 > `github.com/oduist/connect_addons_ng`, default branch `19.0`, as read on 2026-12-11,
 > using that project's own README, documentation and licence files. The VoiceML
-> Connector column describes version 19.0.2.10.0 of this repository, as of 2026-12-20.
+> Connector column describes version 19.0.2.11.0 of this repository, as of 2026-12-20.
 > It is a feature-level description. Both projects change; if something here is out of
 > date, please open an issue and it will be corrected.
 
@@ -162,12 +162,12 @@ price.
 
 |                        | VoiceML Connector                                                                                                                  | Oduist Connect                                                                                                      |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Automated tests        | 224 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 64 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
+| Automated tests        | 224 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 66 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
 | Continuous integration | Workflows for linting, for the Odoo suite under both provider profiles, and for the relay's tests, types and 95% coverage floor    | A documentation build; no test workflow in the repository                                                           |
 | Type checking          | The relay passes `mypy --strict`                                                                                                   | Not determined                                                                                                      |
 | Documentation          | This set: 17 pages                                                                                                                 | A documentation site and an in-app guide                                                                            |
 | Maturity               | New. Tested against mock providers; verification on live accounts is in progress.                                                  | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
-| Releases               | 19.0.2.10.0                                                                                                                        | Versioned per module; no published releases                                                                         |
+| Releases               | 19.0.2.11.0                                                                                                                        | Versioned per module; no published releases                                                                         |
 
 ## Where Oduist Connect does more
 

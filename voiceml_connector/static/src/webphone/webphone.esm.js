@@ -13,6 +13,7 @@ import {AudioSettings, applyAudioChoices} from "./audio.esm";
 import {CallActivities} from "./activities.esm";
 import {NumberCard} from "./card.esm";
 import {RecentCalls} from "./recent.esm";
+import {PRACTICE_REGISTRATION, PRACTICE_TICKET} from "./practice.esm";
 import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
 import {user} from "@web/core/user";
@@ -139,6 +140,9 @@ export class Webphone extends Component {
             alerts: false,
             // Where outgoing calls are placed: this browser, or the user's phone
             ownPhone: false,
+            // Practice: a simulated phone, in this page only; offered when allowed
+            practice: false,
+            canPractice: false,
             callFrom: "browser",
             // The audio view: devices, and the phone's checks
             audioOpen: false,
@@ -352,13 +356,26 @@ export class Webphone extends Component {
         const current = () => !this.stopped && this.run === run;
         try {
             this.state.status = "loading";
-            const registration = refresh
+            const served = refresh
                 ? await this.phone.refresh()
                 : await this.phone.getRegistration();
             if (!current()) {
                 return;
             }
-            const load = registration?.token && phoneSDKs.get(registration.sdk, null);
+            this.state.canPractice = Boolean(served?.practice);
+            const practice = this.state.practice && this.state.canPractice;
+            // Practice keeps the user's own favourites and Do Not Disturb
+            const registration = practice
+                ? {
+                      ...PRACTICE_REGISTRATION,
+                      sdk: served?.sdk || PRACTICE_REGISTRATION.sdk,
+                      dnd_until: served?.dnd_until,
+                      favorites_from: served?.favorites_from,
+                  }
+                : served;
+            const load =
+                registration?.token &&
+                phoneSDKs.get(practice ? "practice" : registration.sdk, null);
             if (!load) {
                 this.state.status = "unconfigured";
                 return;
@@ -1076,6 +1093,14 @@ export class Webphone extends Component {
         }
         const other = this.other;
         const held = other ? false : this.state.held;
+        if (this.state.practice) {
+            this.consultCall = null;
+            this.notification.add(_t("Practice: the two calls would be joined now."));
+            this.setOther(null);
+            other?.call.disconnect();
+            call.disconnect();
+            return;
+        }
         this.state.pending = true;
         try {
             const joined = await this.orm.call("voiceml.call", "action_browser_join", [
@@ -1215,6 +1240,12 @@ export class Webphone extends Component {
         const thread = this.state.thread;
         const body = this.state.draft.trim();
         if (!thread || !body || this.state.sending) {
+            return;
+        }
+        if (this.state.practice) {
+            // A practice text reaches nobody either
+            this.notification.add(_t("Practice: the text would be sent now."));
+            this.state.draft = "";
             return;
         }
         this.state.sending = true;
@@ -1692,6 +1723,23 @@ export class Webphone extends Component {
         return this.state.ownPhone && this.state.callFrom === "phone";
     }
 
+    /** Practice: the panel's phone is swapped for a simulated one, and back. */
+    togglePractice() {
+        if (this.session || this.other || this.state.held) {
+            this.notification.add(_t("Finish the current call before switching."));
+            return;
+        }
+        this.state.practice = !this.state.practice;
+        this.releaseDevice();
+        this.start({refresh: !this.state.practice});
+    }
+
+    simulateIncoming() {
+        if (this.state.practice && this.device?.simulateIncoming) {
+            this.device.simulateIncoming();
+        }
+    }
+
     toggleCallFrom() {
         this.state.callFrom = this.callsFromPhone ? "browser" : "phone";
         this.savePreferences();
@@ -1872,6 +1920,17 @@ export class Webphone extends Component {
         }
         if (!value && !userId) {
             this.notification.add(_t("Enter a phone number."));
+            return;
+        }
+        if (this.state.practice) {
+            // Nothing is asked of Odoo: the practice call rings nobody
+            await this.connect(
+                device,
+                PRACTICE_TICKET,
+                userId ? _t("A colleague") : String(value).trim(),
+                {colleagueId: userId || false}
+            );
+            this.state.entry = "";
             return;
         }
         // A colleague is called from the browser, for the callback dials
@@ -2104,6 +2163,12 @@ export class Webphone extends Component {
         }
         const call = this.session;
         const held = call ? false : this.state.held;
+        if (this.state.practice) {
+            this.notification.add(_t("Practice: the call would be transferred now."));
+            this.state.colleaguesOpen = false;
+            call?.disconnect();
+            return;
+        }
         this.state.pending = true;
         try {
             await this.orm.call("voiceml.call", "action_browser_transfer", [
@@ -2217,7 +2282,8 @@ export const webphoneService = {
         }
 
         getRegistration().then((registration) => {
-            if (registration?.token) {
+            // A company without a browser phone still offers practice
+            if (registration?.token || registration?.practice) {
                 registry
                     .category("systray")
                     .add(
