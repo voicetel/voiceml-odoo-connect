@@ -9,6 +9,7 @@ from . import test_sync
 from . import test_webhooks
 from . import test_apps
 from . import test_calls
+from . import test_card
 from . import test_agents
 from . import test_benchmarks
 from . import test_sms

@@ -26,12 +26,13 @@ ring group, or an app), or reach an AI voice agent. A browser phone in
 the web client, running the provider's own RTC SDK, places calls, rings
 for calls to the user, holds them, transfers them to a number or to a
 colleague, parks them for a colleague to pick up, and shows the user's
-texts as conversations by number, with replies sent from the panel.
-Calls, recordings, voicemail, transcripts and SMS are logged on the
-contact, and stored recordings of ordinary calls can be transcribed and
-summarised through a model API. The optional ``voiceml_crm`` add-on
-links calls to CRM leads and opportunities. The same module also works
-against Twilio when the provider is switched.
+texts as conversations by number, with replies sent from the panel, a
+number card with the contact's recent calls, texts and records, and the
+user's call activities. Calls, recordings, voicemail, transcripts and
+SMS are logged on the contact, and stored recordings of ordinary calls
+can be transcribed and summarised through a model API. The optional
+``voiceml_crm`` add-on links calls to CRM leads and opportunities. The
+same module also works against Twilio when the provider is switched.
 
 **Table of contents**
 
@@ -228,6 +229,19 @@ Usage
   **Messages** button shows the conversations beside it. Users see only
   the texts on records they may read, and each user has their own unread
   counts.
+- **Number card**: the address-card icon on the caller card, a recent
+  call, a contact found from the dial field or an open conversation
+  shows the number's contact, its latest twelve calls and texts, and the
+  contact's leads, sales orders, purchase orders, helpdesk tickets,
+  tasks and repair orders the user may read, with counts (one opens
+  directly, several give a list, the plus creates one). From the card
+  the user calls, texts or emails, opens or creates the contact, and
+  logs a call made elsewhere, which is posted as a note on the contact.
+- **Call activities**: the **Activities** tab lists the user's own call
+  activities, filtered overdue, today and upcoming. Call from one (a
+  lead's activity logs the call on the lead), reschedule it, or mark it
+  done with what came of the call, optionally with the latest call's
+  summary and a follow-up to-do for the next day.
 - **Business hours**: answer calls to a user only inside a weekly
   schedule and its holidays; outside it, play a message or go to
   voicemail.

@@ -801,9 +801,7 @@ test("the caller card opens a known contact and creates an unknown one", async (
     ];
     call = await activeCall(phone);
     await until(() => phone.state.callerChecked);
-    expect(
-        `${MENU} .o_voiceml_caller button:not([title='Text the caller'])`
-    ).toHaveCount(0);
+    expect(`${MENU} .o_voiceml_caller button[title$='contact']`).toHaveCount(0);
     expect(`${MENU} .o_voiceml_caller:contains(Dest)`).toHaveCount(0);
     call.emit("disconnect");
     await until(gone(REMOTE));
@@ -1717,5 +1715,192 @@ test("the caller is texted during a call, and the conversation stays after it", 
         `ticket:${DESTINATION}:false`,
         `connect:${TICKET}`,
         `thread:${DESTINATION}`,
+    ]);
+});
+
+// The number card and call activities
+
+const CARD = `${MENU} .o_voiceml_card`;
+
+test("the number card shows the caller's history and records, and logs a call", async () => {
+    mockPhone();
+    onRpc("res.users", "voiceml_phone_card", ({args}) => {
+        expect.step(`card:${args[0]}`);
+        return {
+            number: args[0],
+            partner_id: 3,
+            name: "Called Co",
+            email: "called@example.com",
+            shared: false,
+            history: [
+                {
+                    kind: "text",
+                    id: 9,
+                    date: "2026-12-20 10:00:00",
+                    direction: "inbound",
+                    text: "Call me",
+                },
+                {
+                    kind: "call",
+                    id: 4,
+                    date: "2026-12-19 10:00:00",
+                    direction: "outbound",
+                    outcome: "answered",
+                },
+            ],
+            related: [
+                {
+                    model: "crm.lead",
+                    label: "Lead",
+                    count: 2,
+                    ids: [1, 2],
+                    domain: [],
+                    field: "partner_id",
+                    can_create: true,
+                },
+                {
+                    model: "sale.order",
+                    label: "Sales Order",
+                    count: 0,
+                    ids: [],
+                    domain: [],
+                    field: "partner_id",
+                    can_create: false,
+                },
+            ],
+        };
+    });
+    onRpc("res.users", "voiceml_phone_log_call", ({args}) => {
+        expect.step(`log:${args.join(":")}`);
+        return 3;
+    });
+    const phone = await mountRegistered();
+    mockNotifications(phone);
+    await activeCall(phone);
+    await contains(`${MENU} .o_voiceml_caller button[title='Number card']`).click();
+    await waitFor(`${CARD}:contains(Called Co)`);
+    expect(`${CARD} .o_voiceml_card_history li`).toHaveCount(2);
+    expect(`${CARD} .o_voiceml_card_history li:contains(Answered)`).toHaveCount(1);
+    expect(`${CARD} button[title='Open Lead'] .badge`).toHaveText("2");
+    expect(`${CARD} button[title='Open Sales Order']`).toHaveAttribute("disabled");
+    expect(`${CARD} button[title='Create Lead']`).toHaveCount(1);
+    expect(`${CARD} button[title='Create Sales Order']`).toHaveCount(0);
+    // During a call the card does not call
+    expect(`${CARD} button[title='Call this number']`).toHaveCount(0);
+    await contains(`${CARD} button[title='Log a call']`).click();
+    await contains(`${CARD} input[aria-label='Minutes']`).edit("4", {confirm: false});
+    await contains(`${CARD} textarea[aria-label='Note']`).edit("Quote sent", {
+        confirm: false,
+    });
+    await contains(`${CARD} button[title='Save the call']`).click();
+    await until(gone(`${CARD} .o_voiceml_log_call`));
+    await contains(`${CARD} button[title='Close the number card']`).click();
+    await until(gone(CARD));
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `card:${DESTINATION}`,
+        `log:${DESTINATION}:outbound:answered:4:Quote sent`,
+        "notify:info",
+        `card:${DESTINATION}`,
+    ]);
+});
+
+test("call activities are filtered, called, rescheduled and marked done", async () => {
+    mockPhone();
+    let activities = [
+        {
+            id: 1,
+            summary: "Call back",
+            note: "",
+            date: "2026-12-18",
+            state: "overdue",
+            res_model: "crm.lead",
+            res_id: 7,
+            res_name: "Big deal",
+            number: CALLER,
+        },
+        {
+            id: 2,
+            summary: "Check in",
+            note: "",
+            date: "2026-12-20",
+            state: "today",
+            res_model: "res.partner",
+            res_id: 3,
+            res_name: "Called Co",
+            number: DESTINATION,
+        },
+        {
+            id: 3,
+            summary: "Later",
+            note: "",
+            date: "2026-12-30",
+            state: "planned",
+            res_model: "res.partner",
+            res_id: 3,
+            res_name: "Called Co",
+            number: "",
+        },
+    ];
+    onRpc("res.users", "voiceml_phone_activities", () => activities);
+    onRpc("res.users", "voiceml_phone_activity_done", ({args}) => {
+        expect.step(`done:${args.join(":")}`);
+        activities = activities.filter((activity) => activity.id !== args[0]);
+        return true;
+    });
+    onRpc("res.users", "voiceml_phone_activity_reschedule", ({args}) => {
+        expect.step(`reschedule:${args.join(":")}`);
+        return true;
+    });
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[data-tab='activities']`).click();
+    await waitFor(`${MENU} .o_voiceml_activity:contains(Check in)`);
+    expect(`${MENU} .o_voiceml_activity`).toHaveCount(1);
+    expect(`${MENU} .o_voiceml_activities button:contains(Overdue) .badge`).toHaveText(
+        "1"
+    );
+    // The upcoming one has no number to call
+    await contains(`${MENU} .o_voiceml_activities button:contains(Upcoming)`).click();
+    await waitFor(`${MENU} .o_voiceml_activity:contains(Later)`);
+    expect(`${MENU} .o_voiceml_activity button[title='Call']`).toHaveAttribute(
+        "disabled"
+    );
+    await contains(`${MENU} .o_voiceml_activity button[title='Reschedule']`).click();
+    // The date field starts at the activity's date, and is sent as it is
+    await contains(`${MENU} button[title='Save the date']`).click();
+    await until(gone(`${MENU} .o_voiceml_activity_reschedule`));
+    await contains(`${MENU} .o_voiceml_activities button:contains(Overdue)`).click();
+    await waitFor(`${MENU} .o_voiceml_activity:contains(Call back)`);
+    await contains(`${MENU} .o_voiceml_activity button[title='Mark as done']`).click();
+    await contains(`${MENU} textarea[aria-label='Result']`).edit("Reached", {
+        confirm: false,
+    });
+    await contains(`${MENU} .o_voiceml_activity_done input[type='checkbox']`).click();
+    await contains(`${MENU} .o_voiceml_activity_done button[title='Done']`).click();
+    await until(gone(`${MENU} .o_voiceml_activity_done`));
+    expect(`${MENU} .o_voiceml_activity`).toHaveCount(0);
+    // Calling from a lead's activity makes the lead the call's record
+    activities = [
+        {
+            ...activities[0],
+            id: 4,
+            state: "today",
+            res_model: "crm.lead",
+            res_id: 7,
+            number: CALLER,
+        },
+    ];
+    await contains(`${MENU} button[data-tab='keypad']`).click();
+    await contains(`${MENU} button[data-tab='activities']`).click();
+    await waitFor(`${MENU} .o_voiceml_activity`);
+    await contains(`${MENU} .o_voiceml_activity button[title='Call']`).click();
+    await waitFor(REMOTE);
+    expect(phone.state.remote).toBe(DESTINATION);
+    expect.verifySteps([
+        "reschedule:3:2026-12-30",
+        "done:1:Reached:true:false",
+        `ticket:${CALLER}:7`,
+        `connect:${TICKET}`,
     ]);
 });

@@ -111,10 +111,10 @@ minus-circle icon turns on [Do Not Disturb](#do-not-disturb) for an hour, or off
 while it is on, the dialer shows "Do not disturb: nothing rings you." The sliders icon
 opens the [audio devices and phone checks](#audio-devices-and-phone-checks).
 
-When there is no call, the dialer has four tabs: **Keypad**, **Recent**, **Favorites**
-and [**Messages**](#texting-from-the-browser-phone), and a fifth, **Parked**, when your
-company uses [call parking](#parking-a-call). A red badge on **Messages**, and on the
-phone icon, counts the texts you have not read.
+When there is no call, the dialer has five tabs: **Keypad**, **Recent**, **Favorites**,
+[**Messages**](#texting-from-the-browser-phone) and [**Activities**](#call-activities),
+and a sixth, **Parked**, when your company uses [call parking](#parking-a-call). A red
+badge on **Messages**, and on the phone icon, counts the texts you have not read.
 
 ### Calling
 
@@ -417,6 +417,60 @@ Texts you send from a record's **Send SMS** join the conversation with that numb
 Pictures you receive show as links; the dialer sends text only. Texts from before your
 company's update to this version are not in the conversations; they stay in the chatter
 of their records.
+
+### The number card
+
+The number card shows what Odoo knows of a number. Open it with the address-card icon
+("Number card") on the caller's card during a call, on a line of **Recent**, next to a
+contact the dial field finds, or at the top of an open conversation. The cross closes
+it. It works the same on VoiceML and Twilio.
+
+- **The contact's name** and the number, when exactly one of your contacts has the
+  number; otherwise the number, and "Several contacts have this number." when more than
+  one has it.
+- **Buttons:** call the number (not during a call), text it, email the contact (when the
+  contact has an email address), **Open contact**, or **Create contact** for a number no
+  contact has, and **Log a call**.
+- **The latest twelve calls and texts** with the number that you may see, newest first:
+  a call by what became of it, a text by its first words, each with its date and time.
+- **Related records** of the contact in the apps your company has installed and you may
+  use: leads and opportunities (also those with the number and no contact), quotations
+  and sales orders, purchase orders, helpdesk tickets, tasks and repair orders. Each
+  shows how many you may see: click it to open the record, or the list when there are
+  several; 0 cannot be clicked. The plus creates a new one for the contact, when you may
+  create them. A count is lower than you expect when some records are not yours to see.
+
+When you close a form the card opened in a dialog (the contact, a new record, the
+email), the card shows the new counts.
+
+**Log a call** records a call you made or took elsewhere, for example on your mobile:
+choose **Outgoing** or **Incoming**, the result (**Answered**, **No answer**, **Busy**
+or **Voicemail**), the minutes (0 to 600) and a note, and press **Save**. The dialer
+says "The call is logged on the contact." The contact's chatter gets a note, "Outgoing
+call with _number_ logged by _you_: answered, 5 min.", with your note. When no contact
+has the number, a new contact named after the number is created for it; when several do,
+the card does not offer **Log a call**. A call logged this way is a note only: it is not
+in **Recent** or in **VoiceML › Calls**.
+
+### Call activities
+
+The **Activities** tab lists your own call activities (activities of the **Call** type
+assigned to you, on any record), the most urgent first. It works the same on VoiceML and
+Twilio, and is not shown during a call.
+
+- **Overdue**, **Today** and **Upcoming** show the activities due then; each shows how
+  many there are. An activity shows its summary (or "Call"), its record and its date;
+  click it to open the record.
+- **Call** (the phone button) calls the record's number, or its contact's. It is greyed
+  out when there is none. Calling from a lead's activity logs the call on the lead, as
+  the lead's own **Call** button does.
+- **Reschedule** (the calendar) moves the activity to another date: pick it and press
+  **Save**.
+- **Mark as done** (the check mark): write what came of the call, tick **Add the call's
+  summary** to add the summary of your latest summarised call with that number, and
+  **Plan a follow-up to-do for tomorrow** for a to-do "Follow up on the call" on the
+  same record. **Done** marks the activity done, as **Mark Done** in the chatter does:
+  what you wrote is posted on the record.
 
 ### Which calls ring the browser phone
 
