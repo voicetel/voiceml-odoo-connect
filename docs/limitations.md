@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.7.0.
+page describes the current version, 19.0.2.8.0.
 
 ## Status
 
@@ -82,8 +82,8 @@ does not settle.
 - **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
   calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
   hold, resume, a second call during a call, blind transfer (to a number and to a
-  colleague), attended transfer, call parking and recording on either provider are
-  covered by automated tests only. _Unverified live._
+  colleague), attended transfer, call parking, recording and texts in the panel on
+  either provider are covered by automated tests only. _Unverified live._
 - **Two calls at most in a tab.** The panel holds the call on screen and one other: a
   call waiting, or on VoiceML a call held beside it. A third call is ignored by the tab
   and rings the user's other tabs and their phone. The panel does not open by itself for
@@ -171,7 +171,7 @@ does not settle.
 
 ## SMS
 
-- **Text only** when sending.
+- **Text only** when sending, from the composer and from the browser phone.
 - **One record per message** when a number has an Inbound SMS target: until someone
   replies by SMS from the created record, each further message from the same sender
   creates another record.
@@ -182,6 +182,14 @@ does not settle.
   filter.
 - **Media is kept as links**, at most ten per message, which expire when the provider
   deletes the media.
+- **The browser phone's conversations are bounded.** They are built from the latest 500
+  texts the user may read in the current company: at most 30 conversations, each with
+  its latest 50 texts. Texts from before 19.0.2.8.0 are in them only when the upgrade
+  could name their number. A message sent to several numbers joins one of their
+  conversations. See [Browser phone](browser-phone.md#messages).
+- **A reply from the panel is posted with the user's rights** on the conversation's
+  record, or on a new contact for a new number; a user who may not post there, or create
+  the contact, is refused.
 - **Missed receipts are asked for, for two days.** A receipt that arrived before the
   send was saved is recovered by a job, for messages up to two days old, each asked for
   at most once an hour.

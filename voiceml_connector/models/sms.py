@@ -155,3 +155,18 @@ class MailNotification(models.Model):
 
     # inbound SMS looks the last conversation up by the sender's number
     sms_number = fields.Char(index="btree_not_null")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        notifications = super().create(vals_list)
+        # a text sent to a number joins the conversation with that number;
+        # the sms module makes these just before the commit
+        for notification in notifications:
+            message = notification.mail_message_id.sudo()
+            if (
+                notification.notification_type == "sms"
+                and notification.sms_number
+                and not message.voiceml_sms_number
+            ):
+                message.voiceml_sms_number = notification.sms_number
+        return notifications

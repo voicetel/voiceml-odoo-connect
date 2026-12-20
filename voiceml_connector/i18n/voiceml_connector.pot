@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 09:37+0000\n"
-"PO-Revision-Date: 2026-12-20 09:37+0000\n"
+"POT-Creation-Date: 2026-12-20 12:02+0000\n"
+"PO-Revision-Date: 2026-12-20 12:02+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -73,6 +73,11 @@ msgid "A company has between 0 and %s parking slots."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sms_read_user_number_uniq
+msgid "A conversation is read once per user."
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_holiday_date_uniq
 msgid "A date has one schedule."
 msgstr ""
@@ -116,6 +121,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "A ring group has at most %s members."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+msgid "A text has at most %s characters."
 msgstr ""
 
 #. module: voiceml_connector
@@ -532,6 +543,12 @@ msgstr ""
 #: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_agent
 #: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_agent
 msgid "Agents"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "All conversations"
 msgstr ""
 
 #. module: voiceml_connector
@@ -2482,6 +2499,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Call this number"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
 #: code:addons/voiceml_connector/static/src/phone_field/call_button.esm.js:0
 msgid "Call through VoiceML"
 msgstr ""
@@ -2650,6 +2673,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__company_id
 msgid "Company"
 msgstr ""
 
@@ -2742,6 +2766,12 @@ msgid "Could not load contacts."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Could not load the texts."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/tools/client.py:0
 msgid "Could not reach the provider; check the API host."
@@ -2780,6 +2810,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__create_uid
 msgid "Created by"
 msgstr ""
 
@@ -2795,6 +2826,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__create_date
 msgid "Created on"
 msgstr ""
 
@@ -2902,6 +2934,7 @@ msgid "Direction"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_mail_message__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_mail_notification__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__display_name
@@ -2922,6 +2955,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_recording_analysis_mixin__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__display_name
 msgid "Display Name"
 msgstr ""
@@ -3040,6 +3074,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "Enter the number to consult."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Enter the number to text."
 msgstr ""
 
 #. module: voiceml_connector
@@ -3837,6 +3877,7 @@ msgid "Hour, 0-24. Equal opening and closing hours close the whole day."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_mail_message__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_mail_notification__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__id
@@ -3857,6 +3898,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_recording_analysis_mixin__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__id
 msgid "ID"
 msgstr ""
@@ -4044,6 +4086,11 @@ msgid "Language"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__last_message_id
+msgid "Last Message"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_app__write_uid
@@ -4055,6 +4102,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__write_uid
 msgid "Last Updated by"
 msgstr ""
 
@@ -4070,6 +4118,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__write_date
 msgid "Last Updated on"
 msgstr ""
 
@@ -4166,6 +4215,11 @@ msgid "Menus"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_mail_message
+msgid "Message"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model,name:voiceml_connector.model_mail_notification
 msgid "Message Notifications"
 msgstr ""
@@ -4173,6 +4227,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__closed_message
 msgid "Message When Closed"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Messages"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4261,6 +4321,12 @@ msgid "New"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "New text."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_call.py:0
 msgid "New voicemail"
@@ -4317,6 +4383,18 @@ msgid "No phone"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "No texts yet."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "No texts yet. Type a number and press the speech bubble to send one."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_phone.py:0
 msgid "Nobody is parked in this slot."
@@ -4331,6 +4409,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__phone
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_holiday__number_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__phone
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__number
 msgid "Number"
 msgstr ""
 
@@ -4431,6 +4510,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+msgid "Only VoiceML users can send texts."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
 msgid "Only a validated caller ID can be the default."
 msgstr ""
@@ -4489,6 +4574,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Open the call"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Open the conversation"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4973,6 +5064,11 @@ msgid "REST API and webhooks follow Twilio's contract."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sms_read
+msgid "Read SMS Conversation"
+msgstr ""
+
+#. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
 msgid "Read the price of finished calls every few minutes."
 msgstr ""
@@ -4981,6 +5077,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Ready"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_mail_mail__voiceml_sms_inbound
+#: model:ir.model.fields,field_description:voiceml_connector.field_mail_message__voiceml_sms_inbound
+msgid "Received SMS"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5248,6 +5350,8 @@ msgid "SMS"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_mail_mail__voiceml_sms_number
+#: model:ir.model.fields,field_description:voiceml_connector.field_mail_message__voiceml_sms_number
 #: model:ir.model.fields,field_description:voiceml_connector.field_mail_notification__sms_number
 msgid "SMS Number"
 msgstr ""
@@ -5307,6 +5411,12 @@ msgid ""
 "Send saved human-call recordings to the configured model API for "
 "transcription and summarization. The API must support both file "
 "transcription and chat completions."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Send the text"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5573,6 +5683,30 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Test the speaker"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Text"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Text the caller"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Text this number"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Text to send"
 msgstr ""
 
 #. module: voiceml_connector
@@ -6326,6 +6460,7 @@ msgstr ""
 #: model:ir.model,name:voiceml_connector.model_res_users
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__user_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__user_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__user_id
 #: model:res.groups,name:voiceml_connector.group_voiceml_user
 msgid "User"
 msgstr ""
@@ -6588,6 +6723,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,help:voiceml_connector.field_voiceml_call__relay_finished_at
 msgid "When the relay delivered the session's result."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+msgid "Write the text first."
 msgstr ""
 
 #. module: voiceml_connector

@@ -405,6 +405,45 @@ call is not connected yet.", "This call has ended.") are those of
 [Hold and transfer](#hold-and-transfer). Only the call on screen can be parked: a call
 in the hold queue or on the other line is brought back on screen first.
 
+### Messages on the browser phone
+
+- **There is no Messages tab.** The tab is shown only while the phone is ready and no
+  call is on screen; during a call, use the **Messages** button. A user without the
+  VoiceML / User group has no browser phone, and so no conversations.
+- **A text is missing from the conversations.** The panel shows texts the user may read
+  (on records they may read), of the current company or of no company: switch to the
+  record's company. It builds the conversations from the latest 500 texts, at most 30
+  conversations and 50 texts in each, so an older conversation is not listed. A text
+  from before 19.0.2.8.0 is in a conversation when the upgrade could name its number:
+  one received through the connector's webhook whose author has a phone, or one sent
+  with an SMS notification. A text that never reached Odoo is an SMS problem: see
+  [SMS](#sms).
+- **A conversation shows a number instead of a name.** No contact the user may read has
+  the number, or several do; as on the caller card, the name is shown only for exactly
+  one.
+- **The unread count does not go down.** A conversation is read up to its latest text
+  when it is opened, by that user, in that company; another company keeps its own count,
+  and so does each colleague. A text received in the conversation open in the panel is
+  read at once only while the panel is open.
+- **The unread count does not go up when a text comes in.** The panel is told through
+  Odoo's bus; check that the page is connected (Odoo's own notifications arrive). The
+  count is read again when the **Messages** tab opens and when the page is reloaded.
+- **A reply is refused with an access error.** The reply is posted, with the user's own
+  rights, on the record of the conversation's latest text, otherwise on the contact with
+  the number, otherwise on a new contact: the user must be allowed to post on that
+  record, or to create contacts for a new number.
+- **A reply is sent but not delivered.** Panel texts are ordinary SMS: see
+  [Messages are not sent](#messages-are-not-sent).
+
+| Message                             | Cause                                                             |
+| ----------------------------------- | ----------------------------------------------------------------- |
+| Enter the number to text.           | **Text this number** was pressed with an empty dial field         |
+| … is not a valid phone number.      | The number cannot be put in E.164 form from the company's country |
+| Write the text first.               | The text box is empty, or holds only spaces                       |
+| A text has at most 1600 characters. | The text is longer than 1,600 characters                          |
+| Only VoiceML users can send texts.  | The user does not have the VoiceML / User group                   |
+| Could not load the texts.           | Odoo did not answer the list of conversations; reload the page    |
+
 ### Recording from the browser phone
 
 - **There is no Record button.** The company's **Record Browser Calls** is **Off** (the
@@ -604,7 +643,9 @@ never recover, check that the job is active.
 ### Replies do not land where expected
 
 See [Inbound routing](sms.md#inbound-routing) and the notes under
-[Known limitations](limitations.md#sms).
+[Known limitations](limitations.md#sms). A reply from the browser phone is posted on the
+record of the conversation's latest text; see
+[Conversations on the browser phone](sms.md#conversations-on-the-browser-phone).
 
 ## AI agents
 

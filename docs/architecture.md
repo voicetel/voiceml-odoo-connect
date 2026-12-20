@@ -76,9 +76,11 @@ voiceml_connector/
 │   ├── res_config_settings.py the Settings screen
 │   ├── res_users.py           per-user phone, ring timeout, screening, greeting,
 │   │                          the browser phone's number format, the colleagues
-│   │                          a call can be transferred to
+│   │                          a call can be transferred to, the panel's
+│   │                          conversations by text and texts sent from it
 │   ├── res_partner.py         AI-call consent, outbound agent calls
-│   ├── voiceml_number.py      numbers, routing, business hours, inbound SMS
+│   ├── voiceml_number.py      numbers, routing, business hours, inbound SMS and
+│   │                          the notice of a new text to the browser phones
 │   ├── voiceml_holiday.py     a date on which a number's weekday schedule does not apply
 │   ├── voiceml_app.py         call-flow apps
 │   ├── voiceml_caller_id.py   caller IDs and verification
@@ -91,7 +93,10 @@ voiceml_connector/
 │   ├── voiceml_menu.py        spoken menus and their options
 │   ├── voiceml_relay.py       the four methods the relay may call, and the tools
 │   ├── voiceml_target_mixin.py  "create a record of this model with these defaults"
-│   └── sms.py                 SMS provider hook, tracker, receipt reconciliation
+│   ├── voiceml_sms_read.py    how far each user has read each conversation
+│   ├── mail_message.py        a text's number, for the browser phone's conversations
+│   └── sms.py                 SMS provider hook, tracker, receipt reconciliation,
+│                              a sent text tagged with its number
 ├── wizards/sms_composer.py    Send From in the SMS composer
 ├── migrations/                upgrade steps for existing databases
 ├── tools/

@@ -61,9 +61,11 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   transferred the call and to whom. A call can be parked in one of the company's slots
   for any colleague to pick up from their own browser phone; one nobody picks up within
   three minutes rings the user who parked it. It searches colleagues and contacts, calls
-  colleagues by name with their status, and keeps favourites. A user with **Ring Browser
-  Phone** has calls to them ring the browser, alone or next to their own phone; **Do Not
-  Disturb** stops anything ringing them for a while.
+  colleagues by name with their status, and keeps favourites. Its **Messages** tab shows
+  the user's texts as conversations by number, with unread counts, and sends replies
+  through the company's SMS sending. A user with **Ring Browser Phone** has calls to
+  them ring the browser, alone or next to their own phone; **Do Not Disturb** stops
+  anything ringing them for a while.
 - **Click-to-call.** Every phone field gets a Call button. With a registered browser
   phone it dials from the browser. Otherwise it rings the user's own phone first, then
   dials the number with the user's caller ID.
@@ -85,7 +87,8 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   linking of a call to the one open lead with that number, and **Create CRM Lead** on a
   call.
 - **SMS.** Outbound through Odoo's standard SMS framework with delivery receipts;
-  inbound threaded to the conversation that last texted that number.
+  inbound threaded to the conversation that last texted that number, and shown in the
+  browser phone's conversations.
 - **AI voice agents.** An agent answers a number or calls a contact, talks through a
   language model, and can use a fixed list of tools (look up or update the caller's
   contact, create a record, schedule a callback, log a note, transfer to a person, end
