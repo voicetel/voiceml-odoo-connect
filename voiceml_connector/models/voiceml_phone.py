@@ -33,6 +33,8 @@ TICKET_TTL = timedelta(minutes=2)
 KEEP = timedelta(days=1)
 # how long a held party waits before it is let go
 MAX_HOLD = timedelta(minutes=15)
+# how long a parked party waits before it rings the user who parked it
+MAX_PARK = timedelta(minutes=3)
 TICKET = re.compile(r"^[A-Za-z0-9_-]{32}$")
 
 
@@ -60,6 +62,7 @@ class VoiceMLPhoneCall(models.Model):
             ("ticket", "Ticket Issued"),
             ("active", "Active"),
             ("held", "On Hold"),
+            ("parked", "Parked"),
             ("done", "Finished"),
         ],
         required=True,
@@ -83,6 +86,9 @@ class VoiceMLPhoneCall(models.Model):
     # where the user sent the other party: a colleague or a number
     transfer_user_id = fields.Many2one("res.users", "Transferred To", readonly=True)
     transfer_number = fields.Char("Transferred To Number", readonly=True)
+    # a parked call: its slot, and who parked it; picked up, it is the taker's
+    park_slot = fields.Integer(readonly=True)
+    parked_by_id = fields.Many2one("res.users", readonly=True)
 
     _ticket_uniq = models.Constraint("UNIQUE (ticket)", "A ticket is issued once.")
     _parent_uniq = models.Constraint(
@@ -90,6 +96,10 @@ class VoiceMLPhoneCall(models.Model):
     )
     _browser_uniq = models.Constraint(
         "UNIQUE (browser_sid)", "A browser leg belongs to one call."
+    )
+    _park_slot_uniq = models.UniqueIndex(
+        "(company_id, park_slot) WHERE state = 'parked'",
+        "A parking slot holds one call.",
     )
 
     # tickets
@@ -146,12 +156,13 @@ class VoiceMLPhoneCall(models.Model):
         allowed = bool(
             CALL_SID.fullmatch(sid)
             and self._fresh()
-            and self.state in ("ticket", "held")
+            and self.state in ("ticket", "held", "parked")
             and caller == f"client:{identity}"
         )
         if not allowed:
             return None
-        resume = self.state == "held"
+        parked = self.state == "parked"
+        resume = self.state in ("held", "parked")
         values = {"ticket": False, "browser_sid": sid, "state": "active"}
         if resume:
             values["held_since"] = False
@@ -165,11 +176,20 @@ class VoiceMLPhoneCall(models.Model):
         signed = self.company_id._voiceml_signed_url
         dial = signed("/voiceml/webhook/phone/dial")
         if resume:
-            self._notify()
+            if parked:
+                self._log_pickup()
+                self._notify_parked()
+            else:
+                self._notify()
+            queue = (
+                self._park_queue(self.park_slot)
+                if parked
+                else self.user_id._voiceml_phone_identity(self.company_id)
+            )
             return response(
                 E(
                     "Dial",
-                    E("Queue", self.user_id._voiceml_phone_identity(self.company_id)),
+                    E("Queue", queue),
                     action=dial,
                     # the call goes on as it was: recorded under Always
                     **self._always_recorded(),
@@ -508,6 +528,166 @@ class VoiceMLPhoneCall(models.Model):
         self._log_transfer()
         self._redirect(sdk, UpdateCallRequest(Url=url, Method="POST"))
 
+    # parking
+
+    def _park_queue(self, slot):
+        """The company's queue for parking slot ``slot``."""
+        namespace = self.env["res.users"]._voiceml_phone_namespace(self.company_id)
+        return f"{namespace}_park_{slot}"
+
+    def _parking(self):
+        """Whether the party is still parked: nobody has let it go yet."""
+        self.ensure_one()
+        return bool(
+            self.state == "parked"
+            and self.held_since
+            and self.held_since >= fields.Datetime.now() - MAX_PARK
+        )
+
+    @api.model
+    def _parked_in(self, company):
+        """The parties parked in ``company``, by slot; the stale ones are gone."""
+        rows = self.search([("company_id", "=", company.id), ("state", "=", "parked")])
+        # a party nobody let go (a request that never came): its slot is free
+        stale = rows.filtered(
+            lambda row: not row.held_since
+            or row.held_since < fields.Datetime.now() - MAX_PARK - TICKET_TTL
+        )
+        stale.write({"state": "done", "ticket": False})
+        return {row.park_slot: row for row in rows - stale}
+
+    @api.model
+    def _slots(self, company, user):
+        """What the panel shows of each slot: free, or the party parked there."""
+        parked = self._parked_in(company)
+        slots = []
+        for slot in range(1, company.sudo().voiceml_park_slots + 1):
+            row = parked.get(slot)
+            if not row:
+                slots.append({"slot": slot, "remote": False})
+                continue
+            partner = row._call_log().partner_id
+            slots.append(
+                {
+                    "slot": slot,
+                    "remote": row.remote or "",
+                    # a contact's name for those who may read it
+                    "name": partner.display_name
+                    if partner and partner.with_user(user).has_access("read")
+                    else "",
+                    "since": fields.Datetime.to_string(row.held_since),
+                    "parked_by": row.parked_by_id.name,
+                    "mine": row.parked_by_id == user,
+                }
+            )
+        return slots
+
+    def _park(self, sdk, slot):
+        """Put the other party in parking slot ``slot``, for anyone to pick up."""
+        self.ensure_one()
+        company = self.company_id
+        if not (
+            isinstance(slot, int)
+            and not isinstance(slot, bool)
+            and 1 <= slot <= company.sudo().voiceml_park_slots
+        ):
+            raise UserError(self.env._("There is no such parking slot."))
+        signed = company._voiceml_signed_url
+        wait = signed(f"/voiceml/webhook/phone/park/{self.id}")
+        left = signed(f"/voiceml/webhook/phone/unparked/{self.id}")
+        if not (wait and left):
+            raise UserError(self.env._("Odoo's base URL must use https."))
+        if slot in self._parked_in(company):
+            raise UserError(self.env._("Slot %s is taken.", slot))
+        try:
+            # the state first: the provider may ask about it before this commits
+            with self.env.cr.savepoint():
+                self.write(
+                    {
+                        "state": "parked",
+                        "park_slot": slot,
+                        "parked_by_id": self.user_id.id,
+                        "held_since": fields.Datetime.now(),
+                    }
+                )
+                self.flush_recordset()
+        except UniqueViolation as exc:  # parked there by someone else just now
+            raise UserError(self.env._("Slot %s is taken.", slot)) from exc
+        self._redirect(
+            sdk,
+            UpdateCallRequest(
+                Twiml=_twiml(
+                    E("Enqueue", self._park_queue(slot), waitUrl=wait, action=left)
+                )
+            ),
+        )
+        self._log_park()
+        self._notify_parked()
+        return {"slot": slot, "remote": self.remote or ""}
+
+    @api.model
+    def _pick_up(self, company, user, slot):
+        """A ticket that brings the party parked in ``slot`` to ``user``'s browser.
+
+        The first to ask wins: the row is locked, and a ticket another user
+        was given, and may still use, keeps the call theirs.
+        """
+        row = self._parked_in(company).get(slot) if isinstance(slot, int) else None
+        if not row or not row._parking():
+            raise UserError(self.env._("Nobody is parked in this slot."))
+        locked = row.try_lock_for_update()
+        if not locked or (locked.ticket and locked._fresh() and locked.user_id != user):
+            raise UserError(self.env._("Someone else is picking up this call."))
+        locked.user_id = user
+        return {"ticket": locked._reissue(), "remote": locked.remote or ""}
+
+    def _log_park(self):
+        self.ensure_one()
+        call = self._call_log()
+        if call.partner_id:
+            call.partner_id._message_log(
+                body=self.env._(
+                    "Call parked by %(user)s in slot %(slot)s.",
+                    user=self.user_id.name,
+                    slot=self.park_slot,
+                )
+            )
+
+    def _log_pickup(self):
+        """Whoever picks up a parked call handles it from now on."""
+        self.ensure_one()
+        call = self._call_log()
+        if not call:
+            return
+        call.user_id = self.user_id
+        if call.partner_id and self.user_id != self.parked_by_id:
+            call.partner_id._message_log(
+                body=self.env._(
+                    "Parked call picked up by %(user)s.", user=self.user_id.name
+                )
+            )
+
+    def _notify_parked(self):
+        """Tell every browser phone of the company that a slot changed."""
+        for company in self.company_id:
+            users = (
+                self.env["res.users"]
+                .sudo()
+                .search(
+                    [
+                        ("share", "=", False),
+                        ("company_ids", "in", company.id),
+                        (
+                            "group_ids",
+                            "in",
+                            self.env.ref("voiceml_connector.group_voiceml_user").id,
+                        ),
+                    ]
+                )
+            )
+            for partner in users.partner_id:
+                self.env["bus.bus"].sudo()._sendone(partner, "voiceml_phone/parked", {})
+
     def _join(self, sdk, consult):
         """Transfer this call's other party to ``consult``'s; the browser leaves both.
 
@@ -707,8 +887,10 @@ class VoiceMLPhoneCall(models.Model):
         row stays locked until then: its webhooks wait, then see the result.
         """
         held = self.filtered(lambda item: item.state == "held")
+        parked = self.filtered(lambda item: item.state == "parked")
         self.write({"state": "done", "ticket": False})
         held._notify()
+        parked._notify_parked()
 
     def _notify(self):
         """Tell the user's tabs that the call on hold changed."""

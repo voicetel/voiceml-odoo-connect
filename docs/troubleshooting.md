@@ -376,6 +376,35 @@ screen; to place a second call meanwhile, use **Hold and dial** instead.
 
 The messages are in [Hold and transfer](#hold-and-transfer).
 
+### Call parking
+
+- **There is no Parked tab and no Park button.** The company's **Parking Slots** is 0,
+  or the page was loaded before it changed: reload it. The tab is shown only when no
+  call is on screen and the phone is ready; **Park** only during a call, and it is
+  enabled once the call is connected.
+- **A parked call rang me back.** Nobody picked it up within three minutes, so it rang
+  the user who parked it, as any call to them: their phone and browser phone, their
+  screening, and their voicemail when they do not answer (at once under Do Not Disturb).
+  This is by design.
+- **The Parked tab shows a call that is gone.** The tab is read again when it opens and
+  whenever a slot changes. A party whose provider never reported leaving is cleared two
+  minutes after the three-minute timeout; until then **Pick up** answers "Nobody is
+  parked in this slot."
+
+| Message                               | Cause                                                                                                                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Slot _N_ is taken.                    | Another call is parked in that slot, perhaps by a colleague a moment earlier. The call was not moved; pick a free slot                                                 |
+| There is no such parking slot.        | The slot is not one of the company's, for example after **Parking Slots** was lowered while the panel was open. Reload the page                                        |
+| Someone else is picking up this call. | A colleague pressed **Pick up** first, and their call may still reach the slot (a ticket lives two minutes). The first to pick up wins                                 |
+| Nobody is parked in this slot.        | The slot is free: the call was picked up, its party hung up, or it waited three minutes and rang the user who parked it                                                |
+| Odoo's base URL must use https.       | The slot's wait URL and action are signed webhook addresses on Odoo's base URL, which must be `https://`                                                               |
+| The browser phone is not set up.      | **Pick up** in a company whose browser phone is not complete; see [The panel says "The browser phone is not set up."](#the-panel-says-the-browser-phone-is-not-set-up) |
+
+The checks of the call being parked ("This call cannot be controlled from here.", "The
+call is not connected yet.", "This call has ended.") are those of
+[Hold and transfer](#hold-and-transfer). Only the call on screen can be parked: a call
+in the hold queue or on the other line is brought back on screen first.
+
 ### Recording from the browser phone
 
 - **There is no Record button.** The company's **Record Browser Calls** is **Off** (the

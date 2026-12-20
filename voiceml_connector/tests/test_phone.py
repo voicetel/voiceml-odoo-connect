@@ -72,7 +72,9 @@ class TestPhoneRegistration(VoiceMLCase):
 
     def test_token_uses_current_user_and_company(self):
         result = self.registration()
-        self.assertEqual(set(result), {"sdk", "token", "held", "recording"})
+        self.assertEqual(
+            set(result), {"sdk", "token", "held", "recording", "park_slots"}
+        )
         self.assertEqual(result["recording"], "off")
         self.assertEqual((result["sdk"], result["held"]), (PROVIDER, False))
         header, payload, signature = result["token"].split(".")
@@ -815,6 +817,192 @@ class TestPhoneCalls(VoiceMLHttpCase):
         )
         self.assertEqual((row.state, consult.state), ("active", "done"))
         self.assertFalse(self.Call.search([("sid", "=", LEG)]).transferred_by_id)
+
+    # parking
+
+    def _parker(self, login="vml_parker", **values):
+        return new_test_user(
+            self.env,
+            login,
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            **values,
+        )
+
+    def test_park_and_pick_up_a_call(self):
+        partner = self.env["res.partner"].create(
+            {"name": "Called Co", "phone": DESTINATION}
+        )
+        row = self._connected()
+        calls = self.Call.with_user(self.user)
+        taker = self._parker()
+        slots = self.env["res.users"].with_user(taker).voiceml_phone_parked()
+        self.assertEqual(
+            [slot["slot"] for slot in slots], [1, 2, 3, 4, 5, 6], "six by default"
+        )
+        self.assertFalse(any(slot["remote"] for slot in slots))
+        with self.assertRaisesRegex(UserError, "no such parking slot"):
+            calls.action_browser_park(BROWSER, 7)
+        api, updates = self._api()
+        with api, patch.object(type(self.env["bus.bus"]), "_sendone") as sent:
+            self.assertEqual(
+                calls.action_browser_park(BROWSER, 2),
+                {"slot": 2, "remote": DESTINATION},
+            )
+        # every browser phone user of the company is told, the taker too
+        told = {call.args[0] for call in sent.call_args_list}
+        self.assertLessEqual({self.user.partner_id, taker.partner_id}, told)
+        ((leg, body),) = updates
+        self.assertEqual(leg, LEG, "the other party is moved, not the browser")
+        (enqueue,) = ET.fromstring(body["Twiml"])
+        namespace = self.identity().rsplit("_", 1)[0]
+        self.assertEqual(
+            (enqueue.tag, enqueue.text), ("Enqueue", f"{namespace}_park_2")
+        )
+        wait = f"/voiceml/webhook/phone/park/{row.id}"
+        left = f"/voiceml/webhook/phone/unparked/{row.id}"
+        self.assertEqual(
+            (enqueue.get("waitUrl"), enqueue.get("action")),
+            (BASE_URL + wait, BASE_URL + left),
+        )
+        self.assertEqual(
+            (row.state, row.park_slot, row.parked_by_id), ("parked", 2, self.user)
+        )
+        self.assertIn("parked by", partner.message_ids[0].body)
+        # the browser's dial ends with the party gone: it is left alone
+        self.assertEqual(
+            tags(self._action(DialCallStatus="completed", DialBridged="true")), []
+        )
+        self.assertEqual(row.state, "parked")
+        self.assertEqual(
+            tags(self.post(wait, {"CallSid": LEG, "QueueTime": "40"})), ["Say", "Pause"]
+        )
+        # the slot shows who waits, by name to those who may read the contact
+        slot = self.env["res.users"].with_user(taker).voiceml_phone_parked()[1]
+        self.assertEqual(
+            {k: slot[k] for k in ("slot", "remote", "name", "parked_by", "mine")},
+            {
+                "slot": 2,
+                "remote": DESTINATION,
+                "name": "Called Co",
+                "parked_by": self.user.name,
+                "mine": False,
+            },
+        )
+        # a slot that is taken cannot take another call
+        browser, other = sid("CA", 151), sid("CA", 152)
+        self.post(APP, self._browser(browser=browser))
+        self._event("in-progress", call=other, browser=browser)
+        api, updates = self._api()
+        with api, self.assertRaisesRegex(UserError, "Slot 2 is taken"):
+            calls.action_browser_park(browser, 2)
+        self.assertFalse(updates)
+        # the first to pick it up wins; the ticket brings the party back
+        picked = self.Call.with_user(taker).action_browser_pick_up(2)
+        self.assertEqual(picked["remote"], DESTINATION)
+        with self.assertRaisesRegex(UserError, "Someone else"):
+            calls.action_browser_pick_up(2)
+        self.assertEqual(row.user_id, taker)
+        taken = sid("CA", 153)
+        response = self.post(
+            APP,
+            {
+                "CallSid": taken,
+                "From": f"client:{self.identity(taker)}",
+                "Ticket": picked["ticket"],
+            },
+        )
+        (dial,) = ET.fromstring(response.text)
+        self.assertEqual(
+            (dial.tag, dial[0].tag, dial[0].text),
+            ("Dial", "Queue", f"{namespace}_park_2"),
+        )
+        self.assertEqual(
+            (row.state, row.browser_sid, row.other_sid), ("active", taken, LEG)
+        )
+        log = self.Call.search([("sid", "=", LEG)])
+        self.assertEqual(log.user_id, taker, "the taker handles the call now")
+        self.assertIn("picked up by", partner.message_ids[0].body)
+        self.assertFalse(
+            any(
+                s["remote"]
+                for s in self.env["res.users"].with_user(taker).voiceml_phone_parked()
+            )
+        )
+        with self.assertRaisesRegex(UserError, "Nobody is parked"):
+            self.Call.with_user(taker).action_browser_pick_up(2)
+        # the taker controls it as their own call
+        api, updates = self._api()
+        with api:
+            self.Call.with_user(taker).action_browser_hold(taken)
+        self.assertEqual([moved for moved, _body in updates], [LEG])
+        # the queue's action after the bridge ends: nothing more
+        self.assertEqual(
+            tags(self.post(left, {"CallSid": LEG, "QueueResult": "bridged"})),
+            ["Hangup"],
+        )
+
+    def test_a_parked_call_nobody_picks_up_rings_who_parked_it(self):
+        self.user.voiceml_screen = False
+        row = self._connected()
+        api, _updates = self._api()
+        with api:
+            self.Call.with_user(self.user).action_browser_park(BROWSER, 1)
+        wait = f"/voiceml/webhook/phone/park/{row.id}"
+        self.assertEqual(
+            tags(self.post(wait, {"CallSid": sid("CA", 9)})),
+            ["Leave"],
+            "only its party",
+        )
+        with patch(f"{PHONE}.MAX_PARK", timedelta(seconds=-1)):
+            self.assertEqual(tags(self.post(wait, {"CallSid": LEG})), ["Leave"])
+            with self.assertRaisesRegex(UserError, "Nobody is parked"):
+                self.Call.with_user(self._parker()).action_browser_pick_up(1)
+        (dial,) = ET.fromstring(
+            self.post(
+                f"/voiceml/webhook/phone/unparked/{row.id}",
+                {"CallSid": LEG, "QueueResult": "leave"},
+            ).text
+        )
+        self.assertEqual(
+            (dial.tag, [leg.text for leg in dial]), ("Dial", [AGENT_PHONE])
+        )
+        self.assertEqual(row.state, "done")
+        # a party that hung up while parked frees the slot
+        browser, other = sid("CA", 161), sid("CA", 162)
+        self.post(APP, self._browser(browser=browser))
+        self._event("in-progress", call=other, browser=browser)
+        api, _updates = self._api()
+        with api:
+            self.Call.with_user(self.user).action_browser_park(browser, 1)
+        self._event("completed", call=other, browser=browser, CallDuration="9")
+        slots = self.env["res.users"].with_user(self.user).voiceml_phone_parked()
+        self.assertFalse(slots[0]["remote"])
+
+    def test_parking_slots_are_the_companys(self):
+        self.company.voiceml_park_slots = 2
+        self.assertEqual(
+            len(self.env["res.users"].with_user(self.user).voiceml_phone_parked()), 2
+        )
+        self.assertEqual(
+            self.env["res.users"]
+            .with_user(self.user)
+            .voiceml_phone_registration()["park_slots"],
+            2,
+        )
+        with self.assertRaises(ValidationError):
+            self.company.voiceml_park_slots = 21
+        self.company.voiceml_park_slots = 0
+        self.assertEqual(
+            self.env["res.users"].with_user(self.user).voiceml_phone_parked(), []
+        )
+        outsider = new_test_user(
+            self.env, "vml_park_outsider", groups="base.group_user"
+        )
+        self.assertEqual(
+            self.env["res.users"].with_user(outsider).voiceml_phone_parked(), []
+        )
+        with self.assertRaises(AccessError):
+            self.Call.with_user(outsider).action_browser_pick_up(1)
 
     def test_hang_up_a_held_call(self):
         row = self._connected()

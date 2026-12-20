@@ -65,6 +65,9 @@ Under *Settings › VoiceML › Browser Phone* (system administrators, both prov
   stoppable). **Tone When Recording Starts** plays a short tone to both parties where
   the provider can (VoiceML; not Twilio). Check the law where you and your callers are
   before you record.
+- **Call Parking**: the number of parking slots of the company, 6 by default, at most
+  20; 0 turns parking off. A parked call nobody picks up within three minutes rings the
+  user who parked it.
 
 **Ring Browser Phone** on a user (VoiceML administrators, per company) makes calls to
 that user ring their browser too. **Do Not Disturb Until** on a user (or in their own

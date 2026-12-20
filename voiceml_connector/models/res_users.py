@@ -139,6 +139,7 @@ class ResUsers(models.Model):
         )
         answer["held"] = self.env["voiceml.phone.call"].sudo()._held_for(user, company)
         answer["recording"] = company.sudo().voiceml_browser_recording or "off"
+        answer["park_slots"] = company.sudo().voiceml_park_slots
         legacy = user.sudo().voiceml_phone_favorites_from
         if legacy:
             answer["favorites_from"] = legacy
@@ -154,6 +155,14 @@ class ResUsers(models.Model):
             return False
         return self.env["voiceml.phone.call"].sudo()._held_for(user, self.env.company)
 
+    @api.model
+    def voiceml_phone_parked(self):
+        """The company's parking slots: who is parked in each, if anyone."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return []
+        return self.env["voiceml.phone.call"].sudo()._slots(self.env.company, user)
+
     def _voiceml_phone_identity(self, company=None):
         """The client address of this user in ``company``, else the current one.
 
@@ -161,11 +170,16 @@ class ResUsers(models.Model):
         each other's users. It is also the name of the user's hold queue.
         """
         user = self.ensure_one()
+        return f"{self._voiceml_phone_namespace(company)}_{user.id}"
+
+    @api.model
+    def _voiceml_phone_namespace(self, company=None):
+        """What names this database's company on the account: identities, queues."""
         company = company or self.env.company
         namespace = hashlib.sha256(
             self.env["ir.config_parameter"].sudo().get_param("database.uuid").encode()
         ).hexdigest()[:16]
-        return f"odoo_{namespace}_{company.id}_{user.id}"
+        return f"odoo_{namespace}_{company.id}"
 
     def _voiceml_dnd(self):
         """Whether the user asked not to be disturbed, right now."""

@@ -29,9 +29,9 @@ format. The panel registers a `Device` with a token minted by Odoo, places calls
 Every call from the browser goes through a TwiML App whose Voice URL is this Odoo, so
 Odoo answers each call before it starts. Hold is the one place where the SDKs differ:
 the VoiceML RTC SDK holds a call in the call itself (`call.hold()`), while with Twilio's
-SDK Odoo moves the other party's leg to a hold queue through the REST API. Transfer is
-not an SDK feature on either provider: Odoo moves the other party's leg through the REST
-API.
+SDK Odoo moves the other party's leg to a hold queue through the REST API. Transfer and
+parking are not SDK features on either provider: Odoo moves the other party's leg
+through the REST API.
 
 ## Setup
 
@@ -67,11 +67,11 @@ appears in the top-right corner once the company's browser phone is set up, and 
 
 `res.users.voiceml_phone_registration()` answers the browser:
 
-| Situation                                            | Answer                                                                                                                                                          |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The user is not an internal user with VoiceML access | `{}`                                                                                                                                                            |
-| The company's browser phone is not set up            | `{"sdk": <provider>}`: no phone icon                                                                                                                            |
-| Otherwise                                            | `{"sdk", "token", "held", "recording"}`: the SDK to load, a token, the call in the hold queue, and the company's recording policy (`off`, `choice` or `always`) |
+| Situation                                            | Answer                                                                                                                                                                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The user is not an internal user with VoiceML access | `{}`                                                                                                                                                                                                                        |
+| The company's browser phone is not set up            | `{"sdk": <provider>}`: no phone icon                                                                                                                                                                                        |
+| Otherwise                                            | `{"sdk", "token", "held", "recording", "park_slots"}`: the SDK to load, a token, the call in the hold queue, the company's recording policy (`off`, `choice` or `always`), and its number of [parking slots](#call-parking) |
 
 The token is an HS256 JWT in the platform's access-token format:
 
@@ -135,15 +135,17 @@ their browser phone is not rung. See [Call routing](call-routing.md#to-a-user).
 
 ### Tabs
 
-While the phone is ready and no call is on screen, the panel has three tabs. During a
-call, and while the phone is not ready, it shows the keypad alone. After
+While the phone is ready and no call is on screen, the panel has three tabs, and a
+fourth, **Parked**, when the company has parking slots. During a call, and while the
+phone is not ready, it shows the keypad alone. After
 [Hold and dial](#hold-and-dial-voiceml) it shows the keypad tab.
 
-| Tab       | Content                                                                            |
-| --------- | ---------------------------------------------------------------------------------- |
-| Keypad    | The dial field and its contact and colleague search, the keypad, **Dial**          |
-| Recent    | The user's latest calls; see [Recent calls](#recent-calls)                         |
-| Favorites | The starred numbers and colleagues. Click one to call it, or its star to remove it |
+| Tab       | Content                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Keypad    | The dial field and its contact and colleague search, the keypad, **Dial**                                                       |
+| Recent    | The user's latest calls; see [Recent calls](#recent-calls)                                                                      |
+| Favorites | The starred numbers and colleagues. Click one to call it, or its star to remove it                                              |
+| Parked    | The company's parking slots, with a badge counting the occupied ones; see [Picking up a parked call](#picking-up-a-parked-call) |
 
 Favourites are kept in this browser's local storage, up to 50, under a key per provider
 and user (`voiceml.phone.favorites:<provider>:<user id>`). A number is starred in the
@@ -492,15 +494,16 @@ the SDK of the call on screen:
 | Twilio's Voice SDK, or any SDK without `call.hold()`: every Twilio company | [In the user's hold queue](#hold-queue-twilio), moved there by Odoo     | A new browser call brings the party back |
 
 Blind transfer works the same way on both providers: Odoo moves the other party's leg
-through the REST API. So does an [attended transfer](#attended-transfer). **Mute and
-tones** are the SDK's on both.
+through the REST API. So do an [attended transfer](#attended-transfer) and
+[call parking](#call-parking). **Mute and tones** are the SDK's on both.
 
 ### Moving the other party's leg
 
-For a hold on Twilio and for a blind transfer, Odoo moves **the other party's leg** with
-a REST call update (`POST /Calls/<sid>`: with `Twiml` for a hold, with `Url` and
-`Method=POST` for a transfer, or with `Status` to end a held call). The browser leg then
-ends by itself; the panel hangs it up after five seconds if the provider has not.
+For a hold on Twilio, a blind transfer and a park, Odoo moves **the other party's leg**
+with a REST call update (`POST /Calls/<sid>`: with `Twiml` for a hold or a park, with
+`Url` and `Method=POST` for a transfer, or with `Status` to end a held call). The
+browser leg then ends by itself; the panel hangs it up after five seconds if the
+provider has not.
 
 **Which leg.** On an outbound call, the leg Odoo dialed: known from its first event, or
 looked up as the in-progress child of the browser leg. On an inbound call, the caller's
@@ -820,6 +823,112 @@ since the call is no longer on hold. Twilio documents the request, not what it d
 the answer for a call that was redirected. A blind transfer of a held call works the
 same way. _Unverified live._
 
+## Call parking
+
+A user parks a call in one of the company's slots, and any browser phone user of the
+company picks it up from their own panel. It works the same on both providers: Odoo
+moves the other party's leg into the slot's queue through the REST API, and a pick-up
+brings it from that queue to the taker's browser, as a resume from the
+[hold queue](#hold-queue-twilio) does.
+
+### The slots
+
+A company has six slots by default, set in **Settings › VoiceML › Browser Phone › Call
+Parking** (0 to 20; see [Configuration](configuration.md#call-parking)). With 0, parking
+is off: the panel has neither the **Parked** tab nor the **Park** button. Slots are
+numbered from 1. Each is a queue on the account, named
+`odoo_<first 16 hexadecimal digits of sha256(database.uuid)>_<company id>_park_<slot>`,
+so two databases or two companies on one account never share a slot. A slot holds one
+call: a unique index on the company and slot of the parked browser calls.
+
+`res.users.voiceml_phone_parked()` answers the slots of the current company, to VoiceML
+users only (`[]` otherwise). A free slot is `{slot, remote: false}`; an occupied one is
+`{slot, remote, name, since, parked_by, mine}`: the other party's number, the name of
+the call log entry's contact when the user may read that contact (otherwise empty), when
+it was parked, the name of the user who parked it, and whether that is the current user.
+
+The panel reads the slots when the **Parked** tab opens, when **Park** is pressed, after
+a refused park or pick-up, and on each bus notification `voiceml_phone/parked`. Odoo
+sends that notification to every internal VoiceML user of the company whenever a call is
+parked, picked up or leaves its slot.
+
+### Parking a call
+
+During a connected call on screen, held in the call or not, **Park** (the car icon)
+shows the slots. Each free slot has a **Park** button, "Park the call in slot _N_"; an
+occupied one shows who is parked there and by whom. The call in the hold queue (Twilio)
+and the other line (VoiceML) are not parked: only the call on screen.
+
+The panel calls `voiceml.call.action_browser_park(call_sid, slot)`. Odoo checks the call
+as for hold and transfer (the user's own live browser leg), and refuses a slot outside 1
+to the company's number ("There is no such parking slot.") and an occupied one ("Slot
+_N_ is taken."). It notes the call as parked (the slot, the user who parked it, the
+time), then moves the other party with a REST call update (`Twiml`):
+
+```xml
+<Response>
+  <Enqueue
+    waitUrl="/voiceml/webhook/phone/park/<id>"
+    action="/voiceml/webhook/phone/unparked/<id>"
+  >odoo_(namespace)_(company id)_park_(slot)</Enqueue>
+</Response>
+```
+
+The parked party hears "Please hold." and a 20-second pause, again and again (the wait
+URL). The browser leg ends; the panel shows "The call is parked in slot _N_." and hangs
+the leg up after five seconds if the provider has not. The contact of the call log entry
+gets "Call parked by _user_ in slot _N_." in its chatter.
+
+When two users park a call in the same slot at the same moment, the unique index refuses
+the second: "Slot _N_ is taken.", and that call is not moved.
+
+### Picking up a parked call
+
+While no call is on screen, the **Parked** tab lists the slots: "Free", or the parked
+party (the contact's name, otherwise the number) and "by _user_", with **Pick up**
+("Pick up the call in slot _N_"). The panel calls
+`voiceml.call.action_browser_pick_up(slot)`, which answers `{ticket, remote}`, and
+places a browser call with that single-use ticket, as a resume does. The TwiML App
+answers
+`<Dial action="/voiceml/webhook/phone/dial"><Queue>odoo_…_park_<slot></Queue></Dial>`,
+which bridges the parked party to the taker's browser.
+
+- **The first to pick up wins.** The pick-up locks the parked call and gives the ticket
+  to the taker. While that ticket may still be used (two minutes), any other user is
+  refused: "Someone else is picking up this call." The user who parked the call picks it
+  up as anyone else does.
+- **An empty slot.** A slot that is free, or whose party has waited its three minutes,
+  answers "Nobody is parked in this slot."
+- **The taker's call.** From then on the call is the taker's: their **Hold**,
+  **Transfer**, **Park** and **Record** act on it, and the call log entry's user becomes
+  the taker. The contact's chatter gets "Parked call picked up by _user_.", unless the
+  user who parked the call took it back. Under **Always**, the pick-up's `<Dial>`
+  records the call from the answer, as a resume does.
+
+### A parked call nobody picks up
+
+After three minutes the wait URL answers `<Leave/>`, and the queue's action,
+`/voiceml/webhook/phone/unparked/<id>`, rings the user who parked the call exactly as
+any [call to them](#calls-to-a-user): phone and browser phone together, their screening
+and ring timeout, Do Not Disturb, and their voicemail when they do not answer. The slot
+is free from then on.
+
+- **A party who hangs up** while parked frees the slot (the status of their leg, or the
+  queue's action).
+- **A request that never comes.** When the provider asks neither the wait URL nor the
+  queue's action again, the slot is freed two minutes after the timeout, the next time
+  the slots are read.
+- **The wait URL** answers `<Leave/>` for any leg but the parked party's and for a call
+  that has ended. Odoo notes the parking just before it asks the provider to make it, so
+  a party in the queue for less than 30 seconds is told to hold even before that note is
+  committed.
+- **The queue's action** answers `<Hangup/>` for a party that was picked up (bridged)
+  and for any other leg.
+
+Sources: TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) (the wait
+URL, `QueueTime`, the action and `QueueResult`) and
+[`<Queue>`](https://www.twilio.com/docs/voice/twiml/queue).
+
 ## Recording
 
 A company chooses whether the browser phone records, in **Record Browser Calls** (see
@@ -870,18 +979,20 @@ User Calls) and **Recording After Transfer**.
 
 ## Webhooks
 
-| Route                                          | Provider's request                                                     | Odoo's answer                                                                                                                                                   |
-| ---------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /voiceml/webhook/phone/app`              | The TwiML App's Voice URL, when a browser leg calls                    | `<Dial …><Number …>` for a dial ticket, the colleague's `<Dial>` (as any call to them) for an internal one, `<Dial><Queue>` for a resume ticket, or `<Hangup/>` |
-| `POST /voiceml/webhook/phone/status`           | Call progress events of the leg a browser call dialed                  | `204`, after the call is logged and updated                                                                                                                     |
-| `POST /voiceml/webhook/phone/dial`             | The `<Dial>` action of a browser leg                                   | An empty `<Response/>`: the browser leg ends                                                                                                                    |
-| `POST /voiceml/webhook/phone/hold/<id>`        | The hold queue's wait URL (hold on Twilio)                             | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` once the hold is over                                                                              |
-| `POST /voiceml/webhook/phone/held/<id>`        | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                 |
-| `POST /voiceml/webhook/phone/transfer/<id>`    | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                                                 |
-| `POST /voiceml/webhook/phone/transferred/<id>` | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                   |
-| `POST /voiceml/webhook/phone/joined/<id>`      | The recording status callback of an attended transfer's room           | `204`. When the recording is completed, stores it as the caller's call's **Recording After Transfer** and schedules the download                                |
-| `POST /voiceml/webhook/phone/recording/<id>`   | The recording status callback of a browser call's recording            | `204`. Only for a browser leg of this call: notes the recording and its status and duration, and schedules the download when it is completed                    |
-| `POST /voiceml/webhook/twilio/app`             | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                        |
+| Route                                          | Provider's request                                                     | Odoo's answer                                                                                                                                                              |
+| ---------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /voiceml/webhook/phone/app`              | The TwiML App's Voice URL, when a browser leg calls                    | `<Dial …><Number …>` for a dial ticket, the colleague's `<Dial>` (as any call to them) for an internal one, `<Dial><Queue>` for a resume or pick-up ticket, or `<Hangup/>` |
+| `POST /voiceml/webhook/phone/status`           | Call progress events of the leg a browser call dialed                  | `204`, after the call is logged and updated                                                                                                                                |
+| `POST /voiceml/webhook/phone/dial`             | The `<Dial>` action of a browser leg                                   | An empty `<Response/>`: the browser leg ends                                                                                                                               |
+| `POST /voiceml/webhook/phone/hold/<id>`        | The hold queue's wait URL (hold on Twilio)                             | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` once the hold is over                                                                                         |
+| `POST /voiceml/webhook/phone/held/<id>`        | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                            |
+| `POST /voiceml/webhook/phone/park/<id>`        | A parking slot's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` after three minutes, for another leg, or for a call that has ended                                            |
+| `POST /voiceml/webhook/phone/unparked/<id>`    | A parking slot's action, when the party leaves it                      | After the timeout, the `<Dial>` of a call to the user who parked it (as any call to them); otherwise `<Hangup/>`                                                           |
+| `POST /voiceml/webhook/phone/transfer/<id>`    | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                                                            |
+| `POST /voiceml/webhook/phone/transferred/<id>` | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                              |
+| `POST /voiceml/webhook/phone/joined/<id>`      | The recording status callback of an attended transfer's room           | `204`. When the recording is completed, stores it as the caller's call's **Recording After Transfer** and schedules the download                                           |
+| `POST /voiceml/webhook/phone/recording/<id>`   | The recording status callback of a browser call's recording            | `204`. Only for a browser leg of this call: notes the recording and its status and duration, and schedules the download when it is completed                               |
+| `POST /voiceml/webhook/twilio/app`             | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                                   |
 
 They follow [the common webhook rules](webhooks.md#common-behaviour): `POST` only, the
 signature checked first, an empty `403` on any doubt. Each request carries the company's
@@ -922,7 +1033,14 @@ call.
   `action_browser_recording` and `action_browser_record` answer only VoiceML users, for
   their own live call, with the same checks as hold. `action_browser_join` answers only
   VoiceML users, and checks both calls as hold and transfer do: the user's own live
-  browser leg, and their own other line or call in the hold queue.
+  browser leg, and their own other line or call in the hold queue. `action_browser_park`
+  answers only VoiceML users, for their own live call, with the same checks as hold, and
+  only for a slot of the current company. `action_browser_pick_up` and
+  `voiceml_phone_parked` answer only VoiceML users, for the slots of the current
+  company; any of them may pick up any parked call there. The slot list names a contact
+  only to a user who may read it, and otherwise shows the number.
+- **Parking notifications** (`voiceml_phone/parked`) carry nothing: the panel reads the
+  slots again.
 - **Browser recordings** (`voiceml.call.recording`) are readable by the VoiceML users
   who may read their call (the record rules go through the call), and by VoiceML
   administrators all of them; the webhook user creates and updates them. A user stops
@@ -956,10 +1074,11 @@ Install [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md) beside the
 connector. It contains Twilio's Voice JavaScript SDK 2.19.1, its loader, which registers
 it as the browser phone's SDK for a Twilio company, and the route
 `/voiceml/webhook/twilio/app`, the TwiML App's address before 19.0.2.0.0. Everything
-else (the settings, the token, the tickets, the hold queue and transfer, the webhooks)
-is the connector's and is described above. Twilio's SDK has no hold of its own, so a
-Twilio company holds calls in the [hold queue](#hold-queue-twilio). Without the add-on a
-Twilio company has no browser phone, and **Call** places a click-to-call by callback.
+else (the settings, the token, the tickets, the hold queue, transfer and parking, the
+webhooks) is the connector's and is described above. Twilio's SDK has no hold of its
+own, so a Twilio company holds calls in the [hold queue](#hold-queue-twilio). Without
+the add-on a Twilio company has no browser phone, and **Call** places a click-to-call by
+callback.
 
 The signing key is a Twilio API key (Standard or Main) of the company's Twilio account.
 
@@ -997,14 +1116,19 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **The tone is the only notice** of a recording to the other party, and it is not
   offered on Twilio. Nothing is spoken.
 - **A recording ends with the browser leg** it records: at hang-up, at a transfer, and
-  on Twilio when the call goes to the hold queue.
+  on Twilio when the call goes to the hold queue, and when the call is parked.
 - **Always, on a call answered in the browser,** records from the moment the panel
   reports the answer, not from the provider's answer.
 - **An attended transfer stays in one tab.** The call on hold and the consultation must
   be in the same tab.
 - **The room of an attended transfer is recorded** only when the caller's number records
   its calls (**Record User Calls**).
-- **Conferencing, queues and parking** are not offered yet.
+- **Parking is per company,** with at most 20 slots, and a parked call waits three
+  minutes before it rings the user who parked it. Only the call on screen can be parked;
+  a pick-up needs a free screen.
+- **A parked call is not recorded** while it waits. Under **Always** the taker's call is
+  recorded again from the pick-up.
+- **Conferencing and queues** are not offered yet.
 
 ## Upgrading to 19.0.2.2.0
 
@@ -1060,20 +1184,26 @@ from a browser identity, Do Not Disturb, a colleague on a call, recording (on de
 with several recordings per call, the request sent to the provider with the tone only on
 VoiceML, the status callback and the download, who may read the recordings, a refusal
 under **Off**, **Always** at the dial and on an answered inbound call, a call the number
-records), and the phone panel in a real browser: the contact and colleague search and
-Enter, colleague favourites, the tabs, the recent calls and calling a colleague back,
-the caller card and a colleague's call, Do Not Disturb, keyboard tones, the systray
-hang-up, the ringer, desktop alerts, the call errors, two lines (a waiting call
-declined, ended by its caller, and ringing on screen once the call on screen ends; hold
-and answer on VoiceML and on Twilio; hold and dial; switching lines and ending either
-one), attended transfer (consulting a number and transferring the call on hold to it,
-hanging up a consultation and the caller coming back off hold, a consultation that
-cannot be placed, and on Twilio a transfer the caller cannot follow and the resume from
-the queue), the record button (start, stop, the company's recording, no button under
-**Off**), and the audio view (devices chosen and kept for the next sign-in, a browser
-that cannot choose an output, unnamed devices, a refused microphone test, reconnect held
-back during a call and an unplugged device). The rebuilt browser phone has not been
-verified against a live account yet.
+records), call parking (the company's slots and their limit, the queue the other party
+is moved to, a taken slot, the slot list and who may see the contact's name, the first
+pick-up winning, the taker's control and call log, the chatter notes, a parked call
+nobody picks up ringing the user who parked it, and a party who hangs up while parked),
+and the phone panel in a real browser: the contact and colleague search and Enter,
+colleague favourites, the tabs, the recent calls and calling a colleague back, the
+caller card and a colleague's call, Do Not Disturb, keyboard tones, the systray hang-up,
+the ringer, desktop alerts, the call errors, two lines (a waiting call declined, ended
+by its caller, and ringing on screen once the call on screen ends; hold and answer on
+VoiceML and on Twilio; hold and dial; switching lines and ending either one), attended
+transfer (consulting a number and transferring the call on hold to it, hanging up a
+consultation and the caller coming back off hold, a consultation that cannot be placed,
+and on Twilio a transfer the caller cannot follow and the resume from the queue),
+parking (parking a call in a free slot and the browser leaving it, picking one up from
+the **Parked** tab as it follows the server, and no tab or button without slots), the
+record button (start, stop, the company's recording, no button under **Off**), and the
+audio view (devices chosen and kept for the next sign-in, a browser that cannot choose
+an output, unnamed devices, a refused microphone test, reconnect held back during a call
+and an unplugged device). The rebuilt browser phone has not been verified against a live
+account yet.
 
 ## Sources
 

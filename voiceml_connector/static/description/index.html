@@ -375,12 +375,13 @@ follows Twilio’s TwiML and REST API contract. Calls to your numbers ring
 the right user on their own phone, run a call flow (a spoken menu, a
 ring group, or an app), or reach an AI voice agent. A browser phone in
 the web client, running the provider’s own RTC SDK, places calls, rings
-for calls to the user, and holds them and transfers them to a number or
-to a colleague. Calls, recordings, voicemail, transcripts and SMS are
-logged on the contact, and stored recordings of ordinary calls can be
-transcribed and summarised through a model API. The optional
-<tt class="docutils literal">voiceml_crm</tt> add-on links calls to CRM leads and opportunities. The
-same module also works against Twilio when the provider is switched.</p>
+for calls to the user, holds them, transfers them to a number or to a
+colleague, and parks them for a colleague to pick up. Calls, recordings,
+voicemail, transcripts and SMS are logged on the contact, and stored
+recordings of ordinary calls can be transcribed and summarised through a
+model API. The optional <tt class="docutils literal">voiceml_crm</tt> add-on links calls to CRM leads
+and opportunities. The same module also works against Twilio when the
+provider is switched.</p>
 <p><strong>Table of contents</strong></p>
 <div class="contents local topic" id="contents">
 <ul class="simple">
@@ -518,6 +519,9 @@ browser call, from the answer, not stoppable). <strong>Tone When Recording
 Starts</strong> plays a short tone to both parties where the provider can
 (VoiceML; not Twilio). Check the law where you and your callers are
 before you record.</li>
+<li><strong>Call Parking</strong>: the number of parking slots of the company, 6 by
+default, at most 20; 0 turns parking off. A parked call nobody picks
+up within three minutes rings the user who parked it.</li>
 </ul>
 <p><strong>Ring Browser Phone</strong> on a user (VoiceML administrators, per company)
 makes calls to that user ring their browser too. <strong>Do Not Disturb
@@ -541,10 +545,14 @@ consultation, to a phone number or to a colleague. A second call
 during a call can be declined, or answered with the first on hold; on
 VoiceML the two calls can be switched between, and a call held to dial
 another. A colleague is rung like any call to them; the call records
-who transferred it and to whom. Colleagues can also be called by name;
-the call is logged as an <strong>Internal</strong> call that both users see. With
-<strong>Ring Browser Phone</strong>, calls to the user ring it together with their
-own phone.</li>
+who transferred it and to whom. <strong>Park</strong> puts a call in one of the
+company’s parking slots (Settings › VoiceML › Browser Phone › Call
+Parking, six by default), and any VoiceML user of the company picks it
+up from the <strong>Parked</strong> tab; a parked call nobody picks up within three
+minutes rings the user who parked it. Colleagues can also be called by
+name; the call is logged as an <strong>Internal</strong> call that both users see.
+With <strong>Ring Browser Phone</strong>, calls to the user ring it together with
+their own phone.</li>
 <li><strong>Recording from the browser phone</strong>: under the company’s <strong>Record
 Browser Calls</strong>, nothing is recorded (<strong>Off</strong>, the default), a
 <strong>Record</strong> button starts and stops a recording (<strong>User’s Choice</strong>;
@@ -617,10 +625,10 @@ using each tool, a transfer, consent-gated outbound calls, and a
 tampered-callback rejection.</li>
 <li>Live verification of the rebuilt browser phone on both providers:
 registration, calls from and to the browser, calls to a colleague, Do
-Not Disturb, hold, resume, a second call during a call, and blind and
-attended transfer to a number and to a colleague.</li>
-<li>Conferencing, inbound call queues with agent pickup, and call parking
-for the browser phone.</li>
+Not Disturb, hold, resume, a second call during a call, blind and
+attended transfer to a number and to a colleague, and call parking.</li>
+<li>Conferencing and inbound call queues with agent pickup for the browser
+phone.</li>
 <li>A settings button to mint the relay API key (today it is a documented
 provisioning command).</li>
 </ul>
