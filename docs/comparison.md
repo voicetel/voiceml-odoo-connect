@@ -10,7 +10,7 @@ the open; issues and pull requests are welcome.
 > **About this comparison.** The Oduist Connect column describes the public repository
 > `github.com/oduist/connect_addons_ng`, default branch `19.0`, as read on 2026-12-11,
 > using that project's own README, documentation and licence files. The VoiceML
-> Connector column describes version 19.0.2.0.0 of this repository, as of 2026-12-19. It
+> Connector column describes version 19.0.2.1.0 of this repository, as of 2026-12-20. It
 > is a feature-level description. Both projects change; if something here is out of
 > date, please open an issue and it will be corrected.
 
@@ -81,7 +81,9 @@ price.
 | Queues, call parking                   | No                                                                                                                                                                      | Yes, on FreeSWITCH                              |
 | Business hours and holidays            | Weekly schedule per number routed to a user, and holidays on single dates                                                                                               | Yes, on FreeSWITCH                              |
 | In-call controls                       | Mute, DTMF and, on VoiceML, hold in the browser; on Twilio, hold through a queue; blind transfer to a number or to a colleague, done by Odoo through the provider's API | **In the softphone**                            |
-| Softphone contacts and favorites       | Odoo contact search and browser-local favorites                                                                                                                         | Yes                                             |
+| Softphone contacts and favorites       | Odoo contact search by name or number from the dial field, and browser-local favorites                                                                                  | Yes                                             |
+| Softphone recent calls                 | The user's latest calls by day, with the outcome from the user's side, call back in one click                                                                           | Yes                                             |
+| Caller identification in the softphone | The contact's photo and name when one readable contact has the number; open or create the contact during the call                                                       | Yes                                             |
 | Record ordinary calls                  | Yes, per number                                                                                                                                                         | **Yes**, per user and per call flow             |
 | Recordings stored in Odoo              | Yes, as attachments, with a live fallback                                                                                                                               | At the provider by default; optional S3 storage |
 | Call prices and account balance        | Yes                                                                                                                                                                     | Yes (Twilio, Telnyx)                            |
@@ -124,15 +126,15 @@ price.
 
 ## Odoo integration
 
-|                                                   | VoiceML Connector                                                                                                                | Oduist Connect                  |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Call log with contact matching                    | Yes. Browser-phone calls are logged when the provider reports the leg to the destination.                                        | Yes                             |
-| Note when a call ends                             | On the contact and on the linked lead or opportunity with the CRM add-on                                                         | Yes, also on linked records     |
-| Link calls to business records                    | Create or link one record of a number's target model (any chatter model), manually or automatically                              | **Yes**, one bridge module each |
-| CRM call history and automatic lead matching      | Optional [VoiceML CRM](../voiceml_crm/README.md): callback and browser call linking, unique matches, and recorded-call summaries | Yes, with the CRM bridge        |
-| Create a lead or ticket automatically from a call | Yes, from a number's record target                                                                                               | **Yes**, by rule                |
-| Live call panel and incoming-call pop-up          | The browser phone opens for incoming calls to a user with **Ring Browser Phone**                                                 | **Yes**                         |
-| Missed-call notification                          | Yes                                                                                                                              | Yes                             |
+|                                                   | VoiceML Connector                                                                                                                  | Oduist Connect                  |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Call log with contact matching                    | Yes. Browser-phone calls are logged when the provider reports the leg to the destination.                                          | Yes                             |
+| Note when a call ends                             | On the contact and on the linked lead or opportunity with the CRM add-on                                                           | Yes, also on linked records     |
+| Link calls to business records                    | Create or link one record of a number's target model (any chatter model), manually or automatically                                | **Yes**, one bridge module each |
+| CRM call history and automatic lead matching      | Optional [VoiceML CRM](../voiceml_crm/README.md): callback and browser call linking, unique matches, and recorded-call summaries   | Yes, with the CRM bridge        |
+| Create a lead or ticket automatically from a call | Yes, from a number's record target                                                                                                 | **Yes**, by rule                |
+| Live call panel and incoming-call pop-up          | The browser phone opens for incoming calls to a user with **Ring Browser Phone**, with an optional desktop alert that names nobody | **Yes**                         |
+| Missed-call notification                          | Yes                                                                                                                                | Yes                             |
 
 ## Security
 
@@ -159,12 +161,12 @@ price.
 
 |                        | VoiceML Connector                                                                                                                  | Oduist Connect                                                                                                      |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Automated tests        | 199 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 27 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
+| Automated tests        | 201 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 34 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
 | Continuous integration | Workflows for linting, for the Odoo suite under both provider profiles, and for the relay's tests, types and 95% coverage floor    | A documentation build; no test workflow in the repository                                                           |
 | Type checking          | The relay passes `mypy --strict`                                                                                                   | Not determined                                                                                                      |
 | Documentation          | This set: 17 pages                                                                                                                 | A documentation site and an in-app guide                                                                            |
 | Maturity               | New. Tested against mock providers; verification on live accounts is in progress.                                                  | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
-| Releases               | 19.0.2.0.0                                                                                                                         | Versioned per module; no published releases                                                                         |
+| Releases               | 19.0.2.1.0                                                                                                                         | Versioned per module; no published releases                                                                         |
 
 ## Where Oduist Connect does more
 

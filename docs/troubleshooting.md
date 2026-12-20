@@ -191,7 +191,18 @@ this Odoo or Odoo answered with a hang-up.
    starts, with "Sync a number, choose a caller ID and use an https base URL first."
    Check too that the provider accepts that caller ID for the destination.
 
-"The phone could not complete the call." means the SDK reported an error on the call.
+### A call fails with a notice
+
+The panel names the SDK's error when it can:
+
+| Notice                                                                                        | SDK error | Check                                                                                                                           |
+| --------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| The browser refused the microphone. Allow it for this site, then call again.                  | 31401     | The site's microphone permission in the browser, and any policy that blocks it                                                  |
+| No microphone could be used. Check that one is connected and not used by another application. | 31402     | A microphone is connected, selected in the operating system, and not held by another application                                |
+| The connection to the phone server timed out. Check the network or the firewall.              | 31003     | The browser reaches the provider; see [The phone stays "Offline"](#the-phone-stays-offline)                                     |
+| The connection to the phone server was lost. Check the network or the firewall.               | 31005     | The same; also a proxy or firewall that closes long-lived WebSocket connections                                                 |
+| The call's audio could not be connected. The network may block it: check the firewall.        | 53405     | The media path; see [There is no audio](#there-is-no-audio)                                                                     |
+| The phone could not complete the call.                                                        | Any other | The browser's developer console shows the SDK's error. A call refused by Odoo before it starts shows Odoo's own message instead |
 
 ### Incoming calls do not ring the browser
 
@@ -205,6 +216,41 @@ this Odoo or Odoo answered with a hang-up.
    tabs and their phone keep ringing.
 6. Everything under [The user's phone does not ring](#the-users-phone-does-not-ring)
    applies as well: business hours, screening and the ring timeout.
+
+### The panel opens but no ringtone plays
+
+The ringer is muted: the bell in the panel's header is crossed out. Press it. The
+setting is kept per user in each browser, so another browser can ring while this one is
+muted. The ringtone plays through the browser's output device; check the system volume
+and the selected device.
+
+### No desktop alert for an incoming call
+
+1. Alerts are on: the screen icon in the panel's header is highlighted. They are kept
+   per user in each browser.
+2. The browser allows notifications for the site. "The browser does not allow desktop
+   alerts for this site. Allow them in the site settings." means it does not: allow them
+   in the site settings, then press the icon again. The operating system may also block
+   or silence the browser's notifications.
+3. "This browser cannot show desktop alerts." means the browser has no notifications, or
+   does not offer them on this page.
+4. An alert appears only when the call starts ringing while the Odoo page is hidden:
+   another tab in front, or the window minimised. A call to a page on screen opens the
+   panel without an alert.
+
+### A contact is not found from the dial field
+
+The search starts with a letter, or with three digits, after a short pause in typing. It
+lists contacts that have a phone number and that the user may read, at most eight: type
+more of the name or the number to narrow it. Colleagues are not searched; use **Transfer
+to a colleague** during a call. "Could not load contacts." means the search failed, for
+example because the connection to Odoo was lost.
+
+### A call shows a number instead of the contact's name
+
+The caller card names a contact only when exactly one contact the user may read has the
+number in E.164 form. A number that several contacts share names nobody. The recent
+calls show the contact of the call log entry, which is matched by its own rule.
 
 ### Hold and transfer
 

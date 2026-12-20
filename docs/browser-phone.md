@@ -94,11 +94,163 @@ platform refuses (20101, 31201, 31202, 31203, 31207) shows "Sign-in refused" wit
 **Offline** until it is registered again. `closeProtection` asks before a tab with a
 call is closed.
 
+## The panel
+
+The phone icon in the systray opens the panel. It is the same on both providers.
+
+### The header
+
+The header shows the phone's state (**Ready**, **Connecting…**, **Offline** or **Sign-in
+refused**) and two buttons:
+
+- **Mute the ringer** (the bell). The SDK plays no ringtone for incoming calls
+  (`device.audio.incoming(false)`); the panel still opens for the call, and the systray
+  icon still shows the bell.
+- **Desktop alerts for incoming calls** (the screen icon); see
+  [Desktop alerts](#desktop-alerts).
+
+Both settings are kept per user in this browser's local storage
+(`voiceml.phone.preferences:<user id>`). By default the ringer is on and there are no
+desktop alerts.
+
+### Tabs
+
+While the phone is ready and no call is on screen, the panel has three tabs. During a
+call, and while the phone is not ready, it shows the keypad alone.
+
+| Tab       | Content                                                             |
+| --------- | ------------------------------------------------------------------- |
+| Keypad    | The dial field and its contact search, the keypad, **Dial**         |
+| Recent    | The user's latest calls; see [Recent calls](#recent-calls)          |
+| Favorites | The starred numbers. Click one to call it, or its star to remove it |
+
+Favourites are kept in this browser's local storage, up to 50, under a key per provider
+and user (`voiceml.phone.favorites:<provider>:<user id>`). A number is starred in the
+contact search or in the recent calls.
+
+### The dial field
+
+The dial field ("Name or number") takes a number to dial, and searches contacts:
+
+- **Letters** search contacts by name; **three digits or more** search contacts' phone
+  numbers (`phone_sanitized`). The panel lists up to eight contacts that have a phone
+  number and that the user may read, ordered by name, 250 ms after the last key. A field
+  with no letter and fewer than three digits lists nothing.
+- **Clicking a contact** dials its number. During a call it puts the number in the field
+  instead, for **Transfer**.
+- **The star** next to a contact adds its number to the favourites, or removes it.
+- **Enter** dials the first contact listed when the field holds a name; otherwise it
+  dials what was typed, as **Dial** does. During a call Enter does nothing.
+
+A failed search shows "Could not load contacts." Colleagues are not in this search:
+[transfer to a colleague](#blind-transfer) has its own list, and calling a colleague
+from the panel is not offered yet.
+
+### Recent calls
+
+The **Recent** tab asks `res.users.voiceml_phone_recent(limit=40)` each time it opens.
+The method answers the current user's latest calls in the current company, newest first,
+at most 100: the calls a VoiceML user may read as their own, which are those of the user
+(`user_id`), those transferred or handed to them (`handoff_target_id`) and those their
+ring group rang (`ring_user_ids`). An administrator sees only these here as well. A user
+without the VoiceML User group gets `[]`. Each line is
+`{id, direction, number, name, partner_id, outcome, duration, date}`: `number` is the
+other party's (**From** on an inbound call, **To** on an outbound one), and `name` the
+contact of the call log entry.
+
+The panel groups the lines under **Today**, **Yesterday** or the date, and shows for
+each the direction (an arrow down for a call to the user, up for one they placed), the
+contact or the number, the outcome and the time. The outcome is named from the user's
+side:
+
+| Call           | Outcome                            | When                                                                                           |
+| -------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| To the user    | Voicemail                          | The caller left a voicemail                                                                    |
+| To the user    | Missed                             | Otherwise, the call is marked **Missed**, or its status is busy, failed, no answer or canceled |
+| To the user    | Answered                           | Otherwise, the status is completed                                                             |
+| Placed by them | Answered                           | Completed                                                                                      |
+| Placed by them | No answer, Busy, Cancelled, Failed | The status of the same name                                                                    |
+| Either         | In progress                        | Any other status                                                                               |
+
+The arrow is red for Missed, Voicemail, No answer, Busy and Failed. Clicking a line
+calls the number back; the link icon opens the call record; the star adds the number to
+the favourites or removes it.
+
+A call to a user is marked **Missed** (`missed` on `voiceml.call`) when nobody took it
+where it rang: the `<Dial>` action of a call to a user (`/voiceml/webhook/dial/<user>`,
+also for a colleague's transfer) and that of a ring group
+(`/voiceml/webhook/ring/dial/<number>`) set it when the dial status is no answer, busy
+or failed. A declined screening is not a miss. The flag is needed because the caller's
+own leg usually ends as completed: the caller heard the voicemail greeting. Calls logged
+before this field existed are not marked.
+
+### The caller card
+
+Every call on screen, incoming and outgoing, has a caller card:
+
+- **The contact's photo and name** when exactly one contact the user may read has the
+  other party's number (`phone_sanitized`). A number several contacts share names
+  nobody. The lookup is made only for an E.164 number.
+- **The number**, and once the call is connected, its duration.
+- **Open contact** (the person icon) for a named contact. **Create contact** (the person
+  icon with a plus) when no contact the user can read has the number (a number several
+  contacts share offers neither): a contact form opens in a dialog, with the number
+  filled in. When the dialog closes the card looks the number up again, so a contact
+  created during the call names the caller at once.
+
+The call log matches its own contact by its own rule; see
+[Known limitations](limitations.md#calls).
+
+### Tones
+
+During a connected call, the keypad and the computer keyboard's digits, `*` and `#` send
+tones (`call.sendDigits`), one per key press: a held key does not repeat. Keyboard keys
+are ignored while a field, a text area, a list or an editor has the focus, and while
+Ctrl, Alt or Cmd is held. The tones sent are shown under the caller card ("Tones: …"),
+the last 24.
+
+### The systray
+
+While a call is on screen and the panel is closed, the systray shows the call's duration
+once it is connected, and a red **Hang up** button beside the phone icon. On a call that
+is still ringing in, the button rejects it. The phone icon also shows a bell for a
+ringing call and a pause sign for a call in the [hold queue](#hold-queue-twilio).
+
+### Desktop alerts
+
+The desktop button turns on alerts for incoming calls. It asks the browser's permission
+to show notifications; a browser without notifications says "This browser cannot show
+desktop alerts.", and a refused permission says "The browser does not allow desktop
+alerts for this site. Allow them in the site settings."
+
+With alerts on, a call that starts ringing while the Odoo page is hidden (another tab in
+front, or the window minimised) shows a desktop alert, "Incoming call" with "Open Odoo
+to answer." It names nobody, so whoever sees the screen does not learn who calls.
+Clicking it focuses the Odoo window and opens the panel, where the call is answered. The
+alert closes when the call is answered or ends. A call that rings while the page is
+visible gets no alert.
+
+### Call errors
+
+A call that fails is cleared from the panel with a notice that says what to do:
+
+| SDK error | Notice                                                                                        |
+| --------- | --------------------------------------------------------------------------------------------- |
+| 31401     | The browser refused the microphone. Allow it for this site, then call again.                  |
+| 31402     | No microphone could be used. Check that one is connected and not used by another application. |
+| 31003     | The connection to the phone server timed out. Check the network or the firewall.              |
+| 31005     | The connection to the phone server was lost. Check the network or the firewall.               |
+| 53405     | The call's audio could not be connected. The network may block it: check the firewall.        |
+| Any other | The phone could not complete the call.                                                        |
+
+A call that the SDK cannot start at all shows "The phone could not complete the call."
+as well.
+
 ## Calls from the browser
 
-With a registered phone, the keypad, the contact directory, the favourites and the
-**Call** button on phone fields all dial from the browser. The panel dials phone numbers
-only.
+With a registered phone, the dial field and its contact search, the recent calls, the
+favourites and the **Call** button on phone fields all dial from the browser. The panel
+dials phone numbers only.
 
 1. The browser asks Odoo for the E.164 form of the number
    (`res.users.voiceml_dial_number`), formatted from the company's country.
@@ -128,7 +280,7 @@ button places a click-to-call by callback: the provider calls the user's own pho
 first.
 
 A failed dial reaches the browser as a call error; the panel clears the call and shows
-"The phone could not complete the call."
+one of the [call errors](#call-errors).
 
 ## Calls to a user
 
@@ -154,9 +306,10 @@ group, in a company whose browser phone is set up. It also counts for ring group
 ring every member on their browser phone and their VoiceML Phone together, and for an
 agent's transfer, which reaches a handoff target who has either.
 
-In the panel an incoming call shows the caller's number, or the contact's name when the
-number belongs to a contact, with **Answer** and **Reject**. A tab that is on a call
-ignores a new one, so the user's other tabs and the phone keep ringing.
+In the panel an incoming call shows the [caller card](#the-caller-card), with **Answer**
+and **Reject**. A tab that is on a call ignores a new one, so the user's other tabs and
+the phone keep ringing. With [desktop alerts](#desktop-alerts) on, a call to a hidden
+page also shows a desktop alert.
 
 ## Hold and blind transfer
 
@@ -320,7 +473,10 @@ caller's leg completes.
   default. `voiceml_phone_colleagues` answers only VoiceML users, with names and ids
   only, and `action_browser_transfer` checks the colleague it is given (active,
   internal, of the current company, a VoiceML user, reachable there, not the user)
-  whatever the list showed.
+  whatever the list showed. `voiceml_phone_recent` answers only VoiceML users, with the
+  calls the user may read as a VoiceML user in the current company. The contact search
+  and the caller card read contacts with the user's own access rights.
+- **Desktop alerts** name nobody: "Incoming call" and "Open Odoo to answer." only.
 - **A transferred call** is readable by the colleague it was transferred to (the record
   rule on **Transferred To**), as well as by its user.
 
@@ -360,6 +516,13 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **Hold on Twilio:** one call on hold per user and company, for at most 15 minutes.
 - **Hold on VoiceML:** a call held in the call keeps the panel busy, so the user cannot
   place a second call until it is resumed or ended.
+- **Favourites and preferences are per browser.** The favourites, the muted ringer and
+  desktop alerts are kept in the browser's local storage: another browser, or a cleared
+  storage, starts without them.
+- **Desktop alerts** need the browser's permission, and appear only for a call that
+  rings while the Odoo page is hidden.
+- **Colleagues are not in the contact search.** A colleague is reached through a
+  transfer; calling a colleague from the panel is not offered yet.
 - **Attended transfer, conferencing, queues and parking** are not offered yet.
 
 ## Upgrading to 19.0.2.0.0
@@ -397,7 +560,10 @@ runs out, a party who hangs up on hold, transfer of a live and of a held call to
 number, a transfer nobody answers, transfer of an inbound call to a colleague with its
 recording, call log and voicemail notice, who can take a transfer, hold and resume in
 the call and a refused hold change, the browser ringing with the phone and its company
-scope, and the phone panel in a real browser. The rebuilt browser phone has not been
+scope, the recent calls and their outcomes, the **Missed** mark set by a user's and a
+ring group's dial action, and the phone panel in a real browser: the contact search and
+Enter, the tabs, the recent calls, the caller card, keyboard tones, the systray hang-up,
+the ringer, desktop alerts and the call errors. The rebuilt browser phone has not been
 verified against a live account yet.
 
 ## Sources

@@ -7,12 +7,12 @@ This repository connects Odoo 19.0 Community to [VoiceML](https://voiceml.voicet
 ![Odoo](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)
 ![Python](https://img.shields.io/badge/relay-python%20%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
-![Tests](https://img.shields.io/badge/tests-199%20Odoo%20%2B%20104%20relay-brightgreen)
+![Tests](https://img.shields.io/badge/tests-201%20Odoo%20%2B%20104%20relay-brightgreen)
 ![Calling](https://img.shields.io/badge/calling-PSTN%20%2B%20WebRTC-blue)
 ![Messaging](https://img.shields.io/badge/messaging-SMS-blue)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
 
-> **Status:** version 19.0.2.0.0. The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout; the browser phone of this version, rebuilt on the providers' RTC SDKs, has not been verified live yet. See [Current limitations](#current-limitations) and [Verification](#verification).
+> **Status:** version 19.0.2.1.0. The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout; the browser phone of this version, rebuilt on the providers' RTC SDKs, has not been verified live yet. See [Current limitations](#current-limitations) and [Verification](#verification).
 
 ## 📚 Table of Contents
 
@@ -100,7 +100,8 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 
 ### Browser phone and click-to-call
 
-- A **browser phone** in the Odoo web client, on both providers, built on the provider's official RTC SDK: the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) on VoiceML, Twilio's Voice JavaScript SDK on Twilio (with the optional `voiceml_twilio_phone` add-on). Dial phone numbers, answer, reject, mute, DTMF, contact search and favourites.
+- A **browser phone** in the Odoo web client, on both providers, built on the provider's official RTC SDK: the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) on VoiceML, Twilio's Voice JavaScript SDK on Twilio (with the optional `voiceml_twilio_phone` add-on). Dial phone numbers, answer, reject, mute and send DTMF, also from the computer keyboard.
+- **In the panel:** a dial field that searches contacts by name or number, a **Recent** tab with the user's latest calls and what became of each (answered, missed, voicemail, no answer, busy), favourites, and a caller card with the contact's photo and name, **Open contact** or **Create contact**. During a call the systray shows its duration and a **Hang up** button. The ringer can be muted, and optional desktop alerts announce a call to a hidden page without naming the caller. Call errors say what to check: the microphone, the network or the firewall.
 - It registers with a **one-hour access token** that Odoo signs with a signing key of the account; the browser never receives a password, the signing secret or call data.
 - **Calls from the browser are authorised by Odoo** with a single-use ticket before they start, and logged from the provider's own call events, also on the CRM lead a call was placed from.
 - **Hold and resume.** On VoiceML the SDK holds the call in the call itself: the same call stays up, the other party may hear the platform's hold music, and the same call resumes. On Twilio, Odoo moves the other party to a hold queue through the REST API, and a new browser call brings them back; a call held this way survives a page reload and is shown in every tab of the user.
@@ -316,7 +317,7 @@ An nginx example, the session lifecycle and the message reference are in [`docs/
 ## 📞 Use the connector in Odoo
 
 - **Receive a call:** your phone or browser phone rings. With screening on you hear who is calling and press 1 to accept. A missed call goes to your voicemail and notifies you.
-- **Make a call:** click **Call** next to any phone number, or dial from the browser phone's keypad.
+- **Make a call:** click **Call** next to any phone number, or dial from the browser phone: type a number, or a contact's name, or call back from **Recent** or **Favorites**.
 - **See your calls:** **VoiceML › Calls** lists your calls with their recordings, voicemail, transcripts and summaries. Administrators see everyone's.
 - **Text a contact:** use Odoo's normal SMS actions; replies arrive in the same record's chatter.
 - **Call a contact with an AI agent:** press **AI Call** on a contact that has recorded consent, then **Call the Contact** on the agent. The same model method can be used from an automation.
@@ -375,7 +376,7 @@ cd voiceml_relay && pip install -e '.[test]' && pytest --cov && mypy
 
 Run step 2 a second time with `VOICEML_TEST_PROVIDER=twilio`: the variable selects the provider profile the whole suite runs under. The relay suite runs every test once per profile on its own.
 
-No test touches the network. The SDK runs through an `httpx.MockTransport`, webhook tests sign real HTTP requests with the SDK's own signature function, and the relay tests start a real server on a loopback port against a fake Odoo and a fake language model. The Odoo suite covers the routing matrix, signature failures, sandbox escape attempts, consent and calling-window refusals, the relay methods, SMS in both directions, access rights for every group, query counts on the hot routes, the browser phone's tokens, tickets, hold, resume and transfer to a number and to a colleague, and, in a real browser, the phone panel against a stand-in for the SDK and the two bundled SDKs' `Device` API. The relay suite covers the handshake, full conversations with tool calls, interruptions, key presses, transfers, every limit, an Odoo outage, and malformed and oversized frames.
+No test touches the network. The SDK runs through an `httpx.MockTransport`, webhook tests sign real HTTP requests with the SDK's own signature function, and the relay tests start a real server on a loopback port against a fake Odoo and a fake language model. The Odoo suite covers the routing matrix, signature failures, sandbox escape attempts, consent and calling-window refusals, the relay methods, SMS in both directions, access rights for every group, query counts on the hot routes, the browser phone's tokens, tickets, hold, resume and transfer to a number and to a colleague, the panel's recent calls and the **Missed** mark, and, in a real browser, the phone panel against a stand-in for the SDK (contact search, recent calls, caller card, keyboard tones, the systray hang-up, the ringer, desktop alerts and call errors) and the two bundled SDKs' `Device` API. The relay suite covers the handshake, full conversations with tool calls, interruptions, key presses, transfers, every limit, an Odoo outage, and malformed and oversized frames.
 
 ### Required live checks
 

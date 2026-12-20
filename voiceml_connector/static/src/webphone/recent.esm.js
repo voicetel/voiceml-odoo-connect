@@ -1,0 +1,91 @@
+import {Component, onWillStart, useState} from "@odoo/owl";
+import {_t} from "@web/core/l10n/translation";
+import {deserializeDateTime} from "@web/core/l10n/dates";
+import {useService} from "@web/core/utils/hooks";
+
+// What became of a call, from the user's side (res.users.voiceml_phone_recent)
+const OUTCOMES = {
+    answered: _t("Answered"),
+    missed: _t("Missed"),
+    voicemail: _t("Voicemail"),
+    no_answer: _t("No answer"),
+    busy: _t("Busy"),
+    cancelled: _t("Cancelled"),
+    failed: _t("Failed"),
+    in_progress: _t("In progress"),
+};
+const UNANSWERED = new Set(["missed", "voicemail", "no_answer", "busy", "failed"]);
+
+/**
+ * The user's latest calls, newest first, under Today, Yesterday or the date.
+ * Each line calls back, opens the call, or stars the number.
+ */
+export class RecentCalls extends Component {
+    static template = "voiceml_connector.RecentCalls";
+    static props = {
+        favorites: Array,
+        onCall: Function,
+        onToggleFavorite: Function,
+    };
+
+    setup() {
+        this.orm = useService("orm");
+        this.action = useService("action");
+        this.state = useState({loading: true, groups: []});
+        onWillStart(() => this.load());
+    }
+
+    async load() {
+        try {
+            const lines = await this.orm.call("res.users", "voiceml_phone_recent", []);
+            this.state.groups = this.group(lines);
+        } catch {
+            this.state.groups = [];
+        } finally {
+            this.state.loading = false;
+        }
+    }
+
+    group(lines) {
+        const today = luxon.DateTime.local().startOf("day");
+        const groups = [];
+        for (const line of lines) {
+            const date = deserializeDateTime(line.date);
+            const day = date.startOf("day");
+            let label = day.toLocaleString(luxon.DateTime.DATE_MED);
+            if (day.hasSame(today, "day")) {
+                label = _t("Today");
+            } else if (day.hasSame(today.minus({days: 1}), "day")) {
+                label = _t("Yesterday");
+            }
+            if (groups.at(-1)?.label !== label) {
+                groups.push({label, lines: []});
+            }
+            groups.at(-1).lines.push({
+                ...line,
+                time: date.toLocaleString(luxon.DateTime.TIME_SIMPLE),
+                outcomeLabel: OUTCOMES[line.outcome] || line.outcome,
+                unanswered: UNANSWERED.has(line.outcome),
+            });
+        }
+        return groups;
+    }
+
+    call(ev) {
+        this.props.onCall(ev.currentTarget.dataset.number);
+    }
+
+    toggleFavorite(ev) {
+        this.props.onToggleFavorite(ev.currentTarget.dataset.number);
+    }
+
+    open(ev) {
+        this.action.doAction({
+            type: "ir.actions.act_window",
+            res_model: "voiceml.call",
+            res_id: Number(ev.currentTarget.dataset.id),
+            views: [[false, "form"]],
+            target: "current",
+        });
+    }
+}
