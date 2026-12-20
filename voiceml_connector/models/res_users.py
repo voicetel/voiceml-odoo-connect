@@ -156,7 +156,8 @@ class ResUsers(models.Model):
         ):
             return {}
         company = self.env.company
-        answer = {"sdk": company.sudo().voiceml_provider}
+        # practice needs no provider: every VoiceML user may have it
+        answer = {"sdk": company.sudo().voiceml_provider, "practice": True}
         if not company._voiceml_phone_ready():
             return answer
         answer["token"] = company._voiceml_phone_token(

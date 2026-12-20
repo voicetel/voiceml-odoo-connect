@@ -129,23 +129,37 @@ optional `voiceml_twilio_phone` add-on. How it works is described in
 
 ### There is no phone icon
 
-The icon appears only when all of this holds in the company the user is working in:
+The icon appears for every internal user with the VoiceML / User group, also in a
+company whose browser phone is not set up (there the panel offers only
+[practice](browser-phone.md#practice-mode)). A user without the icon lacks the group, or
+is not an internal user. The phone's registration is read once per page: the user
+reloads the page after a change.
+
+### The panel says "The browser phone is not set up."
+
+The icon is there, but the company's phone cannot sign in. Check, in the company the
+user is working in:
 
 1. **Settings › VoiceML › Browser Phone** has **Browser Phone** switched on, a **Signing
    Key SID**, a **Signing Key Secret** and a **TwiML App SID**, and the company has its
    Account SID.
 2. Odoo's base URL is `https://`.
-3. The user is an internal user with the VoiceML / User group.
+3. On a Twilio company, `voiceml_twilio_phone` is installed: the connector has no Twilio
+   SDK of its own. Install **VoiceML Twilio Browser Phone**.
 
-The phone's registration is read once per page: the user reloads the page after a
-change.
+Until then **Call** places a click-to-call by callback, and the panel's **Practice**
+button starts a simulated phone. The message also appears when the browser phone was
+switched off, or its settings were cleared, while the page was open, and after **Leave
+practice** in a company without a browser phone.
 
-### The panel says "The browser phone is not set up."
+### A call is missing from the call log, or reached nobody
 
-On a Twilio company, `voiceml_twilio_phone` is not installed, and the connector has no
-Twilio SDK of its own. Install **VoiceML Twilio Browser Phone**. Until then **Call**
-places a click-to-call by callback. The message also appears when the browser phone was
-switched off, or its settings were cleared, while the page was open.
+A call placed or answered while the panel shows "Practice: calls are simulated and reach
+nobody. Nothing is logged." (and the phone icon a **Practice** badge) is a practice
+call: it is never logged and never reaches the provider. Press **Leave practice** to use
+the real phone. Practice ends by itself when the page is reloaded. While a tab is in
+practice, calls to the user do not ring that tab; they ring the user's other tabs and
+phone.
 
 ### The phone shows "Sign-in refused"
 

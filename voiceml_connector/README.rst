@@ -242,6 +242,17 @@ Usage
   lead's activity logs the call on the lead), reschedule it, or mark it
   done with what came of the call, optionally with the latest call's
   summary and a follow-up to-do for the next day.
+- **Practice**: the graduation cap in the browser phone's header
+  ("Practice with a simulated phone"), or **Practice** where the
+  company's browser phone is not set up, swaps the phone for a simulated
+  one in the current page, for training, with no setup. Every VoiceML
+  user has the phone icon for it. Practice calls ring briefly and are
+  answered, **Incoming call** makes a simulated caller ring, and mute,
+  hold, tones, two lines and consulting work as on a real call; a
+  transfer only says what would happen. Parking, recording and calls
+  from the user's phone are off. Practice calls reach nobody and are
+  never logged, and no text is sent; activities and the other records in
+  the panel stay real. **Leave practice** signs the real phone in again.
 - **Business hours**: answer calls to a user only inside a weekly
   schedule and its holidays; outside it, play a message or go to
   voicemail.
