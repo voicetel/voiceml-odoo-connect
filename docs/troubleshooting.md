@@ -444,6 +444,62 @@ in the hold queue or on the other line is brought back on screen first.
 | Only VoiceML users can send texts.  | The user does not have the VoiceML / User group                   |
 | Could not load the texts.           | Odoo did not answer the list of conversations; reload the page    |
 
+### The number card
+
+- **There is no Number card button.** The caller card offers it only for a phone number
+  in E.164 form, not on a call with a colleague; a line of the recent calls only when it
+  has a number. The card itself shows only while the phone is ready.
+- **The card names nobody.** No contact the user may read, of the current company or of
+  none, has the number, or several do ("Several contacts have this number."). The card
+  names a contact only when exactly one has it, as the caller card does.
+- **No related records are shown.** A model is listed only when its app is installed
+  (CRM, Sales, Purchase, Helpdesk, Project, Repairs) and the user may read it. Without a
+  contact on the card (none, or several sharing the number), only leads with the number
+  are counted.
+- **A count is lower than expected.** Only records the user may read count, under Odoo's
+  access rights and record rules: a salesperson who sees only their own leads sees only
+  those counted. The contact's records are those whose contact is the commercial partner
+  or one of its people.
+- **There is no plus to create a record.** The card names no contact, or the user may
+  not create records of that model.
+- **The counts did not change after an edit.** The card reads them again when a dialog
+  opened from it closes; after working on a record in the main view, close the card and
+  open it again.
+- **A call is missing from the card's history.** The card shows the latest twelve calls
+  and texts of the current company that the user may read: a VoiceML user reads their
+  own calls only. A call logged by hand is a note on the contact, not a call.
+
+| Message                              | Cause                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Could not load the number card.      | Odoo did not answer, or the number cannot be put in E.164 form from the company's country |
+| Only VoiceML users can log calls.    | The user does not have the VoiceML / User group                                           |
+| Choose the direction and the result. | **Log a call** was sent without a valid direction or result                               |
+| A call lasts 0 to 600 minutes.       | The minutes are not a whole number from 0 to 600                                          |
+
+A call logged by hand is posted with the user's own rights: a user who may not post on
+the contact, or may not create contacts when the number has none (or several), is
+refused by Odoo with an access error.
+
+### Call activities
+
+- **There is no Activities tab.** The tab is shown only while the phone is ready and no
+  call is on screen.
+- **An activity is missing.** The tab lists only the user's own activities whose type is
+  of the **Phonecall** category (Odoo's **Call**), at most 50, by due date. A to-do or a
+  meeting is not listed, nor a colleague's call activity. Check the filter: **Today** is
+  shown first; **Overdue** and **Upcoming** hold the others.
+- **Call is greyed out.** The activity's record has no phone number that Odoo can put in
+  E.164 form (`phone_sanitized`, `mobile` or `phone`), and neither has its contact; or
+  the user may not read the record. Add the number to the record or its contact.
+- **Add the call's summary added nothing.** No call of the current company with the
+  activity's number, that the user may read, has a summary; see
+  [A recorded call has no transcript or summary](#a-recorded-call-has-no-transcript-or-summary).
+
+| Message                                  | Cause                                                                                     |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Choose the new date.                     | **Reschedule** was saved without a date Odoo can read                                     |
+| This is not one of your call activities. | The activity is gone, assigned to someone else, or not of a call type; open the tab again |
+
 ### Recording from the browser phone
 
 - **There is no Record button.** The company's **Record Browser Calls** is **Off** (the

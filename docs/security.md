@@ -182,6 +182,26 @@ token, and for each call a ticket.
   current user and company only. The bus notice `voiceml_phone/sms` goes to the
   company's internal VoiceML users and carries nothing: neither the number nor the text.
   Each panel then asks the server, which answers with what that user may read.
+- **The number card.** `res.users.voiceml_phone_card` answers only a VoiceML user. It
+  reads the contact, the calls, the texts and the related records with the user's own
+  rights: a contact's name and email only when exactly one contact the user may read has
+  the number, the calls and texts the user may read, and for each related model only
+  when the user may read it, a count of the records they may read under its record
+  rules. **Create** is offered only on a model the user may create, and the form then
+  opened saves with the user's rights. The number is put in E.164 form by the server.
+  `voiceml_phone_log_call` refuses anyone else, checks the direction, the result and the
+  minutes, trims the note to 2,000 characters and posts it, escaped, as an internal
+  note, with the user's own rights, on the one contact with the number or on a contact
+  it creates with those rights.
+- **Call activities.** `res.users.voiceml_phone_activities` answers only a VoiceML user,
+  with their own activities of a **Phonecall** type; a record they may not read gives no
+  number. `voiceml_phone_activity_reschedule` and `voiceml_phone_activity_done` refuse a
+  user without the VoiceML User group ("Only VoiceML users have call activities."), and
+  act only on an activity that is assigned to the current user and of a **Phonecall**
+  type, and refuse any other id ("This is not one of your call activities."); they write
+  with the user's own rights, through Odoo's own activity feedback, and a follow-up
+  to-do is assigned to the user. The summary they may add is read from a call the user
+  may read.
 - **The transfer webhook.** The provider fetches the transferred party's instructions
   from `/voiceml/webhook/phone/transfer/<id>`, signed like every webhook. Odoo answers
   only when the request names the other party's leg of that browser call, and hangs up

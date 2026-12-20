@@ -33,7 +33,9 @@ SDK Odoo moves the other party's leg to a hold queue through the REST API. Trans
 parking are not SDK features on either provider: Odoo moves the other party's leg
 through the REST API. Texts are not SDK features either: the panel's
 [Messages](#messages) go through the provider's messaging REST API and the connector's
-SMS webhook, as every SMS of the company does.
+SMS webhook, as every SMS of the company does. The [number card](#number-card) and the
+[call activities](#call-activities) read and write Odoo records only, the same on both
+providers.
 
 ## Setup
 
@@ -137,19 +139,20 @@ their browser phone is not rung. See [Call routing](call-routing.md#to-a-user).
 
 ### Tabs
 
-While the phone is ready and no call is on screen, the panel has four tabs, and a fifth,
+While the phone is ready and no call is on screen, the panel has five tabs, and a sixth,
 **Parked**, when the company has parking slots. During a call, and while the phone is
 not ready, it shows the keypad alone; during a call the **Messages** button shows the
 conversations beside it. After [Hold and dial](#hold-and-dial-voiceml) it shows the
 keypad tab.
 
-| Tab       | Content                                                                                                                         |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Keypad    | The dial field and its contact and colleague search, the keypad, **Dial**                                                       |
-| Recent    | The user's latest calls; see [Recent calls](#recent-calls)                                                                      |
-| Favorites | The starred numbers and colleagues. Click one to call it, or its star to remove it                                              |
-| Messages  | The user's conversations by text, with a badge counting the unread texts; see [Messages](#messages)                             |
-| Parked    | The company's parking slots, with a badge counting the occupied ones; see [Picking up a parked call](#picking-up-a-parked-call) |
+| Tab        | Content                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Keypad     | The dial field and its contact and colleague search, the keypad, **Dial**                                                       |
+| Recent     | The user's latest calls; see [Recent calls](#recent-calls)                                                                      |
+| Favorites  | The starred numbers and colleagues. Click one to call it, or its star to remove it                                              |
+| Messages   | The user's conversations by text, with a badge counting the unread texts; see [Messages](#messages)                             |
+| Activities | The user's own call activities, by due date; see [Call activities](#call-activities)                                            |
+| Parked     | The company's parking slots, with a badge counting the occupied ones; see [Picking up a parked call](#picking-up-a-parked-call) |
 
 Favourites are kept in this browser's local storage, up to 50, under a key per provider
 and user (`voiceml.phone.favorites:<provider>:<user id>`). A number is starred in the
@@ -178,6 +181,8 @@ contacts:
   instead, for **Transfer**.
 - **The star** next to a colleague keeps the colleague in the favourites, and next to a
   contact its number; pressed again, it removes them.
+- **Number card** (the address-card icon) next to a contact opens the
+  [number card](#number-card) of its number.
 - **Enter**, when the field holds a name, calls the first colleague listed who can be
   rung, or else dials the first contact listed; otherwise it dials what was typed, as
   **Dial** does. During a call Enter does nothing.
@@ -246,8 +251,9 @@ side:
 
 The arrow is red for Missed, Voicemail, No answer, Busy and Failed. Clicking a line
 calls the number back, or, on an internal call, calls the colleague; the speech bubble,
-on a line with a number, opens the [conversation](#messages) with that number; the link
-icon opens the call record; the star adds the number, or the colleague, to the
+on a line with a number, opens the [conversation](#messages) with that number; the
+address-card icon, on a line with a number, opens its [number card](#number-card); the
+link icon opens the call record; the star adds the number, or the colleague, to the
 favourites or removes it.
 
 A call to a user is marked **Missed** (`missed` on `voiceml.call`) when nobody took it
@@ -280,6 +286,9 @@ Every call on screen, incoming and outgoing, has a caller card:
   company. Otherwise the card shows "A colleague".
 - **Text the caller** (the speech bubble) for a phone number in E.164 form: it opens the
   [conversation](#messages) with that number beside the call.
+- **Number card** (the address-card icon) for a phone number in E.164 form: it opens the
+  [number card](#number-card) of the other party's number, without **Call** while the
+  call is on screen.
 
 The call log matches its own contact by its own rule; see
 [Known limitations](limitations.md#calls).
@@ -989,7 +998,8 @@ otherwise) and answers `{number, name, partner_id, messages}`: the latest 50 tex
 oldest first, each `{id, body, date, inbound, author, record}` with the body as plain
 text. The panel shows received texts on the left and sent ones on the right, each with
 its date and time. The back arrow ("All conversations") returns to the list. While no
-call is on screen, **Call this number** (the phone button) dials the number.
+call is on screen, **Call this number** (the phone button) dials the number. **Number
+card** (the address-card icon) opens the conversation's [number card](#number-card).
 
 Opening a conversation marks it read up to its latest text, for that user and company
 only: other users keep their own unread counts. The marks are kept in `voiceml.sms.read`
@@ -1053,6 +1063,170 @@ conversation open beside it stays open, on the **Messages** tab.
 - **Pictures.** Received media are links in the text's body, as on the chatter (see
   [What is posted](sms.md#what-is-posted)); the panel shows the text as plain text.
   Sending pictures is not offered.
+
+## Number card
+
+The number card shows what Odoo knows of a number, for the user: its contact, the latest
+calls and texts with it, and the contact's business records. It works the same on both
+providers; it reads and writes Odoo records only.
+
+### Opening it
+
+**Number card** (the address-card icon) opens it from:
+
+- the [caller card](#the-caller-card), during a call with a phone number;
+- a line of the [recent calls](#recent-calls) with a number;
+- a contact the [dial field](#the-dial-field) finds;
+- the header of an open [conversation](#a-conversation).
+
+The card shows above the panel's pages while the phone is ready, also during a call, and
+the cross ("Close the number card") closes it. Opening another number's card replaces
+it.
+
+### What it shows
+
+The panel calls `res.users.voiceml_phone_card(number)`. The method puts the number in
+E.164 form from the company's country ("… is not a valid phone number." otherwise) and
+answers `{number, partner_id, name, email, shared, history, related}`; a user without
+the VoiceML User group gets `False`. A failed read says "Could not load the number
+card."
+
+- **The contact.** `name`, `partner_id` and `email` are those of the contact when
+  exactly one contact the user may read, of the current company or of none, has the
+  number (`phone_sanitized`), as the caller card names it. The card shows the name with
+  the number under it, or the number alone. A number several contacts share names nobody
+  (`shared`), and the card says "Several contacts have this number."
+- **The buttons.**
+
+  | Button         | Shown                                                     | What it does                                                                                                      |
+  | -------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+  | Call           | While no call is on screen                                | Closes the card and dials the number, as the dial field does                                                      |
+  | Text           | Always                                                    | Opens the [conversation](#a-conversation) with the number: on the **Messages** tab, or beside the call during one |
+  | Email          | When the contact has an email address                     | Odoo's mail composer, in a dialog, on the contact, with the contact as recipient                                  |
+  | Open contact   | When the card names a contact                             | The contact's form in a dialog                                                                                    |
+  | Create contact | When no contact has the number; not when several share it | A new contact's form in a dialog, with the number as its phone                                                    |
+  | Log a call     | Always                                                    | The form for a call made elsewhere; see [Logging a call by hand](#logging-a-call-by-hand)                         |
+
+- **History.** The latest twelve calls and texts with the number that the user may read,
+  newest first. A call is one of the calls of the current company from or to the number
+  that the user may read as their own (a VoiceML administrator reads all of them), shown
+  by what became of it, named as on the [recent calls](#recent-calls). A text is one of
+  the texts of the number's [conversation](#which-texts-are-shown), shown by its first
+  120 characters. Each line shows its direction and its date and time. With none, the
+  card says "No calls or texts with this number yet."
+- **Related records**; see below.
+
+When a dialog opened from the card closes (the contact's form, the new contact's form,
+the mail composer, a new related record), the card is read again, so its counts and
+history follow what was done there.
+
+### Related records
+
+For each of these models whose app is installed and which the user may read (Odoo's
+access rights), the card shows the model's name and a count:
+
+| Model             | App                   | Counted                                                          |
+| ----------------- | --------------------- | ---------------------------------------------------------------- |
+| `crm.lead`        | CRM                   | The contact's leads and opportunities, and those with the number |
+| `sale.order`      | Sales                 | The contact's quotations and orders                              |
+| `purchase.order`  | Purchase              | The contact's requests for quotation and purchase orders         |
+| `helpdesk.ticket` | Helpdesk (Enterprise) | The contact's tickets                                            |
+| `project.task`    | Project               | The contact's tasks                                              |
+| `repair.order`    | Repairs               | The contact's repair orders                                      |
+
+The contact's records are those whose `partner_id` is the contact's commercial partner
+or one of its children (`child_of`), so a company's card counts the records of its
+people as well. A lead counts as well when its `phone_sanitized` is the number, with no
+contact or another one. Without a contact (none, or several sharing the number) only
+leads with the number are counted, and the other models are not shown. Each count is
+read with the user's own access rights and record rules: only records the user may read
+count.
+
+- **The name** opens the records: one record opens its form directly, several open a
+  list of them, and a count of 0 is disabled.
+- **The plus** ("Create …") opens a new record's form in a dialog with the contact as
+  its `partner_id`. It is shown only when the card names a contact and the user may
+  create records of that model.
+
+### Logging a call by hand
+
+**Log a call** opens a form for a call made outside Odoo (a mobile phone, a desk phone):
+the direction (**Outgoing** or **Incoming**), the result (**Answered**, **No answer**,
+**Busy** or **Voicemail**), the minutes (0 to 600) and a note (2,000 characters at
+most). **Save** calls
+`res.users.voiceml_phone_log_call(number, direction, result, minutes, note)`, which:
+
+- refuses a user without the VoiceML User group ("Only VoiceML users can log calls."), a
+  direction or result outside the lists ("Choose the direction and the result."), and
+  minutes that are not a whole number from 0 to 600 ("A call lasts 0 to 600 minutes.");
+- trims the note and keeps its first 2,000 characters;
+- refuses a number several contacts share ("Several contacts have this number: log the
+  call on the contact."); the card offers no **Log a call** for it;
+- posts an internal note on the one contact with the number (`phone_sanitized`, of the
+  current company or of none), or, when there is none, on a new contact named after the
+  number with the number as its phone: "_Outgoing_ call with _number_ logged by _user_:
+  _answered_, _5_ min.", followed by the note.
+
+The note is posted, and the contact created, with the user's own rights. The panel says
+"The call is logged on the contact." and reads the card again. A call logged by hand is
+a note only: it makes no call log entry (`voiceml.call`), so it is not in the recent
+calls or in the card's history.
+
+## Call activities
+
+The **Activities** tab lists the user's own call activities, and calls from them. It
+works the same on both providers.
+
+### Which activities are listed
+
+`res.users.voiceml_phone_activities()` answers the activities assigned to the current
+user whose type is of the **Phonecall** category (Odoo's **Call** type, and any other
+type of that category), on any record, at most 50, by due date. A user without the
+VoiceML User group gets `[]`. Each is
+`{id, summary, note, date, state, res_model, res_id, res_name, number}`: `summary` is
+the activity's summary, or the type's name without one; `state` is Odoo's `overdue`,
+`today` or `planned`.
+
+The tab reads the list each time it opens, and again after a reschedule or a done. Three
+filters, **Overdue**, **Today** (the default) and **Upcoming**, each with its count,
+show the activities of that state. Each activity shows its summary, its record's name
+and its due date; clicking it opens the record. With none, the filter says "No call
+activities here." The tab is not shown during a call.
+
+### Calling from an activity
+
+**Call** dials the number of the activity's record: its own `phone_sanitized`, `mobile`
+or `phone` that Odoo can put in E.164 form, in that order, else the `phone_sanitized` of
+its `partner_id`. Without one, or on a record the user may not read, **Call** is
+disabled. Calling from an activity on a lead (`crm.lead`) makes the lead the call's
+record, as the lead's own **Call** button does, so the call is logged on it.
+
+### Rescheduling
+
+**Reschedule** (the calendar icon) shows a date, the current due date to begin with;
+**Save** calls `voiceml_phone_activity_reschedule(activity_id, date)`, which sets the
+new due date. A date it cannot read is refused: "Choose the new date."
+
+### Marking it done
+
+**Mark as done** (the check mark) opens a form: what came of the call ("What came of the
+call"), **Add the call's summary** and **Plan a follow-up to-do for tomorrow**. **Done**
+calls `voiceml_phone_activity_done(activity_id, result, add_summary, follow_up)`:
+
+- **The feedback** is the text typed, trimmed and at most 2,000 characters. With **Add
+  the call's summary**, Odoo adds the summary of the latest call with the activity's
+  number that has one: a call of the current company, from or to that number, that the
+  user may read. Without such a call nothing is added.
+- **A follow-up** is a **To-Do** activity on the same record, for the user, due
+  tomorrow, with the summary "Follow up on the call".
+- **Done** is Odoo's own activity feedback (`action_feedback`): the activity is marked
+  done and kept archived, and the feedback is posted on the record with it, as **Mark
+  Done** in the chatter does.
+
+`voiceml_phone_activity_reschedule` and `voiceml_phone_activity_done` act only on an
+activity that exists, is assigned to the current user and has a type of the
+**Phonecall** category. Anything else is refused: "This is not one of your call
+activities."
 
 ## Recording
 
@@ -1169,6 +1343,16 @@ call.
   Odoo's access rules on messages, of the current company or of none.
   `voiceml_phone_text` refuses anyone else ("Only VoiceML users can send texts."), and
   posts the text, and creates a contact when it needs one, with the user's own rights.
+  `voiceml_phone_card` answers only VoiceML users (`False` otherwise), and reads the
+  contact, the calls, the texts and the related records with the user's own access
+  rights and record rules: it counts only records the user may read, and offers
+  **Create** only on a model the user may create. `voiceml_phone_log_call` refuses
+  anyone else ("Only VoiceML users can log calls."), and posts the note, and creates a
+  contact when it needs one, with the user's own rights. `voiceml_phone_activities`
+  answers only VoiceML users (`[]` otherwise), with their own call activities.
+  `voiceml_phone_activity_reschedule` and `voiceml_phone_activity_done` act only on an
+  activity assigned to the current user with a type of the **Phonecall** category, with
+  the user's own rights; the follow-up to-do is assigned to the user.
 - **Parking notifications** (`voiceml_phone/parked`) carry nothing: the panel reads the
   slots again.
 - **Text notifications** (`voiceml_phone/sms`) carry the sender's number only, and go to
@@ -1274,6 +1458,21 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
   who may read that record but not post on it, or who may not create contacts when a new
   number needs one, is refused by Odoo.
 - **Text only.** Pictures received show as links in the text; the panel sends none.
+- **The number card is bounded.** Its history is the latest twelve calls and texts, and
+  its texts come from the latest 500 texts the user may read, as the conversations do.
+  Related records are counted for six models only (leads, sales orders, purchase orders,
+  helpdesk tickets, tasks and repair orders), by their `partner_id`.
+- **A shared number has no contact on the card.** When several contacts have the number,
+  the card names nobody, counts only leads with the number, and offers no **Log a
+  call**: log it on the contact itself.
+- **The card's counts are read again when a dialog opened from it closes.** A record
+  opened in the main view from **Related records** does not refresh the card; closing
+  and opening the card does.
+- **A call logged by hand is a note.** It makes no call log entry, so it is not in the
+  recent calls, the card's history or **VoiceML › Calls**.
+- **The Activities tab lists 50 activities at most**, the user's own and of a
+  **Phonecall** type only, and is not shown during a call. A follow-up is always a to-do
+  for the next day, for the user.
 - **Conferencing and queues** are not offered yet.
 
 ## Upgrading to 19.0.2.2.0
@@ -1338,25 +1537,36 @@ texts in the panel (a received text tagged and announced to the company's VoiceM
 the conversation with the contact's name and its unread count, read for one user only, a
 reply sent to the number and posted on the conversation's record, a text to a new number
 making a contact, and the refusals: an empty or too long text, an invalid number, a user
-without VoiceML access), and the phone panel in a real browser: the contact and
-colleague search and Enter, colleague favourites, the tabs, the recent calls and calling
-a colleague back, the caller card and a colleague's call, Do Not Disturb, keyboard
-tones, the systray hang-up, the ringer, desktop alerts, the call errors, two lines (a
-waiting call declined, ended by its caller, and ringing on screen once the call on
-screen ends; hold and answer on VoiceML and on Twilio; hold and dial; switching lines
-and ending either one), attended transfer (consulting a number and transferring the call
-on hold to it, hanging up a consultation and the caller coming back off hold, a
-consultation that cannot be placed, and on Twilio a transfer the caller cannot follow
-and the resume from the queue), parking (parking a call in a free slot and the browser
-leaving it, picking one up from the **Parked** tab as it follows the server, and no tab
-or button without slots), messages (the **Messages** tab and its unread badges, opening
-a conversation and sending a reply, texting a number typed in the dial field, a new text
-announced, and texting the caller during a call with the conversation staying after it),
-the record button (start, stop, the company's recording, no button under **Off**), and
-the audio view (devices chosen and kept for the next sign-in, a browser that cannot
-choose an output, unnamed devices, a refused microphone test, reconnect held back during
-a call and an unplugged device). The rebuilt browser phone has not been verified against
-a live account yet.
+without VoiceML access), the number card (the contact and its email, the history of the
+calls the user may read, a shared number naming nobody, the leads counted being those
+the user may read, a user without VoiceML access, an invalid number), a call logged by
+hand (on the contact, on a new contact for an unknown number, and the refusals of a
+direction, a result or minutes out of range), call activities (only the user's own of
+the **Call** type, overdue and upcoming, the type's name without a summary, the record's
+number, a reschedule and a refused date, done with the call's summary and a follow-up
+to-do, and the refusal of a to-do or a wrong id), and the phone panel in a real browser:
+the contact and colleague search and Enter, colleague favourites, the tabs, the recent
+calls and calling a colleague back, the caller card and a colleague's call, Do Not
+Disturb, keyboard tones, the systray hang-up, the ringer, desktop alerts, the call
+errors, two lines (a waiting call declined, ended by its caller, and ringing on screen
+once the call on screen ends; hold and answer on VoiceML and on Twilio; hold and dial;
+switching lines and ending either one), attended transfer (consulting a number and
+transferring the call on hold to it, hanging up a consultation and the caller coming
+back off hold, a consultation that cannot be placed, and on Twilio a transfer the caller
+cannot follow and the resume from the queue), parking (parking a call in a free slot and
+the browser leaving it, picking one up from the **Parked** tab as it follows the server,
+and no tab or button without slots), messages (the **Messages** tab and its unread
+badges, opening a conversation and sending a reply, texting a number typed in the dial
+field, a new text announced, and texting the caller during a call with the conversation
+staying after it), the number card (opened from the caller card, its history and related
+records, no **Call** during a call, no **Create** without the right, logging a call by
+hand), call activities (the filters and their counts, **Call** disabled without a
+number, a reschedule, done with the call's summary, and a lead's activity calling with
+the lead as the call's record), the record button (start, stop, the company's recording,
+no button under **Off**), and the audio view (devices chosen and kept for the next
+sign-in, a browser that cannot choose an output, unnamed devices, a refused microphone
+test, reconnect held back during a call and an unplugged device). The rebuilt browser
+phone has not been verified against a live account yet.
 
 ## Sources
 

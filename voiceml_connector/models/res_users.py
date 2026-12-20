@@ -2,8 +2,10 @@ import hashlib
 import re
 from datetime import timedelta
 
+from markupsafe import Markup
+
 from odoo import api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import html2plaintext
 
 from .voiceml_number import E164
@@ -18,6 +20,22 @@ MAX_THREADS = 30
 MAX_THREAD_MESSAGES = 50
 THREAD_SCAN = 500
 MAX_SMS_BODY = 1600
+# the number card: how much history, and the business records it counts when
+# their app is installed, by the field that names the contact
+CARD_HISTORY = 12
+CARD_MODELS = [
+    ("crm.lead", "partner_id"),
+    ("sale.order", "partner_id"),
+    ("purchase.order", "partner_id"),
+    ("helpdesk.ticket", "partner_id"),
+    ("project.task", "partner_id"),
+    ("repair.order", "partner_id"),
+]
+# a call logged by hand: what became of it, and its longest duration
+LOGGED_RESULTS = ["answered", "no_answer", "busy", "voicemail"]
+MAX_LOGGED_MINUTES = 600
+MAX_NOTE = 2000
+MAX_ACTIVITIES = 50
 # a call still in progress after this long is not taken to be one any more
 CALL_WINDOW = timedelta(hours=4)
 # how long the panel's Do Not Disturb lasts, in minutes, at most a day
@@ -539,3 +557,272 @@ class ResUsers(models.Model):
             limit=limit,
         )
         return [call._voiceml_recent_line(user) for call in calls]
+
+    # the number card: what Odoo knows of a number, for the user
+
+    @api.model
+    def _voiceml_card_related(self, partner, number):
+        """The business records of the contact that the user may read, by model."""
+        related = []
+        for model, field in CARD_MODELS:
+            if model not in self.env:
+                continue
+            Model = self.env[model]
+            if not Model.has_access("read") or field not in Model._fields:
+                continue
+            domain = (
+                [(field, "child_of", partner.commercial_partner_id.id)]
+                if partner
+                else []
+            )
+            if model == "crm.lead":
+                # a lead may have the number without a contact yet
+                phone = [("phone_sanitized", "=", number)]
+                domain = ["|", *domain, *phone] if domain else phone
+            if not domain:
+                continue
+            count = Model.search_count(domain)
+            related.append(
+                {
+                    "model": model,
+                    "label": self.env["ir.model"]._get(model).name,
+                    "count": count,
+                    "ids": Model.search(domain, limit=2).ids if count else [],
+                    "domain": domain,
+                    "field": field,
+                    "can_create": bool(partner) and Model.has_access("create"),
+                }
+            )
+        return related
+
+    @api.model
+    def voiceml_phone_card(self, number):
+        """The number card: the contact, recent calls and texts, related records."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return False
+        number = self.env["voiceml.call"]._voiceml_destination(number)
+        partners = self.env["res.partner"].search(
+            [
+                ("phone_sanitized", "=", number),
+                ("company_id", "in", [False, self.env.company.id]),
+            ],
+            limit=2,
+        )
+        partner = partners if len(partners) == 1 else self.env["res.partner"]
+        calls = self.env["voiceml.call"].search(
+            [
+                ("company_id", "=", self.env.company.id),
+                "|",
+                ("from_number", "=", number),
+                ("to_number", "=", number),
+            ],
+            order="create_date desc, id desc",
+            limit=CARD_HISTORY,
+        )
+        history = [
+            {**call._voiceml_recent_line(user), "kind": "call"} for call in calls
+        ]
+        history += [
+            {
+                "kind": "text",
+                "id": message.id,
+                "date": fields.Datetime.to_string(message.date),
+                "direction": "inbound" if message.voiceml_sms_inbound else "outbound",
+                "text": html2plaintext(message.body or "")[:120],
+            }
+            for message in self._voiceml_sms_messages(number, limit=CARD_HISTORY)
+        ]
+        history.sort(key=lambda line: line["date"], reverse=True)
+        return {
+            "number": number,
+            "partner_id": partner.id,
+            "name": partner.display_name or "",
+            "email": partner.email or "",
+            "shared": len(partners) > 1,
+            "history": history[:CARD_HISTORY],
+            "related": self._voiceml_card_related(partner, number),
+        }
+
+    @api.model
+    def voiceml_phone_log_call(self, number, direction, result, minutes=0, note=""):
+        """Log a call made elsewhere, by hand, on the contact with the number."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            raise UserError(self.env._("Only VoiceML users can log calls."))
+        number = self.env["voiceml.call"]._voiceml_destination(number)
+        if direction not in ("inbound", "outbound") or result not in LOGGED_RESULTS:
+            raise UserError(self.env._("Choose the direction and the result."))
+        if not (
+            isinstance(minutes, int)
+            and not isinstance(minutes, bool)
+            and 0 <= minutes <= MAX_LOGGED_MINUTES
+        ):
+            raise UserError(
+                self.env._("A call lasts 0 to %s minutes.", MAX_LOGGED_MINUTES)
+            )
+        note = note.strip()[:MAX_NOTE] if isinstance(note, str) else ""
+        partners = self.env["res.partner"].search(
+            [
+                ("phone_sanitized", "=", number),
+                ("company_id", "in", [False, self.env.company.id]),
+            ],
+            limit=2,
+        )
+        if len(partners) > 1:
+            raise UserError(
+                self.env._(
+                    "Several contacts have this number: log the call on the contact."
+                )
+            )
+        partner = partners or self.env["res.partner"].create(
+            {"name": number, "phone": number}
+        )
+        labels = {
+            "inbound": self.env._("Incoming"),
+            "outbound": self.env._("Outgoing"),
+            "answered": self.env._("answered"),
+            "no_answer": self.env._("no answer"),
+            "busy": self.env._("busy"),
+            "voicemail": self.env._("voicemail"),
+        }
+        body = Markup("<p>%s</p>") % self.env._(
+            "%(direction)s call with %(number)s logged by %(user)s: "
+            "%(result)s, %(minutes)s min.",
+            direction=labels[direction],
+            number=number,
+            user=user.name,
+            result=labels[result],
+            minutes=minutes,
+        )
+        if note:
+            body += Markup("<p>%s</p>") % note
+        partner.message_post(body=body, subtype_xmlid="mail.mt_note")
+        return partner.id
+
+    # call activities: the user's own
+
+    @api.model
+    def _voiceml_call_activity(self, activity_id):
+        if not self.env.user.has_group("voiceml_connector.group_voiceml_user"):
+            raise AccessError(self.env._("Only VoiceML users have call activities."))
+        activity = (
+            self.env["mail.activity"]
+            .browse(activity_id if isinstance(activity_id, int) else 0)
+            .exists()
+        )
+        if (
+            not activity
+            or activity.user_id != self.env.user
+            or activity.activity_type_id.category != "phonecall"
+        ):
+            raise AccessError(self.env._("This is not one of your call activities."))
+        return activity
+
+    @api.model
+    def _voiceml_activity_number(self, record):
+        """The number to call for an activity's record: its own, or its contact's."""
+        for name in ("phone_sanitized", "mobile", "phone"):
+            value = name in record._fields and record[name]
+            if isinstance(value, str) and value:
+                formatted = (
+                    record._phone_format(number=value)
+                    if hasattr(record, "_phone_format")
+                    else value
+                )
+                if formatted and E164.match(formatted):
+                    return formatted
+        partner = "partner_id" in record._fields and record.partner_id
+        return (partner and partner.phone_sanitized) or ""
+
+    @api.model
+    def voiceml_phone_activities(self):
+        """The user's call activities, the most urgent first."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return []
+        activities = self.env["mail.activity"].search(
+            [
+                ("user_id", "=", user.id),
+                ("activity_type_id.category", "=", "phonecall"),
+            ],
+            order="date_deadline, id",
+            limit=MAX_ACTIVITIES,
+        )
+        lines = []
+        for activity in activities:
+            record = self.env[activity.res_model].browse(activity.res_id)
+            try:
+                number = (
+                    self._voiceml_activity_number(record) if record.exists() else ""
+                )
+            except AccessError:
+                number = ""
+            lines.append(
+                {
+                    "id": activity.id,
+                    "summary": activity.summary or activity.activity_type_id.name,
+                    "note": html2plaintext(activity.note or "")[:200],
+                    "date": fields.Date.to_string(activity.date_deadline),
+                    "state": activity.state,
+                    "res_model": activity.res_model,
+                    "res_id": activity.res_id,
+                    "res_name": activity.res_name or "",
+                    "number": number,
+                }
+            )
+        return lines
+
+    @api.model
+    def voiceml_phone_activity_reschedule(self, activity_id, date):
+        activity = self._voiceml_call_activity(activity_id)
+        try:
+            deadline = fields.Date.to_date(date)
+        except (TypeError, ValueError):
+            deadline = None
+        if not deadline:
+            raise UserError(self.env._("Choose the new date."))
+        activity.date_deadline = deadline
+        return True
+
+    @api.model
+    def voiceml_phone_activity_done(
+        self, activity_id, result="", add_summary=False, follow_up=False
+    ):
+        """Mark a call activity done with what came of it.
+
+        ``add_summary`` adds the summary of the latest call with the number,
+        when it has one; ``follow_up`` plans a to-do for the next day.
+        """
+        activity = self._voiceml_call_activity(activity_id)
+        feedback = result.strip()[:MAX_NOTE] if isinstance(result, str) else ""
+        record = self.env[activity.res_model].browse(activity.res_id)
+        if add_summary:
+            try:
+                number = self._voiceml_activity_number(record)
+            except AccessError:
+                number = ""
+            call = number and self.env["voiceml.call"].search(
+                [
+                    ("company_id", "=", self.env.company.id),
+                    ("summary", "!=", False),
+                    "|",
+                    ("from_number", "=", number),
+                    ("to_number", "=", number),
+                ],
+                order="create_date desc, id desc",
+                limit=1,
+            )
+            if call:
+                feedback = "\n\n".join(
+                    part for part in (feedback, call.summary) if part
+                )
+        if follow_up:
+            record.activity_schedule(
+                "mail.mail_activity_data_todo",
+                date_deadline=fields.Date.context_today(self) + timedelta(days=1),
+                summary=self.env._("Follow up on the call"),
+                user_id=self.env.user.id,
+            )
+        activity.action_feedback(feedback=feedback or False)
+        return True
