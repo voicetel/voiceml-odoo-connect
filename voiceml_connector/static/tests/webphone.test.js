@@ -2159,3 +2159,125 @@ test("a browser with Picture-in-Picture gives the mini phone its own window", as
         "window closed",
     ]);
 });
+
+// Tabs: one holds the phone, the others follow
+
+/** Web Locks as the browser grants them: one holder, a queue, and steal. */
+function fakeLocks() {
+    const waiting = [];
+    let held = null;
+    function grant() {
+        if (held || !waiting.length) {
+            return;
+        }
+        const entry = (held = waiting.shift());
+        Promise.resolve(entry.callback()).then((value) => {
+            if (held === entry) {
+                held = null;
+                entry.resolve(value);
+                grant();
+            }
+        });
+    }
+    return {
+        request(name, options, callback) {
+            if (options.ifAvailable && held) {
+                return Promise.resolve(callback(null));
+            }
+            return new Promise((resolve, reject) => {
+                const entry = {callback: () => callback({name}), resolve, reject};
+                options.signal?.addEventListener("abort", () => {
+                    const index = waiting.indexOf(entry);
+                    if (index >= 0) {
+                        waiting.splice(index, 1);
+                        reject(new DOMException("aborted", "AbortError"));
+                    }
+                });
+                if (options.steal && held) {
+                    const stolen = held;
+                    held = null;
+                    stolen.reject(new DOMException("stolen", "AbortError"));
+                }
+                waiting[options.steal ? "unshift" : "push"](entry);
+                grant();
+            });
+        },
+    };
+}
+
+test("one tab holds the phone; another shows its call and controls it", async () => {
+    mockPhone();
+    patchWithCleanup(navigator, {locks: fakeLocks()});
+    const first = await mountWithCleanup(Webphone);
+    await until(() => first.state.status === "registered");
+    const second = await mountWithCleanup(Webphone);
+    await until(() => second.state.elsewhere === true);
+    // Only the first registered a device
+    expect(created).toHaveLength(1);
+    await until(() => second.state.away?.status === "registered");
+    // A Call button in the second tab dials through the first
+    const request = {number: DESTINATION, leadId: false, handled: false};
+    second.env.bus.trigger("voiceml:dial", request);
+    expect(await request.handled).toBe(true);
+    // A number that cannot be dialed is left to the Call button's callback
+    const refused = {number: "abc", leadId: false, handled: false};
+    second.env.bus.trigger("voiceml:dial", refused);
+    expect(await refused.handled).toBe(false);
+    await until(() => Boolean(first.session));
+    const call = first.session;
+    call.answered();
+    await until(() => second.state.away?.phase === "active");
+    expect(second.awayLabel).toBe(DESTINATION);
+    // Its buttons act on the first tab's call
+    second.sendCommand("toggleMute");
+    await until(() => first.state.muted === true);
+    await until(() => second.state.away?.muted === true);
+    // The phone stays with the tab that has a call
+    mockNotifications(second);
+    second.takeOverPhone();
+    expect(created).toHaveLength(1);
+    second.sendCommand("hangup");
+    await until(() => first.state.phase === "ending");
+    call.emit("disconnect");
+    await until(() => !second.state.away?.phase);
+    // A first tab that practises says so, and dials no Call button
+    await first.togglePractice();
+    await until(() => second.state.away?.practice === true);
+    const practising = {number: DESTINATION, leadId: false, handled: false};
+    second.env.bus.trigger("voiceml:dial", practising);
+    expect(await practising.handled).toBe(false);
+    // Between calls the phone moves to the second tab
+    second.takeOverPhone();
+    await until(() => second.state.status === "registered");
+    await until(() => first.state.elsewhere === true);
+    // The first tab's practice phone, then the second tab's own
+    expect(created).toHaveLength(3);
+    expect(created[0].destroyed).toBe(true);
+    expect(first.state.practice).toBe(false);
+    expect.verifySteps([
+        "registration",
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "mute:true",
+        "notify:info",
+        "disconnect",
+    ]);
+});
+
+test("a call that rings in the tab with the phone is answered from another", async () => {
+    mockPhone();
+    patchWithCleanup(navigator, {locks: fakeLocks()});
+    const first = await mountWithCleanup(Webphone);
+    await until(() => first.state.status === "registered");
+    const second = await mountWithCleanup(Webphone);
+    await until(() => second.state.away?.status === "registered");
+    const call = new FakeCall({From: CALLER, CallSid: LEG});
+    created[0].emit("incoming", call);
+    await until(() => second.state.away?.phase === "incoming");
+    // The second tab opens for it, with Answer
+    expect(second.state.open).toBe(true);
+    await waitFor(".o_voiceml_elsewhere button[title='Answer']");
+    await contains(".o_voiceml_elsewhere button[title='Answer']").click();
+    await until(() => first.state.phase === "active");
+    expect.verifySteps(["registration", "accept"]);
+});

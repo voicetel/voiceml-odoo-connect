@@ -154,7 +154,8 @@ badge on **Messages**, and on the phone icon, counts the texts you have not read
 - **Favorites** lists the numbers and colleagues you starred, colleagues with their
   status. Click one to call it, or its star to remove it. Up to 50 favourites are kept,
   in this browser only.
-- If you close a tab during a call, the browser asks you first.
+- If you close the tab with the phone during a call, the browser asks you first. With
+  several Odoo tabs open, one has the phone; see [Several tabs](#several-tabs).
 
 ### Calls from your phone
 
@@ -305,8 +306,9 @@ meanwhile. You can have one call on hold at a time.
 - **End** ends the call on hold.
 - **Transfer**, while you are on another call, puts the call on hold through to it; see
   [Consulting before a transfer](#consulting-before-a-transfer).
-- The call on hold is shown in every Odoo tab you have open, and again after you reload
-  the page.
+- The call on hold is shown in the tab with the phone, and again after you reload the
+  page. Your other Odoo tabs show it too, with **Resume** and **End**, while you are on
+  no other call, and the pause sign on the phone icon.
 - After 15 minutes on hold the call leaves the queue: a caller can leave you a
   voicemail; a person you called hears "The call has ended. Goodbye."
 
@@ -314,8 +316,9 @@ meanwhile. You can have one call on hold at a time.
 
 While you are on a call, a second call to you shows in the dialer as "Also calling:
 _name or number_", with **Hold and answer** and **Decline**. If desktop alerts are on
-and Odoo is not on screen, you also get the "Incoming call" alert. The dialer does not
-open by itself for it: with the dialer closed, open it to see the call.
+and Odoo is not on screen, you also get the "Incoming call" alert. The dialer opens by
+itself for it, and so do your other tabs' dialers; while the call is in the
+[mini phone](#the-mini-phone), the mini phone shows the second call instead.
 
 - **Decline** turns the second call down; your call goes on.
 - **Hold and answer** puts your call on hold and answers the second one. On VoiceML your
@@ -325,7 +328,8 @@ open by itself for it: with the dialer closed, open it to see the call.
   the dialer says "You already have a call on hold." and the second call keeps waiting.
 - If your call ends while the second one waits, the second call rings as a normal
   incoming call.
-- A third call does not show: it rings your other tabs and your **VoiceML Phone**.
+- A third call does not show: it rings your **VoiceML Phone**, and the browser phone in
+  another browser you are signed in to.
 
 **Hold and dial** (VoiceML): during a call, the plus button next to **Hold** puts the
 call on hold, shows it as "On hold: _name or number_", and frees the dialer to call
@@ -539,7 +543,8 @@ not logged. It works the same on VoiceML and Twilio, and needs no setup.
   simulated phone"), or with **Practice** when the dialer says the browser phone is not
   set up. The dialer shows "Practice: calls are simulated and reach nobody. Nothing is
   logged.", and the phone icon a **Practice** badge. While you practise, calls to you do
-  not ring this tab.
+  not ring this browser. Practice is in the tab with the phone only; your other tabs say
+  so, and their **Call** buttons call you back on your **VoiceML Phone** instead.
 - **Call** as usual: from the keypad, a contact or a colleague, **Recent**,
   **Favorites**, the number card, a conversation, an activity, or the **Call** button
   next to a phone number. The call rings and is answered after about two seconds.
@@ -559,6 +564,37 @@ Everything else in the dialer is real: an activity you mark done or reschedule, 
 call you log by hand, is saved on its record, and your favourites are your own. Only a
 text is held back: in practice a reply in **Messages** is not sent.
 
+### Several tabs
+
+With several Odoo tabs open in one browser, one tab has the phone: it rings, plays the
+call's sound and uses your microphone. The first tab you open takes it. In your other
+tabs the dialer says "The phone is in another tab."
+
+- **When a call rings**, or a second call waits, the dialer of every other tab opens
+  too, and the phone icon shows the bell. These tabs show the caller, with **Answer**
+  and **Reject**, then the duration, with **Mute**, **Hold**, **Switch** (with a second
+  line), **Hold and answer** and **Decline** (for a second call) and **Hang up**: they
+  act on the call in the tab with the phone, where you hear it. A call on hold on Twilio
+  shows there too, with **Resume** and **End**, while you are on no other call.
+- **In the tab with the phone only**: the keypad and its tones, **Transfer**, **Consult
+  first, then transfer**, **Park**, **Record**, the mini phone, and between calls the
+  dialer's tabs, Do Not Disturb, practice, desktop alerts and the audio devices.
+- **The Call button** next to a phone number, in any tab, calls through the tab with the
+  phone when it is ready, on no call, not practising, and your calls are placed from the
+  browser; otherwise it calls you back on your **VoiceML Phone** first, as
+  [by callback](#by-callback).
+- **While the tab with the phone practises**, the other tabs say "The tab with the phone
+  is practising: calls to you do not ring in this browser." and show its practice calls.
+- **Use this tab**, between calls, moves the phone to the tab you are in, and ends the
+  other tab's practice. During a call, a practice call too, the dialer says "Finish the
+  current call before switching."
+- **Closing a tab** without the phone leaves the call running. Closing or reloading the
+  tab with the phone ends its call, after the browser asks; another open tab then takes
+  the phone.
+
+In a browser that cannot share the phone between tabs, every tab has its own phone and
+rings, as before. Another browser, or another computer, has a phone of its own.
+
 ### Which calls ring the browser phone
 
 If an administrator selected **Ring Browser Phone** on your user, calls routed to you (a
@@ -566,7 +602,8 @@ number routed to you, a menu option, a ring group you belong to, an AI agent's t
 a colleague's transfer or call, a call you parked that nobody picked up) ring the
 browser, together with your **VoiceML Phone** if set; the first to answer takes the
 call. Without a VoiceML Phone the browser alone rings. Keep an Odoo tab open with the
-phone showing **Ready**. If screening is on, answer and press **1** on the keypad. While
+phone showing **Ready**; with several tabs, the one with the phone rings and the others
+show the call. If screening is on, answer and press **1** on the keypad. While
 [Do Not Disturb](#do-not-disturb) is on, nothing rings.
 
 ### Which browser calls are logged

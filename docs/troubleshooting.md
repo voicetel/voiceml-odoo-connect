@@ -158,8 +158,10 @@ A call placed or answered while the panel shows "Practice: calls are simulated a
 nobody. Nothing is logged." (and the phone icon a **Practice** badge) is a practice
 call: it is never logged and never reaches the provider. Press **Leave practice** to use
 the real phone. Practice ends by itself when the page is reloaded. While a tab is in
-practice, calls to the user do not ring that tab; they ring the user's other tabs and
-phone.
+practice, calls to the user do not ring that browser; they ring the user's phone. The
+other tabs of the browser say "The tab with the phone is practising: calls to you do not
+ring in this browser.", and a **Call** button pressed in one of them places a real
+click-to-call by callback.
 
 ### The phone shows "Sign-in refused"
 
@@ -227,12 +229,13 @@ The panel names the SDK's error when it can:
    with the number's company selected.
 2. The user is an active internal user with the VoiceML / User group, and the company's
    browser phone is set up.
-3. The user has an Odoo tab open, and the phone shows **Ready**.
+3. The user has an Odoo tab open, and the phone shows **Ready**. With several tabs, the
+   one with the phone rings and the others say "The phone is in another tab."; see
+   [The panel says "The phone is in another tab."](#the-panel-says-the-phone-is-in-another-tab)
 4. The browser is allowed to use the microphone.
-5. A tab that is on a call offers a new call as a call waiting; see
-   [A second call does not ring](#a-second-call-does-not-ring). A tab that is dialing,
-   or whose call is not connected yet, ignores it, so the user's other tabs and their
-   phone keep ringing.
+5. A panel that is on a call offers a new call as a call waiting; see
+   [A second call does not ring](#a-second-call-does-not-ring). A panel that is dialing,
+   or whose call is not connected yet, ignores it, so the user's phone keeps ringing.
 6. **Do Not Disturb** is not on: the minus-circle button in the panel's header is not
    red, the panel does not show "Do not disturb: nothing rings you.", and **Do Not
    Disturb Until** in the user's preferences is empty or past. While it is on, calls to
@@ -250,7 +253,7 @@ number_" with **Hold and answer** and **Decline**; see
    alert appears only while the Odoo page is hidden.
 2. The panel holds two calls at most. With a call already waiting, or a call shown as
    "On hold: …" beside the call on screen, a third call is ignored: it rings the user's
-   other tabs and their phone.
+   phone, and their browser phone in another browser.
 3. The call on screen must be connected. While it still rings, dials or ends, a new call
    is ignored.
 4. **Do Not Disturb** is not on, and everything under
@@ -306,7 +309,7 @@ they can be called; with Do not disturb or No phone, their button is disabled:
 | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Do not disturb | Their **Do Not Disturb Until** is in the future. They can be called again once it passes or they turn it off               |
 | No phone       | They have neither a **VoiceML Phone** nor **Ring Browser Phone** in this company (with the company's browser phone set up) |
-| On a call      | They can still be called; the call rings their other tabs and their phone as any call to them would                        |
+| On a call      | They can still be called; the call is offered as a call waiting, and rings their phone, as any call to them would          |
 
 "On a call" is read from the call log: a call of theirs **In Progress**, logged within
 the last four hours. A call whose last event went missing keeps showing them on a call
@@ -384,8 +387,8 @@ screen; to place a second call meanwhile, use **Hold and dial** instead.
   put on hold, or one whose transfer failed, comes back by itself; a call held with
   **Hold**, **Hold and answer** or **Hold and dial** waits for **Resume** (on VoiceML,
   **Hold** once it is back on screen). The consultation must also have been placed from
-  the tab that holds the call. On Twilio, a resume that fails shows "The call on hold
-  could not be resumed: press Resume."
+  the tab that holds the call, which is the tab with the phone. On Twilio, a resume that
+  fails shows "The call on hold could not be resumed: press Resume."
 - **The two parties were joined, then both calls ended.** The room ends when either one
   hangs up, by design.
 
@@ -546,7 +549,39 @@ are placed from your phone: it rings first, then the number." (press the mobile 
 its header to call from the browser again; see
 [Calls from your phone](browser-phone.md#calls-from-your-phone)), and that the field
 holds a phone number: the server puts it in E.164 form from the company's country, and a
-value it cannot format is not dialled from the browser.
+value it cannot format is not dialled from the browser. In a tab that says "The phone is
+in another tab.", the button dials through the tab with the phone only while that phone
+is ready, on no call and not in practice, and that tab places calls from the browser;
+otherwise it places the callback.
+
+### The panel says "The phone is in another tab."
+
+Another Odoo tab of this browser holds the phone: it rings, has the audio and the
+microphone, and places the calls. This tab shows its call and controls it; see
+[Several tabs](browser-phone.md#several-tabs).
+
+- **No sound in this tab.** The call's sound, the ringtone and the microphone are in the
+  tab with the phone, and so are the audio devices and their tests. Switch to that tab,
+  or press **Use this tab** between calls.
+- **Use this tab says "Finish the current call before switching."** The phone moves only
+  between calls, a practice call counting as a call: finish the call, or hang up from
+  this tab, then press it again.
+- **"The tab with the phone is practising: calls to you do not ring in this browser."**
+  That tab is in [practice](browser-phone.md#practice-mode): nothing rings in this
+  browser, and the **Call** button places its callback. Leave practice there, or press
+  **Use this tab** between practice calls, which ends it.
+- **A button is missing.** The keypad's tones, **Transfer**, **Consult**, **Park**,
+  **Record**, the mini phone, and, between calls, the panel's tabs and the header's
+  buttons are in the tab with the phone: "The audio, transfers and the keypad are in the
+  other tab." A call in the hold queue shows **Resume** and **End** here only while no
+  call is on screen.
+- **The tab with the phone was closed.** Its call ended, and another open tab took the
+  phone: it shows **Connecting…**, then **Ready**.
+- **The dot is not green.** The tab with the phone is not ready: open it to see why (for
+  example **Offline** or **Sign-in refused**).
+- **Every tab rings, and none says it.** The browser cannot share the phone between tabs
+  (it lacks BroadcastChannel or Web Locks, which browsers offer on an `https://` page),
+  so every tab registers its own phone.
 
 ### There is no laptop or mobile icon in the panel's header
 
