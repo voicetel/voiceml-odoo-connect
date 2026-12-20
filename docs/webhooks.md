@@ -35,6 +35,7 @@ All routes under `/voiceml/webhook/` share these rules (see
 | `POST /voiceml/webhook/phone/held/<id>`        | Action of the hold queue, when the party leaves it (hold on Twilio)    |
 | `POST /voiceml/webhook/phone/transfer/<id>`    | What a party transferred from the browser phone does                   |
 | `POST /voiceml/webhook/phone/transferred/<id>` | `<Dial>` action of a transfer to a number                              |
+| `POST /voiceml/webhook/phone/recording/<id>`   | Recording callback of a browser call's recordings                      |
 | `POST /voiceml/webhook/twilio/app`             | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 |
 | `POST /voiceml/webhook/ring/dial/<number_id>`  | `<Dial>` action of a ring group                                        |
 | `POST /voiceml/webhook/menu/<menu_id>`         | A spoken menu and its key presses                                      |
@@ -255,17 +256,18 @@ Answers `204`.
 
 ### Browser phone routes
 
-Seven routes carry the calls of the browser phone, on both providers:
+Eight routes carry the calls of the browser phone, on both providers:
 
-| Route                                          | Reads                                                          | Answer                                                                                                                                                                                                                                                                                            |
-| ---------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /voiceml/webhook/phone/app`              | `Ticket`, `CallSid`, `From`                                    | For a dial ticket, `<Dial callerId answerOnBridge action><Number statusCallback statusCallbackEvent>`; for an internal ticket, the same document as a call to the colleague, with `callerId`, after logging the internal call; for a resume ticket, `<Dial action><Queue>`; otherwise `<Hangup/>` |
-| `POST /voiceml/webhook/phone/status`           | `ParentCallSid`, `CallSid`, `CallStatus`, `From`, `To`         | `204`, after the dialed leg is logged and its status updated                                                                                                                                                                                                                                      |
-| `POST /voiceml/webhook/phone/dial`             | `CallSid`, `DialCallStatus`, `DialCallSid`, `DialCallDuration` | An empty `<Response/>`: the browser leg ends. Finishes the log entry should an event have gone missing                                                                                                                                                                                            |
-| `POST /voiceml/webhook/phone/hold/<id>`        | `CallSid`, `QueueTime`                                         | `<Say>Please hold.</Say><Pause length="20"/>` while the call is on hold; `<Leave/>` after 15 minutes or for a call that is not                                                                                                                                                                    |
-| `POST /voiceml/webhook/phone/held/<id>`        | `CallSid`, `QueueResult`                                       | After a hold that ran out (`leave`): the user's voicemail for a caller, "The call has ended. Goodbye." for a party Odoo called. Otherwise `<Hangup/>`                                                                                                                                             |
-| `POST /voiceml/webhook/phone/transfer/<id>`    | `CallSid`                                                      | Only for the transferred party's leg: to a colleague, the same document as a call to that user; to a number, `<Dial [callerId] action [record recordingStatusCallback]><Number>`. Otherwise `<Hangup/>`                                                                                           |
-| `POST /voiceml/webhook/phone/transferred/<id>` | `CallSid`, `DialCallStatus`, `DialBridged`                     | `no-answer`, `busy`, `failed` or `DialBridged=false`: "The person you were transferred to is not available.", then the transferring user's voicemail for a caller, or "Goodbye." and `<Hangup/>` for a party Odoo called. Otherwise `<Hangup/>`                                                   |
+| Route                                          | Reads                                                             | Answer                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /voiceml/webhook/phone/app`              | `Ticket`, `CallSid`, `From`                                       | For a dial ticket, `<Dial callerId answerOnBridge action><Number statusCallback statusCallbackEvent>`; for an internal ticket, the same document as a call to the colleague, with `callerId`, after logging the internal call; for a resume ticket, `<Dial action><Queue>`; otherwise `<Hangup/>`                   |
+| `POST /voiceml/webhook/phone/status`           | `ParentCallSid`, `CallSid`, `CallStatus`, `From`, `To`            | `204`, after the dialed leg is logged and its status updated                                                                                                                                                                                                                                                        |
+| `POST /voiceml/webhook/phone/dial`             | `CallSid`, `DialCallStatus`, `DialCallSid`, `DialCallDuration`    | An empty `<Response/>`: the browser leg ends. Finishes the log entry should an event have gone missing                                                                                                                                                                                                              |
+| `POST /voiceml/webhook/phone/hold/<id>`        | `CallSid`, `QueueTime`                                            | `<Say>Please hold.</Say><Pause length="20"/>` while the call is on hold; `<Leave/>` after 15 minutes or for a call that is not                                                                                                                                                                                      |
+| `POST /voiceml/webhook/phone/held/<id>`        | `CallSid`, `QueueResult`                                          | After a hold that ran out (`leave`): the user's voicemail for a caller, "The call has ended. Goodbye." for a party Odoo called. Otherwise `<Hangup/>`                                                                                                                                                               |
+| `POST /voiceml/webhook/phone/transfer/<id>`    | `CallSid`                                                         | Only for the transferred party's leg: to a colleague, the same document as a call to that user; to a number, `<Dial [callerId] action [record recordingStatusCallback]><Number>`. Otherwise `<Hangup/>`                                                                                                             |
+| `POST /voiceml/webhook/phone/transferred/<id>` | `CallSid`, `DialCallStatus`, `DialBridged`                        | `no-answer`, `busy`, `failed` or `DialBridged=false`: "The person you were transferred to is not available.", then the transferring user's voicemail for a caller, or "Goodbye." and `<Hangup/>` for a party Odoo called. Otherwise `<Hangup/>`                                                                     |
+| `POST /voiceml/webhook/phone/recording/<id>`   | `CallSid`, `RecordingSid`, `RecordingStatus`, `RecordingDuration` | `204`. Only for a leg of this browser call (its browser leg or first browser leg) with a call log entry: notes the recording (a recording Odoo did not start is the company's, made by the `<Dial>` under **Always**), writes its status and duration, and on `completed` schedules the download. Otherwise ignored |
 
 The ticket is single-use, lives two minutes, and is accepted only from
 `client:<identity>` of the user it was issued to; the number the browser sent is
@@ -276,10 +278,15 @@ party's leg to the transfer route with a REST call update (`Url`, `Method=POST`)
 transfer to a number presents the call's caller ID on an outbound call, and lets the
 caller's number through on an inbound one; on an inbound call to a number with **Record
 User Calls** on it records from answer, with the callback
-`/voiceml/webhook/recording?part=transfer`. With the `voiceml_twilio_phone` add-on,
-`/voiceml/webhook/twilio/app` answers like `/voiceml/webhook/phone/app`, for a TwiML App
-still routed to its address before 19.0.2.0.0. They follow the common rules above and
-are described in [Browser phone](browser-phone.md#webhooks).
+`/voiceml/webhook/recording?part=transfer`. The recording route serves the browser
+phone's own recordings, started from the panel or by the company's **Always** policy
+(see [Recording](browser-phone.md#recording)): the TwiML App's `<Dial>` carries
+`record="record-from-answer"` and this callback under **Always**, and Odoo passes it as
+`RecordingStatusCallback` when it starts a recording through the REST API. With the
+`voiceml_twilio_phone` add-on, `/voiceml/webhook/twilio/app` answers like
+`/voiceml/webhook/phone/app`, for a TwiML App still routed to its address before
+19.0.2.0.0. They follow the common rules above and are described in
+[Browser phone](browser-phone.md#webhooks).
 
 ## Messaging routes
 

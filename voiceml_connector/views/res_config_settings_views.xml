@@ -104,6 +104,20 @@
                                 </div>
                             </div>
                         </setting>
+                        <setting
+                            company_dependent="1"
+                            string="Recording"
+                            help="Off: the browser phone records nothing. User's Choice: a Record button starts and stops a recording. Always: every call placed or answered in the browser is recorded from the answer, and cannot be stopped. Check the law where you and your callers are before you record."
+                        >
+                            <field name="voiceml_browser_recording" widget="radio" />
+                            <div
+                                class="mt8"
+                                invisible="voiceml_browser_recording == 'off'"
+                            >
+                                <field name="voiceml_recording_beep" />
+                                <label for="voiceml_recording_beep" />
+                            </div>
+                        </setting>
                     </block>
                     <block title="Voicemail" name="voiceml_voicemail">
                         <setting

@@ -12,7 +12,8 @@
         "relay_attributes",
         "provider_attributes",
         "send_digits",
-        "language_switch"
+        "language_switch",
+        "recording_beep"
       ],
       "additionalProperties": false,
       "properties": {
@@ -43,6 +44,9 @@
           "type": "boolean"
         },
         "language_switch": {
+          "type": "boolean"
+        },
+        "recording_beep": {
           "type": "boolean"
         }
       }
@@ -54,7 +58,8 @@
         "relay_attributes",
         "provider_attributes",
         "send_digits",
-        "language_switch"
+        "language_switch",
+        "recording_beep"
       ],
       "additionalProperties": false,
       "properties": {
@@ -85,6 +90,9 @@
           "type": "boolean"
         },
         "language_switch": {
+          "type": "boolean"
+        },
+        "recording_beep": {
           "type": "boolean"
         }
       }

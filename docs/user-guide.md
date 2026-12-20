@@ -155,6 +155,14 @@ When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
   once you save it, the dialer shows the name. On a call with a colleague, the dialer
   shows their name and photo with "Colleague".
 - **Mute**, **Hold**, **Hang up**, **Transfer** and **Transfer to a colleague**.
+- **Record**, when your company lets you choose (its **Record Browser Calls** is
+  **User's Choice**). The button is enabled once the call is connected. Press it to
+  start a recording: it turns red with REC, and **Stop recording** stops it. You can
+  start again; each start is a new recording. Where your company has the tone on, both
+  of you hear a short tone when a recording starts (on VoiceML only). A disabled REC
+  button, "Recorded by the company", means the company records this call (it records
+  every browser call, or the number you were called on records its calls): you cannot
+  stop it. With **Record Browser Calls** **Off** there is no button.
 - The keypad sends tones, and so do the digits, `*` and `#` of your keyboard, unless you
   are typing in a field. The tones you sent are shown under the caller ("Tones: …").
 - With the dialer closed, the phone icon shows the call's duration, and a red **Hang
@@ -258,9 +266,10 @@ other person first. You see "The call was transferred." and your part of the cal
 
 The call record shows who transferred it and to whom, in its **Transfer** section, and a
 note "Call transferred by _you_ to _colleague or number_." is added to the contact's
-chatter. A colleague you transfer a call to can open it in their call list. If the call
-was being recorded, the part after the transfer is recorded too, as **Recording After
-Transfer**.
+chatter. A colleague you transfer a call to can open it in their call list. If the
+number you were called on records its calls, the part after the transfer is recorded
+too, as **Recording After Transfer**. A recording made from the browser phone ends at
+the transfer.
 
 ### Which calls ring the browser phone
 
@@ -279,7 +288,9 @@ provider reports it, with its status and duration, which follow the call to its 
 a lead or opportunity, the outcome is written to that record. Calls to you are logged
 like any other call to you. A call between you and a colleague is logged once, as an
 **Internal** call with the colleague in its **Colleague** field; you both see it, and a
-voicemail left on it is the colleague's. Internal calls are not recorded.
+voicemail left on it is the colleague's. An internal call is recorded only by the
+browser phone's own recording (the **Record** button, or a company that records every
+browser call).
 
 ### If the phone shows "Sign-in refused"
 
@@ -307,6 +318,12 @@ colleague made to you from the browser phone. Administrators see everyone's.
 
 Open a call to see its recording and voicemail, the recording after a transfer, who
 transferred it and to whom, and the linked business record.
+
+A call recorded from the browser phone has a **Browser Recordings** list: one line per
+recording, with when it started, who started it, whether the company's policy started it
+(**Automatic**), its status (Recording, Stopped, Completed, Absent or Failed), its
+duration and the audio file. The audio appears once the provider has finished the
+recording and the download job has run.
 
 - **Create Record** makes a record of the number's target model for this call. On an
   inbound call it is named "Call from _caller_"; on a call you placed, "Call to _the

@@ -22,20 +22,22 @@ carries Twilio's Voice JavaScript SDK.
     "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
     "provider_attributes": "account",
     "send_digits": false,
-    "language_switch": false
+    "language_switch": false,
+    "recording_beep": true
   },
   "twilio": {
     "api_host": "api.twilio.com",
     "relay_attributes": "*",
     "provider_attributes": "per_call",
     "send_digits": true,
-    "language_switch": true
+    "language_switch": true,
+    "recording_beep": false
   }
 }
 ```
 
 It is checked against `provider_profiles.schema.json` when the module is loaded. The
-schema requires both profiles and all five keys in each, and allows no others. If the
+schema requires both profiles and all six keys in each, and allows no others. If the
 file is missing or invalid, every operation that needs a profile fails with "The VoiceML
 provider profile is invalid, calls are blocked", naming the problem. Nothing guesses a
 default.
@@ -49,6 +51,7 @@ default.
 | `provider_attributes` | `"account"` or `"per_call"`        | `per_call`: the agent form shows **TTS Provider** and **Transcription Provider**, and the markup carries `ttsProvider` and `transcriptionProvider` (if `relay_attributes` allows them). `account`: the account's own speech providers apply.    |
 | `send_digits`         | boolean                            | Whether the `press_keys` tool exists and the relay may send `sendDigits`                                                                                                                                                                        |
 | `language_switch`     | boolean                            | Whether the `switch_language` tool exists and the relay may send `language`                                                                                                                                                                     |
+| `recording_beep`      | boolean                            | Whether a recording the browser phone starts may ask the provider for a tone (`PlayBeep=true`), when the company's **Tone When Recording Starts** is on. The setting is shown under both profiles                                               |
 
 Only `url`, `dtmfDetection` and the `<Connect>` action are emitted whatever the profile
 says. `language`, `voice` and `welcomeGreeting` are emitted under the VoiceML profile
@@ -63,6 +66,7 @@ because its list names them; removing one from the list would stop it being sent
 | `ttsProvider`, `transcriptionProvider` per agent | Hidden, not sent       | Shown, sent      |
 | `press_keys` tool                                | Not available          | Available        |
 | `switch_language` tool                           | Not available          | Available        |
+| Tone when a browser recording starts             | `PlayBeep=true` sent   | Not sent         |
 
 One difference is not in the file: the RTC SDK the browser phone runs is chosen by the
 provider name, not by a profile key. Under `voiceml` it is the VoiceML RTC SDK, which
@@ -76,7 +80,7 @@ the SDK, not by a profile key.
 
 Everything else is identical: the routes, the markup, the REST calls, the signature
 check, SMS, recordings, recorded-call analysis, the relay protocol, and the browser
-phone's token, call tickets, call log and transfer.
+phone's token, call tickets, call log, transfer and recording.
 
 ## How the profile reaches the relay
 

@@ -478,6 +478,41 @@
                                 t-attf-class="fa {{ state.onHold ? 'fa-play' : 'fa-pause' }}"
                             />
                         </button>
+                        <t t-if="state.recordingPolicy !== 'off' and state.phase">
+                            <button
+                                t-if="state.recording.automatic"
+                                class="btn btn-outline-danger active"
+                                disabled="disabled"
+                                title="Recorded by the company"
+                            >
+                                <span class="o_voiceml_rec small fw-bold">REC</span>
+                            </button>
+                            <button
+                                t-elif="state.recording.recording"
+                                class="btn btn-danger"
+                                t-on-click="toggleRecording"
+                                t-att-disabled="!canRecord"
+                                title="Stop recording"
+                            >
+                                <i class="fa fa-stop" />
+                                <span
+                                    class="o_voiceml_rec small fw-bold ms-1"
+                                >REC</span>
+                            </button>
+                            <button
+                                t-else=""
+                                class="btn btn-outline-secondary"
+                                t-on-click="toggleRecording"
+                                t-att-disabled="!canRecord"
+                                title="Record"
+                            >
+                                <i
+                                    t-if="state.recordingPending"
+                                    class="fa fa-spinner fa-spin"
+                                />
+                                <i t-else="" class="fa fa-circle text-danger" />
+                            </button>
+                        </t>
                     </div>
                 </t>
             </div>

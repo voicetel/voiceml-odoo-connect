@@ -102,6 +102,21 @@ class ResCompany(models.Model):
     voiceml_phone_app_sid = fields.Char(
         "TwiML App SID", groups="base.group_system", copy=False
     )
+    voiceml_browser_recording = fields.Selection(
+        [("off", "Off"), ("choice", "User's Choice"), ("always", "Always")],
+        "Record Browser Calls",
+        default="off",
+        required=True,
+        help="Off: the browser phone records nothing. User's Choice: a button "
+        "starts and stops a recording. Always: every call placed or answered in "
+        "the browser is recorded from the answer, and cannot be stopped.",
+    )
+    voiceml_recording_beep = fields.Boolean(
+        "Tone When Recording Starts",
+        default=True,
+        help="Play a short tone to both parties when a recording starts, where "
+        "the provider can.",
+    )
 
     _voiceml_account_sid_uniq = models.Constraint(
         "UNIQUE (voiceml_account_sid)",

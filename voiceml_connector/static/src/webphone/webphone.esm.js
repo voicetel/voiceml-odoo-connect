@@ -98,6 +98,10 @@ export class Webphone extends Component {
             alerts: false,
             // The audio view: devices, and the phone's checks
             audioOpen: false,
+            // The company's recording policy, and the call's recording
+            recordingPolicy: "off",
+            recording: false,
+            recordingPending: false,
             colleaguesOpen: false,
             colleagueQuery: "",
             colleagues: [],
@@ -230,6 +234,7 @@ export class Webphone extends Component {
             this.loadFavorites(registration.favorites_from);
             this.loadPreferences();
             this.state.dndUntil = registration.dnd_until || false;
+            this.state.recordingPolicy = registration.recording || "off";
             this.state.held = registration.held || false;
             this.state.status = "registering";
             const {Device} = await load();
@@ -470,6 +475,7 @@ export class Webphone extends Component {
                 if (this.state.phase !== "ending") {
                     this.state.phase = "active";
                     this.startTimer(call);
+                    this.refreshRecording(call);
                 }
             }
         });
@@ -492,6 +498,57 @@ export class Webphone extends Component {
             }
             this.clearCall(call);
         });
+    }
+
+    /**
+     * Whether the call is recorded, as Odoo knows it: by the number, by the
+     * company's policy, or by the user. Under a policy that records every
+     * call, asking starts the recording of a call answered here.
+     */
+    async refreshRecording(call) {
+        if (this.state.recordingPolicy === "off" || !this.state.callSid) {
+            return;
+        }
+        try {
+            const state = await this.orm.silent.call(
+                "voiceml.call",
+                "action_browser_recording",
+                [this.state.callSid]
+            );
+            if (this.session === call) {
+                this.state.recording = state;
+            }
+        } catch {
+            // The button stays disabled until the next call asks again.
+        }
+    }
+
+    get canRecord() {
+        return (
+            this.state.phase === "active" &&
+            Boolean(this.state.callSid) &&
+            !this.state.recordingPending &&
+            Boolean(this.state.recording?.can_record)
+        );
+    }
+
+    async toggleRecording() {
+        if (!this.canRecord) {
+            return;
+        }
+        const call = this.session;
+        this.state.recordingPending = true;
+        try {
+            const state = await this.orm.call("voiceml.call", "action_browser_record", [
+                this.state.callSid,
+                !this.state.recording.recording,
+            ]);
+            if (this.session === call) {
+                this.state.recording = state;
+            }
+        } finally {
+            this.state.recordingPending = false;
+        }
     }
 
     startTimer(call) {
@@ -532,6 +589,8 @@ export class Webphone extends Component {
             elapsed: 0,
             muted: false,
             onHold: false,
+            recording: false,
+            recordingPending: false,
         });
     }
 

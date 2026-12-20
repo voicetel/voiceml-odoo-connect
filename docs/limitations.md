@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.3.0.
+page describes the current version, 19.0.2.4.0.
 
 ## Status
 
@@ -45,8 +45,24 @@ does not settle.
   recorded; a call between a caller and a user is recorded only when the number has
   **Record User Calls** on. Such a call that the user transfers from the browser phone
   is recorded after the transfer too, as a separate **Recording After Transfer**. A user
-  reached through a menu, a ring group or an agent transfer is not recorded, and neither
-  is a call placed from the browser phone, to a number or to a colleague.
+  reached through a menu, a ring group or an agent transfer is not recorded by it, and
+  neither is a call placed from the browser phone, to a number or to a colleague. The
+  browser phone's own recording, under the company's **Record Browser Calls**, records
+  calls placed or answered in the browser, internal calls included; see
+  [Browser phone](browser-phone.md#recording).
+- **Browser recording has no pause.** Stopping and starting again makes a new recording;
+  a call keeps every one.
+- **The tone is the only notice.** Odoo speaks no recording notice to the other party.
+  The tone is not offered on Twilio, and a recording the `<Dial>` makes under **Always**
+  has none.
+- **Always, on a call answered in the browser,** starts recording when the panel reports
+  the answer to Odoo, a moment after the provider's answer, and not at all while Odoo is
+  unreachable from the panel.
+- **A browser recording ends with the browser leg**: at hang-up, at a transfer, and on
+  Twilio when the call goes to the hold queue. A call resumed from the hold queue is a
+  new leg.
+- **Browser recordings are not analysed** by recorded-call analysis, and **Listen** does
+  not play them: their audio is available only as their attachment, once downloaded.
 - **Recorded-call analysis is narrow.** Only stored recordings of ordinary calls are
   transcribed and summarised, and only for calls created in the last seven days.
   AI-agent calls are excluded. A recording over 25 MB is not sent. An analysis is
@@ -63,8 +79,8 @@ does not settle.
   logged before. See [Browser phone](browser-phone.md).
 - **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
   calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
-  hold, resume and blind transfer (to a number and to a colleague) on either provider
-  are covered by automated tests only. _Unverified live._
+  hold, resume and blind transfer (to a number and to a colleague) and recording on
+  either provider are covered by automated tests only. _Unverified live._
 - **On VoiceML a held call keeps the panel busy.** A call is held in the call itself, so
   it stays the call on screen: the user cannot place a second call until it is resumed
   or ended. Consultation calls come with attended transfer, which is on the roadmap.
@@ -99,8 +115,9 @@ does not settle.
   Disturb Until** field of the user's preferences. While it is in force nothing rings
   the user: calls to them go to their voicemail, and ring groups, transfers, agent
   handoffs and colleagues' calls pass them by.
-- **Internal calls are not recorded.** A call from the browser phone to a colleague is
-  logged, with its status and duration, but never recorded, and has no contact.
+- **Internal calls are recorded only by the browser phone's policy.** A call from the
+  browser phone to a colleague is logged, with its status and duration, and has no
+  contact. **Record User Calls** does not record it; **Record Browser Calls** does.
 - **Internal calls need the TwiML App's status callback.** After the upgrade to
   19.0.2.2.0, press **Route Browser Calls to Odoo** again; until then an internal call
   may keep a status short of its final one.
@@ -122,8 +139,9 @@ does not settle.
 ## Recordings and prices
 
 - **A failed download is retried on the next four runs**, then given up. A call's
-  recording, its voicemail and its recording after a transfer are counted separately.
-  The call then offers **Listen**, which works only while the provider keeps the file.
+  recording, its voicemail, its recording after a transfer and each browser recording
+  are counted separately. The call then offers **Listen**, which works only while the
+  provider keeps the file.
 - **The size limit is checked after downloading**, so a very large file is fetched
   before it is discarded. **Listen** has the same limit and the same order: the file is
   fetched whole, then refused with `413` if it is too large.
@@ -200,11 +218,12 @@ does not settle.
 ## Provider differences
 
 Under the VoiceML profile, `press_keys`, `switch_language`, per-agent speech providers,
-`interruptible` and `speechTimeout` are not available. The browser phone works the same
-on both providers, but a Twilio company needs the optional `voiceml_twilio_phone`
-add-on, which ships Twilio's SDK; without it a Twilio company has no browser phone and
-**Call** places a click-to-call by callback. See
-[Provider profiles](provider-profiles.md) and [Browser phone](browser-phone.md).
+`interruptible` and `speechTimeout` are not available, and under the Twilio profile the
+tone when a browser recording starts is not sent. The browser phone works the same on
+both providers, but a Twilio company needs the optional `voiceml_twilio_phone` add-on,
+which ships Twilio's SDK; without it a Twilio company has no browser phone and **Call**
+places a click-to-call by callback. See [Provider profiles](provider-profiles.md) and
+[Browser phone](browser-phone.md).
 
 ## Administration
 

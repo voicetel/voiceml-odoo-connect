@@ -5,6 +5,7 @@ from . import voiceml_app
 from . import voiceml_menu
 from . import voiceml_caller_id
 from . import voiceml_call
+from . import voiceml_call_recording
 from . import voiceml_recording_analysis
 from . import voiceml_agent
 from . import res_partner

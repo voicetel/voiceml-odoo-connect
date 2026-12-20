@@ -1175,3 +1175,53 @@ test("reconnect waits for the call to end, and an unplugged device is reported",
     expect(messages).toHaveLength(1);
     expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
 });
+
+test("the record button starts and stops a recording; a company's recording cannot be stopped", async () => {
+    mockPhone({recording: "choice"});
+    let recording = false;
+    onRpc("voiceml.call", "action_browser_recording", ({args}) => {
+        expect.step(`state:${args[0]}`);
+        return {policy: "choice", recording, automatic: false, can_record: true};
+    });
+    onRpc("voiceml.call", "action_browser_record", ({args}) => {
+        expect.step(`record:${args[1]}`);
+        recording = args[1];
+        return {policy: "choice", recording, automatic: false, can_record: true};
+    });
+    const phone = await mountRegistered();
+    let call = await activeCall(phone);
+    await waitFor(`${MENU} button[title='Record']:enabled`);
+    await contains(`${MENU} button[title='Record']`).click();
+    await waitFor(`${MENU} button[title='Stop recording']:contains(REC)`);
+    await contains(`${MENU} button[title='Stop recording']`).click();
+    await waitFor(`${MENU} button[title='Record']`);
+    call.emit("disconnect");
+    await until(gone(REMOTE));
+    // The company records this call: the button only shows it
+    onRpc("voiceml.call", "action_browser_recording", () => ({
+        policy: "always",
+        recording: true,
+        automatic: true,
+        can_record: false,
+    }));
+    call = await activeCall(phone);
+    await waitFor(`${MENU} button[title='Recorded by the company']:disabled`);
+    expect(`${MENU} button[title='Stop recording']`).toHaveCount(0);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `state:${LEG}`,
+        "record:true",
+        "record:false",
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+    ]);
+});
+
+test("a company that does not record shows no record button", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    expect(`${MENU} button[title='Record']`).toHaveCount(0);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});

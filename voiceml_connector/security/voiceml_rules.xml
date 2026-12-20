@@ -44,6 +44,25 @@
         <field name="domain_force">[(1, '=', 1)]</field>
         <field name="groups" eval="[Command.link(ref('group_voiceml_admin'))]" />
     </record>
+    <record id="rule_call_recording_company" model="ir.rule">
+        <field name="name">VoiceML call recording: multi-company</field>
+        <field name="model_id" ref="model_voiceml_call_recording" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_call_recording_own" model="ir.rule">
+        <field name="name">VoiceML call recording: own calls</field>
+        <field name="model_id" ref="model_voiceml_call_recording" />
+        <field
+            name="domain_force"
+        >['|', '|', '|', ('call_id.user_id', '=', user.id), ('call_id.handoff_target_id', '=', user.id), ('call_id.peer_user_id', '=', user.id), ('call_id.ring_user_ids', 'in', user.ids)]</field>
+        <field name="groups" eval="[Command.link(ref('group_voiceml_user'))]" />
+    </record>
+    <record id="rule_call_recording_all" model="ir.rule">
+        <field name="name">VoiceML call recording: all calls</field>
+        <field name="model_id" ref="model_voiceml_call_recording" />
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[Command.link(ref('group_voiceml_admin'))]" />
+    </record>
     <record id="rule_menu_company" model="ir.rule">
         <field name="name">VoiceML menu: multi-company</field>
         <field name="model_id" ref="model_voiceml_menu" />
