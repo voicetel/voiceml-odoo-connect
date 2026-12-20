@@ -33,3 +33,19 @@
 .o_voiceml_level {
     height: 0.375rem;
 }
+
+// The mini phone: in a Picture-in-Picture window, or in a corner of the page
+.o_voiceml_mini {
+    position: fixed;
+    right: map-get($spacers, 3);
+    bottom: map-get($spacers, 3);
+    z-index: $zindex-modal;
+    width: 16rem;
+
+    &.o_voiceml_mini_window {
+        position: static;
+        width: 100%;
+        border: 0;
+        box-shadow: none !important;
+    }
+}

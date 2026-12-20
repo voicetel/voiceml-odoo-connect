@@ -2,7 +2,9 @@ import {
     Component,
     onMounted,
     onWillUnmount,
+    useEffect,
     useExternalListener,
+    useRef,
     useState,
 } from "@odoo/owl";
 import {useBus, useService} from "@web/core/utils/hooks";
@@ -69,6 +71,8 @@ const NO_CALL = {
     recordingPending: false,
     parkOpen: false,
     messagesOpen: false,
+    mini: false,
+    miniKeys: false,
 };
 // How long the panel's Do Not Disturb lasts, in minutes.
 const DND_MINUTES = 60;
@@ -176,6 +180,9 @@ export class Webphone extends Component {
             messagesOpen: false,
             // The number whose card is open
             cardNumber: false,
+            // The mini phone during a call, and its keypad
+            mini: false,
+            miniKeys: false,
             pending: false,
             open: false,
         });
@@ -196,6 +203,12 @@ export class Webphone extends Component {
                 detail.handled = this.dialFromField(detail.number, detail.leadId);
             }
         });
+        this.miniRef = useRef("mini");
+        // The mini phone moves into its own window once it is rendered
+        useEffect(
+            (el) => el && this.pipWindow && this.floatInWindow(el),
+            () => [this.miniRef.el]
+        );
         this.onHeldChanged = () => this.refreshHeld();
         this.onParkedChanged = () => this.refreshParked();
         this.onText = (payload) => this.onTextReceived(payload);
@@ -210,6 +223,7 @@ export class Webphone extends Component {
             this.bus.unsubscribe(HELD, this.onHeldChanged);
             this.bus.unsubscribe(PARKED, this.onParkedChanged);
             this.bus.unsubscribe(SMS, this.onText);
+            this.closeMiniWindow();
             this.stop();
         });
     }
@@ -328,6 +342,11 @@ export class Webphone extends Component {
     }
 
     toggle() {
+        if (this.state.mini) {
+            // The panel takes the call back from the mini phone
+            this.expandMini();
+            return;
+        }
         this.state.open = !this.state.open;
         if (this.state.open && this.state.error) {
             this.retry();
@@ -760,7 +779,13 @@ export class Webphone extends Component {
             // The conversation open beside the call stays, on its tab
             this.state.tab = "messages";
         }
+        // The mini phone goes with the call; what is left shows in the panel
+        const wasMini = this.state.mini;
+        this.closeMiniWindow();
         Object.assign(this.state, NO_CALL);
+        if (wasMini && (this.other || this.waiting || this.state.held)) {
+            this.state.open = true;
+        }
         if (this.other) {
             // The other line comes back on screen, still on hold.
             const line = this.other;
@@ -814,8 +839,11 @@ export class Webphone extends Component {
         this.waiting = call;
         const remote = call.parameters?.From || "";
         this.state.waiting = {remote, label: remote};
-        // The panel opens for it, as for any call that rings
-        this.state.open = true;
+        // The panel opens for it, as for any call that rings; the mini phone
+        // shows it itself
+        if (!this.state.mini) {
+            this.state.open = true;
+        }
         const gone = () => this.clearWaiting(call);
         call.on("cancel", gone);
         call.on("disconnect", gone);
@@ -1287,6 +1315,86 @@ export class Webphone extends Component {
         if (this.state.unread > before) {
             this.notification.add(_t("New text."));
         }
+    }
+
+    // The mini phone: the call in a corner, or in a window above the others
+
+    /**
+     * Shrink the panel to the mini phone. A browser with Document
+     * Picture-in-Picture (Chromium) gives it a window of its own, above other
+     * windows; elsewhere it stays in a corner of the page.
+     */
+    async shrinkToMini() {
+        if (!this.hasCall || this.state.mini) {
+            return;
+        }
+        const pip = globalThis.documentPictureInPicture;
+        if (pip?.requestWindow) {
+            try {
+                // Asked at once, while the click still counts as the user's
+                this.pipWindow = await pip.requestWindow({width: 280, height: 160});
+                this.pipWindow.addEventListener("pagehide", () =>
+                    this.onMiniWindowClosed()
+                );
+            } catch {
+                this.pipWindow = null;
+            }
+        }
+        this.state.miniKeys = false;
+        this.state.mini = true;
+        this.state.open = false;
+    }
+
+    /** The page's styles, and then the mini phone, in its window. */
+    floatInWindow(el) {
+        const target = this.pipWindow?.document;
+        if (!target || el.ownerDocument === target) {
+            return;
+        }
+        for (const sheet of document.styleSheets) {
+            try {
+                const style = target.createElement("style");
+                style.textContent = [...sheet.cssRules]
+                    .map((rule) => rule.cssText)
+                    .join("\n");
+                target.head.append(style);
+            } catch {
+                if (sheet.href) {
+                    const link = target.createElement("link");
+                    link.rel = "stylesheet";
+                    link.href = sheet.href;
+                    target.head.append(link);
+                }
+            }
+        }
+        el.classList.add("o_voiceml_mini_window");
+        target.body.append(el);
+    }
+
+    toggleMiniKeys() {
+        this.state.miniKeys = !this.state.miniKeys;
+    }
+
+    /** Back to the panel; the call goes on. */
+    expandMini() {
+        this.closeMiniWindow();
+        this.state.mini = false;
+        this.state.open = true;
+    }
+
+    /** The user closed the mini phone's window: the panel shows the call. */
+    onMiniWindowClosed() {
+        this.pipWindow = null;
+        if (this.state.mini) {
+            this.state.mini = false;
+            this.state.open = Boolean(this.session);
+        }
+    }
+
+    closeMiniWindow() {
+        const pipWindow = this.pipWindow;
+        this.pipWindow = null;
+        pipWindow?.close();
     }
 
     // The number card, and calls from activities

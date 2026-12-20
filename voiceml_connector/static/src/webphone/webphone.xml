@@ -866,6 +866,14 @@
                             <i class="fa fa-plus" />
                         </button>
                         <button
+                            t-if="state.phase === 'active'"
+                            class="btn btn-outline-secondary"
+                            t-on-click="shrinkToMini"
+                            title="Shrink to a mini phone"
+                        >
+                            <i class="fa fa-compress" />
+                        </button>
+                        <button
                             t-if="state.phase"
                             t-attf-class="btn btn-outline-secondary {{ state.messagesOpen ? 'active' : '' }}"
                             t-on-click="toggleMessages"
@@ -921,6 +929,95 @@
                         </t>
                     </div>
                 </t>
+            </div>
+            <div
+                t-if="state.mini and hasCall"
+                t-ref="mini"
+                class="o_voiceml_mini card shadow p-2"
+            >
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span
+                        class="fw-bold text-truncate flex-grow-1"
+                        t-esc="callerLabel"
+                    />
+                    <span
+                        t-if="state.phase === 'active'"
+                        class="small text-muted"
+                        t-esc="elapsedLabel"
+                    />
+                </div>
+                <div t-if="state.onHold" class="small text-info mb-1">On hold</div>
+                <div t-if="state.waiting" class="o_voiceml_mini_waiting small mb-1">
+                    <i class="fa fa-bell text-warning me-1" />
+                    Also calling: <t t-esc="state.waiting.label" />
+                    <div class="btn-group btn-group-sm w-100 mt-1">
+                    <button
+                        class="btn btn-success"
+                        t-on-click="holdAndAnswer"
+                        t-att-disabled="state.pending"
+                        title="Hold this call and answer the other"
+                    >Hold and answer</button>
+                    <button
+                        class="btn btn-danger"
+                        t-on-click="declineWaiting"
+                        title="Decline the other call"
+                    >Decline</button>
+                </div>
+                </div>
+                <div class="btn-group btn-group-sm w-100">
+                    <button
+                        t-attf-class="btn btn-outline-secondary {{ state.muted ? 'active' : '' }}"
+                        t-on-click="toggleMute"
+                        t-att-disabled="state.phase !== 'active'"
+                        title="Mute"
+                    >
+                        <i class="fa fa-microphone-slash" />
+                    </button>
+                    <button
+                        t-attf-class="btn btn-outline-secondary {{ state.onHold ? 'active' : '' }}"
+                        t-on-click="toggleHold"
+                        t-att-disabled="!canControl"
+                        title="Hold"
+                    >
+                        <i
+                            t-attf-class="fa {{ state.onHold ? 'fa-play' : 'fa-pause' }}"
+                        />
+                    </button>
+                    <button
+                        t-attf-class="btn btn-outline-secondary {{ state.miniKeys ? 'active' : '' }}"
+                        t-on-click="toggleMiniKeys"
+                        t-att-disabled="state.phase !== 'active'"
+                        title="Keypad"
+                    >
+                        <i class="fa fa-th" />
+                    </button>
+                    <button
+                        class="btn btn-outline-secondary"
+                        t-on-click="expandMini"
+                        title="Back to the panel"
+                    >
+                        <i class="fa fa-expand" />
+                    </button>
+                    <button
+                        class="btn btn-danger"
+                        t-on-click="hangup"
+                        t-att-disabled="state.phase === 'ending'"
+                        title="Hang up"
+                    >
+                        <i class="fa fa-phone" />
+                    </button>
+                </div>
+                <div t-if="state.miniKeys" class="o_voiceml_keypad mt-1">
+                    <button
+                        t-foreach="keys"
+                        t-as="key"
+                        t-key="key"
+                        class="btn btn-sm btn-light"
+                        t-on-click="press"
+                        t-att-data-digit="key"
+                        t-esc="key"
+                    />
+                </div>
             </div>
         </span>
     </t>

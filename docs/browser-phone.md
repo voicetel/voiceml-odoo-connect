@@ -1340,6 +1340,62 @@ Disturb change the records as they do outside practice. A text is the exception:
 written in a conversation is not sent ("Practice: the text would be sent now.").
 Practice keeps the user's own favourites, and shows their Do Not Disturb.
 
+## Mini phone
+
+During a connected call, **Shrink to a mini phone** (the compress icon, among the call's
+buttons) closes the panel and shows the call in a mini phone. It works the same on both
+providers and in [practice](#practice-mode).
+
+### Where it shows
+
+- **In a window of its own**, in a browser with Document Picture-in-Picture
+  (`documentPictureInPicture.requestWindow`: Chromium-based browsers, in a secure
+  context). The panel asks for the window on the click itself, since the browser opens
+  one only on a user's action, at 280 × 160 pixels. The browser keeps the window above
+  other windows. The panel copies the page's style sheets into it (each sheet's rules,
+  or a link to a sheet whose rules it cannot read) and moves the mini phone there.
+- **In the page** otherwise, and when the browser refuses the window: fixed in the
+  bottom right corner of the Odoo page, 16rem wide, above the page's content.
+
+### What it shows
+
+| Element           | What it does                                                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The caller        | The name the [caller card](#the-caller-card) shows: the contact, the colleague, or the number                                                                                        |
+| The duration      | The connected call's duration                                                                                                                                                        |
+| On hold           | While the call is [held in the call](#hold-in-the-call-voiceml)                                                                                                                      |
+| **Mute**          | As the panel's                                                                                                                                                                       |
+| **Hold**          | As the panel's. On a Twilio company the call goes to the [hold queue](#hold-queue-twilio): the browser call ends, the mini phone closes with it, and the panel opens with **Resume** |
+| **Keypad**        | Shows a keypad under the buttons; each key sends a [tone](#tones), as the panel's keypad does                                                                                        |
+| Back to the panel | Closes the mini phone, and its window, and opens the panel; the call goes on                                                                                                         |
+| **Hang up**       | Ends the call                                                                                                                                                                        |
+
+The mini phone shows the call on screen, and a call waiting: "Also calling: …" with
+**Hold and answer** and **Decline**, as in the panel. Transfer, consult, park,
+recording, messages and the other line are in the panel.
+
+### Closing it
+
+- **Back to the panel** closes the mini phone and opens the panel. The call goes on.
+- **Closing the mini phone's window** (its `pagehide`) brings the panel back with the
+  call. The call goes on.
+- **The phone icon** closes the mini phone and opens the panel, as **Back to the panel**
+  does.
+- **The end of the call on screen** closes the mini phone and its window, whoever hangs
+  up. When something is left (another line on hold, a call in the hold queue, or a call
+  waiting), the panel opens to show it; otherwise it stays closed.
+
+Closing the mini phone never ends the call, and the panel and the mini phone are never
+on screen together. The window belongs to the Odoo tab: when the tab is closed or
+reloaded the window closes too, and the browser call ends, as it does without the mini
+phone; the browser asks first.
+
+### The keyboard
+
+In the page, the computer keyboard's digits, `*` and `#` send tones as in the panel; see
+[Tones](#tones). In the mini phone's own window they do not: a key pressed there does
+not reach the Odoo page. The window's buttons, its keypad included, act on the call.
+
 ## Recording
 
 A company chooses whether the browser phone records, in **Record Browser Calls** (see
@@ -1479,6 +1535,8 @@ call.
 - **Desktop alerts** name nobody: "Incoming call" and "Open Odoo to answer." only.
 - **Practice** sends nothing to the provider and asks Odoo for no token and no ticket:
   its device and calls exist in the page only. Odoo offers it to VoiceML users only.
+- **The mini phone** asks Odoo for nothing. Its window is opened by the Odoo tab, holds
+  copies of the page's style sheets and the mini phone only, and closes with the call.
 - **The audio view** sends nothing to Odoo but the **Reconnect** request. The microphone
   test measures the level in the browser and records nothing. The chosen devices' ids
   are kept in the browser's local storage only, and handed to the SDK.
@@ -1597,6 +1655,13 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
   join are only described, parking, recording and calls from the user's phone are off,
   and practice calls are never logged; no text is sent. Activities and the other records
   the panel shows stay real. See [Practice mode](#practice-mode).
+- **The mini phone's own window needs Document Picture-in-Picture**, which
+  Chromium-based browsers offer in a secure context. Other browsers, and a browser that
+  refuses the window, show the mini phone in the bottom right corner of the page. See
+  [Mini phone](#mini-phone).
+- **The mini phone's window takes no keyboard tones.** Keys pressed in it do not reach
+  the Odoo page; its keypad sends tones. The mini phone shows the call on screen only,
+  with mute, hold, tones and hang-up; everything else is in the panel.
 - **Conferencing and queues** are not offered yet.
 
 ## Upgrading to 19.0.2.2.0
@@ -1696,10 +1761,15 @@ in a company without a browser phone, an outgoing practice call answered and hel
 transfer that only says what would happen, a simulated incoming call answered, leaving
 practice, practice refused during a call, and in a company with a phone the real device
 released, a practice call placed without a ticket and the real phone signed in again),
-and the audio view (devices chosen and kept for the next sign-in, a browser that cannot
-choose an output, unnamed devices, a refused microphone test, reconnect held back during
-a call and an unplugged device). The rebuilt browser phone has not been verified against
-a live account yet.
+the mini phone (a call shrunk to the corner of the page, its mute and keypad tones, back
+to the panel with the call going on, and a hang-up from it; with a stand-in for Document
+Picture-in-Picture, the 280 × 160 window with the page's styles, a button pressed in it,
+the window closed by the user bringing the panel back, and the window closing with the
+call), and the audio view (devices chosen and kept for the next sign-in, a browser that
+cannot choose an output, unnamed devices, a refused microphone test, reconnect held back
+during a call and an unplugged device). The rebuilt browser phone has not been verified
+against a live account yet, and the mini phone's window has been tested with a stand-in
+only, not in a browser's own Picture-in-Picture window.
 
 ## Sources
 
