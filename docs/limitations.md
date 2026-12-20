@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.8.0.
+page describes the current version, 19.0.2.9.0.
 
 ## Status
 
@@ -39,7 +39,9 @@ does not settle.
   target model (any chatter model), via the **Create a Record From Calls** switch or the
   **Create Record** button. There are no per-model rules. The optional
   [VoiceML CRM](../voiceml_crm/README.md) add-on adds lead and opportunity linking; no
-  other Odoo app has a dedicated integration.
+  other Odoo app has a dedicated integration. The browser phone's number card only
+  counts and opens a contact's records in six apps; see
+  [Browser phone](browser-phone.md#related-records).
 
 ## Calls
 
@@ -109,6 +111,20 @@ does not settle.
   them, and is not recorded while it waits. The first user to pick it up wins; another
   is refused for as long as that user's ticket may be used (two minutes). A slot whose
   party the provider never reports leaving is freed two minutes after the timeout.
+- **The number card is bounded.** It shows the latest twelve calls and texts with a
+  number that the user may read, and counts related records for six models (leads, sales
+  orders, purchase orders, helpdesk tickets, tasks and repair orders) by their contact,
+  with the user's own access rights. A number several contacts share names nobody, and
+  only leads with the number are counted for it. The counts are read again when a dialog
+  opened from the card closes, not when a record opened in the main view is saved. See
+  [Browser phone](browser-phone.md#number-card).
+- **A call logged by hand is a note** on the contact, or on a new contact named after
+  the number when none or several have it. It makes no call log entry, so it is not in
+  the recent calls, the card's history or **VoiceML › Calls**.
+- **Call activities.** The **Activities** tab lists the user's own activities of a
+  **Phonecall** type only, at most 50, and is not shown during a call. **Call** needs a
+  phone number on the activity's record or its contact. A follow-up is a to-do for the
+  next day, for the user. See [Browser phone](browser-phone.md#call-activities).
 - **The browser needs outbound UDP on VoiceML.** VoiceML hosts no TURN relay, so the
   audio goes straight to the platform's media servers, and a browser on a network that
   blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.

@@ -132,6 +132,14 @@
                         <button
                             t-if="canTextCaller"
                             class="btn btn-sm btn-outline-secondary"
+                            t-on-click="cardCaller"
+                            title="Number card"
+                        >
+                            <i class="fa fa-id-card-o" />
+                        </button>
+                        <button
+                            t-if="canTextCaller"
+                            class="btn btn-sm btn-outline-secondary"
                             t-on-click="textCaller"
                             title="Text the caller"
                         >
@@ -301,6 +309,13 @@
                                 t-esc="state.unread"
                             /></button>
                         </li>
+                        <li class="nav-item">
+                            <button
+                                t-attf-class="nav-link {{ state.tab === 'activities' ? 'active' : '' }}"
+                                t-on-click="setTab"
+                                data-tab="activities"
+                            >Activities</button>
+                        </li>
                         <li t-if="state.parkSlots" class="nav-item">
                             <button
                                 t-attf-class="nav-link {{ state.tab === 'parked' ? 'active' : '' }}"
@@ -469,6 +484,14 @@
                                 </button>
                                 <button
                                     class="btn btn-sm"
+                                    t-on-click="cardMatch"
+                                    t-att-data-number="match.phone_sanitized"
+                                    title="Number card"
+                                >
+                                    <i class="fa fa-id-card-o" />
+                                </button>
+                                <button
+                                    class="btn btn-sm"
                                     t-on-click="toggleFavorite"
                                     t-att-data-number="match.phone_sanitized"
                                     title="Toggle favorite"
@@ -553,6 +576,20 @@
                         </div>
                     </t>
 
+                    <NumberCard
+                        t-if="state.cardNumber and state.status === 'registered'"
+                        number="state.cardNumber"
+                        inCall="!!state.phase"
+                        onClose.bind="closeCard"
+                        onCall.bind="callFromCard"
+                        onText.bind="openThread"
+                    />
+
+                    <CallActivities
+                        t-if="!state.phase and state.status === 'registered' and state.tab === 'activities'"
+                        onCall.bind="callActivity"
+                    />
+
                     <section t-if="showMessages" class="o_voiceml_messages mb-2">
                         <t t-if="state.thread">
                             <div class="d-flex align-items-center gap-2 mb-1">
@@ -568,6 +605,13 @@
                                         t-esc="state.thread.name or state.thread.number"
                                     />
                                 </span>
+                                <button
+                                    class="btn btn-sm btn-outline-secondary"
+                                    t-on-click="cardThread"
+                                    title="Number card"
+                                >
+                                    <i class="fa fa-id-card-o" />
+                                </button>
                                 <button
                                     t-if="!state.phase"
                                     class="btn btn-sm btn-outline-success"
@@ -659,6 +703,7 @@
                         onCallColleague.bind="callColleague"
                         onToggleFavorite.bind="toggleFavoriteNumber"
                         onText.bind="openThread"
+                        onCard.bind="openCard"
                     />
 
                     <section
@@ -994,6 +1039,15 @@
                                 t-esc="line.time"
                             />
                             </div>
+                        </button>
+                        <button
+                            t-if="props.onCard and line.number"
+                            class="btn btn-sm"
+                            t-on-click="card"
+                            t-att-data-number="line.number"
+                            title="Number card"
+                        >
+                            <i class="fa fa-id-card-o" />
                         </button>
                         <button
                             t-if="props.onText and line.number"

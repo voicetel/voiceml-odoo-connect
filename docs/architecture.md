@@ -77,7 +77,8 @@ voiceml_connector/
 │   ├── res_users.py           per-user phone, ring timeout, screening, greeting,
 │   │                          the browser phone's number format, the colleagues
 │   │                          a call can be transferred to, the panel's
-│   │                          conversations by text and texts sent from it
+│   │                          conversations by text and texts sent from it, the
+│   │                          number card, calls logged by hand, call activities
 │   ├── res_partner.py         AI-call consent, outbound agent calls
 │   ├── voiceml_number.py      numbers, routing, business hours, inbound SMS and
 │   │                          the notice of a new text to the browser phones
@@ -109,7 +110,8 @@ voiceml_connector/
 ├── security/                  groups, access rights, record rules
 ├── views/                     settings, menus, forms, lists
 ├── static/src/phone_field/    the Call button on phone fields
-├── static/src/webphone/       the browser phone panel and the SDK loader
+├── static/src/webphone/       the browser phone panel and the SDK loader; card.esm.js
+│                              the number card, activities.esm.js the Activities tab
 └── static/lib/voiceml-rtc/    the VoiceML RTC SDK 0.4.1 browser bundle, unmodified
                                (MIT with Commons Clause; sip.js 0.21.2 inside, MIT)
 ```

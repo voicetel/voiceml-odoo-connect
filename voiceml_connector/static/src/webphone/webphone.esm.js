@@ -10,6 +10,8 @@ import {_t} from "@web/core/l10n/translation";
 import {browser} from "@web/core/browser/browser";
 import {deserializeDateTime} from "@web/core/l10n/dates";
 import {AudioSettings, applyAudioChoices} from "./audio.esm";
+import {CallActivities} from "./activities.esm";
+import {NumberCard} from "./card.esm";
 import {RecentCalls} from "./recent.esm";
 import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
@@ -96,7 +98,7 @@ const CALL_ERRORS = {
  */
 export class Webphone extends Component {
     static template = "voiceml_connector.Webphone";
-    static components = {AudioSettings, RecentCalls};
+    static components = {AudioSettings, CallActivities, NumberCard, RecentCalls};
     static props = ["*"];
 
     setup() {
@@ -165,6 +167,8 @@ export class Webphone extends Component {
             draft: "",
             sending: false,
             messagesOpen: false,
+            // The number whose card is open
+            cardNumber: false,
             pending: false,
             open: false,
         });
@@ -1245,6 +1249,40 @@ export class Webphone extends Component {
         if (this.state.unread > before) {
             this.notification.add(_t("New text."));
         }
+    }
+
+    // The number card, and calls from activities
+
+    openCard(number) {
+        if (number) {
+            this.state.cardNumber = number;
+        }
+    }
+
+    closeCard() {
+        this.state.cardNumber = false;
+    }
+
+    cardCaller() {
+        this.openCard(this.state.remote);
+    }
+
+    cardThread() {
+        this.openCard(this.state.thread?.number);
+    }
+
+    cardMatch(ev) {
+        this.openCard(ev.currentTarget.dataset.number);
+    }
+
+    callFromCard(number) {
+        this.closeCard();
+        return this.dial(number);
+    }
+
+    /** Call the number of an activity's record; a lead is the call's record. */
+    callActivity(number, model, resId) {
+        return this.dial(number, model === "crm.lead" ? resId : false);
     }
 
     // Parking: a call put in a company slot, for anyone to pick up

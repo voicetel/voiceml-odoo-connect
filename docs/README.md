@@ -63,9 +63,12 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   three minutes rings the user who parked it. It searches colleagues and contacts, calls
   colleagues by name with their status, and keeps favourites. Its **Messages** tab shows
   the user's texts as conversations by number, with unread counts, and sends replies
-  through the company's SMS sending. A user with **Ring Browser Phone** has calls to
-  them ring the browser, alone or next to their own phone; **Do Not Disturb** stops
-  anything ringing them for a while.
+  through the company's SMS sending. A number card shows a number's contact, its latest
+  calls and texts and the contact's records in other apps, and logs a call made
+  elsewhere; the **Activities** tab lists the user's call activities to call, reschedule
+  or mark done. A user with **Ring Browser Phone** has calls to them ring the browser,
+  alone or next to their own phone; **Do Not Disturb** stops anything ringing them for a
+  while.
 - **Click-to-call.** Every phone field gets a Call button. With a registered browser
   phone it dials from the browser. Otherwise it rings the user's own phone first, then
   dials the number with the user's caller ID.

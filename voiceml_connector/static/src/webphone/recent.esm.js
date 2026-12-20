@@ -4,7 +4,7 @@ import {deserializeDateTime} from "@web/core/l10n/dates";
 import {useService} from "@web/core/utils/hooks";
 
 // What became of a call, from the user's side (res.users.voiceml_phone_recent)
-const OUTCOMES = {
+export const OUTCOMES = {
     answered: _t("Answered"),
     missed: _t("Missed"),
     voicemail: _t("Voicemail"),
@@ -28,6 +28,7 @@ export class RecentCalls extends Component {
         onCallColleague: Function,
         onToggleFavorite: Function,
         onText: {type: Function, optional: true},
+        onCard: {type: Function, optional: true},
     };
 
     setup() {
@@ -81,6 +82,10 @@ export class RecentCalls extends Component {
         } else {
             this.props.onCall(number);
         }
+    }
+
+    card(ev) {
+        this.props.onCard?.(ev.currentTarget.dataset.number);
     }
 
     text(ev) {

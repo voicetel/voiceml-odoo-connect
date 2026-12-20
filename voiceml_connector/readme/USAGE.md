@@ -40,6 +40,17 @@
   the dial field, a recent call or the caller card; during a call the **Messages**
   button shows the conversations beside it. Users see only the texts on records they
   may read, and each user has their own unread counts.
+- **Number card**: the address-card icon on the caller card, a recent call, a contact
+  found from the dial field or an open conversation shows the number's contact, its
+  latest twelve calls and texts, and the contact's leads, sales orders, purchase orders,
+  helpdesk tickets, tasks and repair orders the user may read, with counts (one opens
+  directly, several give a list, the plus creates one). From the card the user calls,
+  texts or emails, opens or creates the contact, and logs a call made elsewhere, which
+  is posted as a note on the contact.
+- **Call activities**: the **Activities** tab lists the user's own call activities,
+  filtered overdue, today and upcoming. Call from one (a lead's activity logs the call
+  on the lead), reschedule it, or mark it done with what came of the call, optionally
+  with the latest call's summary and a follow-up to-do for the next day.
 - **Business hours**: answer calls to a user only inside a weekly schedule and its
   holidays; outside it, play a message or go to voicemail.
 - **Call recording and transcription**: record ordinary calls to a user, and ask the
