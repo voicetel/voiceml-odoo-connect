@@ -60,6 +60,11 @@ Under *Settings › VoiceML › Browser Phone* (system administrators, both prov
   again after upgrading to 19.0.2.2.0, so that calls between colleagues get their final
   status.
 - On a Twilio company, install `voiceml_twilio_phone` as well.
+- **Recording**: **Record Browser Calls** is **Off** (the default), **User's Choice**
+  (a Record button on the call) or **Always** (every browser call, from the answer, not
+  stoppable). **Tone When Recording Starts** plays a short tone to both parties where
+  the provider can (VoiceML; not Twilio). Check the law where you and your callers are
+  before you record.
 
 **Ring Browser Phone** on a user (VoiceML administrators, per company) makes calls to
 that user ring their browser too. **Do Not Disturb Until** on a user (or in their own

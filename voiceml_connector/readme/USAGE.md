@@ -9,6 +9,12 @@
   who transferred it and to whom. Colleagues can also be called by name; the call is
   logged as an **Internal** call that both users see. With **Ring Browser Phone**, calls
   to the user ring it together with their own phone.
+- **Recording from the browser phone**: under the company's **Record Browser Calls**,
+  nothing is recorded (**Off**, the default), a **Record** button starts and stops a
+  recording (**User's Choice**; each start is a new recording), or every call placed or
+  answered in the browser is recorded from the answer and cannot be stopped
+  (**Always**). The call form lists them under **Browser Recordings**, each downloaded
+  into its own attachment.
 - **Do Not Disturb**: a panel button (for an hour) or **Do Not Disturb Until** in the
   user's preferences. Until then nothing rings the user: calls go to their voicemail,
   and ring groups, transfers, agent handoffs and colleagues' calls pass them by.

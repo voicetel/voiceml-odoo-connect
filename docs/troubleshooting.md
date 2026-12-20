@@ -322,6 +322,28 @@ On VoiceML a hold is done in the call, without Odoo's server: the first three me
 can then come only from a transfer. On VoiceML the panel cannot place a second call
 while a call is held; resume or end the held call first.
 
+### Recording from the browser phone
+
+- **There is no Record button.** The company's **Record Browser Calls** is **Off** (the
+  default), or the page was loaded before it changed: reload it. The button is shown
+  during a call and is enabled only once the call is connected.
+- **The button stays disabled.** The call is not connected yet, the panel is waiting for
+  Odoo's answer or did not get one (Odoo was unreachable when the call was answered), or
+  the call is recorded by the company: a disabled REC, "Recorded by the company", means
+  **Always**, or the number the call came in on has **Record User Calls** on. Neither
+  can be stopped from the panel.
+- **No tone was heard.** The tone is sent only when **Tone When Recording Starts** is on
+  and the provider can play it: on VoiceML, not on Twilio. A recording the `<Dial>`
+  makes under **Always** carries no tone either.
+
+| Message                                                     | Cause                                                                                                                                                                          |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| This company does not record browser calls.                 | **Record Browser Calls** is **Off**, for example after it was changed while the panel was open. Reload the page.                                                               |
+| This call is recorded by the company: it cannot be stopped. | The recording was started by **Always**, or the number records the call (**Record User Calls**). A user stops only the recordings they started.                                |
+| The call is not connected yet.                              | Odoo does not know the call's log entry or the other party's leg yet, or Odoo has no `https` base URL for the recording callback. Wait until the call is answered, then retry. |
+
+The other control messages are those of [Hold and transfer](#hold-and-transfer).
+
 ### The Call button rings my phone instead of dialling from the browser
 
 The browser phone takes the call only when it is registered and can dial the number.
@@ -412,8 +434,17 @@ A `403` there is the signature problem described under
    `?part=transfer` for the part after a browser phone transfer) or
    `/voiceml/webhook/voicemail`.
 4. A **Recording After Transfer** exists only for an inbound call to a number routed to
-   a user with **Record User Calls** on, transferred from the browser phone. A call
-   placed from the browser phone is not recorded.
+   a user with **Record User Calls** on, transferred from the browser phone. **Record
+   User Calls** does not record a call placed from the browser phone.
+5. **A browser recording** is listed under **Browser Recordings** on the call as soon as
+   Odoo starts it, or when its callback arrives for one the `<Dial>` made under
+   **Always**. A row that stays **Recording** after the call ended means the provider's
+   callback to `/voiceml/webhook/phone/recording/<id>` never arrived: check the
+   provider's console for it, and for a `403` there. A **Completed** row gets its audio
+   when the download job runs; a row without audio after five tries, or for a file over
+   `voiceml_connector.max_recording_bytes`, is skipped, and Odoo's log has "Recording
+   _Recording SID_ not downloaded" or "… skipped". **Listen** does not play browser
+   recordings.
 
 ### "This recording is gone from the provider."
 

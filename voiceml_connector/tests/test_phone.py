@@ -70,7 +70,8 @@ class TestPhoneRegistration(VoiceMLCase):
 
     def test_token_uses_current_user_and_company(self):
         result = self.registration()
-        self.assertEqual(set(result), {"sdk", "token", "held"})
+        self.assertEqual(set(result), {"sdk", "token", "held", "recording"})
+        self.assertEqual(result["recording"], "off")
         self.assertEqual((result["sdk"], result["held"]), (PROVIDER, False))
         header, payload, signature = result["token"].split(".")
         self.assertEqual(
@@ -1255,6 +1256,268 @@ class TestPhoneCalls(VoiceMLHttpCase):
         self.assertEqual(self.Phone.browse(held["id"]).state, "done")
         self.assertFalse(
             self.env["res.users"].with_user(self.user).voiceml_phone_held()
+        )
+
+    # recording
+
+    def _recorder(self):
+        """The provider for recordings: starts, stops, and the audio."""
+        made, updates = [], []
+
+        def handler(request):
+            path = request.url.path
+            if request.method == "POST" and path.endswith("/Recordings.json"):
+                rsid = sid("RE", 300 + len(made))
+                made.append((path, form(request)))
+                return json_response({"sid": rsid, "status": "in-progress"})
+            if request.method == "POST":
+                updates.append((path.rsplit("/", 1)[-1], form(request)))
+                return json_response({"sid": "RE", "status": "stopped"})
+            return httpx.Response(200, content=b"audio")
+
+        return self.mock_api(handler), made, updates
+
+    def test_record_on_demand(self):
+        self._connected()
+        self.company.voiceml_browser_recording = "choice"
+        calls = self.Call.with_user(self.user)
+        api, made, updates = self._recorder()
+        with api:
+            self.assertEqual(
+                calls.action_browser_recording(BROWSER),
+                {
+                    "policy": "choice",
+                    "recording": False,
+                    "automatic": False,
+                    "can_record": True,
+                },
+            )
+            state = calls.action_browser_record(BROWSER, True)
+            self.assertEqual((state["recording"], state["can_record"]), (True, True))
+            calls.action_browser_record(BROWSER, True)  # already recording: once
+            calls.action_browser_record(BROWSER, False)
+            calls.action_browser_record(BROWSER, True)
+            calls.action_browser_record(BROWSER, False)
+        self.assertEqual(len(made), 2, "a recording per start")
+        path, body = made[0]
+        self.assertTrue(path.endswith(f"/Calls/{BROWSER}/Recordings.json"))
+        row = self.Phone.search([("parent_sid", "=", BROWSER)])
+        callback = f"{BASE_URL}/voiceml/webhook/phone/recording/{row.id}"
+        expected = {
+            "RecordingStatusCallback": callback,
+            "RecordingStatusCallbackMethod": "POST",
+            "RecordingChannels": "dual",
+        }
+        if PROVIDER == "voiceml":  # only where the provider can play the tone
+            expected["PlayBeep"] = "true"
+        self.assertEqual(body, expected)
+        self.assertEqual(
+            updates,
+            [
+                (f"{sid('RE', 300)}.json", {"Status": "stopped"}),
+                (f"{sid('RE', 301)}.json", {"Status": "stopped"}),
+            ],
+        )
+        log = self.Call.search([("sid", "=", LEG)])
+        self.assertEqual(log.recording_ids.mapped("status"), ["stopped", "stopped"])
+        self.assertEqual(log.recording_ids.user_id, self.user)
+        # the provider reports each; the job downloads them all
+        for n in (300, 301):
+            self.post(
+                f"/voiceml/webhook/phone/recording/{row.id}",
+                {
+                    "CallSid": BROWSER,
+                    "RecordingSid": sid("RE", n),
+                    "RecordingStatus": "completed",
+                    "RecordingDuration": "12",
+                },
+            )
+        self.assertEqual(log.recording_ids.mapped("status"), ["completed", "completed"])
+        self.assertEqual(log.recording_ids.mapped("duration"), [12, 12])
+        api, made, updates = self._recorder()
+        with api:
+            self.Call._cron_fetch_audio()
+        self.assertEqual(
+            log.recording_ids.attachment_id.mapped("raw"), [b"audio", b"audio"]
+        )
+        self.assertEqual(
+            set(log.recording_ids.attachment_id.mapped("res_id")), {log.id}
+        )
+        # the user sees their call's recordings; a colleague does not
+        Recordings = self.env["voiceml.call.recording"]
+        self.assertEqual(Recordings.with_user(self.user).search([]), log.recording_ids)
+        peer = self._colleague("vml_recording_peer")
+        self.assertFalse(Recordings.with_user(peer).search([]))
+        # a callback for a leg that is not this call's is ignored
+        self.post(
+            f"/voiceml/webhook/phone/recording/{row.id}",
+            {
+                "CallSid": sid("CA", 99),
+                "RecordingSid": sid("RE", 399),
+                "RecordingStatus": "completed",
+            },
+        )
+        self.assertEqual(Recordings.search_count([("sid", "=", sid("RE", 399))]), 0)
+
+    def test_recording_off_refuses(self):
+        self._connected()
+        calls = self.Call.with_user(self.user)
+        api, made, _updates = self._recorder()
+        with api:
+            self.assertEqual(
+                calls.action_browser_recording(BROWSER)["can_record"], False
+            )
+            with self.assertRaisesRegex(UserError, "does not record"):
+                calls.action_browser_record(BROWSER, True)
+        self.assertFalse(made)
+
+    def test_every_browser_call_recorded(self):
+        self.company.voiceml_browser_recording = "always"
+        response = self.post(APP, self._browser())
+        (dial,) = ET.fromstring(response.text)
+        row = self.Phone.search([("parent_sid", "=", BROWSER)])
+        callback = f"{BASE_URL}/voiceml/webhook/phone/recording/{row.id}"
+        self.assertEqual(
+            (dial.get("record"), dial.get("recordingStatusCallback")),
+            ("record-from-answer", callback),
+        )
+        self._event("in-progress")
+        calls = self.Call.with_user(self.user)
+        api, made, _updates = self._recorder()
+        with api:
+            state = calls.action_browser_recording(BROWSER)
+            self.assertEqual((state["automatic"], state["can_record"]), (True, False))
+            with self.assertRaisesRegex(UserError, "cannot be stopped"):
+                calls.action_browser_record(BROWSER, False)
+        self.assertFalse(made, "the dial records it")
+        self.post(
+            f"/voiceml/webhook/phone/recording/{row.id}",
+            {
+                "CallSid": BROWSER,
+                "RecordingSid": sid("RE", 310),
+                "RecordingStatus": "completed",
+            },
+        )
+        recording = self.Call.search([("sid", "=", LEG)]).recording_ids
+        self.assertEqual(
+            (recording.sid, recording.automatic, recording.status),
+            (sid("RE", 310), True, "completed"),
+        )
+        # an inbound call answered in the browser is recorded once the panel says so
+        parent, child = sid("CA", 311), sid("CA", 312)
+        self.Call._voiceml_log(
+            self.company, parent, "inbound", OTHER_NUMBER, LINE, user_id=self.user.id
+        )
+        leg = {
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity()}",
+            "status": "in-progress",
+            "parent_call_sid": parent,
+        }
+        started = []
+
+        def handler(request):
+            path = request.url.path
+            if request.method == "GET":
+                return json_response({"sid": child, **leg})
+            started.append(path)
+            return json_response({"sid": sid("RE", 313), "status": "in-progress"})
+
+        with self.mock_api(handler):
+            state = calls.action_browser_recording(child)
+            again = calls.action_browser_recording(child)
+        self.assertEqual((state["automatic"], state["recording"]), (True, True))
+        self.assertEqual(again, state)
+        self.assertEqual(len(started), 1, "started once")
+        self.assertTrue(started[0].endswith(f"/Calls/{child}/Recordings.json"))
+        inbound = self.Call.search([("sid", "=", parent)]).recording_ids
+        self.assertEqual(
+            (inbound.sid, inbound.automatic, inbound.leg_sid),
+            (sid("RE", 313), True, child),
+        )
+
+    def test_always_survives_hold_and_records_an_internal_call_once(self):
+        self.company.voiceml_browser_recording = "always"
+        row = self._connected()
+        calls = self.Call.with_user(self.user)
+        api, _updates = self._api()
+        with api:
+            calls.action_browser_hold(BROWSER)
+        ticket = calls.action_browser_resume(row.id)["ticket"]
+        (dial,) = ET.fromstring(
+            self.post(
+                APP,
+                {
+                    "CallSid": RESUMED,
+                    "From": f"client:{self.identity()}",
+                    "Ticket": ticket,
+                },
+            ).text
+        )
+        self.assertEqual(dial[0].tag, "Queue")
+        self.assertEqual(dial.get("record"), "record-from-answer", "still recorded")
+        # an internal call: the caller's <Dial> records it, the colleague's leg not
+        colleague = self._colleague("vml_recorded_peer", voiceml_screen=False)
+        colleague.voiceml_ring_browser = True
+        ticket = calls.action_browser_call(False, False, colleague.id)["ticket"]
+        caller_leg, colleague_leg = sid("CA", 330), sid("CA", 331)
+        (dial,) = ET.fromstring(
+            self.post(
+                APP,
+                {
+                    "CallSid": caller_leg,
+                    "From": f"client:{self.identity()}",
+                    "Ticket": ticket,
+                },
+            ).text
+        )
+        self.assertEqual(dial.get("record"), "record-from-answer")
+        leg = {
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity(colleague)}",
+            "status": "in-progress",
+            "parent_call_sid": caller_leg,
+        }
+        api, updates = self._api({colleague_leg: leg})
+        with api:
+            state = self.Call.with_user(colleague).action_browser_recording(
+                colleague_leg
+            )
+        self.assertEqual((state["recording"], state["automatic"]), (True, True))
+        self.assertFalse(updates, "no second recording")
+
+    def test_a_number_that_records_shows_the_recording(self):
+        number = self.env["voiceml.number"].create(
+            {
+                "phone": LINE,
+                "sid": sid("PN", 72),
+                "user_id": self.user.id,
+                "record_calls": True,
+            }
+        )
+        parent, child = sid("CA", 320), sid("CA", 321)
+        self.post(
+            "/voiceml/webhook/number",
+            {"CallSid": parent, "From": OTHER_NUMBER, "To": number.phone},
+        )
+        self.company.voiceml_browser_recording = "choice"
+        leg = {
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity()}",
+            "status": "in-progress",
+            "parent_call_sid": parent,
+        }
+        api, _updates = self._api({child: leg})
+        with api:
+            state = self.Call.with_user(self.user).action_browser_recording(child)
+        self.assertEqual(
+            state,
+            {
+                "policy": "choice",
+                "recording": True,
+                "automatic": True,
+                "can_record": False,
+            },
         )
 
     # the panel

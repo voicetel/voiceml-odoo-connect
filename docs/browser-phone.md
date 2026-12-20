@@ -67,11 +67,11 @@ appears in the top-right corner once the company's browser phone is set up, and 
 
 `res.users.voiceml_phone_registration()` answers the browser:
 
-| Situation                                            | Answer                                                                               |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| The user is not an internal user with VoiceML access | `{}`                                                                                 |
-| The company's browser phone is not set up            | `{"sdk": <provider>}`: no phone icon                                                 |
-| Otherwise                                            | `{"sdk", "token", "held"}`: the SDK to load, a token, and the call in the hold queue |
+| Situation                                            | Answer                                                                                                                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The user is not an internal user with VoiceML access | `{}`                                                                                                                                                            |
+| The company's browser phone is not set up            | `{"sdk": <provider>}`: no phone icon                                                                                                                            |
+| Otherwise                                            | `{"sdk", "token", "held", "recording"}`: the SDK to load, a token, the call in the hold queue, and the company's recording policy (`off`, `choice` or `always`) |
 
 The token is an HS256 JWT in the platform's access-token format:
 
@@ -436,7 +436,10 @@ Both users see the call in their recent calls, each from their side: placed for 
 caller, received (answered, missed or voicemail) for the colleague. A voicemail left on
 an internal call is the colleague's, and its notice goes to them. The colleague's
 screening prompt, the missed-call notice and the voicemail notice name the user who
-called. Internal calls are not recorded, and are not written to a CRM lead.
+called. Internal calls are not written to a CRM lead. **Record User Calls** does not
+record them; the company's [browser recording](#recording) does: under **Always** the
+caller's `<Dial>` records the call, and under **User's Choice** either user may record
+it.
 
 A colleague's call reaches the colleague's panel as a call from `client:<identity>`; the
 [caller card](#the-caller-card) names them.
@@ -586,7 +589,8 @@ on (the calls Odoo records) is recorded after the transfer too, from the moment 
 party answers (`record-from-answer` on the new `<Dial>`). That part is stored apart, as
 **Recording After Transfer** on the call: its recording callback carries
 `?part=transfer`, the scheduled job downloads it like any recording, and it plays from
-`/voiceml/audio/<call>/transfer_recording`. Outbound browser calls are not recorded.
+`/voiceml/audio/<call>/transfer_recording`. **Record User Calls** does not record
+outbound browser calls; the company's [browser recording](#recording) does.
 
 **The call log.** The call entry of the other party's leg (the dialed leg on an outbound
 call, the caller's leg on an inbound one) gets **Transferred By**, the user, and
@@ -600,6 +604,54 @@ TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) and
 [`<Queue>`](https://www.twilio.com/docs/voice/twiml/queue), and
 [Modify calls in progress](https://www.twilio.com/docs/voice/tutorials/how-to-modify-calls-in-progress).
 
+## Recording
+
+A company chooses whether the browser phone records, in **Record Browser Calls** (see
+[Configuration](configuration.md#recording)). It works the same on both providers.
+
+| Policy        | The panel                                                                                 | What is recorded                                                       |
+| ------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Off (default) | No record button                                                                          | Nothing                                                                |
+| User's Choice | A **Record** button on an active call; while recording, **Stop recording** with a red REC | From the moment the user starts a recording until they stop it         |
+| Always        | A disabled REC, "Recorded by the company"                                                 | Every call placed or answered in the browser, from the answer; no stop |
+
+**Starting and stopping.** Odoo records the user's browser leg through the provider's
+REST call recordings: `POST /Calls/<browser leg>/Recordings.json` with
+`RecordingChannels=dual` (both sides, on two channels) and the recording status callback
+`/voiceml/webhook/phone/recording/<id>`, and `POST .../Recordings/<RE…>.json` with
+`Status=stopped` to stop it. When the company's **Tone When Recording Starts** is on and
+the provider profile says the provider can play it (`recording_beep`: VoiceML yes,
+Twilio no), the request also carries `PlayBeep=true`, which asks the provider for a
+short tone to both parties. There is no pause: stopping and starting again makes a new
+recording.
+
+**Always.** A call placed from the browser, to a number or to a colleague, is recorded
+by its `<Dial>` itself: `record="record-from-answer"` with the same recording callback.
+A call answered in the browser is recorded from the moment the panel reports the answer:
+the panel asks Odoo for the call's recording state, and that request starts the
+recording on the browser leg. The user cannot stop either.
+
+**The button's state.** When a call is answered, the panel calls
+`voiceml.call.action_browser_recording(call_sid)`, which answers
+`{policy, recording, automatic, can_record}`; the button calls
+`action_browser_record(call_sid, start)`, which answers the same. Both act only on the
+user's own live call, with the same checks as hold and transfer. A call recorded by the
+company (the number's **Record User Calls** on an inbound call, or **Always**) shows the
+disabled REC, and its user can neither start a second recording nor stop it: "This call
+is recorded by the company: it cannot be stopped." A user stops only the recordings they
+started. Under **Off**, a request to record is refused: "This company does not record
+browser calls."
+
+**Several recordings per call.** Every start makes a **Browser Recording**
+(`voiceml.call.recording`) on the call log entry: its SID, the recorded leg, who started
+it, whether the company's policy started it, its status (Recording, Stopped, Completed,
+Absent, Failed) and duration from the provider's callback, and the downloaded audio. The
+call form lists them under **Browser Recordings**. When a recording is completed, the
+scheduled job "download recordings and voicemail" downloads it into an attachment on the
+call, `recording-<Call SID>-<Recording SID>.wav`, with the same size limit and retries
+as other audio. Browser recordings are separate from the call's **Recording** (Record
+User Calls) and **Recording After Transfer**.
+
 ## Webhooks
 
 | Route                                          | Provider's request                                                     | Odoo's answer                                                                                                                                                   |
@@ -611,6 +663,7 @@ TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) and
 | `POST /voiceml/webhook/phone/held/<id>`        | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                 |
 | `POST /voiceml/webhook/phone/transfer/<id>`    | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                                                 |
 | `POST /voiceml/webhook/phone/transferred/<id>` | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                   |
+| `POST /voiceml/webhook/phone/recording/<id>`   | The recording status callback of a browser call's recording            | `204`. Only for a browser leg of this call: notes the recording and its status and duration, and schedules the download when it is completed                    |
 | `POST /voiceml/webhook/twilio/app`             | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                        |
 
 They follow [the common webhook rules](webhooks.md#common-behaviour): `POST` only, the
@@ -649,6 +702,12 @@ call.
   the user's own field. `voiceml_phone_recent` answers only VoiceML users, with the
   calls the user may read as a VoiceML user in the current company. The contact search
   and the caller card read contacts with the user's own access rights.
+  `action_browser_recording` and `action_browser_record` answer only VoiceML users, for
+  their own live call, with the same checks as hold.
+- **Browser recordings** (`voiceml.call.recording`) are readable by the VoiceML users
+  who may read their call (the record rules go through the call), and by VoiceML
+  administrators all of them; the webhook user creates and updates them. A user stops
+  only a recording they started; the company's cannot be stopped from the panel.
 - **Desktop alerts** name nobody: "Incoming call" and "Open Odoo to answer." only.
 - **The audio view** sends nothing to Odoo but the **Reconnect** request. The microphone
   test measures the level in the browser and records nothing. The chosen devices' ids
@@ -709,7 +768,15 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
   event went missing counts for four hours after it was logged.
 - **The panel's Do Not Disturb lasts an hour.** A longer or shorter time is set in the
   **Do Not Disturb Until** field of the user's preferences.
-- **Internal calls are not recorded**, whatever the number settings.
+- **Internal calls are not recorded by Record User Calls**; only the company's
+  [browser recording](#recording) records them.
+- **Recording has no pause.** Stopping and starting again makes a new recording.
+- **The tone is the only notice** of a recording to the other party, and it is not
+  offered on Twilio. Nothing is spoken.
+- **A recording ends with the browser leg** it records: at hang-up, at a transfer, and
+  on Twilio when the call goes to the hold queue.
+- **Always, on a call answered in the browser,** records from the moment the panel
+  reports the answer, not from the provider's answer.
 - **Attended transfer, conferencing, queues and parking** are not offered yet.
 
 ## Upgrading to 19.0.2.2.0
@@ -760,14 +827,18 @@ the call and a refused hold change, the browser ringing with the phone and its c
 scope, the recent calls and their outcomes, the **Missed** mark set by a user's and a
 ring group's dial action, a call to a colleague (its checks, routing, log, status and
 recent lines on both sides), the colleague named from a browser identity, Do Not
-Disturb, a colleague on a call, and the phone panel in a real browser: the contact and
-colleague search and Enter, colleague favourites, the tabs, the recent calls and calling
-a colleague back, the caller card and a colleague's call, Do Not Disturb, keyboard
-tones, the systray hang-up, the ringer, desktop alerts, the call errors, and the audio
-view (devices chosen and kept for the next sign-in, a browser that cannot choose an
-output, unnamed devices, a refused microphone test, reconnect held back during a call
-and an unplugged device). The rebuilt browser phone has not been verified against a live
-account yet.
+Disturb, a colleague on a call, recording (on demand with several recordings per call,
+the request sent to the provider with the tone only on VoiceML, the status callback and
+the download, who may read the recordings, a refusal under **Off**, **Always** at the
+dial and on an answered inbound call, a call the number records), and the phone panel in
+a real browser: the contact and colleague search and Enter, colleague favourites, the
+tabs, the recent calls and calling a colleague back, the caller card and a colleague's
+call, Do Not Disturb, keyboard tones, the systray hang-up, the ringer, desktop alerts,
+the call errors, the record button (start, stop, the company's recording, no button
+under **Off**), and the audio view (devices chosen and kept for the next sign-in, a
+browser that cannot choose an output, unnamed devices, a refused microphone test,
+reconnect held back during a call and an unplugged device). The rebuilt browser phone
+has not been verified against a live account yet.
 
 ## Sources
 

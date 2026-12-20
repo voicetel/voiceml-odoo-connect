@@ -191,3 +191,22 @@ class VoiceMLPhone(http.Controller):
                 env, company, f"{unavailable} {greeting}"
             )
         return hangup(env, f"{unavailable} {env._('Goodbye.')}")
+
+    @webhook("/voiceml/webhook/phone/recording/<int:session_id>")
+    def recording(self, env, company, params, session_id):
+        """A browser call's recording: the user's, or the company's every call."""
+        item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
+        leg = params.get("CallSid", "")
+        if not item or leg not in {item.browser_sid, item.parent_sid} - {False}:
+            return None
+        call = item._call_log()
+        if not call:
+            return None
+        # a recording Odoo did not start itself is the company's, at the dial
+        row = (
+            env["voiceml.call.recording"]
+            .sudo()
+            ._voiceml_note(call, params.get("RecordingSid", ""), leg, automatic=True)
+        )
+        if row:
+            row._voiceml_report(params)

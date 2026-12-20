@@ -345,6 +345,23 @@ The phone icon appears for a user once the company's browser phone is switched o
 complete, Odoo's base URL is `https://`, and the user is an internal user with the
 VoiceML / User group. Users reload the page after a change.
 
+### Recording
+
+**Settings › VoiceML › Browser Phone › Recording**, per company, for system
+administrators. Check the law where you and your callers are before you record.
+
+| Field                      | Meaning                                                                                                                                                                                                                                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Record Browser Calls       | **Off** (the default): the browser phone records nothing and shows no record button. **User's Choice**: a **Record** button on an active call starts a recording, and **Stop recording** stops it. **Always**: every call placed or answered in the browser is recorded from the answer, and cannot be stopped |
+| Tone When Recording Starts | On by default. A short tone to both parties when a recording starts, where the provider can play it: on VoiceML, not on Twilio. Shown when **Record Browser Calls** is not **Off**                                                                                                                             |
+
+The provider records the user's browser leg, both sides. Each start and stop makes a new
+**Browser Recording** on the call, downloaded by the scheduled job like any recording;
+they are separate from the number's **Record User Calls**. A call already recorded by
+its number's **Record User Calls** shows as recorded by the company, and its user cannot
+start a second recording or stop it. Users reload the page after a change. See
+[Recording](browser-phone.md#recording).
+
 ### Calls to a user
 
 **Ring Browser Phone**, on the **VoiceML** tab of the user form (VoiceML
@@ -380,8 +397,8 @@ and phone keep ringing.
   first, with their status (On a call, Do not disturb, No phone, or Odoo's Online or
   Away). A colleague is rung like any call to them, and their phone is shown the
   caller's caller ID. The call is logged as an **Internal** call that both users may
-  read. It is not recorded. Nothing needs to be configured beyond **Route Browser Calls
-  to Odoo**.
+  read. It is recorded only under the company's [recording policy](#recording). Nothing
+  needs to be configured beyond **Route Browser Calls to Odoo**.
 - **Authorization.** Each call is authorized by Odoo with a single-use ticket that lives
   two minutes. The provider brings the ticket back to the TwiML App's Voice URL, and
   Odoo dials the number and caller ID the ticket names, not what the browser sent.

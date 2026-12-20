@@ -25,6 +25,7 @@ erDiagram
     voiceml_call }o--o| res_users : "user"
     voiceml_call }o--o| voiceml_agent : "agent"
     voiceml_call }o--o{ res_users : "ring group members"
+    voiceml_call ||--o{ voiceml_call_recording : "browser recordings"
     res_users }o--o| voiceml_caller_id : "presents"
 ```
 
@@ -183,6 +184,7 @@ webhooks, by click-to-call, by the analysis job and by the relay.
 | `transfer_recording_id`      | Many2one ir.attachment | Recording After Transfer: the downloaded part after the transfer                                                                                  |
 | `transfer_recording_skipped` | Boolean                | Its download failed or it was too large                                                                                                           |
 | `transfer_recording_tries`   | Integer                | Failed downloads of it; given up at 5                                                                                                             |
+| `recording_ids`              | One2many               | Browser Recordings: the `voiceml.call.recording` rows the browser phone made on this call                                                         |
 | `agent_id`                   | Many2one voiceml.agent | Set on agent calls                                                                                                                                |
 | `handoff_target_id`          | Many2one res.users     | Transferred To: the user an agent or a browser phone user transferred the call to. They may read the call, and its voicemail notice goes to them  |
 | `transferred_by_id`          | Many2one res.users     | Transferred By: the browser phone user who transferred the call                                                                                   |
@@ -212,6 +214,8 @@ Public methods:
 | `action_browser_resume(session_id)`                                                | Returns `{ticket}`, a ticket with which the browser brings the user's call on hold back                                                                                                                                                                                                                                                                                                                 |
 | `action_browser_transfer(number, call_sid=False, session_id=False, user_id=False)` | Blind transfer of the other party, on the live browser leg `call_sid` or the call on hold `session_id`, to the colleague `user_id` or else to `number`. Refuses a colleague who cannot take a call. Records who transferred the call and to whom                                                                                                                                                        |
 | `action_browser_hangup_held(session_id)`                                           | Ends the user's call on hold                                                                                                                                                                                                                                                                                                                                                                            |
+| `action_browser_recording(call_sid)`                                               | Returns `{policy, recording, automatic, can_record}` for the user's live browser leg `call_sid`. Under **Always**, on a call answered in the browser and not yet recorded, it starts the company's recording first                                                                                                                                                                                      |
+| `action_browser_record(call_sid, start=True)`                                      | Starts a recording of the user's browser leg `call_sid`, or stops the user's own; returns the same state. Refused under **Off**, and for a stop of a call the company records                                                                                                                                                                                                                           |
 | `action_listen()`                                                                  | Open the live audio URL of the first audio that was not downloaded: the recording, the voicemail, then the recording after a transfer                                                                                                                                                                                                                                                                   |
 | `action_create_record()`                                                           | Create a record of the number's target model and link it; on a linked call, open the linked record                                                                                                                                                                                                                                                                                                      |
 | `action_open_record()`                                                             | Open the linked record, after checking the user may read it                                                                                                                                                                                                                                                                                                                                             |
@@ -254,6 +258,33 @@ access to the model, within their companies. See [Browser phone](browser-phone.m
 | `transfer_number`  | Char                 | Transferred To Number: the number the user transferred the call to                        |
 
 Rows older than a day are deleted when a new ticket is issued.
+
+## `voiceml.call.recording`: browser recordings
+
+"Call Recording": one row per recording the browser phone made, whether a user started
+it or the company's **Always** policy did. A call can have several. Every field is
+read-only. The row is created when Odoo asks the provider to record, or when the
+recording's status callback (`/voiceml/webhook/phone/recording/<id>`) names one Odoo did
+not start (a recording made by the `<Dial>` under **Always**). VoiceML users read the
+rows of the calls they may read; VoiceML administrators read and manage all of them; the
+webhook user creates and updates them. See [Recording](browser-phone.md#recording).
+
+| Field           | Type                   | Notes                                                                   |
+| --------------- | ---------------------- | ----------------------------------------------------------------------- |
+| `call_id`       | Many2one voiceml.call  | Required; deleted with the call                                         |
+| `company_id`    | Many2one res.company   | The call's company, stored                                              |
+| `sid`           | Char, required, unique | `RE…`                                                                   |
+| `leg_sid`       | Char                   | Recorded Leg: the user's browser leg                                    |
+| `user_id`       | Many2one res.users     | Started By; empty for a recording the `<Dial>` made                     |
+| `automatic`     | Boolean                | Started by the company's policy, not by the user                        |
+| `status`        | Selection              | `in-progress` (Recording), `stopped`, `completed`, `absent`, `failed`   |
+| `duration`      | Integer                | Seconds, from the provider's callback                                   |
+| `attachment_id` | Many2one ir.attachment | Audio: `recording-<Call SID>-<Recording SID>.wav`, attached to the call |
+| `skipped`       | Boolean                | Its download failed or it was too large                                 |
+| `tries`         | Integer                | Failed downloads; given up at 5                                         |
+
+The scheduled job "download recordings and voicemail" downloads the completed rows
+without audio, after the calls' own audio.
 
 ## `voiceml.agent`: AI voice agents
 
@@ -315,27 +346,29 @@ values are plain: text, numbers, booleans or `None`.
 
 ### `res.company`
 
-| Field                          | Type                             | Notes                                                                                   |
-| ------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------- |
-| `voiceml_provider`             | Selection, required              | `voiceml` or `twilio`. Default `voiceml`. Changed by system administrators only.        |
-| `voiceml_api_host`             | Char, computed, stored, editable | From the profile. Changed by system administrators only.                                |
-| `voiceml_account_sid`          | Char, unique                     |                                                                                         |
-| `voiceml_api_key`              | Char                             | System administrators only                                                              |
-| `voiceml_relay_url`            | Char                             | `wss://`. Changed by system administrators only.                                        |
-| `voiceml_llm_url`              | Char                             | `https://`. Changed by system administrators only.                                      |
-| `voiceml_llm_model`            | Char                             |                                                                                         |
-| `voiceml_llm_key`              | Char                             | System administrators only                                                              |
-| `voiceml_analyze_calls`        | Boolean                          | Transcribe and Summarize Recorded Calls                                                 |
-| `voiceml_speech_model`         | Char                             | Speech-to-Text Model                                                                    |
-| `voiceml_fetch_prices`         | Boolean                          |                                                                                         |
-| `voiceml_balance`              | Char                             | Read-only                                                                               |
-| `voiceml_transcribe_voicemail` | Boolean                          | Transcribe Voicemail                                                                    |
-| `voiceml_sms`                  | Boolean                          | Send SMS via VoiceML                                                                    |
-| `voiceml_sms_number_id`        | Many2one voiceml.number          | Default SMS Number                                                                      |
-| `voiceml_phone_enabled`        | Boolean                          | Browser Phone. System administrators only                                               |
-| `voiceml_signing_key_sid`      | Char                             | Signing Key SID, `SK` and 32 hexadecimal digits. System administrators only             |
-| `voiceml_signing_key_secret`   | Char                             | Signing Key Secret, not copied when a company is duplicated. System administrators only |
-| `voiceml_phone_app_sid`        | Char                             | TwiML App SID, `AP` and 32 hexadecimal digits. System administrators only               |
+| Field                          | Type                             | Notes                                                                                    |
+| ------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------- |
+| `voiceml_provider`             | Selection, required              | `voiceml` or `twilio`. Default `voiceml`. Changed by system administrators only.         |
+| `voiceml_api_host`             | Char, computed, stored, editable | From the profile. Changed by system administrators only.                                 |
+| `voiceml_account_sid`          | Char, unique                     |                                                                                          |
+| `voiceml_api_key`              | Char                             | System administrators only                                                               |
+| `voiceml_relay_url`            | Char                             | `wss://`. Changed by system administrators only.                                         |
+| `voiceml_llm_url`              | Char                             | `https://`. Changed by system administrators only.                                       |
+| `voiceml_llm_model`            | Char                             |                                                                                          |
+| `voiceml_llm_key`              | Char                             | System administrators only                                                               |
+| `voiceml_analyze_calls`        | Boolean                          | Transcribe and Summarize Recorded Calls                                                  |
+| `voiceml_speech_model`         | Char                             | Speech-to-Text Model                                                                     |
+| `voiceml_fetch_prices`         | Boolean                          |                                                                                          |
+| `voiceml_balance`              | Char                             | Read-only                                                                                |
+| `voiceml_transcribe_voicemail` | Boolean                          | Transcribe Voicemail                                                                     |
+| `voiceml_sms`                  | Boolean                          | Send SMS via VoiceML                                                                     |
+| `voiceml_sms_number_id`        | Many2one voiceml.number          | Default SMS Number                                                                       |
+| `voiceml_phone_enabled`        | Boolean                          | Browser Phone. System administrators only                                                |
+| `voiceml_signing_key_sid`      | Char                             | Signing Key SID, `SK` and 32 hexadecimal digits. System administrators only              |
+| `voiceml_signing_key_secret`   | Char                             | Signing Key Secret, not copied when a company is duplicated. System administrators only  |
+| `voiceml_phone_app_sid`        | Char                             | TwiML App SID, `AP` and 32 hexadecimal digits. System administrators only                |
+| `voiceml_browser_recording`    | Selection, required              | Record Browser Calls: `off`, `choice` (User's Choice), `always`. Default `off`           |
+| `voiceml_recording_beep`       | Boolean                          | Tone When Recording Starts. Default on; sent only where the profile has `recording_beep` |
 
 Each has a related field of the same name on `res.config.settings`.
 
@@ -376,7 +409,7 @@ Public methods, all for the browser phone and all limited to VoiceML users:
 
 | Method                                         | Use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `voiceml_phone_registration()`                 | What the browser phone needs to register in the current company: `{sdk, token, held}`, with a one-hour access token (and `favorites_from` for a user of the SIP phone, `dnd_until` while the user's Do Not Disturb is in force); `{sdk}` alone when the company's phone is not set up; `{}` otherwise                                                                                                                                                                                                                                                                                                                     |
+| `voiceml_phone_registration()`                 | What the browser phone needs to register in the current company: `{sdk, token, held, recording}`, `recording` the company's **Record Browser Calls**, with a one-hour access token (and `favorites_from` for a user of the SIP phone, `dnd_until` while the user's Do Not Disturb is in force); `{sdk}` alone when the company's phone is not set up; `{}` otherwise                                                                                                                                                                                                                                                      |
 | `voiceml_phone_recent(limit=40)`               | The current user's latest calls in the current company for the panel's **Recent** tab, newest first, at most 100: those of the user, transferred or handed to them, internal calls that rang them, or rung through their ring group. Each is `{id, direction, number, name, partner_id, colleague_id, outcome, duration, date}`; an internal call is `outbound` for its user and `inbound` for the colleague, with the other user's `name` and `colleague_id` and no number. `outcome` is one of `answered`, `missed`, `voicemail`, `no_answer`, `busy`, `cancelled`, `failed`, `in_progress`, named from the user's side |
 | `voiceml_phone_held()`                         | The current user's call in the hold queue (Twilio) in the current company, `{id, remote}`, or `False`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `voiceml_dial_number(number)`                  | What the browser phone dials for `number`: the E.164 form of a phone number, formatted from the company's country; `False` for anything else                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
