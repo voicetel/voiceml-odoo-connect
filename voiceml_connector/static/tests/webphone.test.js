@@ -192,6 +192,7 @@ function mockPhone({token = "tok", held = false, sdk = "fake", ...more} = {}) {
         return {type: "ir.actions.act_window_close"};
     });
     onRpc("res.users", "voiceml_phone_unread", () => unreadTexts.count);
+    onRpc("res.users", "voiceml_phone_queues", () => more.queues || []);
 }
 
 /** The phone panel, opened, once the SDK has registered the device. */
@@ -2820,4 +2821,103 @@ test("practice refuses to start or join a real conference", async () => {
     expect(notifications.shown).toBe(2);
     expect.verifySteps(["notify:info", "notify:info"]);
     phone.session.disconnect();
+});
+
+// Inbound queues and agent pickup
+
+function queueSnapshot(state = "waiting") {
+    return [
+        {
+            id: 3,
+            name: "Support",
+            max_size: 10,
+            wait_timeout: 300,
+            waiting: [
+                {
+                    id: 7,
+                    remote: CALLER,
+                    name: "Caller Co",
+                    state,
+                    since: "2026-12-20 12:00:00",
+                    wait_time: 4,
+                    position: 1,
+                    agent_id: false,
+                    agent_name: "",
+                },
+            ],
+        },
+    ];
+}
+
+test("an agent sees queue callers and rings their browser for the selected caller", async () => {
+    let queues = queueSnapshot();
+    mockPhone({queues});
+    onRpc("res.users", "voiceml_phone_queues", () => queues);
+    onRpc("voiceml.call", "action_browser_queue_pick_up", ({args}) => {
+        expect.step(`queue pickup:${args[0]}`);
+        queues[0].waiting[0].state = "ringing";
+        queues[0].waiting[0].agent_id = user.userId;
+        queues[0].waiting[0].agent_name = "Agent";
+        return {remote: CALLER, queue_id: 3, entry_id: 7, state: "ringing"};
+    });
+    onRpc("voiceml.call", "action_browser_queue_dequeue", ({args}) => {
+        expect.step(`queue dequeue:${args[0]}`);
+        return {remote: CALLER, queue_id: 3, entry_id: 7, state: "ringing"};
+    });
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[data-tab='queues']`).click();
+    await waitFor(`${MENU} .o_voiceml_queue_entry`);
+    expect(`${MENU} button[data-tab='queues'] .badge`).toHaveText("1");
+    expect(`${MENU} .o_voiceml_queue_entry`).toHaveText(/Caller Co/);
+    expect(`${MENU} .o_voiceml_queue_entry`).toHaveText(/4s/);
+    await contains(`${MENU} button[title='Pick up queue call 7']`).click();
+    await until(() => phone.state.queues[0]?.waiting[0]?.state === "ringing");
+    expect(phone.session).toBe(null);
+    expect(`${MENU} button[title='Pick up queue call 7']`).not.toHaveAttribute(
+        "disabled"
+    );
+    expect(`${MENU} button[title='Pick up queue call 7']`).toHaveText("Retry");
+    // Same-agent retry uses the dequeue RPC again, not another claim.
+    expect(await phone.pickUpQueue({currentTarget: {dataset: {entryId: "7"}}})).toBe(
+        true
+    );
+    expect(`${MENU} .o_voiceml_queue_entry`).toHaveText(/Ringing Agent/);
+    // The provider rings the selected agent through the normal incoming event.
+    const incoming = new FakeCall({From: CALLER, CallSid: LEG});
+    created[0].emit("incoming", incoming);
+    await contains(ANSWER).click();
+    await until(() => phone.state.phase === "active");
+    expect(phone.session).toBe(incoming);
+    queues = [{...queues[0], waiting: []}];
+    phone.onQueueChanged();
+    await until(() => phone.queueWaitingCount === 0);
+    expect.verifySteps([
+        "queue pickup:7",
+        "queue dequeue:7",
+        "queue dequeue:7",
+        "accept",
+    ]);
+});
+
+test("queue pickup is disabled for other agents and in practice", async () => {
+    const queues = queueSnapshot("ringing");
+    queues[0].waiting[0].agent_id = 999;
+    queues[0].waiting[0].agent_name = "Other";
+    mockPhone({queues});
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[data-tab='queues']`).click();
+    await waitFor(`${MENU} .o_voiceml_queue_entry`);
+    expect(`${MENU} button[title='Pick up queue call 7']`).toHaveAttribute("disabled");
+    expect(phone.canPickUpQueue(queues[0].waiting[0])).toBe(false);
+    queues[0].waiting[0].agent_id = user.userId;
+    expect(phone.canPickUpQueue(queues[0].waiting[0])).toBe(true);
+    expect(phone.queuePickupLabel(queues[0].waiting[0])).toBe("Retry");
+    phone.state.practice = true;
+    const notifications = mockNotifications(phone);
+    expect(await phone.pickUpQueue({currentTarget: {dataset: {entryId: "7"}}})).toBe(
+        false
+    );
+    expect(notifications.shown).toBe(1);
+    expect(phone.canPickUpQueue(queues[0].waiting[0])).toBe(false);
+    expect.verifySteps(["notify:info"]);
 });

@@ -1551,7 +1551,10 @@ participant list read-only; their ordinary **Hang up** leaves only their own leg
 
 ### Events, recording and tabs
 
-Signed `/voiceml/webhook/phone/conference/<id>` callbacks carry `ConferenceSid`,
+Signed `/voiceml/webhook/queue/answered/<id>` and `/queue/agent-left/<id>` callbacks
+link the answered agent and handle `DialCallStatus`/`DialBridged`, including no-answer
+fallback and preservation of hold, park and conference redirects. Signed
+`/voiceml/webhook/phone/conference/<id>` callbacks carry `ConferenceSid`,
 `FriendlyName`, `CallSid` and `ParticipantLabel`. Conference start/end and participant
 join/leave/mute/hold events update the room and its participants; call-status events
 update the corresponding call log. A host leave or conference end marks the room and all
@@ -1565,6 +1568,71 @@ host call's **Recording After Transfer** and schedules its download. A following
 shows that the other tab is in a conference and can hang up there; participant controls,
 the keypad and the audio remain in the tab with the phone. The mini phone keeps its
 ordinary call controls, not the participant list.
+
+## Inbound queues
+
+A number can route to a company queue instead of a user, ring group, menu, app or agent.
+Queue administration is under **VoiceML › Configuration › Queues**: agents, maximum
+callers (1 to 5000), wait timeout (5 to 600 seconds), an optional fallback user, and
+whether the queue is active. The provider queue is found or created on first use, and
+later capacity edits are converged on the next enqueue. There is no extra browser-phone
+setting.
+
+### Waiting, full queues and fallback
+
+An inbound call is logged and receives `<Enqueue>` with signed wait and action URLs. The
+wait URL answers "Please hold." and, when the provider reports it, the caller's
+position. A caller who hangs up is marked abandoned. At the queue's own timeout the wait
+URL answers `<Leave>`, and the action route takes the fallback. A one-minute cron also
+dequeues callers whose timeout action was lost to a signed fallback URL, rather than
+only changing Odoo's rows.
+
+The provider's `CurrentSize` and Odoo's waiting entries both enforce `MaxSize`. A full
+queue does not enqueue the new caller. A queue with no reachable agent, an inactive
+queue, or a provider error takes the fallback too. The optional **Fallback User** is
+rung as any call to them, with the called number's schedule, screening, Do Not Disturb
+and voicemail; without one, the caller hears "No agent is available right now. Please
+try again later." and the call ends. A fallback user's answered browser leg keeps its
+ordinary hold, transfer, recording, parking and conference controls; it is not linked as
+a queue-agent row.
+
+### Agent pickup
+
+Every agent of the queue sees a **Queues** tab with its waiting callers, position and
+wait time, and a waiting-count badge. **Pick up** claims the entry, then uses the
+provider's call-specific `dequeue_member` operation in a separate RPC, with a signed
+`/voiceml/webhook/queue/agent/<id>` URL. No row lock is held while the provider fetches
+that document. The URL returns `<Dial><Client>` for the selected agent's browser
+identity, not a shared queue noun: callers A and B cannot be swapped when B is picked
+before A. The entry becomes `ringing`, and the agent answers through the normal
+incoming-call SDK event and an authoritative answered webhook, which links the agent row
+and call log even when recording is off. There is no pickup ticket to redeem late or
+reuse.
+
+The claim locks the entry row. The first agent wins; another agent is refused while the
+selected agent is ringing. The same agent can retry the dequeue RPC. A member 404 is
+treated as an idempotent retry only when the stored agent document proves that the
+provider already fetched that destination; an unexplained 404 remains an error and
+preserves any fallback document. A failed dequeue leaves the entry ringing for
+same-agent retry. Local expiry applies to waiting callers; once the agent document
+exists, the provider Dial timeout owns the ringing answer or no-answer result. Late wait
+polls hold rather than tear down the call being established.
+
+When the agent answers, the answered webhook and the existing inbound-control check link
+the queue entry to the agent's browser row and assign the call log to that agent, so
+recent calls and recording access follow the handler even with recording off. Hold,
+transfer, recording and the other ordinary controls then use the existing call-control
+paths. Ordinary controls link the queue row only after their provider operation;
+transfer, attended join and hangup likewise finish a linked entry after the redirect.
+Intentional hold, park and conference redirects preserve those control sessions; a
+redirect alone is not treated as the end of the call. Lock contention is retried rather
+than decided from stale state. Ending the agent row finishes the queue entry.
+
+Queue changes notify the agents' panels through `voiceml_phone/queue`. Practice mode
+cannot pick up a real queue call, and a following tab leaves the Queues tab and audio in
+the tab with the phone. Initial number webhooks and fallback callbacks replay their
+exact stored TwiML documents, so provider retries do not duplicate entries, fallback
+ringing or call-log writes.
 
 ## Recording
 
@@ -1630,6 +1698,12 @@ User Calls) and **Recording After Transfer**.
 | `POST /voiceml/webhook/phone/joined/<id>`               | The recording status callback of an attended transfer's room           | `204`. When the recording is completed, stores it as the caller's call's **Recording After Transfer** and schedules the download                                           |
 | `POST /voiceml/webhook/phone/conference/<id>`           | Signed conference and participant events                               | `204` after reconciling the room, participant state and call log; a host leave or conference end finishes the room                                                         |
 | `POST /voiceml/webhook/phone/conference-recording/<id>` | The recording status callback of a conference room                     | `204`. On completion, stores the recording as the host call's **Recording After Transfer** and schedules the download                                                      |
+| `POST /voiceml/webhook/queue/wait/<id>`                 | A queue caller's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, with position when available; `<Leave/>` at timeout; ringing/active polls hold rather than tear down the agent call         |
+| `POST /voiceml/webhook/queue/left/<id>`                 | The Enqueue action when a caller leaves the queue                      | Handles QueueResult: bridged, hangup, leave, error, queue-full, system-error and redirects; fallback retries replay stored TwiML                                           |
+| `POST /voiceml/webhook/queue/agent/<id>`                | The signed URL fetched after call-specific dequeue                     | `<Dial><Client>` for the selected agent and exact caller, with answered status callback and remaining wait as timeout                                                      |
+| `POST /voiceml/webhook/queue/answered/<id>`             | The selected agent's answered status callback                          | `204`. Links the agent row and assigns the call log through the normal inbound-control check, even with recording off                                                      |
+| `POST /voiceml/webhook/queue/agent-left/<id>`           | The agent Client leg's Dial action                                     | Handles `DialCallStatus`/`DialBridged`: answer and final status, no-answer fallback, and preservation of hold, park and conference redirects                               |
+| `POST /voiceml/webhook/queue/fallback/<id>`             | The signed fallback destination used by the timeout cron               | Returns the stored fallback document, or creates it once; retries replay the exact TwiML without new side effects                                                          |
 | `POST /voiceml/webhook/phone/recording/<id>`            | The recording status callback of a browser call's recording            | `204`. Only for a browser leg of this call: notes the recording and its status and duration, and schedules the download when it is completed                               |
 | `POST /voiceml/webhook/twilio/app`                      | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                                   |
 
@@ -1682,22 +1756,25 @@ call.
   `action_browser_conference_invite`, `action_browser_conference_remove` and
   `action_browser_conference_leave` answer only the host in the current company.
   `action_browser_conference_accept` and `action_browser_conference_decline` answer only
-  the invited user with a fresh, unused invitation. `voiceml_phone_threads`,
-  `voiceml_phone_unread` and `voiceml_phone_thread` answer only VoiceML users (`[]`, 0
-  and `False` otherwise), with the texts the user may read under Odoo's access rules on
-  messages, of the current company or of none. `voiceml_phone_text` refuses anyone else
-  ("Only VoiceML users can send texts."), and posts the text, and creates a contact when
-  it needs one, with the user's own rights. `voiceml_phone_card` answers only VoiceML
-  users (`False` otherwise), and reads the contact, the calls, the texts and the related
-  records with the user's own access rights and record rules: it counts only records the
-  user may read, and offers **Create** only on a model the user may create.
-  `voiceml_phone_log_call` refuses anyone else ("Only VoiceML users can log calls."),
-  and posts the note, and creates a contact when it needs one, with the user's own
-  rights. `voiceml_phone_activities` answers only VoiceML users (`[]` otherwise), with
-  their own call activities. `voiceml_phone_activity_reschedule` and
-  `voiceml_phone_activity_done` act only on an activity assigned to the current user
-  with a type of the **Phonecall** category, with the user's own rights; the follow-up
-  to-do is assigned to the user.
+  the invited user with a fresh, unused invitation. `action_browser_queue_pick_up`
+  claims only an agent's waiting entry in the current company;
+  `action_browser_queue_dequeue` performs that agent's separate provider request.
+  `voiceml_phone_queues` answers only that agent's queues and waiting callers.
+  `voiceml_phone_threads`, `voiceml_phone_unread` and `voiceml_phone_thread` answer only
+  VoiceML users (`[]`, 0 and `False` otherwise), with the texts the user may read under
+  Odoo's access rules on messages, of the current company or of none.
+  `voiceml_phone_text` refuses anyone else ("Only VoiceML users can send texts."), and
+  posts the text, and creates a contact when it needs one, with the user's own rights.
+  `voiceml_phone_card` answers only VoiceML users (`False` otherwise), and reads the
+  contact, the calls, the texts and the related records with the user's own access
+  rights and record rules: it counts only records the user may read, and offers
+  **Create** only on a model the user may create. `voiceml_phone_log_call` refuses
+  anyone else ("Only VoiceML users can log calls."), and posts the note, and creates a
+  contact when it needs one, with the user's own rights. `voiceml_phone_activities`
+  answers only VoiceML users (`[]` otherwise), with their own call activities.
+  `voiceml_phone_activity_reschedule` and `voiceml_phone_activity_done` act only on an
+  activity assigned to the current user with a type of the **Phonecall** category, with
+  the user's own rights; the follow-up to-do is assigned to the user.
 - **Conferences** (`voiceml.phone.conference` and
   `voiceml.phone.conference.participant`) are readable and writable by system
   administrators only. The conference RPCs check the VoiceML group, company and host;
@@ -1865,7 +1942,10 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
   confirms a join is cleaned up after five minutes; an ignored browser invitation
   expires after two minutes. A guest leaves with **Hang up**, while **Leave conference**
   is the host's end-for-everyone action. See [Conferencing](#conferencing).
-- **Queues** are not offered yet.
+- **Inbound queues are bounded.** A queue holds 1 to 5000 callers and waits 5 to 600
+  seconds. Full queues, inactive queues and queues with no reachable agent take the
+  fallback. Agent pickup needs a free screen and is not available in practice. See
+  [Inbound queues](#inbound-queues).
 
 ## Upgrading to 19.0.2.2.0
 
@@ -1982,10 +2062,15 @@ regressions and by browser tests for starting and rejoining with a ticket, a lat
 old-leg event, explicit hang-up cancellation, a failed rejoin keeping room-level
 controls, participant refresh and removal, number and colleague invites, leaving,
 registration invitations and second-line guards, guest snapshots and cleanup, and
-practice refusal. The rebuilt browser phone has not been verified against a live account
-yet, the mini phone's window has been tested with a stand-in only, not in a browser's
-own Picture-in-Picture window, and several tabs have been tested in one page only, not
-in real browser tabs.
+practice refusal.
+
+Inbound queues are covered by tests for enqueue and position, timeout, abandon, full and
+no-agent fallback, call-specific pickup and retry races, control-before-callback
+linking, late callbacks, fallback-user controls, existing call controls, and cron
+dequeue to the signed fallback. The rebuilt browser phone has not been verified against
+a live account yet, the mini phone's window has been tested with a stand-in only, not in
+a browser's own Picture-in-Picture window, and several tabs have been tested in one page
+only, not in real browser tabs.
 
 ## Sources
 

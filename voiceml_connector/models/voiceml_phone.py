@@ -26,6 +26,7 @@ from odoo.exceptions import UserError
 from ..tools import profile
 from ..tools.markup import E, response
 from .voiceml_call import CALL_SID
+from .voiceml_queue_call import TERMINAL_QUEUE_STATES
 
 _logger = logging.getLogger(__name__)
 
@@ -95,6 +96,10 @@ class VoiceMLPhoneCall(models.Model):
         "voiceml.phone.conference", readonly=True, ondelete="set null"
     )
     conference_invite = fields.Boolean(readonly=True)
+    # An agent's pickup of an inbound queue entry.
+    queue_entry_id = fields.Many2one(
+        "voiceml.queue.call", readonly=True, ondelete="set null"
+    )
 
     _ticket_uniq = models.Constraint("UNIQUE (ticket)", "A ticket is issued once.")
     _parent_uniq = models.Constraint(
@@ -384,13 +389,84 @@ class VoiceMLPhoneCall(models.Model):
             [("id", "=", session_id), ("company_id", "=", company.id)], limit=1
         )
 
+    def _control_parent(self, company, user, call_sid, sdk):
+        """Validate a new inbound browser leg and return its parent SID."""
+        remote = sdk.calls.get(call_sid)
+        parent = remote.parent_call_sid or ""
+        identity = user._voiceml_phone_identity(company)
+        if (
+            remote.account_sid != company.sudo().voiceml_account_sid
+            or remote.to != f"client:{identity}"
+            or remote.status != "in-progress"
+            or not CALL_SID.fullmatch(parent)
+        ):
+            _logger.warning("Browser leg %s refused for call control", call_sid)
+            raise UserError(self.env._("This call cannot be controlled from here."))
+        return parent
+
+    def _lock_queue_control(self, entry, user, parent, item=None):
+        """Lock and revalidate a queue row after all provider HTTP is done."""
+        entry.lock_for_update()
+        entry.invalidate_recordset()
+        if (
+            entry.call_sid != parent
+            or entry.agent_id != user
+            or entry.state not in ("ringing", "active")
+            or (item is not None and item.queue_entry_id != entry)
+        ):
+            raise UserError(self.env._("This call is no longer waiting."))
+        return entry
+
+    def _queue_control_entry(self, company, user, parent, expected):
+        """Find the queue row for a leg, preserving fallback-user controls."""
+        if expected is not None:
+            return expected
+        entry = (
+            self.env["voiceml.queue.call"]
+            .sudo()
+            .search(
+                [("call_sid", "=", parent), ("company_id", "=", company.id)],
+                limit=1,
+            )
+        )
+        # A fallback document intentionally rings its user on the original
+        # leg after the queue entry is terminal. That user gets a normal,
+        # unlinked control row; a late queue-agent callback does not.
+        if (
+            entry
+            and entry.state in TERMINAL_QUEUE_STATES
+            and entry.queue_id.fallback_user_id == user
+        ):
+            return None
+        return entry
+
+    def _existing_control(self, item, company, user, sdk, queue_entry):
+        """Return an existing row; only an answered callback links it here."""
+        if item.state == "done" or (queue_entry is None and item.state != "active"):
+            raise UserError(self.env._("This call has ended."))
+        if queue_entry is None and item.conference_id:
+            raise UserError(
+                self.env._("This call is in a conference; use its conference controls.")
+            )
+        if not item.other_sid:
+            item._find_other(sdk)
+        if queue_entry is not None:
+            entry = self._lock_queue_control(queue_entry, user, item.other_sid)
+            if item.queue_entry_id and item.queue_entry_id != entry:
+                raise UserError(self.env._("This call is no longer waiting."))
+            if not item.queue_entry_id:
+                item.queue_entry_id = entry.id
+            entry._agent_joined(item, item.browser_sid)
+        return item
+
     @api.model
-    def _for_control(self, company, user, call_sid, sdk):
+    def _for_control(self, company, user, call_sid, sdk, queue_entry=None):
         """The live call of ``user`` whose browser leg is ``call_sid``.
 
         An outbound call is known from its ticket. An inbound call is checked
         with the provider the first time: the leg must ring this user's
-        identity, be live, and be the child of the caller's leg.
+        identity, be live, and be the child of the caller's leg. Queue rows are
+        locked only after that provider read, never while it is in flight.
         """
         if not isinstance(call_sid, str) or not CALL_SID.fullmatch(call_sid):
             raise UserError(self.env._("The call is not connected yet."))
@@ -403,48 +479,83 @@ class VoiceMLPhoneCall(models.Model):
             limit=1,
         )
         if item:
-            if item.state != "active":
-                raise UserError(self.env._("This call has ended."))
-            if item.conference_id:
-                raise UserError(
-                    self.env._(
-                        "This call is in a conference; use its conference controls."
-                    )
-                )
-            if not item.other_sid:
-                item._find_other(sdk)
-            return item
-        remote = sdk.calls.get(call_sid)
-        identity = user._voiceml_phone_identity(company)
-        parent = remote.parent_call_sid or ""
-        if (
-            remote.account_sid != company.sudo().voiceml_account_sid
-            or remote.to != f"client:{identity}"
-            or remote.status != "in-progress"
-            or not CALL_SID.fullmatch(parent)
-        ):
-            _logger.warning("Browser leg %s refused for call control", call_sid)
-            raise UserError(self.env._("This call cannot be controlled from here."))
+            return self._existing_control(item, company, user, sdk, queue_entry)
+        parent = self._control_parent(company, user, call_sid, sdk)
         log = self.env["voiceml.call"].search(
             [("sid", "=", parent), ("company_id", "=", company.id)], limit=1
         )
+        entry = self._queue_control_entry(company, user, parent, queue_entry)
+        if queue_entry is not None:
+            if entry:
+                entry = self._lock_queue_control(entry, user, parent)
+        elif entry and (
+            entry.state not in ("ringing", "active") or entry.agent_id != user
+        ):
+            # Ordinary control may use a live agent leg, but never a terminal
+            # queue-agent leg. The fallback-user exception returned no entry.
+            raise UserError(self.env._("This call is no longer waiting."))
+        values = {
+            "company_id": company.id,
+            "user_id": user.id,
+            "direction": "inbound",
+            "state": "active",
+            "browser_sid": call_sid,
+            "other_sid": parent,
+            "remote": log.from_number or "",
+        }
+        if queue_entry is not None and entry:
+            values["queue_entry_id"] = entry.id
         try:
             with self.env.cr.savepoint():
-                return self.create(
-                    {
-                        "company_id": company.id,
-                        "user_id": user.id,
-                        "direction": "inbound",
-                        "state": "active",
-                        "browser_sid": call_sid,
-                        "other_sid": parent,
-                        "remote": log.from_number or "",
-                    }
-                )
+                item = self.create(values)
+                if queue_entry is not None and entry:
+                    entry = self._lock_queue_control(entry, user, parent, item)
+                    entry._agent_joined(item, call_sid)
+                return item
         except UniqueViolation as exc:
             raise UserError(
                 self.env._("This call cannot be controlled from here.")
             ) from exc
+
+    def _link_queue_after_control(self, item):
+        """Link an ordinary control row after its last provider request."""
+        item.ensure_one()
+        if not item.other_sid:
+            return
+        entry = (
+            self.env["voiceml.queue.call"]
+            .sudo()
+            .search(
+                [
+                    ("call_sid", "=", item.other_sid),
+                    ("company_id", "=", item.company_id.id),
+                    ("agent_id", "=", item.user_id.id),
+                    ("state", "in", ("ringing", "active")),
+                ],
+                limit=1,
+            )
+        )
+        if not entry:
+            return
+        entry.lock_for_update()
+        entry.invalidate_recordset()
+        if (
+            entry.call_sid != item.other_sid
+            or entry.agent_id != item.user_id
+            or entry.state not in ("ringing", "active")
+        ):
+            return
+        if item.queue_entry_id and item.queue_entry_id != entry:
+            raise UserError(self.env._("This call is no longer waiting."))
+        item.queue_entry_id = entry.id
+        if item.state == "done":
+            # Transfer and hangup end the row before their provider redirect.
+            # Finish the queue only now, after that redirect has returned.
+            entry.write({"agent_id": item.user_id.id, "agent_call_id": item.id})
+            entry.call_id.user_id = item.user_id.id
+            entry._finish("done", "completed")
+        else:
+            entry._agent_joined(item, item.browser_sid)
 
     def _find_other(self, sdk):
         """The dialed leg, should its first event not have arrived yet."""
@@ -574,7 +685,7 @@ class VoiceMLPhoneCall(models.Model):
                 "transfer_number": False if colleague else destination,
             }
         )
-        self._end()
+        self._end(defer_queue=True)
         self._log_transfer()
         self._redirect(sdk, UpdateCallRequest(Url=url, Method="POST"))
 
@@ -777,7 +888,7 @@ class VoiceMLPhoneCall(models.Model):
         colleague = consult._colleague()
         # written first, as for a transfer: the dials that end wait for it
         with self.env.cr.savepoint():
-            consult._end()
+            consult._end(defer_queue=True)
             consult._redirect(sdk, UpdateCallRequest(Twiml=room))
         try:
             with self.env.cr.savepoint():
@@ -789,7 +900,7 @@ class VoiceMLPhoneCall(models.Model):
                         else consult.destination or consult.remote,
                     }
                 )
-                self._end()
+                self._end(defer_queue=True)
                 self._log_transfer()
                 self._redirect(sdk, UpdateCallRequest(Twiml=room))
         except voiceml.VoiceMLError:
@@ -927,20 +1038,24 @@ class VoiceMLPhoneCall(models.Model):
 
     def _hangup(self, sdk):
         self.ensure_one()
-        self._end()
+        self._end(defer_queue=True)
         self._redirect(sdk, UpdateCallRequest(Status="completed"))
 
-    def _end(self):
+    def _end(self, defer_queue=False):
         """The call is over for the browser phone.
 
-        Written before the provider is asked to move the other party, so the
-        row stays locked until then: its webhooks wait, then see the result.
+        Redirecting control operations defer the queue write until their
+        provider request has returned. Webhook-driven endings finalize at once.
         """
+        queued = [(item, item.state) for item in self if item.queue_entry_id]
         held = self.filtered(lambda item: item.state == "held")
         parked = self.filtered(lambda item: item.state == "parked")
         self.write({"state": "done", "ticket": False})
         held._notify()
         parked._notify_parked()
+        if not defer_queue:
+            for item, previous_state in queued:
+                item.queue_entry_id._agent_row_ended(item, previous_state)
 
     def _notify(self):
         """Tell the user's tabs that the call on hold changed."""

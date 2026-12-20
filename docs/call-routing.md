@@ -549,6 +549,53 @@ when required, reports to `/voiceml/webhook/phone/conference-recording/<id>` and
 stored as the host call's **Recording After Transfer**. See
 [Browser phone](browser-phone.md#conferencing).
 
+### Inbound queues
+
+The same on both providers. A number with a **Queue** destination logs the inbound call
+and answers `<Enqueue>` with signed wait and action URLs. The provider queue is found or
+created on first use, with the company's capacity. `CurrentSize` and Odoo's waiting
+entries both enforce full; no reachable agent, an inactive queue, timeout, abandon or a
+provider error takes the optional fallback user or a goodbye.
+
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant P as Provider
+    participant O as Odoo
+    participant A as Agent browser
+    C->>P: call the queued number
+    P->>O: /voiceml/webhook/number
+    O->>P: create or update Queue, then Enqueue waitUrl action
+    P->>O: wait URL while the caller waits
+    A->>O: action_browser_queue_pick_up(entry) — claim
+    A->>O: action_browser_queue_dequeue(entry)
+    O->>P: dequeue_member(this caller, signed agent URL)
+    P->>O: fetch /queue/agent/entry
+    O-->>P: Dial Client for the selected agent
+    P-->>A: incoming call; agent answers
+    P-->>O: bridged, hangup, leave or redirected event
+    O-->>C: fallback user or goodbye when wait cannot continue
+```
+
+Pickup is call-specific: `dequeue_member` names the selected caller's SID and the agent
+document returns `<Dial><Client>` for that agent, never a shared `<Dial><Queue>`. Claim
+and dequeue are separate RPCs, so the claim's row lock is released before provider HTTP.
+The first agent wins; same-agent retry uses the dequeue RPC and is idempotent at the
+provider. The answered webhook and inbound-control check link the entry to the agent's
+browser row and assign the call log, even with recording off. `/queue/agent-left`
+handles `DialCallStatus` and `DialBridged`, including no-answer fallback. Hold, park and
+conference redirects preserve their control sessions; a redirect alone does not finish
+the call.
+
+A one-minute cron reads provider call status, removes ended legs, and uses
+`dequeue_member` for waiting callers whose timeout action was lost, with the signed
+`/voiceml/webhook/queue/fallback/<id>` destination. It does not hold the entry lock
+across provider HTTP and leaves ringing legs to the provider Dial action. Initial number
+webhooks and fallback callbacks replay their exact stored TwiML, so retries do not
+duplicate entries or side effects. A member 404 is distinguished from a missing call leg
+and preserves any fallback whose dequeue response was lost. See
+[Browser phone](browser-phone.md#inbound-queues).
+
 ### Call parking
 
 The same on both providers. During a connected call the user parks the other party in

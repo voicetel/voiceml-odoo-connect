@@ -8,7 +8,9 @@
   attended transfers after a consultation, to a phone number or to a colleague. Start a
   conference to invite numbers or colleagues, see and remove participants, and end the
   room; browser invitations expire after two minutes, and a host who never joins is
-  cleaned up after five minutes. A second call during a call can be declined, or answered with the first on hold; on
+  cleaned up after five minutes. An inbound queue lets agents pick up waiting callers
+  from the **Queues** tab by call-specific dequeue to the agent's browser; full, timeout and abandoned calls
+  take the fallback. A second call during a call can be declined, or answered with the first on hold; on
   VoiceML the two calls can be switched between, and a call held to dial another. A colleague is rung like any call to them; the call records
   who transferred it and to whom. **Park** puts a call in one of the company's parking
   slots (Settings › VoiceML › Browser Phone › Call Parking, six by default), and any

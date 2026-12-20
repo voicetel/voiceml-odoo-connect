@@ -697,6 +697,17 @@
                                 data-tab="activities"
                             >Activities</button>
                         </li>
+                        <li t-if="state.queues.length" class="nav-item">
+                            <button
+                                t-attf-class="nav-link {{ state.tab === 'queues' ? 'active' : '' }}"
+                                t-on-click="setTab"
+                                data-tab="queues"
+                            >Queues <span
+                                t-if="queueWaitingCount"
+                                class="badge text-bg-warning"
+                                t-esc="queueWaitingCount"
+                            /></button>
+                        </li>
                         <li t-if="state.parkSlots" class="nav-item">
                             <button
                                 t-attf-class="nav-link {{ state.tab === 'parked' ? 'active' : '' }}"
@@ -749,6 +760,53 @@
                                 >Pick up</button>
                             </li>
                         </ul>
+                    </section>
+
+                    <section t-if="showQueues" class="o_voiceml_queues mb-2">
+                        <div
+                            t-foreach="state.queues"
+                            t-as="queue"
+                            t-key="queue.id"
+                            class="o_voiceml_queue mb-2"
+                        >
+                            <div class="fw-bold small" t-esc="queue.name" />
+                            <div
+                                t-if="!queue.waiting.length"
+                                class="text-muted small"
+                            >No callers waiting.</div>
+                            <ul class="list-unstyled mb-0">
+                                <li
+                                    t-foreach="queue.waiting"
+                                    t-as="entry"
+                                    t-key="entry.id"
+                                    class="o_voiceml_queue_entry d-flex align-items-center gap-2 small"
+                                >
+                                    <span
+                                        class="badge text-bg-secondary"
+                                        t-esc="entry.position"
+                                    />
+                                    <span class="flex-grow-1 text-truncate">
+                                        <t t-esc="entry.name or entry.remote" />
+                                        <span class="text-muted ms-1">
+                                            <t t-esc="entry.wait_time" />s
+                                        </span>
+                                        <span
+                                            t-if="entry.state === 'ringing'"
+                                            class="text-info ms-1"
+                                        >Ringing <t t-esc="entry.agent_name" /></span>
+                                    </span>
+                                    <button
+                                        class="btn btn-sm btn-success"
+                                        t-on-click="pickUpQueue"
+                                        t-att-data-entry-id="entry.id"
+                                        t-att-disabled="!canPickUpQueue(entry)"
+                                        t-attf-title="Pick up queue call {{ entry.id }}"
+                                    >
+                                        <t t-esc="queuePickupLabel(entry)" />
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
                     </section>
 
                     <t t-if="showKeypad">
