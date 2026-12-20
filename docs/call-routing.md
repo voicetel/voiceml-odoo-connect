@@ -518,6 +518,37 @@ sequenceDiagram
 
 The panel's side is described in [Browser phone](browser-phone.md#attended-transfer).
 
+### Conferencing
+
+The same on both providers. **Start a conference** moves the current other party into a
+private room by REST `Twiml`, then the host rejoins with a new single-use ticket. The
+room has a random name, no beep, `waitUrl=""`, `startConferenceOnEnter=true` and at most
+ten participants. The host's leg has `endConferenceOnExit=true`; guests have it false.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant O as Odoo
+    participant P as Provider
+    B->>O: action_browser_conference(call_sid)
+    O->>P: POST /Calls/other party, Twiml=Dial Conference
+    O-->>B: host ticket and room snapshot
+    B->>O: TwiML App with the host ticket
+    O-->>B: Dial Conference, endConferenceOnExit=true
+    B->>O: invite, remove or leave
+    O->>P: Participants REST or Conference end
+    P-->>O: signed join, leave, mute, hold and end events
+```
+
+Number and phone invites use Create Participant. Browser-capable colleagues receive an
+expiring single-use invitation instead of an unauthenticated client call to the TwiML
+App. Signed `/voiceml/webhook/phone/conference/<id>` events reconcile participants and
+finish the room on host leave; a guest leave closes only that guest's row. A one-minute
+cron ends a room whose host never confirms a join after five minutes. Room recording,
+when required, reports to `/voiceml/webhook/phone/conference-recording/<id>` and is
+stored as the host call's **Recording After Transfer**. See
+[Browser phone](browser-phone.md#conferencing).
+
 ### Call parking
 
 The same on both providers. During a connected call the user parks the other party in
