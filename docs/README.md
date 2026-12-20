@@ -70,7 +70,8 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   alone or next to their own phone; **Do Not Disturb** stops anything ringing them for a
   while. Practice mode swaps the phone for a simulated one, with no setup, for training:
   its calls reach nobody and are not logged. During a call the panel shrinks to a mini
-  phone, in a window of its own where the browser offers Picture-in-Picture.
+  phone, in a window of its own where the browser offers Picture-in-Picture. With
+  several Odoo tabs open, one holds the phone and the others show and control its call.
 - **Click-to-call.** Every phone field gets a Call button. With a registered browser
   phone it dials from the browser. Otherwise it rings the user's own phone first, then
   dials the number with the user's caller ID.

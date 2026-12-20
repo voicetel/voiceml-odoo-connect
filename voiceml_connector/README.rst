@@ -263,6 +263,19 @@ Usage
   or its window, shows the panel again and never ends the call; it
   closes when the call ends. Keys pressed in its window send no tones:
   its keypad does.
+- **Several tabs**: with several Odoo tabs open in one browser, one tab
+  holds the phone (the first opened; the next takes over when it is
+  closed): it alone registers, rings and has the audio. The other tabs
+  say "The phone is in another tab.", open when a call rings or waits
+  there, and answer, reject, mute, hold, switch lines, take or decline a
+  second call, resume or end a call in the hold queue and hang up in
+  that tab; the keypad, transfers, parking, recording and the mini phone
+  stay in the tab with the phone. They say when that tab is practising.
+  A **Call** button in any tab dials through it when it is ready, on no
+  call, not practising and placing calls from the browser; otherwise the
+  button places its callback. **Use this tab** moves the phone between
+  calls. A browser without BroadcastChannel or Web Locks registers the
+  phone in every tab.
 - **Business hours**: answer calls to a user only inside a weekly
   schedule and its holidays; outside it, play a message or go to
   voicemail.

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 13:31+0000\n"
-"PO-Revision-Date: 2026-12-20 13:31+0000\n"
+"POT-Creation-Date: 2026-12-20 14:03+0000\n"
+"PO-Revision-Date: 2026-12-20 14:03+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -2600,6 +2600,13 @@ msgstr ""
 #: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_call
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_number_view_form
 msgid "Calls"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid ""
+"Calls ring and are answered there; a Call button here dials through it."
 msgstr ""
 
 #. module: voiceml_connector
@@ -6077,6 +6084,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "The audio, transfers and the keypad are in the other tab."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid ""
 "The browser does not allow desktop alerts for this site. Allow them in the "
@@ -6248,6 +6261,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "The phone is in another tab."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "The phone is not connected."
 msgstr ""
 
@@ -6377,6 +6396,14 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_menu.py:0
 msgid "The submenu must belong to the menu's company."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid ""
+"The tab with the phone is practising: calls to you do not ring in this "
+"browser."
 msgstr ""
 
 #. module: voiceml_connector
@@ -6773,6 +6800,18 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__call_use_partner_tz
 msgid "Use the Contact's Timezone"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Use this tab"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Use this tab for the phone"
 msgstr ""
 
 #. module: voiceml_connector

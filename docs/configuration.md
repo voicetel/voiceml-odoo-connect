@@ -398,8 +398,10 @@ It applies only to an active internal user with the VoiceML / User group, in a c
 whose browser phone is set up, and not while the user's **Do Not Disturb Until** is in
 the future: then nothing rings and calls to them go to their voicemail. The user needs
 an open Odoo tab and has to allow the microphone; the phone shows **Ready** once it is
-registered. A tab that is already on a call ignores a new one, so the user's other tabs
-and phone keep ringing.
+registered. With several tabs open in one browser, one of them holds the phone and the
+others show its calls; see [Browser phone](browser-phone.md#several-tabs). A panel that
+is already on a call offers a new one as a call waiting, and one with two calls ignores
+it, so the user's phone keeps ringing.
 
 ### How the browser phone behaves
 

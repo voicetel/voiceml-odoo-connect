@@ -65,9 +65,10 @@ company; see [Calls to a user](#calls-to-a-user).
 
 The user needs an open Odoo tab and browser microphone permission. The phone icon
 appears in the top-right corner for every VoiceML user, and shows **Ready** once the
-browser is registered. In a company whose browser phone is not set up, the panel says
-"The browser phone is not set up. Ask an administrator to turn it on." and offers
-[practice](#practice-mode), which needs no setup.
+browser is registered. With several Odoo tabs open, one of them holds the phone and the
+others follow it; see [Several tabs](#several-tabs). In a company whose browser phone is
+not set up, the panel says "The browser phone is not set up. Ask an administrator to
+turn it on." and offers [practice](#practice-mode), which needs no setup.
 
 ## Registration
 
@@ -483,7 +484,8 @@ Three calls are not placed by the panel's callback:
   dialled after **Hold and dial**, is a browser call: the call on hold is in the
   browser, and the two are joined there.
 - **The Call button on phone fields** is not taken by the panel: the button places its
-  own click-to-call by callback, which also rings the user's phone first.
+  own click-to-call by callback, which also rings the user's phone first, also in a tab
+  that [follows the phone](#several-tabs).
 
 The panel still needs to be **Ready** to place a call from the phone; while it is not,
 the panel dials nothing, and the **Call** button on phone fields places its callback as
@@ -564,9 +566,11 @@ nothing rings.
 
 In the panel an incoming call shows the [caller card](#the-caller-card), with **Answer**
 and **Reject**. During a connected call a second call is offered beside it as a
-[call waiting](#a-call-waiting). A tab that already has two calls, or whose call is not
-connected yet, ignores a new one, so the user's other tabs and the phone keep ringing.
-With [desktop alerts](#desktop-alerts) on, a call to a hidden page also shows a desktop
+[call waiting](#a-call-waiting). A panel that already has two calls, or whose call is
+not connected yet, ignores a new one, so the user's phone and their browser phone in
+another browser keep ringing. The call rings in the tab that holds the phone, and the
+user's other tabs show it; see [Several tabs](#several-tabs). With
+[desktop alerts](#desktop-alerts) on, a call to a hidden page also shows a desktop
 alert.
 
 ## Hold and blind transfer
@@ -633,7 +637,9 @@ any SDK that does not offer `call.hold()`:
   about every 20 seconds. The browser leg ends. The panel shows "On hold: _number_" with
   **Resume** and **End**. A user has one call on hold per company, and may place another
   call meanwhile. The held call is shown again after a page reload, and every tab of the
-  user follows it (bus notification `voiceml_phone/held`).
+  user follows it (bus notification `voiceml_phone/held`): the tab with the phone shows
+  it with **Resume** and **End**, and so do the [other tabs](#several-tabs) while no
+  call is on screen; their systray icon shows the pause sign once the hold changes.
 - **Resume.** `action_browser_resume` gives a resume ticket, and the browser places a
   new call with it. The TwiML App answers
   `<Dial action="/voiceml/webhook/phone/dial"><Queue>identity</Queue></Dial>`, which
@@ -724,15 +730,17 @@ from `client:<identity>`, otherwise the number), with two buttons:
 - **Decline** rejects the waiting call with the SDK's `call.reject()`, as **Reject**
   does for an incoming call. The call on screen goes on.
 
-The panel opens for a waiting call, as for any call that rings, and the systray icon
-shows the bell. With [desktop alerts](#desktop-alerts) on, a waiting call to a hidden
-page shows the same desktop alert as any incoming call; clicking it brings the Odoo
-window to the front and opens the panel. A waiting call that ends before it is answered
-(its caller hangs up, for example) leaves the banner.
+The panel opens for a waiting call, as for any call that rings, unless the call on
+screen is in the [mini phone](#mini-phone), which shows the waiting call itself; the
+systray icon shows the bell, and the [other tabs](#several-tabs) open too. With
+[desktop alerts](#desktop-alerts) on, a waiting call to a hidden page shows the same
+desktop alert as any incoming call; clicking it brings the Odoo window to the front and
+opens the panel. A waiting call that ends before it is answered (its caller hangs up,
+for example) leaves the banner.
 
 A call that arrives while the panel already has a waiting call or another line, or while
 the call on screen is not connected (still ringing, dialling or ending), is ignored by
-the tab, so the user's other tabs and their phone keep ringing.
+the panel, so the user's phone and their browser phone in another browser keep ringing.
 
 If the call on screen ends while a call waits, the waiting call rings on screen as an
 ordinary incoming call, with **Answer** and **Reject**.
@@ -1303,7 +1311,7 @@ registration answers `practice: true` to every VoiceML user.
 
 - **Practice with a simulated phone** (the graduation cap in the [header](#the-header)),
   or **Practice** in a panel that says the browser phone is not set up, starts it. The
-  panel releases its `Device`, so calls to the user no longer ring this tab, and
+  panel releases its `Device`, so calls to the user no longer ring this browser, and
   registers a simulated device instead: the `practice` entry of the SDK registry,
   `static/src/webphone/practice.esm.js`. It loads no provider SDK, uses no token Odoo
   signed, and its calls do not use the microphone.
@@ -1315,15 +1323,20 @@ registration answers `practice: true` to every VoiceML user.
   company without a browser phone the panel says again that it is not set up.
 - Switching either way is refused while a call is on screen, waiting or on hold: "Finish
   the current call before switching."
-- Practice is kept in the page only. A reload, or another tab, starts with the real
-  phone.
+- Practice is kept in the page only. A reload starts with the real phone.
+- Practice runs in the tab that holds the phone. The [other tabs](#several-tabs) have no
+  practice button; they say "The tab with the phone is practising: calls to you do not
+  ring in this browser.", show its practice calls, and do not dial their **Call**
+  buttons through it. Where the tabs share the phone, no tab of this browser rings for
+  calls to the user while it is on. A tab that takes the phone over with **Use this
+  tab** ends the practice, which is refused during a practice call.
 
 ### Calls in practice
 
 | What                                                                                                                                               | In practice                                                                                                                                                                          |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | An outgoing call: the keypad, the dial field's search, the recent calls, the favourites, the number card, a conversation, an activity, a colleague | Rings after a moment and is answered about two seconds after it was placed. Odoo issues no ticket (`action_browser_call` is not called); the number is still put in E.164 form first |
-| The **Call** button on phone fields                                                                                                                | The same, while the panel is in practice                                                                                                                                             |
+| The **Call** button on phone fields                                                                                                                | The same, while the panel is in practice. In another tab of this browser the button places its own click-to-call by callback, a real call                                            |
 | A call to a colleague                                                                                                                              | Rings nobody; the caller card shows "A colleague"                                                                                                                                    |
 | **Incoming call** ("Simulate an incoming call")                                                                                                    | A practice caller, `+15005550006` (the platform's test number), rings the panel, to answer or reject. During a call it is a [call waiting](#a-call-waiting)                          |
 | Mute, tones, hold                                                                                                                                  | As on a real call. Hold is in the call, as on VoiceML, on both providers; tones reach nobody but are shown under the caller card                                                     |
@@ -1395,6 +1408,95 @@ phone; the browser asks first.
 In the page, the computer keyboard's digits, `*` and `#` send tones as in the panel; see
 [Tones](#tones). In the mini phone's own window they do not: a key pressed there does
 not reach the Odoo page. The window's buttons, its keypad included, act on the call.
+
+## Several tabs
+
+With several Odoo tabs open in one browser, one tab holds the phone: it alone registers
+the SDK's `Device` and has the audio, that is the microphone, the speaker, the ringtone,
+the [audio devices and checks](#audio-and-phone-checks) and the
+[desktop alerts](#desktop-alerts). The other tabs follow it: they show its call and
+control it. It works the same on both providers.
+
+### Which tab holds the phone
+
+The tabs agree through a Web Lock and a BroadcastChannel, both named
+`voiceml.phone:<user id>` (`static/src/webphone/tabs.esm.js`). Both reach the tabs of
+the same browser and Odoo address only: another browser, or another computer, registers
+a phone of its own.
+
+- **The first tab** to start takes the lock at once (`ifAvailable`) and registers. A tab
+  that starts while another holds it follows, and waits in the lock's queue.
+- **Closing or reloading the tab with the phone** releases the lock: the next tab in the
+  queue takes the phone and registers. A call in progress in the closed tab ends, as it
+  does with a single tab, and the browser asks first.
+- **Use this tab** ("Use this tab for the phone"), in a following tab between calls,
+  moves the phone there: the tab takes the lock from the other (`steal`) and registers,
+  and the other tab releases its `Device` and follows. During a call, a practice call
+  included, it is refused: "Finish the current call before switching." Taken from a tab
+  in [practice](#practice-mode), the phone ends that tab's practice.
+- **Closing a following tab** changes nothing for the call.
+
+A browser without BroadcastChannel or Web Locks (`navigator.locks`, which browsers offer
+in a secure context) shares nothing: every tab registers its own phone and rings, as
+before 19.0.2.13.0. [Practice](#practice-mode) runs in the tab with the phone only; the
+other tabs are told of it.
+
+### A following tab
+
+The panel of a following tab says "The phone is in another tab.", with a green dot while
+that tab's phone is ready. Between calls it says "Calls ring and are answered there; a
+Call button here dials through it." and offers **Use this tab**. It has neither the
+[header](#the-header)'s buttons nor the panel's [tabs](#tabs): the keypad, the recent
+calls, the favourites, the messages, the parked calls and the activities, the ringer,
+practice, Do Not Disturb, desktop alerts and the audio view are in the tab with the
+phone.
+
+The tab with the phone tells the others what its call is doing: its state, the caller as
+the [caller card](#the-caller-card) names them, the duration, mute and hold, the other
+line, a call waiting and a call in the hold queue, and whether it is in practice or
+places calls from the user's phone. A call that starts ringing there, or starts waiting,
+opens the panel of every following tab, and their systray icon shows the bell while it
+rings or waits. A following tab shows the call with:
+
+| Element                     | What it does                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| The caller                  | The name the caller card shows, or the number                                           |
+| The duration                | The connected call's duration                                                           |
+| On hold                     | While the call is on hold                                                               |
+| "On hold: _name or number_" | [The other line](#the-other-line-voiceml), on VoiceML                                   |
+| "Also calling: _name_"      | A [call waiting](#a-call-waiting), with **Hold and answer** and **Decline**             |
+| **Answer** and **Reject**   | While the call rings                                                                    |
+| **Mute**                    | During a connected call                                                                 |
+| **Hold**                    | As the panel's, while the call is connected and no change is in progress                |
+| **Switch**                  | With another line: holds the call and goes back to the other, as the panel's **Switch** |
+| **Hang up**                 | Ends the call                                                                           |
+
+Each button sends a command to the tab with the phone, which acts on its call as its own
+button does; the audio stays in that tab. Under the buttons the panel says "The audio,
+transfers and the keypad are in the other tab.": the keypad's [tones](#tones),
+[transfer](#blind-transfer), [consult](#consult), [park](#call-parking),
+[recording](#recording), [Hold and dial](#hold-and-dial-voiceml) and the
+[mini phone](#mini-phone) are there. The systray of a following tab shows neither the
+call's duration nor its **Hang up** button.
+
+**The hold queue (Twilio).** While no call is on screen, a following tab shows a call in
+the [hold queue](#hold-queue-twilio) as "On hold: _number_", with **Resume** ("Resume
+the call on hold") and **End** ("End the call on hold"). Resume brings the call back to
+the tab with the phone.
+
+**Practice.** While the tab with the phone is in [practice](#practice-mode), a following
+tab says "The tab with the phone is practising: calls to you do not ring in this
+browser." and shows its practice calls as any call.
+
+**The Call button** on a phone field in a following tab first puts the number in E.164
+form (`res.users.voiceml_dial_number`), then places the call through the tab with the
+phone, from the browser, when that phone is ready, on no call, not in practice and not
+placing calls from the user's phone. Otherwise, and for a number that cannot be
+formatted, the button places its own click-to-call by callback.
+
+**Texts.** A new text is announced in every tab. A following tab reads the unread count
+when it starts following. It reads no registration, so the pause sign of a call in the
+hold queue shows on its systray icon from the next change on.
 
 ## Recording
 
@@ -1537,6 +1639,11 @@ call.
   its device and calls exist in the page only. Odoo offers it to VoiceML users only.
 - **The mini phone** asks Odoo for nothing. Its window is opened by the Odoo tab, holds
   copies of the page's style sheets and the mini phone only, and closes with the call.
+- **Several tabs** share the call's state (its status, the caller's name or number, the
+  duration, mute and hold, the other line and a call waiting) and the commands of the
+  following tabs through a BroadcastChannel, which reaches the tabs of the same browser
+  and Odoo address only. Nothing of it goes to Odoo or to the provider, and a following
+  tab holds no token.
 - **The audio view** sends nothing to Odoo but the **Reconnect** request. The microphone
   test measures the level in the browser and records nothing. The chosen devices' ids
   are kept in the browser's local storage only, and handed to the SDK.
@@ -1578,13 +1685,19 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **Only phone numbers and colleagues can be dialled.** Extensions and feature codes are
   refused as not a valid phone number; a colleague is called by name. The keypad's `*`
   and `#` send tones during a call.
-- **Several tabs ring together.** An incoming call opens in every idle tab of the user;
-  the first that answers takes it and the others clear.
+- **One tab of a browser holds the phone.** The audio, the keypad's tones, transfer,
+  consult, park, recording, the mini phone and the panel's tabs are in that tab; another
+  tab shows the call, answers, rejects, mutes, holds, switches lines and hangs up there,
+  and resumes or ends a call in the hold queue. **Use this tab** moves the phone between
+  calls only. Closing the tab with the phone ends its call, and the next tab takes the
+  phone. A browser without BroadcastChannel or Web Locks registers the phone in every
+  tab, which all ring. Other browsers of the user register their own phone and ring as
+  well. See [Several tabs](#several-tabs).
 - **Hold on Twilio:** one call on hold per user and company, for at most 15 minutes.
   **Consult** is therefore not offered while a call is in the hold queue.
-- **Two calls at most in a tab:** the call on screen and one other, waiting or on hold.
-  A third call is ignored by the tab and rings the user's other tabs and their phone.
-  See [Two lines](#two-lines).
+- **Two calls at most in the panel:** the call on screen and one other, waiting or on
+  hold. A third call is ignored by the panel and rings the user's phone and their
+  browser phone in another browser. See [Two lines](#two-lines).
 - **No switching on Twilio.** Twilio's SDK has no hold, so the second line is the hold
   queue: the held call is resumed once the line is free, not switched to.
 - **Favourites and preferences are per browser.** The favourites, the muted ringer,
@@ -1650,11 +1763,12 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **The Activities tab lists 50 activities at most**, the user's own and of a
   **Phonecall** type only, and is not shown during a call. A follow-up is always a to-do
   for the next day, for the user.
-- **Practice is per page and simulates the phone only.** It is not remembered, and while
-  it is on, calls to the user do not ring that tab. Transfer and the attended transfer's
-  join are only described, parking, recording and calls from the user's phone are off,
-  and practice calls are never logged; no text is sent. Activities and the other records
-  the panel shows stay real. See [Practice mode](#practice-mode).
+- **Practice is per page and simulates the phone only.** It is not remembered, runs in
+  the tab with the phone, and while it is on, calls to the user do not ring this
+  browser. Transfer and the attended transfer's join are only described, parking,
+  recording and calls from the user's phone are off, and practice calls are never
+  logged; no text is sent. Activities and the other records the panel shows stay real.
+  See [Practice mode](#practice-mode).
 - **The mini phone's own window needs Document Picture-in-Picture**, which
   Chromium-based browsers offer in a secure context. Other browsers, and a browser that
   refuses the window, show the mini phone in the bottom right corner of the page. See
@@ -1765,11 +1879,19 @@ the mini phone (a call shrunk to the corner of the page, its mute and keypad ton
 to the panel with the call going on, and a hang-up from it; with a stand-in for Document
 Picture-in-Picture, the 280 × 160 window with the page's styles, a button pressed in it,
 the window closed by the user bringing the panel back, and the window closing with the
-call), and the audio view (devices chosen and kept for the next sign-in, a browser that
+call), the audio view (devices chosen and kept for the next sign-in, a browser that
 cannot choose an output, unnamed devices, a refused microphone test, reconnect held back
-during a call and an unplugged device). The rebuilt browser phone has not been verified
-against a live account yet, and the mini phone's window has been tested with a stand-in
-only, not in a browser's own Picture-in-Picture window.
+during a call and an unplugged device), and several tabs, as two panels in one page with
+a stand-in for Web Locks (only the first registering a device, a **Call** button in the
+second dialled through the first, and a number that cannot be formatted left to the
+callback, the call's state shown in the second, mute and hang-up from it, **Use this
+tab** refused during a call, the first tab's practice shown in the second and its
+**Call** button not dialled through it, moving the phone between calls with the first
+tab's device released and its practice ended, and a call ringing in the first opening
+the second panel and answered from it). The rebuilt browser phone has not been verified
+against a live account yet, the mini phone's window has been tested with a stand-in
+only, not in a browser's own Picture-in-Picture window, and several tabs have been
+tested in one page only, not in real browser tabs.
 
 ## Sources
 
