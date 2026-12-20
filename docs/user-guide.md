@@ -108,7 +108,8 @@ The bell next to the state mutes the ringer: incoming calls still open the diale
 the browser plays no ringtone. The screen icon turns on
 [desktop alerts](#desktop-alerts). Both are remembered for you in this browser. The
 minus-circle icon turns on [Do Not Disturb](#do-not-disturb) for an hour, or off again;
-while it is on, the dialer shows "Do not disturb: nothing rings you."
+while it is on, the dialer shows "Do not disturb: nothing rings you." The sliders icon
+opens the [audio devices and phone checks](#audio-devices-and-phone-checks).
 
 When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
 **Favorites**.
@@ -175,6 +176,31 @@ or the window minimised) shows a desktop alert, "Incoming call", that names nobo
 Click it to bring Odoo to the front, and answer in the dialer. If the browser cannot
 show alerts, or notifications are blocked for the site, the dialer says so; allow them
 in the browser's site settings and press the icon again.
+
+### Audio devices and phone checks
+
+Press the sliders icon at the top of the dialer, also during a call. Press it again to
+close the view.
+
+- **The phone's state**: "The phone is ready." or "The phone is not connected."
+  **Reconnect** signs the phone in again. It is not available during a call.
+- **Microphone**: pick the microphone for your calls, or **Browser default**.
+- **Speaker** and **Ringtone**: pick where you hear calls and where the phone rings, or
+  **Browser default**. They are shown where the browser can choose an audio output;
+  otherwise the dialer says "This browser plays calls on its default speaker."
+- **Test** next to the microphone: speak for three seconds and watch the bar move. The
+  level is measured in your browser; nothing is recorded or sent.
+- **Test the speaker** plays a short tone on the chosen speaker.
+
+If the lists show "Microphone 1" and so on instead of names, press **Allow the
+microphone** and allow it when the browser asks: the browser names its devices only
+then. Your choices are remembered for you in this browser, and used for every call. A
+chosen device that is not connected is replaced by the browser's default until it is
+back.
+
+If a microphone or speaker you are using is unplugged during a call, the dialer says "A
+microphone or speaker in use was disconnected. The phone uses the browser's default
+device."
 
 ### If a call fails
 

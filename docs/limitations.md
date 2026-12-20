@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.2.0.
+page describes the current version, 19.0.2.3.0.
 
 ## Status
 
@@ -82,8 +82,16 @@ does not settle.
 - **Desktop alerts need the browser's permission** and appear only for a call that
   starts ringing while the Odoo page is hidden. They name nobody.
 - **The panel's favourites and preferences are per browser.** Favourites (up to 50), the
-  muted ringer and desktop alerts are kept in the browser's local storage, not in Odoo:
-  another browser, or a cleared storage, starts without them.
+  muted ringer, desktop alerts and the chosen microphone, speaker and ringtone devices
+  are kept in the browser's local storage, not in Odoo: another browser, or a cleared
+  storage, starts without them.
+- **Speaker and ringtone choice depends on the browser.** The panel offers them only
+  where the browser can choose an audio output; elsewhere calls and the ringtone play on
+  the browser's default output, and only the microphone can be chosen. The devices are
+  named only once the page may use the microphone.
+- **The microphone test does not test the network.** It shows the microphone's level,
+  measured in the browser, and the speaker test plays a tone in the browser. Neither
+  sends audio to the provider, so neither shows whether a call's audio gets through.
 - **On a call is best effort.** A colleague's **On a call** status is read from the call
   log: a call in progress of theirs logged within the last four hours. A call whose last
   event went missing counts until then.
