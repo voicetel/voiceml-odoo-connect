@@ -10,6 +10,10 @@
                 />
                 <i t-elif="state.held" class="fa fa-pause text-info" />
                 <span
+                    t-if="state.practice"
+                    class="o_voiceml_practice_badge badge text-bg-warning ms-1"
+                >Practice</span>
+                <span
                     t-if="state.unread"
                     class="o_voiceml_unread badge rounded-pill text-bg-danger ms-1"
                     t-esc="state.unread"
@@ -35,6 +39,13 @@
             >
                 <div t-if="state.status === 'unconfigured'" class="text-muted small">
                     The browser phone is not set up. Ask an administrator to turn it on.
+                    <button
+                    t-if="state.canPractice"
+                    type="button"
+                    class="btn btn-sm btn-outline-primary d-block mt-2"
+                    t-on-click="togglePractice"
+                    title="Practice with a simulated phone"
+                >Practice</button>
                 </div>
                 <t t-else="">
                     <div class="d-flex align-items-center gap-2 mb-2">
@@ -55,6 +66,15 @@
                             <i
                                 t-attf-class="fa {{ state.ringerMuted ? 'fa-bell-slash' : 'fa-bell' }}"
                             />
+                        </button>
+                        <button
+                            t-if="state.canPractice"
+                            t-attf-class="btn btn-sm btn-link p-0 {{ state.practice ? 'text-warning' : 'text-muted' }}"
+                            t-on-click="togglePractice"
+                            t-att-aria-pressed="state.practice ? 'true' : 'false'"
+                            title="Practice with a simulated phone"
+                        >
+                            <i class="fa fa-graduation-cap" />
                         </button>
                         <button
                             t-if="state.ownPhone"
@@ -103,6 +123,28 @@
                         t-if="dndActive"
                         class="o_voiceml_dnd small text-danger mb-2"
                     >Do not disturb: nothing rings you.</div>
+                    <div
+                        t-if="state.practice"
+                        class="o_voiceml_practice alert alert-warning small p-2 mb-2"
+                    >
+                        <div
+                            class="mb-1"
+                        >Practice: calls are simulated and reach nobody. Nothing is logged.</div>
+                        <div class="btn-group btn-group-sm">
+                            <button
+                                type="button"
+                                class="btn btn-warning"
+                                t-on-click="simulateIncoming"
+                                title="Simulate an incoming call"
+                            >Incoming call</button>
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary"
+                                t-on-click="togglePractice"
+                                title="Leave practice"
+                            >Leave practice</button>
+                        </div>
+                    </div>
                     <div
                         t-if="callsFromPhone"
                         class="o_voiceml_calls_from small text-primary mb-2"

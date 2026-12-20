@@ -74,7 +74,15 @@ class TestPhoneRegistration(VoiceMLCase):
         result = self.registration()
         self.assertEqual(
             set(result),
-            {"sdk", "token", "held", "recording", "park_slots", "own_phone"},
+            {
+                "sdk",
+                "token",
+                "held",
+                "recording",
+                "park_slots",
+                "own_phone",
+                "practice",
+            },
         )
         self.assertFalse(result["own_phone"])
         self.phone_user.voiceml_phone = "+12165285911"
@@ -120,13 +128,13 @@ class TestPhoneRegistration(VoiceMLCase):
             {"name": "Other", "voiceml_provider": "twilio"}
         )
         self.phone_user.company_ids += other
-        self.assertEqual(self.registration(other), {"sdk": "twilio"})
+        self.assertEqual(self.registration(other), {"sdk": "twilio", "practice": True})
         self.company.voiceml_phone_enabled = False
-        self.assertEqual(self.registration(), {"sdk": PROVIDER})
+        self.assertEqual(self.registration(), {"sdk": PROVIDER, "practice": True})
         self.company.write(
             {"voiceml_phone_enabled": True, "voiceml_phone_app_sid": False}
         )
-        self.assertEqual(self.registration(), {"sdk": PROVIDER})
+        self.assertEqual(self.registration(), {"sdk": PROVIDER, "practice": True})
 
     def test_sid_validation(self):
         for values in (

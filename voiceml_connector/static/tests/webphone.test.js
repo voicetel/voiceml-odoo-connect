@@ -170,7 +170,7 @@ function mockPhone({token = "tok", held = false, sdk = "fake", ...more} = {}) {
     created.length = 0;
     onRpc("res.users", "voiceml_phone_registration", () => {
         expect.step("registration");
-        return token ? {sdk, token, held, ...more} : {sdk};
+        return token ? {sdk, token, held, ...more} : {sdk, ...more};
     });
     // Odoo puts the number in E.164 form before anything is dialed
     onRpc(
@@ -1974,4 +1974,87 @@ test("without a phone of their own the user is offered no choice", async () => {
     expect(phone.callsFromPhone).toBe(false);
     await activeCall(phone);
     expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+// Practice mode
+
+const PRACTICE = `${MENU} .o_voiceml_practice`;
+
+test("practice works without a browser phone, and reaches nobody", async () => {
+    mockPhone({token: false, practice: true});
+    onRpc("voiceml.call", "action_browser_transfer", () => expect.step("transfer"));
+    const env = await makeMockEnv();
+    await env.services.voiceml_webphone.getRegistration();
+    // The icon shows for practice even where the company has no phone
+    await waitUntil(() => registry.category("systray").contains(SYSTRAY));
+    const phone = await mountWithCleanup(Webphone);
+    await contains(`${MENU} > button`).click();
+    await waitFor(`${MENU}:contains(not set up)`);
+    await contains(`${MENU} button[title='Practice with a simulated phone']`).click();
+    await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
+    expect(PRACTICE).toHaveCount(1);
+    expect(`${MENU} > button .o_voiceml_practice_badge`).toHaveCount(1);
+    mockNotifications(phone);
+    // An outgoing practice call rings, is answered, and can be held
+    await contains(`${MENU} input`).edit(CALLER, {confirm: false});
+    await contains(`${MENU} button[title='Dial']`).click();
+    await waitFor(REMOTE);
+    await until(() => phone.state.phase === "active");
+    await contains(HOLD).click();
+    await until(() => phone.state.onHold);
+    await contains(HOLD).click();
+    await until(() => !phone.state.onHold);
+    // A transfer only says what would happen, and ends the practice call
+    await contains(`${MENU} input`).edit(DESTINATION, {confirm: false});
+    await contains(TRANSFER).click();
+    await until(gone(REMOTE));
+    // A practice caller rings, and is answered
+    await contains(`${MENU} button[title='Simulate an incoming call']`).click();
+    await contains(ANSWER).click();
+    await until(() => phone.state.phase === "active");
+    await contains(`${MENU} button[title='Hang up']`).click();
+    await until(gone(REMOTE));
+    // Leaving practice asks the server again
+    await contains(`${MENU} button[title='Leave practice']`).click();
+    await waitFor(`${MENU}:contains(not set up)`);
+    expect(PRACTICE).toHaveCount(0);
+    expect.verifySteps(["registration", "notify:info", "registration"]);
+});
+
+test("a phone in a configured company can be swapped for practice and back", async () => {
+    mockPhone({practice: true});
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    const notifications = mockNotifications(phone);
+    // Not during a call
+    await contains(`${MENU} button[title='Practice with a simulated phone']`).click();
+    expect(notifications.shown).toBe(1);
+    phone.session.emit("disconnect");
+    await until(gone(REMOTE));
+    await contains(`${MENU} button[title='Practice with a simulated phone']`).click();
+    await waitFor(PRACTICE);
+    expect(created[0].destroyed).toBe(true);
+    // Practice keeps the user's favourites and sends no text
+    expect(phone.favoritesKey).toBe(`voiceml.phone.favorites:fake:${user.userId}`);
+    phone.state.thread = {number: CALLER, name: "", messages: []};
+    phone.state.draft = "Hi";
+    await phone.sendText();
+    expect(phone.state.draft).toBe("");
+    // Practice dials without a ticket
+    await contains(`${MENU} input`).edit(CALLER, {confirm: false});
+    await contains(`${MENU} button[title='Dial']`).click();
+    await until(() => phone.state.phase === "active");
+    await contains(`${MENU} button[title='Hang up']`).click();
+    await until(gone(REMOTE));
+    await contains(`${MENU} button[title='Practice with a simulated phone']`).click();
+    await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
+    await until(() => created.length === 2);
+    expect(PRACTICE).toHaveCount(0);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "notify:info",
+        "notify:info",
+        "registration",
+    ]);
 });

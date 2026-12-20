@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.10.0.
+page describes the current version, 19.0.2.11.0.
 
 ## Status
 
@@ -133,6 +133,13 @@ does not settle.
   called from the browser. The choice is kept per browser, and the panel learns of a
   **VoiceML Phone** set or cleared only when the phone signs in again. See
   [Browser phone](browser-phone.md#calls-from-your-phone).
+- **Practice simulates the phone only.** It lasts for the page it was started in, and
+  while it is on, calls to the user do not ring that tab. Practice calls are never
+  logged and reach nobody; a transfer and an attended transfer's join only say what
+  would happen, and parking, recording and calls from the user's phone are off. The rest
+  of the panel stays real: a text sent from a conversation reaches the number, and
+  activities and calls logged by hand are saved. See
+  [Browser phone](browser-phone.md#practice-mode).
 - **The browser needs outbound UDP on VoiceML.** VoiceML hosts no TURN relay, so the
   audio goes straight to the platform's media servers, and a browser on a network that
   blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.
