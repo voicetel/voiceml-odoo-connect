@@ -111,6 +111,7 @@ voiceml_connector/
 │   ├── profile.py             loads and validates the provider profile
 │   ├── markup.py              E() and response(): the TwiML builder
 │   ├── jsonschema.py          the JSON Schema subset the module uses
+│   ├── media.py               scoped, bounded inbound-media downloads
 │   └── sms_api.py             the SMS sender
 ├── data/                      provider profile + schema, technical users, crons, tools
 ├── security/                  groups, access rights, record rules
@@ -148,8 +149,9 @@ they all behave the same way:
    matching `^[A-Za-z][A-Za-z0-9]{0,40}$`, values cut at 1,600 characters
    (`TranscriptionText` at 20,000).
 7. A handler returning bytes answers `text/xml`; returning nothing answers `204`. An
-   error the handler does not catch becomes Odoo's `500`. Queue lock contention answers
-   `503` so the provider retries rather than acting on a stale row.
+   error the handler does not catch becomes Odoo's `500`. Queue lock contention and
+   temporary inbound-media failures answer `503` so the provider retries rather than
+   acting on a stale row or a partial route.
 
 ### The REST client
 
@@ -158,6 +160,12 @@ a 15 second timeout, used as a context manager. SDK exceptions become `UserError
 messages that say what to do and never contain credentials; the original exception stays
 reachable as `__cause__`. Tests replace the module-level `HTTP_CLIENT` with an
 `httpx.Client` on a mock transport.
+
+`tools/media.py` uses that client for inbound media, but accepts only the configured
+host and exact current account/message/media path. Every redirect is checked before it
+is followed, and the raw response stream is capped at the message's remaining byte
+budget. Downloads finish before any contact or target record is created; temporary
+failures use the webhook's `503` retry path.
 
 ### Scheduled jobs
 

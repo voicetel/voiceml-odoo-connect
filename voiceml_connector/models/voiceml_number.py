@@ -11,6 +11,7 @@ from odoo.tools import plaintext2html
 from odoo.addons.base.models.res_partner import _tzs
 
 from ..tools import client
+from ..tools import media as media_tools
 
 E164 = re.compile(r"^\+[1-9][0-9]{6,14}$")
 PHONE_SID = re.compile(r"^PN[0-9A-Za-z]{32}$")
@@ -214,6 +215,40 @@ class VoiceMLNumber(models.Model):
                         **urls,
                     )
 
+    def _voiceml_media(self, company, message_sid, params):
+        """Return validated media items and links for items not stored."""
+        count = params.get("NumMedia", "0")
+        media_count = min(int(count), MAX_MEDIA) if NUM_MEDIA.fullmatch(count) else 0
+        items = []
+        links = []
+        seen = set()
+        total = 0
+        for index in range(media_count):
+            url = params.get(f"MediaUrl{index}", "")
+            remaining = media_tools.MAX_MEDIA_BYTES - total
+            if remaining <= 0:
+                links.append(url)
+                continue
+            item = media_tools.fetch(
+                company,
+                url,
+                message_sid,
+                params.get(f"MediaContentType{index}", ""),
+                remaining=remaining,
+            )
+            if not item:
+                links.append(url)
+                continue
+            if item.sid in seen:
+                continue
+            if total + len(item.content) > media_tools.MAX_MEDIA_BYTES:
+                links.append(url)
+                continue
+            seen.add(item.sid)
+            total += len(item.content)
+            items.append(item)
+        return items, links
+
     @api.model
     def _voiceml_receive_sms(self, company, params):
         sid, sender = params.get("MessageSid", ""), params.get("From", "")
@@ -225,6 +260,9 @@ class VoiceMLNumber(models.Model):
         message_id = f"<voiceml-{sid}@{company.id}>"
         if self._voiceml_sms_seen(message_id):
             return
+        # Download before any partner/target creation: a retry response must
+        # not commit an orphan contact or route a later retry elsewhere.
+        items, links = self._voiceml_media(company, sid, params)
         partner = env["voiceml.call"]._voiceml_partner(sender)
         target = self._voiceml_sms_target(
             env, company, sender, params.get("To", ""), partner
@@ -234,9 +272,6 @@ class VoiceMLNumber(models.Model):
                 {"name": sender, "phone": sender}
             )
             partner = target
-        count = params.get("NumMedia", "0")
-        media = min(int(count), MAX_MEDIA) if NUM_MEDIA.fullmatch(count) else 0
-        links = [params.get(f"MediaUrl{i}", "") for i in range(media)]
         body = plaintext2html(params.get("Body", ""))
         for link in links:
             if link.startswith("https://") and " " not in link:
@@ -250,7 +285,12 @@ class VoiceMLNumber(models.Model):
             subtype_xmlid="mail.mt_comment",
             author_id=partner.id or False,
             message_id=message_id,
+            attachments=[(item.name, item.content) for item in items],
         )
+        mimetypes = {item.name: item.mimetype for item in items}
+        for attachment in message.attachment_ids:
+            if attachment.name in mimetypes:
+                attachment.mimetype = mimetypes[attachment.name]
         message.sudo().write(
             {"voiceml_sms_number": sender, "voiceml_sms_inbound": True}
         )

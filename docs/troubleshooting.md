@@ -866,6 +866,15 @@ See [Inbound routing](sms.md#inbound-routing) and the notes under
 record of the conversation's latest text; see
 [Conversations on the browser phone](sms.md#conversations-on-the-browser-phone).
 
+### A received picture is only a link
+
+Only a URL on the configured provider host and the exact current account/message/media
+path is downloaded. Check the provider host, Account SID and Message SID, the passive
+content type, and the 5 MB total budget. Arbitrary, unsupported and oversized items stay
+links by design. A `503` means a temporary download failure happened before any contact
+or target was created; the provider can retry. If an attachment is missing for one user,
+check read access to both the attachment and its target record.
+
 ## AI agents
 
 ### The caller hears the greeting, then the call drops

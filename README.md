@@ -7,12 +7,12 @@ This repository connects Odoo 19.0 Community to [VoiceML](https://voiceml.voicet
 ![Odoo](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)
 ![Python](https://img.shields.io/badge/relay-python%20%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
-![Tests](https://img.shields.io/badge/tests-246%20Odoo%20%2B%20104%20relay-brightgreen)
+![Tests](https://img.shields.io/badge/tests-248%20Odoo%20%2B%20104%20relay-brightgreen)
 ![Calling](https://img.shields.io/badge/calling-PSTN%20%2B%20WebRTC-blue)
 ![Messaging](https://img.shields.io/badge/messaging-SMS-blue)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
 
-> **Status:** version 19.0.2.15.0. The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout; the browser phone of this version, rebuilt on the providers' RTC SDKs, has not been verified live yet. See [Current limitations](#current-limitations) and [Verification](#verification).
+> **Status:** version 19.0.2.16.0. The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout; the browser phone of this version, rebuilt on the providers' RTC SDKs, has not been verified live yet. See [Current limitations](#current-limitations) and [Verification](#verification).
 
 ## 📚 Table of Contents
 
@@ -178,7 +178,7 @@ Read these before deploying. The full list is in [`docs/limitations.md`](docs/li
 - **Inbound queues are bounded.** Queues hold 1 to 5000 callers and wait 5 to 600 seconds; full or agentless queues take the fallback. Pickup uses call-specific REST dequeue to the selected agent's browser; the first agent wins and the provider's Dial timeout owns the ringing result. Transfer is to a phone number or to a colleague, blind or after a consultation; the call on hold and the consultation must be in the same tab, the one with the phone. The panel holds two calls at most, the call on screen and one other; on Twilio, one call on hold per user, and no switching between two live calls. A parked call waits three minutes, then rings the user who parked it.
 - **On VoiceML the browser needs outbound UDP.** VoiceML hosts no TURN relay, so audio goes straight to the platform's media servers.
 - **Holidays do not recur.** Business hours are a weekly schedule plus single dates; a holiday is not repeated every year. They apply to calls routed to a user.
-- **SMS is text only when sending.** Inbound media is kept as links and is never fetched. No WhatsApp, RCS or fax. The browser phone's conversations start with this version's texts and show at most 30 conversations of 50 texts each.
+- **SMS is text only when sending.** Inbound images and supported media are downloaded into access-checked Odoo attachments, at most ten files totaling 5 MB per message; other links remain links. No WhatsApp, RCS or fax. The browser phone's conversations start with this version's texts and show at most 30 conversations of 50 texts each.
 - **Spoken system prompts are English** (voicemail, screening, goodbye).
 - **Click-to-call by callback logs the user's leg**, not whether the destination answered.
 - **Browser calls are logged after the fact**, from the provider's call events when the leg to the destination starts.
@@ -522,7 +522,7 @@ docs/                         Architecture, installation, configuration and refe
 ## 🛠️ Development roadmap
 
 1. Complete live verification against a real VoiceML account and a real Twilio account, starting with the browser phone on the VoiceML RTC SDK and its hold, resume and transfers, and record every difference between the two as a provider-profile value.
-2. Add picture messages in and out, then their live verification.
+2. Add outbound picture messages and complete live two-provider verification of pictures in both directions.
 3. Add a settings button that mints the relay's API key.
 4. Close the gaps listed under [Current limitations](#current-limitations) as live provider behaviour is captured.
 

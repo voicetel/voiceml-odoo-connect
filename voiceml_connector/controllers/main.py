@@ -18,6 +18,7 @@ from ..models.voiceml_number import MESSAGE_SID, PHONE_SID
 from ..tools import client
 from ..tools.jsonschema import SchemaError, validate
 from ..tools.markup import E, response
+from ..tools.media import MediaRetry
 
 _logger = logging.getLogger(__name__)
 PARAM_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}$")
@@ -80,9 +81,9 @@ def webhook(path):
             args = {key: kwargs[key] for key in path_args}
             try:
                 result = handler(self, env, env.company, _params(), **args)
-            except LockError:
-                # SKIP LOCKED contention is retryable; never make a terminal
-                # decision from a row whose committed state could not be read.
+            except (LockError, MediaRetry):
+                # Contention and temporary media failures are retryable; never
+                # make a terminal decision from stale state or a partial post.
                 return request.make_response("", status=503)
             if isinstance(result, bytes):
                 return request.make_response(result, [("Content-Type", "text/xml")])
