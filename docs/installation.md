@@ -206,6 +206,18 @@ existing databases, so that ring-group members can read the calls that rang them
 rule is loaded once and never overwritten by a plain module update, which is why a
 migration carries the change. New databases get the rule at installation.
 
+### Upgrading to 19.0.2.2.0
+
+`voiceml_connector` 19.0.2.2.0 adds calls between colleagues from the browser phone and
+Do Not Disturb; see [Browser phone](browser-phone.md#calls-to-a-colleague). The
+migration updates the "own calls" record rule of an existing database, so that the
+colleague an internal call rang can read it.
+
+After the upgrade, press **Route Browser Calls to Odoo** again under **Settings ›
+VoiceML › Browser Phone** in each company with a browser phone. It adds the TwiML App's
+status callback, `/voiceml/webhook/call-status`, from which a call to a colleague gets
+its final status. Until then such a call may keep a status short of its final one.
+
 ### Upgrading to 19.0.2.0.0
 
 `voiceml_connector` 19.0.2.0.0 and `voiceml_twilio_phone` 19.0.2.0.0 replace the SIP

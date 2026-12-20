@@ -57,8 +57,10 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   call itself on VoiceML, and on Twilio through a hold queue that Odoo manages on the
   provider's side. Odoo makes blind transfers, to a phone number or to a colleague, on
   the provider's side, and the call log records who transferred the call and to whom. It
-  searches contacts and keeps favourites. A user with **Ring Browser Phone** has calls
-  to them ring the browser, alone or next to their own phone.
+  searches colleagues and contacts, calls colleagues by name with their status, and
+  keeps favourites. A user with **Ring Browser Phone** has calls to them ring the
+  browser, alone or next to their own phone; **Do Not Disturb** stops anything ringing
+  them for a while.
 - **Click-to-call.** Every phone field gets a Call button. With a registered browser
   phone it dials from the browser. Otherwise it rings the user's own phone first, then
   dials the number with the user's caller ID.

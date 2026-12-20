@@ -7,12 +7,12 @@ This repository connects Odoo 19.0 Community to [VoiceML](https://voiceml.voicet
 ![Odoo](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)
 ![Python](https://img.shields.io/badge/relay-python%20%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
-![Tests](https://img.shields.io/badge/tests-201%20Odoo%20%2B%20104%20relay-brightgreen)
+![Tests](https://img.shields.io/badge/tests-205%20Odoo%20%2B%20104%20relay-brightgreen)
 ![Calling](https://img.shields.io/badge/calling-PSTN%20%2B%20WebRTC-blue)
 ![Messaging](https://img.shields.io/badge/messaging-SMS-blue)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
 
-> **Status:** version 19.0.2.1.0. The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout; the browser phone of this version, rebuilt on the providers' RTC SDKs, has not been verified live yet. See [Current limitations](#current-limitations) and [Verification](#verification).
+> **Status:** version 19.0.2.2.0. The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout; the browser phone of this version, rebuilt on the providers' RTC SDKs, has not been verified live yet. See [Current limitations](#current-limitations) and [Verification](#verification).
 
 ## 📚 Table of Contents
 
@@ -101,12 +101,14 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 ### Browser phone and click-to-call
 
 - A **browser phone** in the Odoo web client, on both providers, built on the provider's official RTC SDK: the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) on VoiceML, Twilio's Voice JavaScript SDK on Twilio (with the optional `voiceml_twilio_phone` add-on). Dial phone numbers, answer, reject, mute and send DTMF, also from the computer keyboard.
-- **In the panel:** a dial field that searches contacts by name or number, a **Recent** tab with the user's latest calls and what became of each (answered, missed, voicemail, no answer, busy), favourites, and a caller card with the contact's photo and name, **Open contact** or **Create contact**. During a call the systray shows its duration and a **Hang up** button. The ringer can be muted, and optional desktop alerts announce a call to a hidden page without naming the caller. Call errors say what to check: the microphone, the network or the firewall.
+- **In the panel:** a dial field that searches colleagues by name and contacts by name or number, a **Recent** tab with the user's latest calls and what became of each (answered, missed, voicemail, no answer, busy), favourites of numbers and colleagues, and a caller card with the contact's photo and name, **Open contact** or **Create contact**, or the colleague's name and photo. During a call the systray shows its duration and a **Hang up** button. The ringer can be muted, and optional desktop alerts announce a call to a hidden page without naming the caller. Call errors say what to check: the microphone, the network or the firewall.
 - It registers with a **one-hour access token** that Odoo signs with a signing key of the account; the browser never receives a password, the signing secret or call data.
 - **Calls from the browser are authorised by Odoo** with a single-use ticket before they start, and logged from the provider's own call events, also on the CRM lead a call was placed from.
 - **Hold and resume.** On VoiceML the SDK holds the call in the call itself: the same call stays up, the other party may hear the platform's hold music, and the same call resumes. On Twilio, Odoo moves the other party to a hold queue through the REST API, and a new browser call brings them back; a call held this way survives a page reload and is shown in every tab of the user.
+- **Calls to a colleague** from the dial field, the favourites or the recent calls, on both providers. Colleagues are listed with their status (on a call, Do Not Disturb, no phone, or Odoo's online or away); a colleague is rung like any call to them, with their screening and voicemail, and their phone is shown the caller's caller ID. The call is logged once as an **Internal** call that both users see.
+- **Do Not Disturb:** a button in the panel turns it on for an hour, or a user sets an end time in their preferences. Until then nothing rings the user: calls to them go to their voicemail, and ring groups, transfers, agent handoffs and colleagues' calls pass them by.
 - **Blind transfer** to a phone number or to a colleague, done by Odoo on the provider's side through the REST API, on both providers. A colleague, picked from the company's VoiceML users who can take a call, is rung like any call to them, with their screening and voicemail; a number that does not answer sends a caller to the transferring user's voicemail. The call records who transferred it and to whom, and a recorded inbound call goes on being recorded after the transfer.
-- Enable **Ring Browser Phone** on a user to ring their browser for calls to them (a number routed to them, a menu option, an agent's or a colleague's transfer), alone or alongside their own phone, with screening, business hours, recording and voicemail fallback.
+- Enable **Ring Browser Phone** on a user to ring their browser for calls to them (a number routed to them, a menu option, an agent's or a colleague's transfer, a colleague's call), alone or alongside their own phone, with screening, business hours, recording and voicemail fallback.
 - A **Call button on every phone field.** With a registered browser phone it dials from the browser, in E.164 form; otherwise it rings the user's own phone first and then dials the number with the user's caller ID.
 - **Caller IDs:** account numbers, plus external numbers verified by a call.
 - Setup and behaviour are in [Browser phone](docs/browser-phone.md).
@@ -154,8 +156,8 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 
 Read these before deploying. The full list is in [`docs/limitations.md`](docs/limitations.md).
 
-- **Live verification is not complete.** The suites run against mock providers and a mocked browser SDK. The browser phone's registration on the VoiceML RTC SDK, and hold, resume and transfer on either provider, have not been verified live yet. Behaviour that the providers' published documentation does not settle is marked *unverified live* in the documentation.
-- **No SIP management.** SIP domains, credentials, extensions, desk-phone provisioning, SIP trunking and BYOC are not managed here; the browser phone dials phone numbers only.
+- **Live verification is not complete.** The suites run against mock providers and a mocked browser SDK. The browser phone's registration on the VoiceML RTC SDK, and calls to a colleague, Do Not Disturb, hold, resume and transfer on either provider, have not been verified live yet. Behaviour that the providers' published documentation does not settle is marked *unverified live* in the documentation.
+- **No SIP management.** SIP domains, credentials, extensions, desk-phone provisioning, SIP trunking and BYOC are not managed here; the browser phone dials phone numbers, and colleagues by name.
 - **No attended transfer, conferencing, queues or call parking.** Transfer is blind, to a phone number or to a colleague. On VoiceML a held call stays on the panel, so no second call can be placed meanwhile; on Twilio, one call on hold per user.
 - **On VoiceML the browser needs outbound UDP.** VoiceML hosts no TURN relay, so audio goes straight to the platform's media servers.
 - **Holidays do not recur.** Business hours are a weekly schedule plus single dates; a holiday is not repeated every year. They apply to calls routed to a user.
@@ -252,7 +254,7 @@ Webhooks need a public `https://` URL, so a local stack receives calls only thro
 3. Set the system parameter `web.base.url` to the public `https://` address, create `web.base.url.freeze` with value `True`, and run Odoo behind a TLS-terminating proxy with `proxy_mode = True`. The proxy must pass the path and query string through unchanged.
 4. Update the Apps list and install **VoiceML Connector** (and the add-ons you want).
 
-Installing creates four groups, two technical users, the scheduled jobs and the list of agent tools. Upgrade with `-u voiceml_connector,voiceml_crm` (and `voiceml_twilio_phone` when installed); the upgrade applies the module's migrations. The upgrade to 19.0.2.0.0 removes the SIP domains and credentials and retires `voiceml_twilio_inbound`; a VoiceML company then sets up the browser phone again, as described in [Browser phone](docs/browser-phone.md). Details and uninstalling are in [`docs/installation.md`](docs/installation.md).
+Installing creates four groups, two technical users, the scheduled jobs and the list of agent tools. Upgrade with `-u voiceml_connector,voiceml_crm` (and `voiceml_twilio_phone` when installed); the upgrade applies the module's migrations. The upgrade to 19.0.2.0.0 removes the SIP domains and credentials and retires `voiceml_twilio_inbound`; a VoiceML company then sets up the browser phone again, as described in [Browser phone](docs/browser-phone.md). After the upgrade to 19.0.2.2.0, press **Route Browser Calls to Odoo** again, so that calls between colleagues get their final status. Details and uninstalling are in [`docs/installation.md`](docs/installation.md).
 
 <a id="configure-the-connector"></a>
 
@@ -376,7 +378,7 @@ cd voiceml_relay && pip install -e '.[test]' && pytest --cov && mypy
 
 Run step 2 a second time with `VOICEML_TEST_PROVIDER=twilio`: the variable selects the provider profile the whole suite runs under. The relay suite runs every test once per profile on its own.
 
-No test touches the network. The SDK runs through an `httpx.MockTransport`, webhook tests sign real HTTP requests with the SDK's own signature function, and the relay tests start a real server on a loopback port against a fake Odoo and a fake language model. The Odoo suite covers the routing matrix, signature failures, sandbox escape attempts, consent and calling-window refusals, the relay methods, SMS in both directions, access rights for every group, query counts on the hot routes, the browser phone's tokens, tickets, hold, resume and transfer to a number and to a colleague, the panel's recent calls and the **Missed** mark, and, in a real browser, the phone panel against a stand-in for the SDK (contact search, recent calls, caller card, keyboard tones, the systray hang-up, the ringer, desktop alerts and call errors) and the two bundled SDKs' `Device` API. The relay suite covers the handshake, full conversations with tool calls, interruptions, key presses, transfers, every limit, an Odoo outage, and malformed and oversized frames.
+No test touches the network. The SDK runs through an `httpx.MockTransport`, webhook tests sign real HTTP requests with the SDK's own signature function, and the relay tests start a real server on a loopback port against a fake Odoo and a fake language model. The Odoo suite covers the routing matrix, signature failures, sandbox escape attempts, consent and calling-window refusals, the relay methods, SMS in both directions, access rights for every group, query counts on the hot routes, the browser phone's tokens, tickets, hold, resume and transfer to a number and to a colleague, calls to a colleague, Do Not Disturb, the panel's recent calls and the **Missed** mark, and, in a real browser, the phone panel against a stand-in for the SDK (contact and colleague search, favourites, recent calls, caller card, Do Not Disturb, keyboard tones, the systray hang-up, the ringer, desktop alerts and call errors) and the two bundled SDKs' `Device` API. The relay suite covers the handshake, full conversations with tool calls, interruptions, key presses, transfers, every limit, an Odoo outage, and malformed and oversized frames.
 
 ### Required live checks
 
@@ -384,7 +386,7 @@ Before a production rollout, verify against a real account, with real numbers yo
 
 - account sync, and every routing path: user, ring group, menu, app, agent;
 - screening accepted and declined, voicemail, voicemail transcription, and recording download;
-- on each provider, browser phone registration, two-way audio, mute, DTMF, hold and resume (in the call on VoiceML, in the hold queue on Twilio), a hold that times out on Twilio, and blind transfer to a number and to a colleague, on an outbound and on an inbound call, including a transfer nobody answers and the recording after the transfer of a recorded call;
+- on each provider, browser phone registration, two-way audio, mute, DTMF, hold and resume (in the call on VoiceML, in the hold queue on Twilio), a hold that times out on Twilio, and blind transfer to a number and to a colleague, on an outbound and on an inbound call, including a transfer nobody answers and the recording after the transfer of a recorded call; a call to a colleague, answered and unanswered, with its final status, and Do Not Disturb;
 - click-to-call from the browser and by callback, and caller-ID verification;
 - on each provider, a browser call that is answered, a caller reaching the browser through a number routed to a user with **Ring Browser Phone**, and the note on a CRM record;
 - SMS in both directions with delivery receipts;
@@ -407,6 +409,8 @@ Before a production rollout, verify against a real account, with real numbers yo
 | The browser phone stays **Offline** | The browser's secure WebSocket access to the provider (on VoiceML, the account's client domain on port 8443); the SDK reconnects by itself once the network is back |
 | A call connects but has no audio | Microphone permission, and on VoiceML outbound UDP from the browser to the platform's media servers: VoiceML hosts no TURN relay |
 | Every call from the browser ends at once | **Route Browser Calls to Odoo** was not pressed, so the TwiML App's Voice URL does not point at this Odoo. Check too that the user has a validated caller ID of the company, or that the company has a default one |
+| A colleague cannot be called from the panel | Their status says why: **Do not disturb** (their Do Not Disturb Until is in the future) or **No phone** (neither a VoiceML Phone nor Ring Browser Phone in this company) |
+| A call to a colleague keeps a status short of its end | **Route Browser Calls to Odoo** was not pressed after the upgrade to 19.0.2.2.0, so the TwiML App has no status callback |
 | A user's browser does not ring | **Ring Browser Phone** on the user, for that company; an open Odoo tab showing **Ready**; and the number routed to the user |
 | A recording never appears | The **VoiceML: download recordings and voicemail** scheduled job, the size limit `voiceml_connector.max_recording_bytes`, and whether the provider still holds the file |
 | SMS stays Pending | **Send SMS via VoiceML**, the default SMS number, and whether status callbacks reach Odoo |

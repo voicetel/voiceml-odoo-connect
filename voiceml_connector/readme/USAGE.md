@@ -6,11 +6,17 @@
   SDK and dials phone numbers, answers, mutes, sends DTMF, holds and resumes (in the
   call on VoiceML, through a hold queue on Twilio), and makes blind transfers to a phone
   number or to a colleague. A colleague is rung like any call to them; the call records
-  who transferred it and to whom. With **Ring Browser Phone**, calls to the user ring it
-  together with their own phone.
-- **The phone panel**: the dial field searches contacts by name or number; tabs list the
-  user's recent calls, with what became of each, and their favourites. A caller card
-  names the contact, or offers to create one; keyboard digits send tones; the systray
+  who transferred it and to whom. Colleagues can also be called by name; the call is
+  logged as an **Internal** call that both users see. With **Ring Browser Phone**, calls
+  to the user ring it together with their own phone.
+- **Do Not Disturb**: a panel button (for an hour) or **Do Not Disturb Until** in the
+  user's preferences. Until then nothing rings the user: calls go to their voicemail,
+  and ring groups, transfers, agent handoffs and colleagues' calls pass them by.
+- **The phone panel**: the dial field searches colleagues by name, with their status (on
+  a call, Do Not Disturb, no phone, online or away), and contacts by name or number;
+  tabs list the user's recent calls, with what became of each, and their favourites,
+  numbers and colleagues. A caller card names the contact or the colleague, or offers to
+  create a contact; keyboard digits send tones; the systray
   shows a call's duration and a **Hang up** button. The ringer can be muted, and desktop
   alerts can announce a call to a hidden page.
 - **Business hours**: answer calls to a user only inside a weekly schedule and its

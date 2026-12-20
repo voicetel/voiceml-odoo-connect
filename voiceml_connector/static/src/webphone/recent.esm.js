@@ -25,6 +25,7 @@ export class RecentCalls extends Component {
     static props = {
         favorites: Array,
         onCall: Function,
+        onCallColleague: Function,
         onToggleFavorite: Function,
     };
 
@@ -65,6 +66,7 @@ export class RecentCalls extends Component {
                 ...line,
                 time: date.toLocaleString(luxon.DateTime.TIME_SIMPLE),
                 outcomeLabel: OUTCOMES[line.outcome] || line.outcome,
+                key: line.colleague_id ? `user:${line.colleague_id}` : line.number,
                 unanswered: UNANSWERED.has(line.outcome),
             });
         }
@@ -72,11 +74,17 @@ export class RecentCalls extends Component {
     }
 
     call(ev) {
-        this.props.onCall(ev.currentTarget.dataset.number);
+        const {number, colleagueId} = ev.currentTarget.dataset;
+        if (colleagueId) {
+            this.props.onCallColleague(Number(colleagueId));
+        } else {
+            this.props.onCall(number);
+        }
     }
 
+    /** The favourite's key: the number, or user:<id> for a colleague. */
     toggleFavorite(ev) {
-        this.props.onToggleFavorite(ev.currentTarget.dataset.number);
+        this.props.onToggleFavorite(ev.currentTarget.dataset.key);
     }
 
     open(ev) {

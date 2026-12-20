@@ -146,6 +146,10 @@ function mockPhone({token = "tok", held = false, sdk = "fake", ...more} = {}) {
         ({args}) => args[0].replace(/[^\d+]/g, "") || false
     );
     onRpc("voiceml.call", "action_browser_call", ({args}) => {
+        if (args[2]) {
+            expect.step(`ticket for colleague:${args[2]}`);
+            return {ticket: TICKET, to: "Ada", colleague_id: args[2]};
+        }
         expect.step(`ticket:${args[0]}:${args[1]}`);
         return {ticket: TICKET, to: DESTINATION};
     });
@@ -869,10 +873,10 @@ test("a call is transferred to a colleague picked in the panel", async () => {
     onRpc("res.users", "voiceml_phone_colleagues", ({args}) => {
         expect.step(`colleagues:${args[0]}`);
         return args[0]
-            ? [{id: 5, name: "Ada"}]
+            ? [{id: 5, name: "Ada", status: "available"}]
             : [
-                  {id: 5, name: "Ada"},
-                  {id: 6, name: "Bea"},
+                  {id: 5, name: "Ada", status: "available"},
+                  {id: 6, name: "Bea", status: "dnd"},
               ];
     });
     onRpc("voiceml.call", "action_browser_transfer", ({args}) => {
@@ -886,6 +890,13 @@ test("a call is transferred to a colleague picked in the panel", async () => {
     await activeCall(phone);
     await contains(`${MENU} button[title='Transfer to a colleague']`).click();
     await waitFor(`${MENU} .o_voiceml_colleagues li:contains(Bea)`);
+    // A colleague who cannot take a call shows why, and cannot be chosen
+    expect(`${MENU} .o_voiceml_colleagues li:contains(Bea) .badge`).toHaveText(
+        "Do not disturb"
+    );
+    expect(`${MENU} .o_voiceml_colleagues li:contains(Bea) button`).toHaveAttribute(
+        "disabled"
+    );
     // Editing the field submits the search
     await contains("input[aria-label='Find a colleague']").edit("ad");
     await until(() => phone.state.colleagues.length === 1);
@@ -899,4 +910,120 @@ test("a call is transferred to a colleague picked in the panel", async () => {
         "colleagues:ad",
         `transfer:false,${LEG},false,5`,
     ]);
+});
+
+const ADA = {id: 5, name: "Ada", status: "available", presence: "online"};
+const BEA = {id: 6, name: "Bea", status: "dnd", presence: "offline"};
+
+test("colleagues are found by name, called, and kept as favourites", async () => {
+    mockPhone();
+    onRpc("res.partner", "search_read", () => []);
+    onRpc("res.users", "voiceml_phone_colleagues", ({args}) => {
+        expect.step(`colleagues:${args[0]}:${args[1] || ""}`);
+        return [ADA, BEA];
+    });
+    const phone = await mountRegistered();
+    const field = `${MENU} input[aria-label='Name or number to call']`;
+    await contains(field).edit("a", {confirm: false});
+    await waitFor(`${MENU} .o_voiceml_colleague_matches li:contains(Ada)`);
+    expect(
+        `${MENU} .o_voiceml_colleague_matches li:contains(Ada) .text-success`
+    ).toHaveCount(1);
+    expect(`${MENU} .o_voiceml_colleague_matches li:contains(Bea) .badge`).toHaveText(
+        "Do not disturb"
+    );
+    expect(
+        `${MENU} .o_voiceml_colleague_matches li:contains(Bea) button[title='Call this colleague']`
+    ).toHaveAttribute("disabled");
+    await contains(
+        `${MENU} .o_voiceml_colleague_matches li:contains(Ada) button[title='Toggle favorite']`
+    ).click();
+    expect(phone.state.favorites).toEqual(["user:5"]);
+    await contains(
+        `${MENU} .o_voiceml_colleague_matches li:contains(Ada) button[title='Call this colleague']`
+    ).click();
+    await waitFor(`${REMOTE}:contains(Ada)`);
+    expect(phone.session.customParameters).toEqual({To: "colleague", Ticket: TICKET});
+    expect(`${REMOTE}:contains(Colleague)`).toHaveCount(1);
+    // The colleague's photo (the test runner shows a blank image instead)
+    expect(`${MENU} .o_voiceml_caller img`).toHaveCount(1);
+    expect(phone.callerAvatar).toBe("/web/image/res.users/5/avatar_128");
+    phone.session.emit("disconnect");
+    await until(gone(REMOTE));
+    // The favourite is the person, called from the Favorites tab
+    await contains(`${MENU} button[data-tab='favorites']`).click();
+    await waitFor(`${MENU} .o_voiceml_favorites button:contains(Ada)`);
+    await contains(
+        `${MENU} .o_voiceml_favorites button[title='Call this colleague']`
+    ).click();
+    await waitFor(REMOTE);
+    expect.verifySteps([
+        "colleagues:a:",
+        "ticket for colleague:5",
+        `connect:${TICKET}`,
+        "colleagues::5",
+        "ticket for colleague:5",
+        `connect:${TICKET}`,
+    ]);
+});
+
+test("a call from a colleague's browser names the colleague", async () => {
+    mockPhone();
+    onRpc("res.users", "voiceml_phone_identify", ({args}) => {
+        expect.step(`identify:${args[0]}`);
+        return {id: 5, name: "Ada"};
+    });
+    const phone = await mountRegistered();
+    const identity = "client:odoo_0123456789abcdef_1_5";
+    created[0].emit("incoming", new FakeCall({From: identity, CallSid: LEG}));
+    await waitFor(`${REMOTE}:contains(Ada)`);
+    // The colleague's photo (the test runner shows a blank image instead)
+    expect(`${MENU} .o_voiceml_caller img`).toHaveCount(1);
+    expect(phone.callerAvatar).toBe("/web/image/res.users/5/avatar_128");
+    expect(`${MENU} button[title='Create contact']`).toHaveCount(0);
+    expect.verifySteps([`identify:${identity}`]);
+});
+
+test("do not disturb is switched on for an hour, and off", async () => {
+    mockPhone();
+    const inAnHour = luxon.DateTime.utc()
+        .plus({hours: 1})
+        .toFormat("yyyy-MM-dd HH:mm:ss");
+    onRpc("res.users", "voiceml_phone_dnd", ({args}) => {
+        expect.step(`dnd:${args[0]}`);
+        return args[0] ? inAnHour : false;
+    });
+    await mountRegistered();
+    const button = `${MENU} button[title='Do not disturb for an hour']`;
+    await contains(button).click();
+    await waitFor(`${MENU} .o_voiceml_dnd`);
+    await contains(button).click();
+    await until(gone(`${MENU} .o_voiceml_dnd`));
+    expect.verifySteps(["dnd:60", "dnd:false"]);
+});
+
+test("a colleague in recent calls is called back as the colleague", async () => {
+    mockPhone();
+    onRpc("res.users", "voiceml_phone_recent", () => [
+        {
+            id: 4,
+            direction: "inbound",
+            number: "",
+            name: "Ada",
+            partner_id: false,
+            colleague_id: 5,
+            outcome: "missed",
+            duration: 0,
+            date: luxon.DateTime.utc().toFormat("yyyy-MM-dd HH:mm:ss"),
+        },
+    ]);
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[data-tab='recent']`).click();
+    await contains(
+        `${MENU} .o_voiceml_recent_line button[title='Toggle favorite']`
+    ).click();
+    expect(phone.state.favorites).toEqual(["user:5"]);
+    await contains(`${MENU} .o_voiceml_recent_line button[title='Call back']`).click();
+    await waitFor(REMOTE);
+    expect.verifySteps(["ticket for colleague:5", `connect:${TICKET}`]);
 });

@@ -432,6 +432,10 @@ rule that lets ring-group members see the calls that rang them.</p>
 installed). The SIP extensions and their passwords are dropped and
 <tt class="docutils literal">voiceml_twilio_inbound</tt> is retired; a VoiceML company then sets up
 the browser phone with a signing key and a TwiML App.</p>
+<p>When upgrading to 19.0.2.2.0, update with <tt class="docutils literal"><span class="pre">-u</span> voiceml_connector</tt>: a
+migration updates the record rule so that the colleague an internal call
+rang can see it. Then press <strong>Route Browser Calls to Odoo</strong> again, so
+that calls between colleagues get their final status.</p>
 </div>
 <div class="section" id="configuration">
 <h1><a class="toc-backref" href="#toc-entry-2">Configuration</a></h1>
@@ -503,13 +507,16 @@ short-lived access tokens. The secret is readable by system
 administrators only.</li>
 <li><strong>TwiML App SID</strong> and <strong>Route Browser Calls to Odoo</strong>: the button
 points the app’s Voice URL at this Odoo’s
-<tt class="docutils literal">/voiceml/webhook/phone/app</tt>, and creates the app when the field is
-empty.</li>
+<tt class="docutils literal">/voiceml/webhook/phone/app</tt> and its status callback at
+<tt class="docutils literal"><span class="pre">/voiceml/webhook/call-status</span></tt>, and creates the app when the field
+is empty. Press it again after upgrading to 19.0.2.2.0, so that calls
+between colleagues get their final status.</li>
 <li>On a Twilio company, install <tt class="docutils literal">voiceml_twilio_phone</tt> as well.</li>
 </ul>
 <p><strong>Ring Browser Phone</strong> on a user (VoiceML administrators, per company)
-makes calls to that user ring their browser too. See
-<tt class="docutils literal"><span class="pre">docs/browser-phone.md</span></tt>.</p>
+makes calls to that user ring their browser too. <strong>Do Not Disturb
+Until</strong> on a user (or in their own preferences) stops anything ringing
+them until that time. See <tt class="docutils literal"><span class="pre">docs/browser-phone.md</span></tt>.</p>
 </div>
 </div>
 <div class="section" id="usage">
@@ -525,14 +532,22 @@ provider’s RTC SDK and dials phone numbers, answers, mutes, sends
 DTMF, holds and resumes (in the call on VoiceML, through a hold queue
 on Twilio), and makes blind transfers to a phone number or to a
 colleague. A colleague is rung like any call to them; the call records
-who transferred it and to whom. With <strong>Ring Browser Phone</strong>, calls to
-the user ring it together with their own phone.</li>
-<li><strong>The phone panel</strong>: the dial field searches contacts by name or
-number; tabs list the user’s recent calls, with what became of each,
-and their favourites. A caller card names the contact, or offers to
-create one; keyboard digits send tones; the systray shows a call’s
-duration and a <strong>Hang up</strong> button. The ringer can be muted, and
-desktop alerts can announce a call to a hidden page.</li>
+who transferred it and to whom. Colleagues can also be called by name;
+the call is logged as an <strong>Internal</strong> call that both users see. With
+<strong>Ring Browser Phone</strong>, calls to the user ring it together with their
+own phone.</li>
+<li><strong>Do Not Disturb</strong>: a panel button (for an hour) or <strong>Do Not Disturb
+Until</strong> in the user’s preferences. Until then nothing rings the user:
+calls go to their voicemail, and ring groups, transfers, agent
+handoffs and colleagues’ calls pass them by.</li>
+<li><strong>The phone panel</strong>: the dial field searches colleagues by name, with
+their status (on a call, Do Not Disturb, no phone, online or away),
+and contacts by name or number; tabs list the user’s recent calls,
+with what became of each, and their favourites, numbers and
+colleagues. A caller card names the contact or the colleague, or
+offers to create a contact; keyboard digits send tones; the systray
+shows a call’s duration and a <strong>Hang up</strong> button. The ringer can be
+muted, and desktop alerts can announce a call to a hidden page.</li>
 <li><strong>Business hours</strong>: answer calls to a user only inside a weekly
 schedule and its holidays; outside it, play a message or go to
 voicemail.</li>
@@ -582,8 +597,9 @@ SMS both ways with receipts, the price cron, an inbound agent call
 using each tool, a transfer, consent-gated outbound calls, and a
 tampered-callback rejection.</li>
 <li>Live verification of the rebuilt browser phone on both providers:
-registration, calls from and to the browser, hold, resume and blind
-transfer to a number and to a colleague.</li>
+registration, calls from and to the browser, calls to a colleague, Do
+Not Disturb, hold, resume and blind transfer to a number and to a
+colleague.</li>
 <li>Attended transfer, conferencing, inbound call queues with agent
 pickup, and call parking for the browser phone.</li>
 <li>A settings button to mint the relay API key (today it is a documented

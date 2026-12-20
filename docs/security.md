@@ -63,21 +63,24 @@ module grants; users keep whatever access to contacts their other groups give th
 
 ## Record rules
 
-| Rule                                                                                      | Applies to              | Domain                                                                                    |
-| ----------------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------- |
-| Multi-company, on numbers, apps, caller IDs, agents, calls, menus and browser phone calls | Everyone                | `company_id in company_ids`                                                               |
-| Multi-company, on menu options                                                            | Everyone                | `menu_id.company_id in company_ids`                                                       |
-| Own calls                                                                                 | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` or `ring_user_ids` contains the user |
-| All calls                                                                                 | VoiceML / Administrator | everything                                                                                |
+| Rule                                                                                      | Applies to              | Domain                                                                                                                |
+| ----------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Multi-company, on numbers, apps, caller IDs, agents, calls, menus and browser phone calls | Everyone                | `company_id in company_ids`                                                                                           |
+| Multi-company, on menu options                                                            | Everyone                | `menu_id.company_id in company_ids`                                                                                   |
+| Own calls                                                                                 | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` or `peer_user_id = user.id` or `ring_user_ids` contains the user |
+| All calls                                                                                 | VoiceML / Administrator | everything                                                                                                            |
 
 A user therefore sees the calls where they are the **User**, calls an agent or a
-colleague on the browser phone transferred to them (**Transferred To**), and calls that
-rang a ring group they were a member of at the time. Other calls answered by an agent
-are visible to administrators.
+colleague on the browser phone transferred to them (**Transferred To**), internal calls
+a colleague placed to them from the browser phone (**Colleague**), and calls that rang a
+ring group they were a member of at the time. An internal call is thus seen by its two
+users and by administrators. Other calls answered by an agent are visible to
+administrators.
 
 The rules are loaded once and are not overwritten by a module update. Databases
 installed before 19.0.1.1.0 get the ring-group clause of the own-calls rule from the
-19.0.1.1.0 migration, which runs when the module is upgraded.
+19.0.1.1.0 migration, which runs when the module is upgraded, and databases installed
+before 19.0.2.2.0 its **Colleague** clause from the 19.0.2.2.0 migration.
 
 ## Technical users
 
@@ -129,15 +132,26 @@ token, and for each call a ticket.
   first time: it must be in the company's account, ring `client:<identity>` of this
   user, be in progress and have a parent call. Anything else is refused, with a warning
   in the log.
-- **Transfer to a colleague.** `res.users.voiceml_phone_colleagues()` answers only a
-  VoiceML user, and gives names and user ids only: active internal users of the current
-  company with the VoiceML / User group who can be rung there, not the user. The list is
-  not trusted: `action_browser_transfer` checks the colleague it is given again (an
-  existing, active, internal user other than the caller, a member of the current company
-  with the VoiceML / User group, with a VoiceML Phone or **Ring Browser Phone**) and
-  refuses anything else with "This colleague cannot take a call right now." before the
-  provider is asked. The colleague becomes the call's **Transferred To**, so they may
-  read the call, and its voicemail notice goes to them.
+- **Colleagues: transfer and calls.** `res.users.voiceml_phone_colleagues()` answers
+  only a VoiceML user, and gives for each colleague the name, the user id, a status
+  (available, on a call, Do Not Disturb, no phone) and Odoo's presence, nothing else:
+  active internal users of the current company with the VoiceML / User group, not the
+  user. The list is not trusted: `action_browser_transfer` and `action_browser_call`
+  check the colleague they are given again (an existing, active, internal user other
+  than the caller, a member of the current company with the VoiceML / User group, with a
+  VoiceML Phone or **Ring Browser Phone**, and no Do Not Disturb in force) and refuse
+  anything else with "This colleague cannot take a call right now." before the provider
+  is asked. A transferred call's colleague becomes its **Transferred To**, so they may
+  read the call, and its voicemail notice goes to them. An internal call's colleague is
+  its **Colleague**, with the same effect. The colleague's phone is shown the caller's
+  validated caller ID, never a number the browser sent.
+- **A colleague's browser identity.** `res.users.voiceml_phone_identify(identity)`
+  answers only a VoiceML user, and names a user (name and id) only for an identity of
+  the same database (the hash of its UUID) and the current company, of an internal user
+  of that company. Anything else answers `False`.
+- **Do Not Disturb.** `res.users.voiceml_phone_dnd(minutes)` answers only a VoiceML user
+  and sets only their own **Do Not Disturb Until**, at most a day ahead. The field is
+  one of the user's own preferences.
 - **The transfer webhook.** The provider fetches the transferred party's instructions
   from `/voiceml/webhook/phone/transfer/<id>`, signed like every webhook. Odoo answers
   only when the request names the other party's leg of that browser call, and hangs up
@@ -218,33 +232,35 @@ any agent call it knows the SID of.
 Elevation is used only where a technical user must touch something it cannot read or
 write, and each place is narrow:
 
-| Where                                                                                                         | Why                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Finding the company and its key; reading the provider settings to build a REST client                         | The request has no user yet; ordinary users cannot read the keys                                                                                                                              |
-| Keeping the technical users in every company                                                                  | Companies and users are administrator records                                                                                                                                                 |
-| Reading the routed user's phone, screening flag and greeting, a ring group's members and a menu option's user | The webhook user cannot read users                                                                                                                                                            |
-| Reading an agent's handoff targets, the company's relay URL and its voicemail transcription switch            | The webhook user cannot read users or companies                                                                                                                                               |
-| Storing a ring group's members on the call                                                                    | The webhook user cannot read users                                                                                                                                                            |
-| Logging the call's note on a contact; notifying users of a missed call or a voicemail                         | The webhook user cannot write contacts or send notifications                                                                                                                                  |
-| Creating a contact and a target record for a call (**Create a Record From Calls**), and linking them          | The webhook user cannot write business records. From the **Create Record** button the record is created with the user's own rights; only the contact and the link are written with elevation. |
-| Reading the linked record's model name                                                                        | Users cannot read `ir.model`                                                                                                                                                                  |
-| Triggering the download and analysis jobs                                                                     | Scheduled jobs are administrator records                                                                                                                                                      |
-| Inbound SMS: finding the target, creating a contact, posting                                                  | The webhook user cannot write business records                                                                                                                                                |
-| SMS status and receipt reconciliation: updating the tracker, marking the SMS for deletion                     | Trackers are administrator-only technical records                                                                                                                                             |
-| Sending SMS: reading the chosen sender and the default number                                                 | The sending user may not read the SMS rows or the company settings                                                                                                                            |
-| Showing **Send From** only when the company sends through VoiceML                                             | Users cannot read that company setting                                                                                                                                                        |
-| Click-to-call and outbound agent calls: writing the call row                                                  | Users have read-only access to calls                                                                                                                                                          |
-| The browser phone's access token: reading the signing key and the TwiML App                                   | The settings are restricted to system administrators                                                                                                                                          |
-| Browser calls: issuing a ticket, hold, resume, transfer and ending a held call; the browser phone's webhooks  | Users and the webhook user cannot read `voiceml.phone.call`. Each method checks the user, the company and the call before it acts, and each webhook its signature and the ticket or leg       |
-| Calls to a user: **Ring Browser Phone** and the user's browser identity on the call's `<Dial>`                | The webhook user has no access to `res.users`                                                                                                                                                 |
-| Transfer to a colleague: listing and checking the colleagues                                                  | Whether a colleague can be rung depends on their groups, companies and company-specific **Ring Browser Phone**, which a user may not read. Only names and ids are returned                    |
-| A transfer: writing who transferred the call and to whom on the call, and the note on the contact             | Users have read-only access to calls; the note is logged whatever the user's rights on the contact                                                                                            |
-| Storing the balance                                                                                           | The field is read-only                                                                                                                                                                        |
-| Checking a user's own caller ID choice                                                                        | The check must see caller IDs the user may not                                                                                                                                                |
-| The recorded-call analysis job                                                                                | It runs as a scheduled job over every company's calls                                                                                                                                         |
-| The relay's company check, call lookup and tool handlers                                                      | The relay user has no access rights                                                                                                                                                           |
-| `voiceml_crm`: finding the one matching lead, linking it, logging the call's note on it                       | The webhook user has no CRM access. The lookup is limited to active, open leads of the call's company with exactly the other party's number.                                                  |
-| `voiceml_crm`: the lead of a browser call                                                                     | Looked up as the user who placed the call (`with_user`), so their own CRM access decides                                                                                                      |
+| Where                                                                                                         | Why                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Finding the company and its key; reading the provider settings to build a REST client                         | The request has no user yet; ordinary users cannot read the keys                                                                                                                                                                                                            |
+| Keeping the technical users in every company                                                                  | Companies and users are administrator records                                                                                                                                                                                                                               |
+| Reading the routed user's phone, screening flag and greeting, a ring group's members and a menu option's user | The webhook user cannot read users                                                                                                                                                                                                                                          |
+| Reading an agent's handoff targets, the company's relay URL and its voicemail transcription switch            | The webhook user cannot read users or companies                                                                                                                                                                                                                             |
+| Storing a ring group's members on the call                                                                    | The webhook user cannot read users                                                                                                                                                                                                                                          |
+| Logging the call's note on a contact; notifying users of a missed call or a voicemail                         | The webhook user cannot write contacts or send notifications                                                                                                                                                                                                                |
+| Creating a contact and a target record for a call (**Create a Record From Calls**), and linking them          | The webhook user cannot write business records. From the **Create Record** button the record is created with the user's own rights; only the contact and the link are written with elevation.                                                                               |
+| Reading the linked record's model name                                                                        | Users cannot read `ir.model`                                                                                                                                                                                                                                                |
+| Triggering the download and analysis jobs                                                                     | Scheduled jobs are administrator records                                                                                                                                                                                                                                    |
+| Inbound SMS: finding the target, creating a contact, posting                                                  | The webhook user cannot write business records                                                                                                                                                                                                                              |
+| SMS status and receipt reconciliation: updating the tracker, marking the SMS for deletion                     | Trackers are administrator-only technical records                                                                                                                                                                                                                           |
+| Sending SMS: reading the chosen sender and the default number                                                 | The sending user may not read the SMS rows or the company settings                                                                                                                                                                                                          |
+| Showing **Send From** only when the company sends through VoiceML                                             | Users cannot read that company setting                                                                                                                                                                                                                                      |
+| Click-to-call and outbound agent calls: writing the call row                                                  | Users have read-only access to calls                                                                                                                                                                                                                                        |
+| The browser phone's access token: reading the signing key and the TwiML App                                   | The settings are restricted to system administrators                                                                                                                                                                                                                        |
+| Browser calls: issuing a ticket, hold, resume, transfer and ending a held call; the browser phone's webhooks  | Users and the webhook user cannot read `voiceml.phone.call`. Each method checks the user, the company and the call before it acts, and each webhook its signature and the ticket or leg                                                                                     |
+| Calls to a user: **Ring Browser Phone** and the user's browser identity on the call's `<Dial>`                | The webhook user has no access to `res.users`                                                                                                                                                                                                                               |
+| Transfer to and calls to a colleague: listing and checking the colleagues, and their status                   | Whether a colleague can be rung depends on their groups, companies, company-specific **Ring Browser Phone** and Do Not Disturb, and whether they are on a call on calls of theirs, none of which a user may read. Only names, ids, the status and the presence are returned |
+| Naming a colleague from a browser identity                                                                    | A user may not read other users' records in every case. Only the name and id are returned, for an identity of the same database and company                                                                                                                                 |
+| Logging an internal call and writing its status from the webhooks                                             | The webhook user has no access to `res.users` and users have read-only access to calls                                                                                                                                                                                      |
+| A transfer: writing who transferred the call and to whom on the call, and the note on the contact             | Users have read-only access to calls; the note is logged whatever the user's rights on the contact                                                                                                                                                                          |
+| Storing the balance                                                                                           | The field is read-only                                                                                                                                                                                                                                                      |
+| Checking a user's own caller ID choice                                                                        | The check must see caller IDs the user may not                                                                                                                                                                                                                              |
+| The recorded-call analysis job                                                                                | It runs as a scheduled job over every company's calls                                                                                                                                                                                                                       |
+| The relay's company check, call lookup and tool handlers                                                      | The relay user has no access rights                                                                                                                                                                                                                                         |
+| `voiceml_crm`: finding the one matching lead, linking it, logging the call's note on it                       | The webhook user has no CRM access. The lookup is limited to active, open leads of the call's company with exactly the other party's number.                                                                                                                                |
+| `voiceml_crm`: the lead of a browser call                                                                     | Looked up as the user who placed the call (`with_user`), so their own CRM access decides                                                                                                                                                                                    |
 
 ## Things to decide before going live
 

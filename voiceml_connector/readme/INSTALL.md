@@ -25,3 +25,8 @@ When upgrading to 19.0.2.0.0, update with
 `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the modules installed). The
 SIP extensions and their passwords are dropped and `voiceml_twilio_inbound` is retired;
 a VoiceML company then sets up the browser phone with a signing key and a TwiML App.
+
+When upgrading to 19.0.2.2.0, update with `-u voiceml_connector`: a migration updates
+the record rule so that the colleague an internal call rang can see it. Then press
+**Route Browser Calls to Odoo** again, so that calls between colleagues get their final
+status.

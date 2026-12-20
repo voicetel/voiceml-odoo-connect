@@ -77,11 +77,20 @@ class ResConfigSettings(models.TransientModel):
         if not url:
             raise UserError(self.env._("Odoo's base URL must use https."))
         settings = company.sudo()
+        # the browser legs' own status: an internal call has no other events
+        events = {
+            "StatusCallback": company._voiceml_signed_url(
+                "/voiceml/webhook/call-status"
+            ),
+            "StatusCallbackMethod": "POST",
+        }
         with client.client(company) as sdk:
             if settings.voiceml_phone_app_sid:
                 sdk.applications.update(
                     settings.voiceml_phone_app_sid,
-                    UpdateApplicationRequest(VoiceUrl=url, VoiceMethod="POST"),
+                    UpdateApplicationRequest(
+                        VoiceUrl=url, VoiceMethod="POST", **events
+                    ),
                 )
             else:
                 app = sdk.applications.create(
@@ -89,6 +98,7 @@ class ResConfigSettings(models.TransientModel):
                         FriendlyName=f"Odoo browser phone: {company.name}"[:64],
                         VoiceUrl=url,
                         VoiceMethod="POST",
+                        **events,
                     )
                 )
                 settings.voiceml_phone_app_sid = app.sid

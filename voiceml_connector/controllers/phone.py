@@ -46,6 +46,13 @@ class VoiceMLPhone(http.Controller):
         sid, state = params.get("CallSid", ""), params.get("CallStatus")
         if not item or state not in STATUS_RANK or not CALL_SID.fullmatch(sid):
             return None
+        if item.direction == "internal":
+            # the leg that answered is the other party; the call is in progress.
+            # The dial action ends it: a leg that lost the race says nothing.
+            if state == "in-progress" and not item.other_sid:
+                item.other_sid = sid
+                item._call_log()._voiceml_status(params)
+            return None
         if not item.other_sid:
             item.other_sid = sid
         elif item.other_sid != sid:

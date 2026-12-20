@@ -87,12 +87,18 @@ class VoiceMLCall(models.Model):
     parent_sid = fields.Char("Parent SID", readonly=True, index="btree_not_null")
     company_id = fields.Many2one("res.company", required=True, readonly=True)
     direction = fields.Selection(
-        [("inbound", "Inbound"), ("outbound", "Outbound")], required=True, readonly=True
+        [("inbound", "Inbound"), ("outbound", "Outbound"), ("internal", "Internal")],
+        required=True,
+        readonly=True,
     )
     from_number = fields.Char("From", readonly=True)
     to_number = fields.Char("To", readonly=True)
     partner_id = fields.Many2one("res.partner", readonly=True, index="btree_not_null")
     user_id = fields.Many2one("res.users", readonly=True, index="btree_not_null")
+    # an internal call: the colleague the user called, who may see the call
+    peer_user_id = fields.Many2one(
+        "res.users", "Colleague", readonly=True, index="btree_not_null"
+    )
     ring_user_ids = fields.Many2many(
         "res.users",
         "voiceml_call_ring_user_rel",
@@ -284,10 +290,18 @@ class VoiceMLCall(models.Model):
             user=f" ({self.user_id.name})" if self.user_id else "",
         )
 
-    def _voiceml_recent_line(self):
-        """This call as a line of the browser phone's recent calls."""
+    def _voiceml_recent_line(self, viewer=None):
+        """This call as a line of ``viewer``'s recent calls, seen from their side.
+
+        An internal call is one they placed when they are its user, and one
+        they received when they are the colleague it rang.
+        """
         self.ensure_one()
-        inbound = self.direction == "inbound"
+        internal = self.direction == "internal"
+        received = internal and viewer and self.peer_user_id == viewer
+        inbound = self.direction == "inbound" or received
+        if internal:
+            colleague = self.user_id if received else self.peer_user_id
         if inbound:
             if self.voicemail_sid:
                 outcome = "voicemail"
@@ -302,16 +316,35 @@ class VoiceMLCall(models.Model):
                 outcome = "answered" if self.status == "completed" else "in_progress"
         else:
             outcome = OUTBOUND_OUTCOMES.get(self.status, "in_progress")
+        if internal:
+            return {
+                "id": self.id,
+                "direction": "inbound" if received else "outbound",
+                "number": "",
+                "name": colleague.sudo().name or "",
+                "partner_id": False,
+                "colleague_id": colleague.id or False,
+                "outcome": outcome,
+                "duration": self.duration,
+                "date": fields.Datetime.to_string(self.create_date),
+            }
         return {
             "id": self.id,
             "direction": self.direction,
             "number": (self.from_number if inbound else self.to_number) or "",
             "name": self.partner_id.display_name or "",
             "partner_id": self.partner_id.id or False,
+            "colleague_id": False,
             "outcome": outcome,
             "duration": self.duration,
             "date": fields.Datetime.to_string(self.create_date),
         }
+
+    def _voiceml_caller_label(self):
+        """Who called, for prompts and notices: the colleague of an internal call."""
+        if self.direction == "internal":
+            return self.user_id.sudo().name or ""
+        return self.partner_id.name or self.from_number or ""
 
     def _voiceml_notify_missed(self, user):
         """Tell the user they missed this call; the webhook user may not notify."""
@@ -319,7 +352,7 @@ class VoiceMLCall(models.Model):
             self.missed = True
         if not user:
             return
-        caller = self.partner_id.name or self.from_number or "?"
+        caller = self._voiceml_caller_label() or "?"
         self.env["mail.thread"].sudo().message_notify(
             partner_ids=user.sudo().partner_id.ids,
             subject=self.env._("Missed call"),
@@ -349,16 +382,17 @@ class VoiceMLCall(models.Model):
                 subject=self.env._("New voicemail"),
                 body=self.env._(
                     "New voicemail from %s.",
-                    self.partner_id.name or self.from_number or "?",
+                    self._voiceml_caller_label() or "?",
                 ),
             )
 
     def _voiceml_voicemail_targets(self):
         """Who to tell about a voicemail: the call's user, or its ring group."""
         self.ensure_one()
-        # a transferred call's voicemail is left for the user it went to
-        if self.user_id or self.handoff_target_id:
-            return self.handoff_target_id or self.user_id
+        # a transferred call's voicemail is left for the user it went to, and
+        # an internal call's for the colleague who was called
+        if self.user_id or self.handoff_target_id or self.peer_user_id:
+            return self.handoff_target_id or self.peer_user_id or self.user_id
         return self.sudo().ring_user_ids
 
     @api.model
@@ -596,17 +630,24 @@ class VoiceMLCall(models.Model):
         return destination
 
     @api.model
-    def action_browser_call(self, number, lead_id=False):
+    def action_browser_call(self, number, lead_id=False, user_id=False):
         """Authorize one browser call. The browser gets a ticket, nothing else.
 
-        The provider sends the ticket back when the browser calls, so the
-        destination is read from Odoo, never from the browser's request.
+        To a phone ``number``, or to a colleague (``user_id``), who is rung
+        like any call to them. The provider sends the ticket back when the
+        browser calls, so the destination is read from Odoo, never from the
+        browser's request.
         """
         user = self._voiceml_phone_user()
         company = self.env.company
         if not company._voiceml_phone_ready():
             return False
-        destination = self._voiceml_destination(number)
+        colleague = self.env["res.users"]
+        destination = False
+        if user_id:
+            colleague = user._voiceml_transfer_target(user_id, company)
+        else:
+            destination = self._voiceml_destination(number)
         caller_id = user.sudo().voiceml_caller_id_id
         if not _validated_in(caller_id, company):
             # the preference is the user's own to write, so it is not trusted
@@ -624,12 +665,22 @@ class VoiceMLCall(models.Model):
                     "Sync a number, choose a caller ID and use an https base URL first."
                 )
             )
-        record = self._voiceml_browser_origin(destination, lead_id, user)
+        record = (
+            self._voiceml_browser_origin(destination, lead_id, user)
+            if destination
+            else None
+        )
         ticket = (
             self.env["voiceml.phone.call"]
             .sudo()
-            ._issue(company, user, destination, caller_id, record)
+            ._issue(company, user, destination, caller_id, record, colleague)
         )
+        if colleague:
+            return {
+                "ticket": ticket,
+                "to": colleague.name,
+                "colleague_id": colleague.id,
+            }
         return {"ticket": ticket, "to": destination}
 
     @api.model

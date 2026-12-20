@@ -995,12 +995,22 @@ class TestPhoneCalls(VoiceMLHttpCase):
         )
         plain.voiceml_phone = CALLER
         users = self.env["res.users"].with_user(self.user)
+        cy = self.env["res.users"].search([("login", "=", "vml_colleague_c")])
+        listed = {
+            line["id"]: line["status"] for line in users.voiceml_phone_colleagues("")
+        }
         self.assertEqual(
-            users.voiceml_phone_colleagues(""),
-            [{"id": reachable.id, "name": "Ada"}, {"id": browser.id, "name": "Bea"}],
+            {i: listed.get(i) for i in (reachable.id, browser.id, cy.id, plain.id)},
+            {
+                reachable.id: "available",
+                browser.id: "available",
+                cy.id: "unreachable",
+                plain.id: None,  # not a VoiceML user
+            },
         )
+        self.assertNotIn(self.user.id, listed)
         self.assertEqual(
-            users.voiceml_phone_colleagues("be"), [{"id": browser.id, "name": "Bea"}]
+            [line["name"] for line in users.voiceml_phone_colleagues("be")], ["Bea"]
         )
         outsider = new_test_user(self.env, "vml_colleague_x", groups="base.group_user")
         self.assertEqual(
@@ -1015,6 +1025,217 @@ class TestPhoneCalls(VoiceMLHttpCase):
             with api, self.assertRaisesRegex(UserError, "cannot take a call"):
                 calls.action_browser_transfer(False, BROWSER, user_id=refused)
             self.assertFalse(updates, refused)
+
+    def test_call_a_colleague(self):
+        colleague = self._colleague(
+            "vml_callee", name="Ada", voiceml_phone=OTHER_NUMBER, voiceml_screen=False
+        )
+        colleague.voiceml_ring_browser = True
+        calls = self.Call.with_user(self.user)
+        ticket = calls.action_browser_call(False, False, colleague.id)
+        self.assertEqual(
+            (ticket["to"], ticket["colleague_id"], len(ticket["ticket"])),
+            ("Ada", colleague.id, 32),
+        )
+        row = self.Phone.search([("ticket", "=", ticket["ticket"])])
+        self.assertEqual(
+            (row.direction, row.colleague_id, row.destination, row.caller_id),
+            ("internal", colleague, False, CALLER),
+        )
+        response = self.post(
+            APP,
+            {
+                "CallSid": BROWSER,
+                "From": f"client:{self.identity()}",
+                "To": "colleague",
+                "Ticket": ticket["ticket"],
+            },
+        )
+        # rung like any call to them, the phone shown the caller's caller ID
+        (dial,) = ET.fromstring(response.text)
+        self.assertEqual(
+            [(leg.tag, leg.text) for leg in dial],
+            [("Client", self.identity(colleague)), ("Number", OTHER_NUMBER)],
+        )
+        self.assertEqual(dial.get("callerId"), CALLER)
+        action = f"/voiceml/webhook/dial/{colleague.id}"
+        self.assertEqual(dial.get("action"), BASE_URL + action)
+        for leg in dial:
+            self.assertEqual(
+                (leg.get("statusCallback"), leg.get("statusCallbackEvent")),
+                (f"{BASE_URL}{STATUS}", "answered"),
+            )
+        log = self.Call.search([("sid", "=", BROWSER)])
+        self.assertEqual(
+            (log.direction, log.user_id, log.peer_user_id, log.from_number),
+            ("internal", self.user, colleague, False),
+        )
+        # the colleague answers in the browser: the call is in progress, that
+        # leg is the other party, and both show as on a call
+        self._event("in-progress", call=LEG, From=f"client:{self.identity()}")
+        self._event("canceled", call=sid("CA", 47))  # the phone leg lost the race
+        self.assertEqual(log.status, "in-progress")
+        self.assertEqual(row.other_sid, LEG)
+        self.assertEqual(
+            self.Call.search_count([("sid", "in", [LEG, sid("CA", 47)])]), 0
+        )
+        busy = self.env["res.users"].browse([self.user.id, colleague.id])
+        self.assertEqual(busy._voiceml_on_a_call(self.company), busy)
+        # the colleague screening the call hears who calls
+        prompt = ET.fromstring(
+            self.post(
+                f"/voiceml/webhook/screen/{colleague.id}",
+                {"CallSid": sid("CA", 46), "ParentCallSid": BROWSER},
+            ).text
+        )
+        self.assertIn(self.user.name, prompt.find("Gather/Say").text)
+        # both see it, each from their side
+        self.assertEqual(self.Call.with_user(colleague).search([]), log)
+        self.post(
+            action,
+            {
+                "CallSid": BROWSER,
+                "DialCallStatus": "completed",
+                "DialCallDuration": "33",
+                "DialBridged": "true",
+            },
+        )
+        self.assertEqual((log.status, log.duration), ("completed", 33))
+        mine = self.env["res.users"].with_user(self.user).voiceml_phone_recent()
+        theirs = self.env["res.users"].with_user(colleague).voiceml_phone_recent()
+        pick = ("direction", "name", "colleague_id", "outcome", "number")
+        self.assertEqual(
+            {k: mine[0][k] for k in pick},
+            {
+                "direction": "outbound",
+                "name": "Ada",
+                "colleague_id": colleague.id,
+                "outcome": "answered",
+                "number": "",
+            },
+        )
+        self.assertEqual(
+            {k: theirs[0][k] for k in pick},
+            {
+                "direction": "inbound",
+                "name": self.user.name,
+                "colleague_id": self.user.id,
+                "outcome": "answered",
+                "number": "",
+            },
+        )
+        # a colleague who did not answer: their voicemail, and their notice
+        ticket = calls.action_browser_call(False, False, colleague.id)
+        second = sid("CA", 48)
+        self.post(
+            APP,
+            {
+                "CallSid": second,
+                "From": f"client:{self.identity()}",
+                "Ticket": ticket["ticket"],
+            },
+        )
+        missed = ET.fromstring(
+            self.post(action, {"CallSid": second, "DialCallStatus": "no-answer"}).text
+        )
+        self.assertIsNotNone(missed.find("Record"))
+        log = self.Call.search([("sid", "=", second)])
+        self.assertEqual((log.status, log.missed), ("no-answer", True))
+        notice = self.env["mail.message"].search(
+            [("subject", "=", "Missed call")], order="id desc", limit=1
+        )
+        self.assertIn(self.user.name, notice.body)
+        self.assertIn(colleague.partner_id, notice.partner_ids)
+        self.assertEqual(log._voiceml_voicemail_targets(), colleague)
+        theirs = self.env["res.users"].with_user(colleague).voiceml_phone_recent()
+        self.assertEqual(theirs[0]["outcome"], "missed")
+        # nobody calls themselves, or a colleague who cannot take it
+        for refused in (self.user.id, 99999):
+            with self.assertRaisesRegex(UserError, "cannot take a call"):
+                calls.action_browser_call(False, False, refused)
+
+    def test_a_browser_identity_names_the_colleague(self):
+        colleague = self._colleague("vml_identified", name="Bea")
+        users = self.env["res.users"].with_user(self.user)
+        self.assertEqual(
+            users.voiceml_phone_identify(f"client:{self.identity(colleague)}"),
+            {"id": colleague.id, "name": "Bea"},
+        )
+        other = self.env["res.company"].create({"name": "Other"})
+        foreign = colleague._voiceml_phone_identity(other)
+        namespace = self.identity(colleague).split("_")[1]
+        for wrong in (
+            foreign,  # another company
+            self.identity(colleague).replace(namespace, "0" * 16),  # another database
+            "client:odoo_x",
+            "+15005550006",
+            None,
+        ):
+            self.assertFalse(users.voiceml_phone_identify(wrong), wrong)
+
+    def test_do_not_disturb_rings_nobody(self):
+        colleague = self._colleague("vml_quiet", name="Cy", voiceml_phone=OTHER_NUMBER)
+        colleague.voiceml_ring_browser = True
+        users = self.env["res.users"].with_user(colleague)
+        self.assertNotIn("dnd_until", users.voiceml_phone_registration())
+        until = users.voiceml_phone_dnd(60)
+        self.assertTrue(until)
+        self.assertEqual(users.voiceml_phone_registration()["dnd_until"], until)
+        self.assertTrue(colleague._voiceml_dnd())
+        self.assertFalse(colleague._voiceml_reachable(self.company))
+        self.assertFalse(colleague._voiceml_browser_client(self.company))
+        listed = {
+            line["id"]: line["status"]
+            for line in self.env["res.users"]
+            .with_user(self.user)
+            .voiceml_phone_colleagues("")
+        }
+        self.assertEqual(listed[colleague.id], "dnd")
+        # a call to them goes to their voicemail; nobody can call or send them one
+        number = self.env["voiceml.number"].create(
+            {"phone": LINE, "sid": sid("PN", 71), "user_id": colleague.id}
+        )
+        root = ET.fromstring(
+            self.post(
+                "/voiceml/webhook/number",
+                {"CallSid": sid("CA", 220), "From": DESTINATION, "To": number.phone},
+            ).text
+        )
+        self.assertIsNone(root.find("Dial"))
+        self.assertIsNotNone(root.find("Record"))
+        with self.assertRaisesRegex(UserError, "cannot take a call"):
+            self.Call.with_user(self.user).action_browser_call(
+                False, False, colleague.id
+            )
+        # the users' own setting, off again
+        self.assertFalse(users.voiceml_phone_dnd(False))
+        self.assertFalse(colleague._voiceml_dnd())
+        self.assertTrue(colleague._voiceml_reachable(self.company))
+        for wrong in (0, -5, 24 * 60 + 1, "60"):
+            self.assertFalse(users.voiceml_phone_dnd(wrong), wrong)
+        # an administrator may set any end; one in the past is no longer in force
+        colleague.voiceml_dnd_until = "2000-01-01 00:00:00"
+        self.assertFalse(colleague._voiceml_dnd())
+
+    def test_a_colleague_on_a_call_is_busy(self):
+        colleague = self._colleague("vml_busy", name="Dee", voiceml_phone=OTHER_NUMBER)
+        self.Call.create(
+            {
+                "sid": sid("CA", 230),
+                "company_id": self.company.id,
+                "direction": "inbound",
+                "status": "in-progress",
+                "user_id": colleague.id,
+            }
+        )
+        line = {
+            c["id"]: c
+            for c in self.env["res.users"]
+            .with_user(self.user)
+            .voiceml_phone_colleagues("", [colleague.id])
+        }[colleague.id]
+        self.assertEqual(line["status"], "busy")
+        self.assertIn("presence", line)
 
     def test_a_caller_who_hangs_up_on_hold_is_gone(self):
         parent, child = sid("CA", 95), sid("CA", 96)
@@ -1168,7 +1389,14 @@ class TestPhoneCalls(VoiceMLHttpCase):
         (request,) = requests
         self.assertTrue(request.url.path.endswith(f"/Applications/{app}.json"))
         self.assertEqual(
-            form(request), {"VoiceUrl": f"{BASE_URL}{APP}", "VoiceMethod": "POST"}
+            form(request),
+            {
+                "VoiceUrl": f"{BASE_URL}{APP}",
+                "VoiceMethod": "POST",
+                # the browser legs' own status, which internal calls need
+                "StatusCallback": f"{BASE_URL}/voiceml/webhook/call-status",
+                "StatusCallbackMethod": "POST",
+            },
         )
         # without an app, one is made
         self.company.voiceml_phone_app_sid = False

@@ -48,13 +48,32 @@ When the number has **Record User Calls** on, the `<Dial>` also carries
 
 - `timeout` is the user's ring timeout.
 - `<Number url>` is present only when the user has **Screen Calls** on.
-- No `callerId` is set, so the user sees the original caller's number.
+- No `callerId` is set, so the user sees the original caller's number. A
+  [call to a colleague](#to-a-colleague) from the browser phone, which has no number of
+  its own, sets `callerId` to the caller's caller ID.
 - With **Ring Browser Phone**, in a company whose browser phone is set up, Odoo adds a
   `<Client>` leg with the user's browser identity before the `<Number>`. Screening uses
   the same `url` on both legs, and the first to answer takes the call. Without a VoiceML
   Phone, only the browser rings. Without either destination Odoo returns the voicemail
   document. This is the same on both providers; see
   [Browser phone](browser-phone.md#calls-to-a-user).
+- While the user's **Do Not Disturb Until** is in the future, Odoo returns the voicemail
+  document at once, after the business-hours check below, and nothing rings.
+
+### Do Not Disturb
+
+A user whose **Do Not Disturb Until** is in the future cannot be rung, on any route:
+
+| Route                                                                               | While Do Not Disturb is in force                                                  |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A number routed to the user, a menu option that dials them, a call from a colleague | The user's voicemail; a closed number's business hours come first                 |
+| A ring group                                                                        | The user is left out; with no other member who can be rung, the group's voicemail |
+| A transfer to them from the browser phone, or a call to them from a colleague       | Refused with "This colleague cannot take a call right now."                       |
+| An agent's handoff to them                                                          | Refused, as for a target who cannot be rung                                       |
+| Their browser phone                                                                 | Not rung                                                                          |
+
+A time in the past is no longer in force. The user sets it in their preferences, or for
+an hour from the browser phone; see [Browser phone](browser-phone.md#do-not-disturb).
 
 ### Business hours
 
@@ -74,8 +93,8 @@ else in the user branch, in the number's timezone:
   has no VoiceML Phone.
 
 The schedule applies only to a number's **Ring User**. It is not checked for apps,
-agents, ring groups, menus, a transfer from an agent, or a transfer from the browser
-phone.
+agents, ring groups, menus, a transfer from an agent, or a transfer or a colleague's
+call from the browser phone.
 
 ### To a menu
 
@@ -132,8 +151,9 @@ sequenceDiagram
     P-->>C: bridged to the user
 ```
 
-- The prompt names the contact matched to the parent call, or the caller's number, or
-  "an unknown number".
+- The prompt names the contact matched to the parent call, or the caller's number (on an
+  internal call, the user who called; on a call Odoo placed, the party called), or "an
+  unknown number".
 - Any other key, or ten seconds without a key, ends the user's leg with `<Hangup>`.
 - An empty `<Response>` ends the screening document, and the provider connects the call.
 
@@ -142,7 +162,9 @@ sequenceDiagram
 When `<Dial>` finishes, the provider posts to its `action`,
 `/voiceml/webhook/dial/<user_id>`. The same action serves a `<Dial>` to the user's
 phone, to their browser (`<Client>`) or to both, a user reached through a menu, a
-transfer from an agent and a transfer to a colleague from the browser phone.
+transfer from an agent, and a transfer to a colleague or a call to a colleague from the
+browser phone. On an [internal call](#to-a-colleague) it also writes `DialCallStatus`
+and `DialCallDuration` to the call, which has no leg events of its own.
 
 | Result                                                          | Odoo answers         |
 | --------------------------------------------------------------- | -------------------- |
@@ -175,8 +197,9 @@ The same route receives two requests:
   and hangs up.
 - The **recording status callback**: when `RecordingStatus` is `completed`, Odoo stores
   the Recording SID on the call, schedules the download and notifies the user the call
-  was transferred to (by an agent or from the browser phone), else the user the call was
-  for, or else every member of the ring group. It answers `204`.
+  was transferred to (by an agent or from the browser phone), else the colleague an
+  internal call rang, else the user the call was for, or else every member of the ring
+  group. It answers `204`.
 
 ### To an app
 
@@ -296,7 +319,8 @@ sequenceDiagram
 
 1. The phone asks Odoo for the number to dial (`res.users.voiceml_dial_number`): a phone
    number is returned in E.164 form, formatted from the company's country; anything else
-   is refused. The panel dials phone numbers only.
+   is refused. The panel dials phone numbers, and colleagues by name; see
+   [To a colleague](#to-a-colleague).
 2. If the request came from the **Call** button and the number was refused, or the phone
    is not ready, the button falls back to the callback above.
 3. `voiceml.call.action_browser_call` checks the user, the caller ID and the record the
@@ -309,6 +333,45 @@ sequenceDiagram
    follow the provider's events to the end of the leg, also when it was held or
    transferred; the `<Dial>` action finishes the record should an event have gone
    missing.
+
+### To a colleague
+
+The same on both providers. The user picks a colleague in the panel, and the browser
+places an internal call.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant O as Odoo
+    participant P as Provider
+    participant U as Colleague
+    B->>O: action_browser_call(False, False, colleague)
+    O-->>B: single-use ticket
+    B->>P: device.connect(To=colleague, Ticket)
+    P->>O: POST /voiceml/webhook/phone/app (Ticket, From=client:identity)
+    O-->>P: the colleague's Dial, callerId
+    P->>U: rings their browser phone and VoiceML Phone
+    P->>O: POST /voiceml/webhook/dial/<colleague> (DialCallStatus)
+    P->>O: POST /voiceml/webhook/call-status (the browser leg's status)
+```
+
+1. `action_browser_call` refuses a colleague who is not an active internal user of the
+   company with the VoiceML User group, who is the user, who cannot be rung there, or
+   whose Do Not Disturb is in force: "This colleague cannot take a call right now."
+2. The browser sends `To=colleague`: the platform routes the call by the token's
+   application, and Odoo reads the ticket alone.
+3. Odoo logs the call once, as an **Internal** call under the browser leg's Call SID,
+   with the user as **User** and the colleague as **Colleague**, and no number or
+   contact.
+4. It answers with the same document as a call to the colleague (see
+   [To a user](#to-a-user)), with `callerId` the caller's caller ID: the user's own
+   validated one or the company's default. The colleague's screening, ring timeout,
+   voicemail and missed-call notice apply; business hours and recording do not.
+5. The status and duration come from the `<Dial>` action and from the TwiML App's status
+   callback to `/voiceml/webhook/call-status`, which **Route Browser Calls to Odoo**
+   sets.
+
+A voicemail left on an internal call is the colleague's. Both users may read the call.
 
 ### Hold and resume
 
@@ -366,10 +429,10 @@ sequenceDiagram
 
 The same on both providers. On a live call (held in the call or not) or on the call in
 the hold queue, the user sends the other party on to a phone number typed in the panel
-(**Transfer**) or to a colleague picked from a list (**Transfer to a colleague**). Odoo
-redirects the other party's leg with a REST call update to
-`/voiceml/webhook/phone/transfer/<id>`, and the provider asks Odoo there what to do. The
-browser leg ends.
+(**Transfer**) or to a colleague picked in the dial field's search or from a list
+(**Transfer to a colleague**). Odoo redirects the other party's leg with a REST call
+update to `/voiceml/webhook/phone/transfer/<id>`, and the provider asks Odoo there what
+to do. The browser leg ends.
 
 ```mermaid
 sequenceDiagram
@@ -391,7 +454,8 @@ sequenceDiagram
   [To a user](#to-a-user)): their browser phone and VoiceML Phone together, their
   screening and ring timeout, and the `<Dial>` action `/voiceml/webhook/dial/<user_id>`,
   which gives a missed-call notice and their voicemail when they do not answer. The
-  number's business hours do not apply.
+  number's business hours do not apply. A colleague whose Do Not Disturb is in force is
+  refused before the provider is asked.
 - **To a number.** The answer is
   `<Dial action="/voiceml/webhook/phone/transferred/<id>"><Number>`: on an outbound call
   with the caller ID the call was placed with, on an inbound call with the caller's own
@@ -451,6 +515,10 @@ to `machine` and ends the call through the REST API.
   note to the contact.
 - A callback for a Call SID Odoo does not know creates the call only when it is an
   inbound call to one of the company's numbers. Otherwise it is logged and ignored.
+- The TwiML App's status callback, set by **Route Browser Calls to Odoo**, posts the
+  browser legs' own status here. It ends an [internal call](#to-a-colleague), logged
+  under the browser leg; for a call to a number, whose log entry is the dialed leg, the
+  browser leg's status is ignored.
 
 ## Records from calls
 

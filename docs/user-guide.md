@@ -12,10 +12,12 @@ Open **My Preferences** (your name, top right) and the **VoiceML** tab.
 2. **Ring Timeout**: how many seconds it rings before the caller goes to your voicemail.
 3. **Screen Calls**: leave it on if your phone has its own voicemail. See
    [Call screening](#call-screening).
-4. **Outgoing Caller ID**: the number people see when you call them. Leave it empty to
+4. **Do Not Disturb Until**: until then nothing rings you; see
+   [Do Not Disturb](#do-not-disturb). Leave it empty to be rung as usual.
+5. **Outgoing Caller ID**: the number people see when you call them. Leave it empty to
    use your company's default. You can choose only a validated caller ID of one of your
    companies.
-5. **Voicemail Greeting**: the text read to a caller who reaches your voicemail.
+6. **Voicemail Greeting**: the text read to a caller who reaches your voicemail.
 
 ## Receive a call
 
@@ -28,6 +30,15 @@ phone when **Ring Browser Phone** is set for you, ring together with the other m
 and the first to answer takes the call. If the number answers only within business
 hours, a caller outside them hears the closed message or reaches your voicemail, as your
 administrator chose.
+
+### Do Not Disturb
+
+While **Do Not Disturb Until** is in the future, nothing rings you: calls to you go to
+your voicemail (a number that is closed still plays its closed message first), ring
+groups ring the other members only, and colleagues and AI agents cannot call or transfer
+calls to you. Your browser phone does not ring either. The browser phone's
+[Do Not Disturb button](#the-browser-phone) sets it for an hour; in your preferences you
+can set any date and time, or clear it.
 
 ### Call screening
 
@@ -95,7 +106,9 @@ The line at the top shows the phone's state:
 
 The bell next to the state mutes the ringer: incoming calls still open the dialer, but
 the browser plays no ringtone. The screen icon turns on
-[desktop alerts](#desktop-alerts). Both are remembered for you in this browser.
+[desktop alerts](#desktop-alerts). Both are remembered for you in this browser. The
+minus-circle icon turns on [Do Not Disturb](#do-not-disturb) for an hour, or off again;
+while it is on, the dialer shows "Do not disturb: nothing rings you."
 
 When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
 **Favorites**.
@@ -109,16 +122,27 @@ When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
 - **To find a contact**, type part of their name, or three digits or more of their
   number, in the same field. Up to eight contacts are listed under it; click one to call
   it. **Enter** calls the first contact listed when you typed a name. The star next to a
-  contact adds its number to your favourites. Colleagues are not found here yet.
+  contact adds its number to your favourites.
+- **To call a colleague**, type part of their name. Colleagues of your company who use
+  VoiceML are listed first, up to 15, each with their status: **On a call**, **Do not
+  disturb**, **No phone**, or Odoo's **Online** or **Away**. Click one to call them; a
+  colleague with Do not disturb or no phone cannot be called. A colleague on a call can
+  still be called. **Enter** calls the first colleague listed who can be called, before
+  any contact. The star keeps the colleague in your favourites. Your colleague is rung
+  as for any call to them, with their screening and voicemail; their phone shows your
+  caller ID. "This colleague cannot take a call right now." means they can no longer be
+  rung.
 - **Recent** lists your latest calls in the current company, newest first, under
   **Today**, **Yesterday** or the date: calls to you, calls you placed, calls your ring
-  group rang and calls transferred to you. Each shows the contact or number, what became
-  of it (Answered, Missed or Voicemail for a call to you; Answered, No answer, Busy,
-  Cancelled or Failed for a call you placed; In progress) and the time. Unanswered calls
-  have a red arrow. Click a call to call back, the link icon to open the call, or the
-  star to keep the number in your favourites.
-- **Favorites** lists the numbers you starred. Click one to call it, or its star to
-  remove it. Up to 50 favourites are kept, in this browser only.
+  group rang, calls transferred to you, and calls between you and a colleague. Each
+  shows the contact, the colleague or the number, what became of it (Answered, Missed or
+  Voicemail for a call to you; Answered, No answer, Busy, Cancelled or Failed for a call
+  you placed; In progress) and the time. Unanswered calls have a red arrow. Click a call
+  to call back (a colleague is called back as the colleague), the link icon to open the
+  call, or the star to keep the number or the colleague in your favourites.
+- **Favorites** lists the numbers and colleagues you starred, colleagues with their
+  status. Click one to call it, or its star to remove it. Up to 50 favourites are kept,
+  in this browser only.
 - If you close a tab during a call, the browser asks you first.
 
 ### During a call
@@ -127,7 +151,8 @@ When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
   has the number, otherwise the number, and the call's duration. **Open contact** opens
   that contact. For a number none of your contacts has, **Create contact** opens a new
   contact with the number filled in (a number several contacts share offers neither);
-  once you save it, the dialer shows the name.
+  once you save it, the dialer shows the name. On a call with a colleague, the dialer
+  shows their name and photo with "Colleague".
 - **Mute**, **Hold**, **Hang up**, **Transfer** and **Transfer to a colleague**.
 - The keypad sends tones, and so do the digits, `*` and `#` of your keyboard, unless you
   are typing in a field. The tones you sent are shown under the caller ("Tones: …").
@@ -139,7 +164,8 @@ When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
 An incoming call opens the dialer and shows the caller as above. Press **Answer** or
 **Reject**; while the dialer is closed, the red button next to the phone icon rejects
 the call. While you are on a call, a new incoming call is left to ring in your other
-tabs and on your **VoiceML Phone**.
+tabs and on your **VoiceML Phone**. A colleague calling from their browser phone is
+shown by name, with "Colleague".
 
 ### Desktop alerts
 
@@ -194,14 +220,15 @@ other person first. You see "The call was transferred." and your part of the cal
   shows their own number. If nobody takes the call, the other person hears "The person
   you were transferred to is not available." A caller can then leave you a voicemail; a
   person you called hears "Goodbye."
-- **To a colleague.** Press **Transfer to a colleague** (the icon with several people),
-  type part of a name and press **Search**, then press **Transfer** next to the
-  colleague. The list shows up to 15 colleagues of your company who can take calls
-  (VoiceML users with a VoiceML Phone or a browser phone). Your colleague is rung as for
-  any call to them, with their screening, and their voicemail answers if they do not
-  pick up. They see the caller's number, or, on a call you placed, your company's
-  number, as for any call to the public network. "This colleague cannot take a call
-  right now." means they can no longer be rung; pick someone else.
+- **To a colleague.** Type part of their name in the number field and click the
+  colleague, or press **Transfer to a colleague** (the icon with several people), type
+  part of a name and press **Search**, then press **Transfer** next to the colleague.
+  Both list up to 15 colleagues of your company who use VoiceML; the number field shows
+  their status, and you cannot pick one with Do not disturb or no phone there. Your
+  colleague is rung as for any call to them, with their screening, and their voicemail
+  answers if they do not pick up. They see the caller's number, or, on a call you
+  placed, your company's number, as for any call to the public network. "This colleague
+  cannot take a call right now." means they can no longer be rung; pick someone else.
 
 The call record shows who transferred it and to whom, in its **Transfer** section, and a
 note "Call transferred by _you_ to _colleague or number_." is added to the contact's
@@ -213,17 +240,20 @@ Transfer**.
 
 If an administrator selected **Ring Browser Phone** on your user, calls routed to you (a
 number routed to you, a menu option, a ring group you belong to, an AI agent's transfer,
-a colleague's transfer) ring the browser, together with your **VoiceML Phone** if set;
-the first to answer takes the call. Without a VoiceML Phone the browser alone rings.
-Keep an Odoo tab open with the phone showing **Ready**. If screening is on, answer and
-press **1** on the keypad.
+a colleague's transfer or call) ring the browser, together with your **VoiceML Phone**
+if set; the first to answer takes the call. Without a VoiceML Phone the browser alone
+rings. Keep an Odoo tab open with the phone showing **Ready**. If screening is on,
+answer and press **1** on the keypad. While [Do Not Disturb](#do-not-disturb) is on,
+nothing rings.
 
 ### Which browser calls are logged
 
 A call you place from the browser phone appears in **VoiceML › Calls** as soon as the
 provider reports it, with its status and duration, which follow the call to its end. On
 a lead or opportunity, the outcome is written to that record. Calls to you are logged
-like any other call to you.
+like any other call to you. A call between you and a colleague is logged once, as an
+**Internal** call with the colleague in its **Colleague** field; you both see it, and a
+voicemail left on it is the colleague's. Internal calls are not recorded.
 
 ### If the phone shows "Sign-in refused"
 
@@ -235,13 +265,13 @@ company's **Browser Phone** settings (the signing key and the TwiML App), then p
 ## See your calls
 
 **VoiceML › Calls** lists the calls you made or received, calls that rang a ring group
-you belong to, and calls an AI agent or a colleague transferred to you. Administrators
-see everyone's.
+you belong to, calls an AI agent or a colleague transferred to you, and calls a
+colleague made to you from the browser phone. Administrators see everyone's.
 
 | Column    | Meaning                                                                                 |
 | --------- | --------------------------------------------------------------------------------------- |
 | Date      | When the call was logged                                                                |
-| Direction | Inbound or Outbound                                                                     |
+| Direction | Inbound, Outbound, or Internal for a call between colleagues                            |
 | From / To | The numbers                                                                             |
 | Partner   | The contact whose phone number matches                                                  |
 | User      | The person who took or placed the call                                                  |

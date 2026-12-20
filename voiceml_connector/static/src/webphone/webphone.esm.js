@@ -8,6 +8,7 @@ import {
 import {useBus, useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
 import {browser} from "@web/core/browser/browser";
+import {deserializeDateTime} from "@web/core/l10n/dates";
 import {RecentCalls} from "./recent.esm";
 import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
@@ -26,6 +27,8 @@ const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31207]);
 // How long the dial field waits for more typing before it searches.
 const SEARCH_DELAY = 250;
 const MATCHES = 8;
+// How long the panel's Do Not Disturb lasts, in minutes.
+const DND_MINUTES = 60;
 // What went wrong with a call, said so that the user knows what to do.
 const CALL_ERRORS = {
     31401: _t(
@@ -70,8 +73,16 @@ export class Webphone extends Component {
             callerName: "",
             callSid: "",
             entry: "",
-            // What the dial field found: contacts by name or number
+            // What the dial field found: contacts by name or number, and
+            // colleagues by name, with their status
             matches: [],
+            colleagueMatches: [],
+            // Favourite colleagues by id, with their name and status
+            favoriteColleagues: {},
+            // The colleague on the other end of an internal call
+            callerColleague: false,
+            // Do Not Disturb until this time (UTC, as Odoo writes it), or false
+            dndUntil: false,
             // The panel's page while there is no call: keypad, recent, favorites
             tab: "keypad",
             favorites: [],
@@ -142,7 +153,35 @@ export class Webphone extends Component {
     }
 
     get callerAvatar() {
+        if (this.state.callerColleague) {
+            return `/web/image/res.users/${this.state.callerColleague.id}/avatar_128`;
+        }
         return `/web/image/res.partner/${this.state.callerId}/avatar_128`;
+    }
+
+    /** The caller card's name: a colleague's or a contact's, else the number. */
+    get callerLabel() {
+        if (this.state.callerName) {
+            return this.state.callerName;
+        }
+        return this.state.remote.startsWith("client:")
+            ? _t("A colleague")
+            : this.state.remote;
+    }
+
+    get dndActive() {
+        return (
+            Boolean(this.state.dndUntil) &&
+            deserializeDateTime(this.state.dndUntil) > luxon.DateTime.now()
+        );
+    }
+
+    /** Do Not Disturb for an hour, or off: nothing rings the user meanwhile. */
+    async toggleDnd() {
+        const until = await this.orm.call("res.users", "voiceml_phone_dnd", [
+            this.dndActive ? false : DND_MINUTES,
+        ]);
+        this.state.dndUntil = until || false;
     }
 
     /** A number no readable contact has, once the lookup said so. */
@@ -187,6 +226,7 @@ export class Webphone extends Component {
             this.sdk = registration.sdk;
             this.loadFavorites(registration.favorites_from);
             this.loadPreferences();
+            this.state.dndUntil = registration.dnd_until || false;
             this.state.held = registration.held || false;
             this.state.status = "registering";
             const {Device} = await load();
@@ -309,6 +349,10 @@ export class Webphone extends Component {
      * user can read has the number, so a shared number names nobody.
      */
     async identifyCaller(call) {
+        if (this.state.remote.startsWith("client:")) {
+            await this.identifyColleague(call);
+            return;
+        }
         if (!/^\+\d+$/.test(this.state.remote)) {
             return;
         }
@@ -329,6 +373,23 @@ export class Webphone extends Component {
             }
         } catch {
             // The number is still shown if contact lookup is unavailable.
+        }
+    }
+
+    /** A colleague calling from their browser phone, named from their identity. */
+    async identifyColleague(call) {
+        try {
+            const colleague = await this.orm.silent.call(
+                "res.users",
+                "voiceml_phone_identify",
+                [this.state.remote]
+            );
+            if (this.session === call && colleague) {
+                this.state.callerColleague = colleague;
+                this.state.callerName = colleague.name;
+            }
+        } catch {
+            // The identity is still shown.
         }
     }
 
@@ -431,6 +492,7 @@ export class Webphone extends Component {
             callerId: false,
             callerChecked: false,
             callerShared: false,
+            callerColleague: false,
             callSid: "",
             tones: "",
             elapsed: 0,
@@ -523,8 +585,61 @@ export class Webphone extends Component {
         this.saveFavorites();
     }
 
+    toggleFavoriteColleague(ev) {
+        this.toggleFavoriteNumber(`user:${ev.currentTarget.dataset.userId}`);
+    }
+
+    /** A colleague is kept as the person (user:<id>), not as a number. */
+    isFavoriteColleague(id) {
+        return this.state.favorites.includes(`user:${id}`);
+    }
+
+    /** The favourites as the tab lists them: numbers, and colleagues by name. */
+    get favoriteEntries() {
+        return this.state.favorites.map((key) => {
+            const id = key.startsWith("user:") ? Number(key.slice(5)) : false;
+            if (!id) {
+                return {key, number: key, label: key};
+            }
+            const colleague = this.state.favoriteColleagues[id];
+            return {
+                key,
+                colleagueId: id,
+                label: colleague?.name || _t("A colleague"),
+                colleague,
+                // A colleague no longer listed (left the company) cannot be called
+                callable: this.canRing(colleague),
+            };
+        });
+    }
+
+    async loadFavoriteColleagues() {
+        const ids = this.state.favorites
+            .filter((key) => key.startsWith("user:"))
+            .map((key) => Number(key.slice(5)))
+            .filter(Boolean);
+        if (!ids.length) {
+            return;
+        }
+        try {
+            const colleagues = await this.orm.call(
+                "res.users",
+                "voiceml_phone_colleagues",
+                ["", ids]
+            );
+            this.state.favoriteColleagues = Object.fromEntries(
+                colleagues.map((colleague) => [colleague.id, colleague])
+            );
+        } catch {
+            // Shown without names until the tab opens again.
+        }
+    }
+
     setTab(ev) {
         this.state.tab = ev.currentTarget.dataset.tab;
+        if (this.state.tab === "favorites") {
+            this.loadFavoriteColleagues();
+        }
     }
 
     /**
@@ -536,7 +651,11 @@ export class Webphone extends Component {
         clearTimeout(this.searchTimer);
         const query = this.state.entry.trim();
         const digits = query.replace(/\D/g, "");
-        if (!/\p{L}/u.test(query) && digits.length < 3) {
+        const byName = /\p{L}/u.test(query);
+        if (!byName) {
+            this.state.colleagueMatches = [];
+        }
+        if (!byName && digits.length < 3) {
             this.state.matches = [];
             return;
         }
@@ -551,8 +670,11 @@ export class Webphone extends Component {
                     ["display_name", "phone_sanitized"],
                     {limit: MATCHES, order: "name, id"}
                 );
+                // Colleagues are found by name only: their numbers are theirs
+                const colleagues = byName ? await this.findColleagues(query) : [];
                 if (!this.stopped && query === this.state.entry.trim()) {
                     this.state.matches = matches;
+                    this.state.colleagueMatches = colleagues;
                 }
             } catch {
                 this.notification.add(_t("Could not load contacts."), {
@@ -560,6 +682,39 @@ export class Webphone extends Component {
                 });
             }
         }, SEARCH_DELAY);
+    }
+
+    /** Colleagues by name; contacts are still shown should this fail. */
+    async findColleagues(query) {
+        try {
+            return await this.orm.silent.call("res.users", "voiceml_phone_colleagues", [
+                query,
+            ]);
+        } catch {
+            return [];
+        }
+    }
+
+    /** A colleague found: call them, or during a call, send the call to them. */
+    pickColleague(ev) {
+        const userId = Number(ev.currentTarget.dataset.userId);
+        this.state.matches = [];
+        this.state.colleagueMatches = [];
+        this.state.entry = "";
+        if (this.state.phase) {
+            this.transferTo({userId});
+        } else {
+            this.callColleague(userId);
+        }
+    }
+
+    callFavoriteColleague(ev) {
+        this.callColleague(Number(ev.currentTarget.dataset.userId));
+    }
+
+    /** Whether a call can ring this colleague now: not DND, and reachable. */
+    canRing(colleague) {
+        return ["available", "busy"].includes(colleague?.status);
     }
 
     pickMatch(ev) {
@@ -588,6 +743,14 @@ export class Webphone extends Component {
             return;
         }
         ev.preventDefault();
+        const colleague = this.state.colleagueMatches.find((c) => this.canRing(c));
+        if (colleague && /\p{L}/u.test(this.state.entry)) {
+            this.state.colleagueMatches = [];
+            this.state.matches = [];
+            this.state.entry = "";
+            this.callColleague(colleague.id);
+            return;
+        }
         const [first] = this.state.matches;
         if (first && /\p{L}/u.test(this.state.entry)) {
             this.state.matches = [];
@@ -811,7 +974,12 @@ export class Webphone extends Component {
         }
     }
 
-    async dial(value, leadId = false) {
+    /** Call a colleague, who is rung like any call to them. */
+    callColleague(userId) {
+        return this.dial(false, false, userId);
+    }
+
+    async dial(value, leadId = false, userId = false) {
         if (this.session || this.dialing) {
             this.notification.add(_t("Finish the current call before dialing again."));
             return;
@@ -820,7 +988,7 @@ export class Webphone extends Component {
         if (this.state.status !== "registered" || !device) {
             return;
         }
-        if (!value) {
+        if (!value && !userId) {
             this.notification.add(_t("Enter a phone number."));
             return;
         }
@@ -831,7 +999,9 @@ export class Webphone extends Component {
             const authorized = await this.orm.call(
                 "voiceml.call",
                 "action_browser_call",
-                [String(value).trim(), leadId || false]
+                userId
+                    ? [false, false, userId]
+                    : [String(value).trim(), leadId || false]
             );
             if (!authorized) {
                 this.notification.add(_t("The browser phone is not set up."), {
@@ -839,20 +1009,29 @@ export class Webphone extends Component {
                 });
                 return;
             }
-            await this.connect(device, authorized.ticket, authorized.to);
+            await this.connect(device, authorized.ticket, authorized.to, {
+                colleagueId: authorized.colleague_id,
+            });
             this.state.entry = "";
         } finally {
             this.dialing = false;
         }
     }
 
-    async connect(device, ticket, remote) {
+    /**
+     * Place the call a ticket authorizes. The platform routes it by the
+     * token's application, which reads the ticket: `To` only names it, so an
+     * internal call sends "colleague".
+     */
+    async connect(device, ticket, remote, {colleagueId = false} = {}) {
         if (this.stopped || this.device !== device) {
             return;
         }
         let call = null;
         try {
-            call = await device.connect({params: {To: remote, Ticket: ticket}});
+            call = await device.connect({
+                params: {To: colleagueId ? "colleague" : remote, Ticket: ticket},
+            });
         } catch {
             if (!this.stopped) {
                 this.notification.add(_t("The phone could not complete the call."), {
@@ -866,7 +1045,12 @@ export class Webphone extends Component {
             return;
         }
         this.track(call, "outgoing", remote);
-        this.identifyCaller(call);
+        if (colleagueId) {
+            this.state.callerColleague = {id: colleagueId, name: remote};
+            this.state.callerName = remote;
+        } else {
+            this.identifyCaller(call);
+        }
     }
 
     answer() {

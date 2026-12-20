@@ -84,13 +84,14 @@ verifying a caller ID outside Odoo.
 Each user sets these under **My Preferences › VoiceML**; administrators can set them on
 the user form.
 
-| Field              | Default | Meaning                                                                                                                                                       |
-| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VoiceML Phone      | empty   | The user's own phone in E.164 form (`+15551234567`). Calls to a number routed to the user ring this phone. The callback form of click-to-call rings it first. |
-| Ring Timeout       | 20      | Seconds to ring before voicemail. 5 to 600.                                                                                                                   |
-| Screen Calls       | on      | The user hears who is calling and presses 1 to accept. Stops a mobile's own voicemail from taking the call.                                                   |
-| Outgoing Caller ID | empty   | The validated caller ID shown to people the user calls. Empty uses the company default.                                                                       |
-| Voicemail Greeting | empty   | Text spoken to a caller who reaches the user's voicemail (the first 500 characters). Empty uses "Please leave a message after the tone."                      |
+| Field                | Default | Meaning                                                                                                                                                                                                                                    |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| VoiceML Phone        | empty   | The user's own phone in E.164 form (`+15551234567`). Calls to a number routed to the user ring this phone. The callback form of click-to-call rings it first.                                                                              |
+| Ring Timeout         | 20      | Seconds to ring before voicemail. 5 to 600.                                                                                                                                                                                                |
+| Screen Calls         | on      | The user hears who is calling and presses 1 to accept. Stops a mobile's own voicemail from taking the call.                                                                                                                                |
+| Do Not Disturb Until | empty   | Until then nothing rings the user: calls to them go to their voicemail, and ring groups, transfers, agent handoffs and colleagues' calls pass them by. A time in the past is not in force. The browser phone's button sets it for an hour. |
+| Outgoing Caller ID   | empty   | The validated caller ID shown to people the user calls. Empty uses the company default.                                                                                                                                                    |
+| Voicemail Greeting   | empty   | Text spoken to a caller who reaches the user's voicemail (the first 500 characters). Empty uses "Please leave a message after the tone."                                                                                                   |
 
 A user can choose only a validated caller ID of one of their own companies; anything
 else is refused with "Choose a validated caller ID of one of your companies."
@@ -319,10 +320,12 @@ A SID in any other form is refused with "The signing key SID is SK and the TwiML
 is AP, each followed by 32 hexadecimal digits."
 
 **Route Browser Calls to Odoo** sets the TwiML App's Voice URL to
-`<base URL>/voiceml/webhook/phone/app` (`POST`). When **TwiML App SID** is empty, it
-creates an application named "Odoo browser phone: _company_" on the account and fills
-the field. It needs an `https://` base URL ("Odoo's base URL must use https."). Press it
-again after the base URL changes.
+`<base URL>/voiceml/webhook/phone/app` (`POST`), and its status callback to
+`<base URL>/voiceml/webhook/call-status` (`POST`), from which a call to a colleague gets
+its final status. When **TwiML App SID** is empty, it creates an application named "Odoo
+browser phone: _company_" on the account and fills the field. It needs an `https://`
+base URL ("Odoo's base URL must use https."). Press it again after the base URL changes,
+and after upgrading to 19.0.2.2.0.
 
 To set up the browser phone for a company:
 
@@ -346,17 +349,19 @@ VoiceML / User group. Users reload the page after a change.
 
 **Ring Browser Phone**, on the **VoiceML** tab of the user form (VoiceML
 administrators), is set per company. With it on, a call to the user (a number routed to
-them, a menu option that dials them, an agent's transfer, a colleague's transfer from
-the browser phone) rings their browser phone together with their **VoiceML Phone** when
-they have one; the first to answer takes the call. Without a VoiceML Phone the browser
-alone rings. Screening, the ring timeout, recording, business hours and holidays, the
-missed-call notice and voicemail work as for any call to the user; screening asks to
-press 1 in the browser too.
+them, a menu option that dials them, an agent's transfer, a colleague's transfer or call
+from the browser phone) rings their browser phone together with their **VoiceML Phone**
+when they have one; the first to answer takes the call. Without a VoiceML Phone the
+browser alone rings. Screening, the ring timeout, recording, business hours and
+holidays, the missed-call notice and voicemail work as for any call to the user;
+screening asks to press 1 in the browser too.
 
 It applies only to an active internal user with the VoiceML / User group, in a company
-whose browser phone is set up. The user needs an open Odoo tab and has to allow the
-microphone; the phone shows **Ready** once it is registered. A tab that is already on a
-call ignores a new one, so the user's other tabs and phone keep ringing.
+whose browser phone is set up, and not while the user's **Do Not Disturb Until** is in
+the future: then nothing rings and calls to them go to their voicemail. The user needs
+an open Odoo tab and has to allow the microphone; the phone shows **Ready** once it is
+registered. A tab that is already on a call ignores a new one, so the user's other tabs
+and phone keep ringing.
 
 ### How the browser phone behaves
 
@@ -368,8 +373,15 @@ call ignores a new one, so the user's other tabs and phone keep ringing.
   see [Troubleshooting](troubleshooting.md#the-phone-shows-sign-in-refused).
 - **Reconnecting.** After a network loss the SDK reconnects by itself; the phone shows
   **Offline** until it is registered again.
-- **Numbers.** The panel dials phone numbers only. Before it dials, it asks Odoo to put
-  the number in E.164 form, using the company's country as the default region.
+- **Numbers.** The panel dials phone numbers, and colleagues by name. Before it dials a
+  number, it asks Odoo to put it in E.164 form, using the company's country as the
+  default region.
+- **Colleagues.** A name typed in the dial field lists the company's VoiceML users
+  first, with their status (On a call, Do not disturb, No phone, or Odoo's Online or
+  Away). A colleague is rung like any call to them, and their phone is shown the
+  caller's caller ID. The call is logged as an **Internal** call that both users may
+  read. It is not recorded. Nothing needs to be configured beyond **Route Browser Calls
+  to Odoo**.
 - **Authorization.** Each call is authorized by Odoo with a single-use ticket that lives
   two minutes. The provider brings the ticket back to the TwiML App's Voice URL, and
   Odoo dials the number and caller ID the ticket names, not what the browser sent.
@@ -385,12 +397,13 @@ call ignores a new one, so the user's other tabs and phone keep ringing.
 - **Transfer.** The panel transfers a live or held call to a phone number or to a
   colleague. Odoo moves the other party's call through the provider's REST API, and only
   for the user's own calls. The colleagues offered are the active VoiceML users of the
-  company who can be rung there: those with a **VoiceML Phone** or **Ring Browser
-  Phone**. A colleague is rung with their own screening, ring timeout and voicemail.
-  When a number does not take the call, a caller is offered the transferring user's
-  voicemail; their **Voicemail Greeting** is used. An inbound call to a number routed to
-  a user with **Record User Calls** on goes on being recorded after the transfer.
-  Nothing needs to be configured. Mute and the keypad are the SDK's.
+  company; Odoo accepts only one who can be rung there (a **VoiceML Phone** or **Ring
+  Browser Phone**) and is not in Do Not Disturb. A colleague is rung with their own
+  screening, ring timeout and voicemail. When a number does not take the call, a caller
+  is offered the transferring user's voicemail; their **Voicemail Greeting** is used. An
+  inbound call to a number routed to a user with **Record User Calls** on goes on being
+  recorded after the transfer. Nothing needs to be configured. Mute and the keypad are
+  the SDK's.
 - **Call log.** The leg to the destination of a call from the browser is logged as an
   outbound call when the provider reports it, on both providers, and its status follows
   the provider's events. On a CRM lead the outcome is written to that lead once.
@@ -405,6 +418,13 @@ call ignores a new one, so the user's other tabs and phone keep ringing.
   hosts no TURN relay: a network that blocks outbound UDP has signalling but no audio.
 - **On Twilio**, Twilio's SDK uses Twilio's own endpoints; see Twilio's network
   connectivity documentation.
+
+### After upgrading to 19.0.2.2.0
+
+Press **Route Browser Calls to Odoo** again in each company with a browser phone, so
+that the TwiML App's status callback gives calls between colleagues their final status.
+The upgrade itself adds **Do Not Disturb Until** to users and updates the "own calls"
+record rule. See [Upgrading to 19.0.2.2.0](installation.md#upgrading-to-190220).
 
 ### After upgrading to 19.0.2.0.0
 

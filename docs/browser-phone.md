@@ -101,62 +101,121 @@ The phone icon in the systray opens the panel. It is the same on both providers.
 ### The header
 
 The header shows the phone's state (**Ready**, **Connecting…**, **Offline** or **Sign-in
-refused**) and two buttons:
+refused**) and three buttons:
 
 - **Mute the ringer** (the bell). The SDK plays no ringtone for incoming calls
   (`device.audio.incoming(false)`); the panel still opens for the call, and the systray
   icon still shows the bell.
 - **Desktop alerts for incoming calls** (the screen icon); see
   [Desktop alerts](#desktop-alerts).
+- **Do not disturb for an hour** (the minus-circle icon); see
+  [Do Not Disturb](#do-not-disturb).
 
-Both settings are kept per user in this browser's local storage
+The first two settings are kept per user in this browser's local storage
 (`voiceml.phone.preferences:<user id>`). By default the ringer is on and there are no
-desktop alerts.
+desktop alerts. Do Not Disturb is kept in Odoo, on the user.
+
+### Do Not Disturb
+
+The minus-circle button calls `res.users.voiceml_phone_dnd(60)`, which sets the user's
+**Do Not Disturb Until** to an hour from now, or, while it is in force,
+`voiceml_phone_dnd(False)`, which clears it. The method takes 1 to 1440 minutes; any
+other value clears the field. While it is in force the button is red and pressed, and
+the panel shows "Do not disturb: nothing rings you." The registration answer carries
+`dnd_until` while it is in force, so the panel shows it again after a page reload.
+
+The field is also on the user's form (**VoiceML** tab, for administrators) and in the
+user's own preferences, where any date and time can be set. A time in the past is not in
+force. While it is in force, nothing rings the user: calls to them go to their voicemail
+(a closed number's business hours still come first), ring groups pass them by, and a
+transfer to them, an agent's handoff to them and a colleague's call to them are refused;
+their browser phone is not rung. See [Call routing](call-routing.md#to-a-user).
 
 ### Tabs
 
 While the phone is ready and no call is on screen, the panel has three tabs. During a
 call, and while the phone is not ready, it shows the keypad alone.
 
-| Tab       | Content                                                             |
-| --------- | ------------------------------------------------------------------- |
-| Keypad    | The dial field and its contact search, the keypad, **Dial**         |
-| Recent    | The user's latest calls; see [Recent calls](#recent-calls)          |
-| Favorites | The starred numbers. Click one to call it, or its star to remove it |
+| Tab       | Content                                                                            |
+| --------- | ---------------------------------------------------------------------------------- |
+| Keypad    | The dial field and its contact and colleague search, the keypad, **Dial**          |
+| Recent    | The user's latest calls; see [Recent calls](#recent-calls)                         |
+| Favorites | The starred numbers and colleagues. Click one to call it, or its star to remove it |
 
 Favourites are kept in this browser's local storage, up to 50, under a key per provider
 and user (`voiceml.phone.favorites:<provider>:<user id>`). A number is starred in the
-contact search or in the recent calls.
+contact search or in the recent calls; a colleague in the dial field's search or in the
+recent calls. A colleague is kept as the person, `user:<id>`, not as a number. When the
+tab opens, the panel asks `res.users.voiceml_phone_colleagues("", ids)` for the starred
+colleagues' names and statuses, and lists each with its [status](#colleagues); one who
+cannot be rung, or who is no longer listed (for example after leaving the company), is
+shown but cannot be called.
 
 ### The dial field
 
-The dial field ("Name or number") takes a number to dial, and searches contacts:
+The dial field ("Name or number") takes a number to dial, and searches colleagues and
+contacts:
 
-- **Letters** search contacts by name; **three digits or more** search contacts' phone
-  numbers (`phone_sanitized`). The panel lists up to eight contacts that have a phone
-  number and that the user may read, ordered by name, 250 ms after the last key. A field
-  with no letter and fewer than three digits lists nothing.
+- **Letters** search colleagues and contacts by name; **three digits or more** search
+  contacts' phone numbers (`phone_sanitized`). Colleagues are found by name only. The
+  panel lists, 250 ms after the last key, the matching [colleagues](#colleagues) first,
+  up to 15, then up to eight contacts that have a phone number and that the user may
+  read, each ordered by name. A field with no letter and fewer than three digits lists
+  nothing.
+- **Clicking a colleague** [calls them](#calls-to-a-colleague). During a call it
+  [transfers the call](#blind-transfer) to them. The button is disabled for a colleague
+  who cannot be rung.
 - **Clicking a contact** dials its number. During a call it puts the number in the field
   instead, for **Transfer**.
-- **The star** next to a contact adds its number to the favourites, or removes it.
-- **Enter** dials the first contact listed when the field holds a name; otherwise it
-  dials what was typed, as **Dial** does. During a call Enter does nothing.
+- **The star** next to a colleague keeps the colleague in the favourites, and next to a
+  contact its number; pressed again, it removes them.
+- **Enter**, when the field holds a name, calls the first colleague listed who can be
+  rung, or else dials the first contact listed; otherwise it dials what was typed, as
+  **Dial** does. During a call Enter does nothing.
 
-A failed search shows "Could not load contacts." Colleagues are not in this search:
-[transfer to a colleague](#blind-transfer) has its own list, and calling a colleague
-from the panel is not offered yet.
+A failed contact search shows "Could not load contacts." A failed colleague search lists
+no colleague, and the contacts are still shown.
+
+### Colleagues
+
+`res.users.voiceml_phone_colleagues(query, ids=None)` answers the colleagues of the
+current user: active internal users of the current company with the VoiceML User group,
+other than the user, by name (`query`), or the users `ids` (the starred colleagues), at
+most 15, ordered by name. Each is `{id, name, status, presence}`. The panel shows the
+status beside the name:
+
+| Status        | Label          | Meaning                                                                                                            | Can be called |
+| ------------- | -------------- | ------------------------------------------------------------------------------------------------------------------ | ------------- |
+| `available`   | None           | Can be rung in the company: a **VoiceML Phone**, or **Ring Browser Phone** with the company's browser phone set up | Yes           |
+| `busy`        | On a call      | Can be rung, and has a call in progress; see below                                                                 | Yes           |
+| `dnd`         | Do not disturb | **Do Not Disturb Until** is in force; see [Do Not Disturb](#do-not-disturb)                                        | No            |
+| `unreachable` | No phone       | Neither a VoiceML Phone nor a browser phone that rings in this company                                             | No            |
+
+A colleague who can be rung and is not on a call shows Odoo's presence (`im_status`)
+instead: **Online** or **Away**, and nothing when offline. It is a label only and does
+not decide whether the colleague can be called.
+
+**On a call** is read from the call log, so it is best effort: a call of the company
+with the status **In Progress**, logged within the last four hours, whose user or
+**Colleague** is that user. A call whose last event went missing stops counting after
+four hours.
 
 ### Recent calls
 
 The **Recent** tab asks `res.users.voiceml_phone_recent(limit=40)` each time it opens.
 The method answers the current user's latest calls in the current company, newest first,
 at most 100: the calls a VoiceML user may read as their own, which are those of the user
-(`user_id`), those transferred or handed to them (`handoff_target_id`) and those their
-ring group rang (`ring_user_ids`). An administrator sees only these here as well. A user
-without the VoiceML User group gets `[]`. Each line is
-`{id, direction, number, name, partner_id, outcome, duration, date}`: `number` is the
-other party's (**From** on an inbound call, **To** on an outbound one), and `name` the
-contact of the call log entry.
+(`user_id`), those transferred or handed to them (`handoff_target_id`), the internal
+calls that rang them (`peer_user_id`) and those their ring group rang (`ring_user_ids`).
+An administrator sees only these here as well. A user without the VoiceML User group
+gets `[]`. Each line is
+`{id, direction, number, name, partner_id, colleague_id, outcome, duration, date}`:
+`number` is the other party's (**From** on an inbound call, **To** on an outbound one),
+and `name` the contact of the call log entry.
+
+An [internal call](#calls-to-a-colleague) is shown from the viewer's side: placed
+(`outbound`) for its user, received (`inbound`) for the colleague it rang. Its line has
+no number and no contact: `name` is the other user's name and `colleague_id` their id.
 
 The panel groups the lines under **Today**, **Yesterday** or the date, and shows for
 each the direction (an arrow down for a call to the user, up for one they placed), the
@@ -173,8 +232,9 @@ side:
 | Either         | In progress                        | Any other status                                                                               |
 
 The arrow is red for Missed, Voicemail, No answer, Busy and Failed. Clicking a line
-calls the number back; the link icon opens the call record; the star adds the number to
-the favourites or removes it.
+calls the number back, or, on an internal call, calls the colleague; the link icon opens
+the call record; the star adds the number, or the colleague, to the favourites or
+removes it.
 
 A call to a user is marked **Missed** (`missed` on `voiceml.call`) when nobody took it
 where it rang: the `<Dial>` action of a call to a user (`/voiceml/webhook/dial/<user>`,
@@ -197,6 +257,13 @@ Every call on screen, incoming and outgoing, has a caller card:
   contacts share offers neither): a contact form opens in a dialog, with the number
   filled in. When the dialog closes the card looks the number up again, so a contact
   created during the call names the caller at once.
+- **A colleague** on a [call to a colleague](#calls-to-a-colleague), or calling from
+  their own browser phone: their name and the photo of their user, with "Colleague"
+  under it, and neither **Open contact** nor **Create contact**. An incoming call from a
+  browser comes from `client:<identity>`; the panel asks
+  `res.users.voiceml_phone_identify(identity)`, which names the user only for an
+  identity of the same database and the current company, of an internal user of that
+  company. Otherwise the card shows "A colleague".
 
 The call log matches its own contact by its own rule; see
 [Known limitations](limitations.md#calls).
@@ -250,7 +317,8 @@ as well.
 
 With a registered phone, the dial field and its contact search, the recent calls, the
 favourites and the **Call** button on phone fields all dial from the browser. The panel
-dials phone numbers only.
+dials phone numbers, and [colleagues](#calls-to-a-colleague) by name; it dials no
+extensions.
 
 1. The browser asks Odoo for the E.164 form of the number
    (`res.users.voiceml_dial_number`), formatted from the company's country.
@@ -282,11 +350,53 @@ first.
 A failed dial reaches the browser as a call error; the panel clears the call and shows
 one of the [call errors](#call-errors).
 
+## Calls to a colleague
+
+A user calls a colleague from the dial field's search, the favourites or the recent
+calls. The colleague is rung like any [call to them](#calls-to-a-user).
+
+1. `voiceml.call.action_browser_call(False, False, user_id)` checks the colleague: an
+   active internal user of the current company with the VoiceML User group, not the
+   user, who can be rung there and has no **Do Not Disturb** in force. Anyone else is
+   refused with "This colleague cannot take a call right now." It answers
+   `{ticket, to, colleague_id}`, `to` being the colleague's name; the ticket's
+   `voiceml.phone.call` row is **Internal** and names the colleague.
+2. The browser calls `device.connect({params: {To: "colleague", Ticket}})`. The platform
+   routes a browser call by the token's application, so `To` only names the call; Odoo
+   reads the ticket alone, with the same checks as for a number.
+3. The TwiML App's Voice URL answers with the colleague's own routing (see
+   [Calls to a user](#calls-to-a-user)): their browser phone and their VoiceML Phone
+   together, their screening and ring timeout, their voicemail and the missed-call
+   notice when they do not answer. Their phone is shown the caller ID of the call: the
+   user's own validated one or the company's default. A number's business hours do not
+   apply.
+4. The call is logged once, as an **Internal** `voiceml.call` under the caller's browser
+   leg: the user as **User**, the colleague as **Colleague** (`peer_user_id`), no
+   **From**, **To** or contact. The colleague's legs report when one is answered
+   (`statusCallbackEvent="answered"` to `/voiceml/webhook/phone/status`): the call is
+   then **In Progress**, so both users show as on a call, and the leg that answered is
+   the other party that hold and transfer move; a leg that lost the race changes
+   nothing. Its final status and duration come from the `<Dial>` action
+   (`/voiceml/webhook/dial/<user>`) and from the TwiML App's status callback, which
+   **Route Browser Calls to Odoo** sets to `/voiceml/webhook/call-status`. A database
+   whose TwiML App was routed before 19.0.2.2.0 needs the button pressed again; see
+   [Upgrading to 19.0.2.2.0](#upgrading-to-190220).
+
+Both users see the call in their recent calls, each from their side: placed for the
+caller, received (answered, missed or voicemail) for the colleague. A voicemail left on
+an internal call is the colleague's, and its notice goes to them. The colleague's
+screening prompt, the missed-call notice and the voicemail notice name the user who
+called. Internal calls are not recorded, and are not written to a CRM lead.
+
+A colleague's call reaches the colleague's panel as a call from `client:<identity>`; the
+[caller card](#the-caller-card) names them.
+
 ## Calls to a user
 
-A number routed to a user, a menu option that dials a user, an agent's transfer and a
-browser phone user's [transfer to a colleague](#blind-transfer) all go through the same
-route. For a user with **Ring Browser Phone**, Odoo answers:
+A number routed to a user, a menu option that dials a user, an agent's transfer, a
+browser phone user's [transfer to a colleague](#blind-transfer) and a
+[call to a colleague](#calls-to-a-colleague) all go through the same route. For a user
+with **Ring Browser Phone**, Odoo answers:
 
 ```xml
 <Dial timeout="20" action="https://odoo.example.com/voiceml/webhook/dial/7">
@@ -299,12 +409,16 @@ The browser and the user's **VoiceML Phone** ring together, and the first to ans
 takes the call. With no VoiceML Phone the browser alone rings. Screening (press 1 to
 accept, on the panel's keypad as on the phone), the ring timeout, call recording,
 business hours and holidays, the missed-call notice and the voicemail fallback are the
-connector's existing routes; see [Call routing](call-routing.md#to-a-user).
+connector's existing routes; see [Call routing](call-routing.md#to-a-user). A call to a
+colleague adds `callerId` to the `<Dial>`, the caller's caller ID.
 
 **Ring Browser Phone** applies only to an active internal user with the VoiceML User
-group, in a company whose browser phone is set up. It also counts for ring groups, which
-ring every member on their browser phone and their VoiceML Phone together, and for an
-agent's transfer, which reaches a handoff target who has either.
+group, in a company whose browser phone is set up, and who has no
+[Do Not Disturb](#do-not-disturb) in force. It also counts for ring groups, which ring
+every member on their browser phone and their VoiceML Phone together, and for an agent's
+transfer, which reaches a handoff target who has either. While a user's Do Not Disturb
+is in force, a call to them goes to their voicemail after the business-hours check, and
+nothing rings.
 
 In the panel an incoming call shows the [caller card](#the-caller-card), with **Answer**
 and **Reject**. A tab that is on a call ignores a new one, so the user's other tabs and
@@ -402,19 +516,20 @@ browser leg ends, and the panel shows "The call was transferred."
   the user who transferred them, with that user's greeting or "Please leave a message
   after the tone."; a party Odoo called (outbound) hears "Goodbye." and the call ends.
   An answered transfer hangs up when the dial ends.
-- **To a colleague.** Press **Transfer to a colleague** (the users icon) and search by
-  name. The list shows up to 15 colleagues, each with a **Transfer** button: active
-  internal users of the current company with the VoiceML User group who can be rung
-  there, on a **VoiceML Phone** or with **Ring Browser Phone**, other than the user.
-  Odoo checks the colleague again when the transfer is made and refuses one who cannot
-  take a call: "This colleague cannot take a call right now." The colleague is rung
-  exactly like any [call to them](#calls-to-a-user): browser phone and phone together,
-  their screening and ring timeout, and their voicemail and a missed-call notice when
-  they do not answer (the `<Dial>` action `/voiceml/webhook/dial/<user>`). A number's
-  business hours do not apply to a transferred call. The colleague is shown the caller's
-  own number on an inbound call, and on an outbound call the company number the call was
-  placed with, the number Odoo presents for every call to the public network; their
-  screening prompt names the party Odoo called.
+- **To a colleague.** Type a name in the dial field and click the colleague (see
+  [Colleagues](#colleagues): the button is disabled for one who cannot be rung), or
+  press **Transfer to a colleague** (the users icon) and search by name. That list shows
+  up to 15 [colleagues](#colleagues), each with a **Transfer** button, without their
+  status. Odoo checks the colleague when the transfer is made and refuses one who cannot
+  take a call, Do Not Disturb included: "This colleague cannot take a call right now." A
+  colleague on a call can take a transfer. The colleague is rung exactly like any
+  [call to them](#calls-to-a-user): browser phone and phone together, their screening
+  and ring timeout, and their voicemail and a missed-call notice when they do not answer
+  (the `<Dial>` action `/voiceml/webhook/dial/<user>`). A number's business hours do not
+  apply to a transferred call. The colleague is shown the caller's own number on an
+  inbound call, and on an outbound call the company number the call was placed with, the
+  number Odoo presents for every call to the public network; their screening prompt
+  names the party Odoo called.
 
 **Recording.** An inbound call to a number routed to a user with **Record User Calls**
 on (the calls Odoo records) is recorded after the transfer too, from the moment the new
@@ -437,21 +552,25 @@ TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) and
 
 ## Webhooks
 
-| Route                                          | Provider's request                                                     | Odoo's answer                                                                                                                                 |
-| ---------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /voiceml/webhook/phone/app`              | The TwiML App's Voice URL, when a browser leg calls                    | `<Dial …><Number …>` for a dial ticket, `<Dial><Queue>` for a resume ticket, or `<Hangup/>`                                                   |
-| `POST /voiceml/webhook/phone/status`           | Call progress events of the leg a browser call dialed                  | `204`, after the call is logged and updated                                                                                                   |
-| `POST /voiceml/webhook/phone/dial`             | The `<Dial>` action of a browser leg                                   | An empty `<Response/>`: the browser leg ends                                                                                                  |
-| `POST /voiceml/webhook/phone/hold/<id>`        | The hold queue's wait URL (hold on Twilio)                             | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` once the hold is over                                                            |
-| `POST /voiceml/webhook/phone/held/<id>`        | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                               |
-| `POST /voiceml/webhook/phone/transfer/<id>`    | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                               |
-| `POST /voiceml/webhook/phone/transferred/<id>` | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>` |
-| `POST /voiceml/webhook/twilio/app`             | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                      |
+| Route                                          | Provider's request                                                     | Odoo's answer                                                                                                                                                   |
+| ---------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /voiceml/webhook/phone/app`              | The TwiML App's Voice URL, when a browser leg calls                    | `<Dial …><Number …>` for a dial ticket, the colleague's `<Dial>` (as any call to them) for an internal one, `<Dial><Queue>` for a resume ticket, or `<Hangup/>` |
+| `POST /voiceml/webhook/phone/status`           | Call progress events of the leg a browser call dialed                  | `204`, after the call is logged and updated                                                                                                                     |
+| `POST /voiceml/webhook/phone/dial`             | The `<Dial>` action of a browser leg                                   | An empty `<Response/>`: the browser leg ends                                                                                                                    |
+| `POST /voiceml/webhook/phone/hold/<id>`        | The hold queue's wait URL (hold on Twilio)                             | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` once the hold is over                                                                              |
+| `POST /voiceml/webhook/phone/held/<id>`        | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                 |
+| `POST /voiceml/webhook/phone/transfer/<id>`    | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                                                 |
+| `POST /voiceml/webhook/phone/transferred/<id>` | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                   |
+| `POST /voiceml/webhook/twilio/app`             | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                        |
 
 They follow [the common webhook rules](webhooks.md#common-behaviour): `POST` only, the
 signature checked first, an empty `403` on any doubt. Each request carries the company's
 `AccountSid`. `/voiceml/webhook/call-status` also clears a held or browser call when the
-caller's leg completes.
+caller's leg completes. It is the TwiML App's status callback as well (`POST`, set by
+**Route Browser Calls to Odoo**): it receives the browser legs' own status, which ends
+an internal call. The `<Dial>` action of a call to a user,
+`/voiceml/webhook/dial/<user>`, writes the dial's status and duration to an internal
+call.
 
 ## Security
 
@@ -470,15 +589,21 @@ caller's leg completes.
 - **RPCs.** `voiceml_phone_registration`, `action_browser_call` and the hold and
   transfer actions answer only VoiceML users. `action_browser_call` refuses a caller ID
   that is not validated and of the current company, and falls back to the company
-  default. `voiceml_phone_colleagues` answers only VoiceML users, with names and ids
-  only, and `action_browser_transfer` checks the colleague it is given (active,
-  internal, of the current company, a VoiceML user, reachable there, not the user)
-  whatever the list showed. `voiceml_phone_recent` answers only VoiceML users, with the
+  default. `voiceml_phone_colleagues` answers only VoiceML users, with the name, id,
+  status and presence of colleagues only. `action_browser_transfer` and
+  `action_browser_call` check the colleague they are given (active, internal, of the
+  current company, a VoiceML user, reachable there and not in Do Not Disturb, not the
+  user) whatever the list showed. `voiceml_phone_identify` answers only VoiceML users,
+  and names a user only from an identity of the same database and the current company,
+  with their name and id. `voiceml_phone_dnd` answers only VoiceML users and sets only
+  the user's own field. `voiceml_phone_recent` answers only VoiceML users, with the
   calls the user may read as a VoiceML user in the current company. The contact search
   and the caller card read contacts with the user's own access rights.
 - **Desktop alerts** name nobody: "Incoming call" and "Open Odoo to answer." only.
 - **A transferred call** is readable by the colleague it was transferred to (the record
   rule on **Transferred To**), as well as by its user.
+- **An internal call** is readable by the colleague it rang (the record rule on
+  **Colleague**), as well as by its user who placed it.
 
 ## Network
 
@@ -509,8 +634,9 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 
 ## Limits
 
-- **Only phone numbers can be dialled.** Extensions and feature codes are refused as not
-  a valid phone number; the keypad's `*` and `#` send tones during a call.
+- **Only phone numbers and colleagues can be dialled.** Extensions and feature codes are
+  refused as not a valid phone number; a colleague is called by name. The keypad's `*`
+  and `#` send tones during a call.
 - **Several tabs ring together.** An incoming call opens in every idle tab of the user;
   the first that answers takes it and the others clear.
 - **Hold on Twilio:** one call on hold per user and company, for at most 15 minutes.
@@ -521,9 +647,22 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
   storage, starts without them.
 - **Desktop alerts** need the browser's permission, and appear only for a call that
   rings while the Odoo page is hidden.
-- **Colleagues are not in the contact search.** A colleague is reached through a
-  transfer; calling a colleague from the panel is not offered yet.
+- **On a call is best effort.** It is read from the call log, and a call whose last
+  event went missing counts for four hours after it was logged.
+- **The panel's Do Not Disturb lasts an hour.** A longer or shorter time is set in the
+  **Do Not Disturb Until** field of the user's preferences.
+- **Internal calls are not recorded**, whatever the number settings.
 - **Attended transfer, conferencing, queues and parking** are not offered yet.
+
+## Upgrading to 19.0.2.2.0
+
+Update with `-u voiceml_connector`. The upgrade adds **Do Not Disturb Until** to users
+and **Colleague** to calls, and brings the "own calls" record rule of an existing
+database to the current domain, so that the colleague an internal call rang may read it.
+
+Then press **Route Browser Calls to Odoo** again in each company with a browser phone.
+It sets the TwiML App's status callback. Without it, an internal call whose `<Dial>`
+action does not report the end keeps the status it had, short of its final one.
 
 ## Upgrading to 19.0.2.0.0
 
@@ -561,10 +700,13 @@ number, a transfer nobody answers, transfer of an inbound call to a colleague wi
 recording, call log and voicemail notice, who can take a transfer, hold and resume in
 the call and a refused hold change, the browser ringing with the phone and its company
 scope, the recent calls and their outcomes, the **Missed** mark set by a user's and a
-ring group's dial action, and the phone panel in a real browser: the contact search and
-Enter, the tabs, the recent calls, the caller card, keyboard tones, the systray hang-up,
-the ringer, desktop alerts and the call errors. The rebuilt browser phone has not been
-verified against a live account yet.
+ring group's dial action, a call to a colleague (its checks, routing, log, status and
+recent lines on both sides), the colleague named from a browser identity, Do Not
+Disturb, a colleague on a call, and the phone panel in a real browser: the contact and
+colleague search and Enter, colleague favourites, the tabs, the recent calls and calling
+a colleague back, the caller card and a colleague's call, Do Not Disturb, keyboard
+tones, the systray hang-up, the ringer, desktop alerts and the call errors. The rebuilt
+browser phone has not been verified against a live account yet.
 
 ## Sources
 
