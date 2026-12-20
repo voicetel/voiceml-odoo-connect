@@ -138,6 +138,7 @@ class FakeOdoo:
         self.slow_on = "voiceml_relay_tool"  # and the method that is
         self.refusal = "not enabled"  # why a refused tool was refused
         self.garbled = False  # answer 200 with a body that is not JSON
+        self.verify_error = False  # answer verify with a 200 JSON error object
         self.failure: type[httpx.TransportError] = httpx.ConnectError
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -161,6 +162,8 @@ class FakeOdoo:
         if self.garbled:
             return httpx.Response(200, text="<html>a proxy's page</html>")
         if method == "voiceml_relay_verify":
+            if self.verify_error:
+                return httpx.Response(200, json={"error": {"message": "refused"}})
             trusted = payload["url"] == self.url and payload["signature"] == SIGNATURE
             return httpx.Response(200, json=trusted)
         if method == "voiceml_relay_start":
@@ -384,6 +387,12 @@ async def test_handshake(rig: Rig) -> None:
     assert len(rig.odoo.named("voiceml_relay_start")) == 1
     await ws.close()
     await settled(rig.odoo)
+
+
+async def test_handshake_requires_an_explicit_true(rig: Rig) -> None:
+    rig.odoo.verify_error = True
+    assert await refused(rig) == 403, "a 200 error object is not a verification"
+    assert len(rig.odoo.named("voiceml_relay_verify")) == 1
 
 
 async def test_session_cap(rig: Rig) -> None:
