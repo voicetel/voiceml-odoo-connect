@@ -1,0 +1,186 @@
+import logging
+
+from odoo import http
+
+from ..models.voiceml_call import CALL_SID, STATUS_RANK
+from ..tools.markup import E, response
+from .main import VoiceMLWebhooks, hangup, recording_callback, webhook
+
+_logger = logging.getLogger(__name__)
+
+
+class VoiceMLPhone(http.Controller):
+    """The requests of browser calls: dialing, progress, and the hold queue."""
+
+    @webhook("/voiceml/webhook/phone/app")
+    def app(self, env, company, params):
+        """The TwiML App's Voice URL: a browser leg asks what to do.
+
+        Only the ticket is trusted. It names the user, the caller ID and the
+        number, or the call on hold to bring back; the browser's own
+        parameters, destination included, are not.
+        """
+        return self._app(env, company, params)
+
+    def _app(self, env, company, params):
+        sid = params.get("CallSid", "")
+        item = (
+            env["voiceml.phone.call"]
+            .sudo()
+            ._for_ticket(company, params.get("Ticket", ""))
+        )
+        document = item and item._use(env, sid, params.get("From"))
+        if not document:
+            _logger.warning("Browser call %s refused", sid)
+            return hangup(env)
+        return document
+
+    @webhook("/voiceml/webhook/phone/status")
+    def status(self, env, company, params):
+        """Call progress events of the leg an outbound browser call dialed."""
+        item = (
+            env["voiceml.phone.call"]
+            .sudo()
+            ._for_parent(company, params.get("ParentCallSid", ""))
+        )
+        sid, state = params.get("CallSid", ""), params.get("CallStatus")
+        if not item or state not in STATUS_RANK or not CALL_SID.fullmatch(sid):
+            return None
+        if not item.other_sid:
+            item.other_sid = sid
+        elif item.other_sid != sid:
+            return None
+        # the leg is logged to its end, whether it was held or transferred
+        if not item.logged:
+            item._log(env, sid, params)._voiceml_status(params)
+        if STATUS_RANK[state] == 4:
+            item.logged = True
+            item._end()
+
+    @webhook("/voiceml/webhook/phone/dial")
+    def dial(self, env, company, params):
+        """The <Dial> action of a browser leg: the browser leg ends here.
+
+        The other party may have been put on hold or transferred, which also
+        ends the dial; it is left alone.
+        """
+        item = (
+            env["voiceml.phone.call"]
+            .sudo()
+            ._for_browser(company, params.get("CallSid", ""))
+        )
+        state = params.get("DialCallStatus")
+        # a hold or a transfer being made holds the row: then this is its doing
+        if item and item.state == "active" and state in STATUS_RANK:
+            item = item.try_lock_for_update()
+        if item and item.state == "active" and state in STATUS_RANK:
+            # the provider's last word on the dialed leg, should an event have
+            # gone missing; a leg that was brought back from hold is not it
+            sid = item.other_sid or params.get("DialCallSid", "")
+            if (
+                item.parent_sid
+                and item.browser_sid == item.parent_sid
+                and not item.logged
+                and CALL_SID.fullmatch(sid)
+            ):
+                item._log(
+                    env, sid, {"From": item.caller_id, "To": item.destination}
+                )._voiceml_status(
+                    {
+                        "CallStatus": state,
+                        "CallDuration": params.get("DialCallDuration", ""),
+                    }
+                )
+                item.logged = True
+            item._end()
+        return response()
+
+    @webhook("/voiceml/webhook/phone/hold/<int:session_id>")
+    def hold(self, env, company, params, session_id):
+        """The hold queue's wait URL, asked again and again while the party waits."""
+        item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
+        waited = params.get("QueueTime", "")
+        if (
+            not item
+            or item.other_sid != params.get("CallSid")
+            or item.state == "done"
+            or (item.state == "held" and not item._holding())
+            # the hold is written just before the provider is asked to make
+            # it, so its first request may come before the hold is committed
+            or (
+                item.state != "held"
+                and not (waited.isascii() and waited.isdigit() and int(waited) < 30)
+            )
+        ):
+            return response(E("Leave"))
+        return response(E("Say", env._("Please hold.")), E("Pause", length=20))
+
+    @webhook("/voiceml/webhook/phone/held/<int:session_id>")
+    def held(self, env, company, params, session_id):
+        """The hold queue's action: the party left the queue."""
+        item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
+        if not item or item.other_sid != params.get("CallSid"):
+            return hangup(env)
+        result = params.get("QueueResult")
+        was_held = item.state == "held"
+        item._end()
+        if result == "leave" and was_held and item.direction == "inbound":
+            # nobody came back: the caller may leave the user a message
+            return VoiceMLWebhooks()._voicemail(env, company, item.user_id.sudo())
+        if result == "leave" and was_held:
+            return hangup(env, env._("The call has ended. Goodbye."))
+        return hangup(env)
+
+    @webhook("/voiceml/webhook/phone/transfer/<int:session_id>")
+    def transfer(self, env, company, params, session_id):
+        """What the transferred party does: ring a colleague, or dial a number."""
+        item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
+        if not item or item.other_sid != params.get("CallSid"):
+            return hangup(env)
+        record = item._recorded()
+        if item.transfer_user_id:
+            # like any call to them: phone and browser, screening, voicemail
+            return VoiceMLWebhooks()._dial_user(
+                env,
+                company,
+                item.transfer_user_id,
+                record=record,
+                recording="transfer_recording",
+            )
+        if not item.transfer_number:
+            return hangup(env)
+        dial = E(
+            "Dial",
+            E("Number", item.transfer_number),
+            action=company._voiceml_signed_url(
+                f"/voiceml/webhook/phone/transferred/{item.id}"
+            ),
+            # a leg Odoo dialed presents the caller ID it was dialed with; a
+            # caller's own number passes through
+            callerId=item.caller_id if item.direction == "outbound" else None,
+            record="record-from-answer" if record else None,
+            recordingStatusCallback=recording_callback(company, "transfer_recording")
+            if record
+            else None,
+        )
+        return response(dial)
+
+    @webhook("/voiceml/webhook/phone/transferred/<int:session_id>")
+    def transferred(self, env, company, params, session_id):
+        """The transfer to a number ended: say so when nobody took it."""
+        item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
+        missed = params.get("DialCallStatus") in ("no-answer", "busy", "failed")
+        if not item or item.other_sid != params.get("CallSid"):
+            return hangup(env)
+        if not (missed or params.get("DialBridged") == "false"):
+            return hangup(env)
+        unavailable = env._("The person you were transferred to is not available.")
+        if item.direction == "inbound":
+            # the caller called the user who transferred them: their voicemail
+            greeting = item.user_id.sudo().voiceml_greeting or env._(
+                "Please leave a message after the tone."
+            )
+            return VoiceMLWebhooks()._voicemail_document(
+                env, company, f"{unavailable} {greeting}"
+            )
+        return hangup(env, f"{unavailable} {env._('Goodbye.')}")

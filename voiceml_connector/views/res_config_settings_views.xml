@@ -60,6 +60,51 @@
                             </div>
                         </setting>
                     </block>
+                    <block title="Browser Phone" name="voiceml_phone">
+                        <setting
+                            company_dependent="1"
+                            groups="base.group_system"
+                            help="Register your users' browsers with a short-lived access token signed with a signing key of the account. Calls from the browser go through a TwiML App that points at this Odoo."
+                        >
+                            <field name="voiceml_phone_enabled" />
+                            <div class="content-group mt16">
+                                <div class="row">
+                                    <label
+                                        for="voiceml_signing_key_sid"
+                                        class="col-lg-4"
+                                    />
+                                    <field name="voiceml_signing_key_sid" />
+                                </div>
+                                <div class="row">
+                                    <label
+                                        for="voiceml_signing_key_secret"
+                                        class="col-lg-4"
+                                    />
+                                    <field
+                                        name="voiceml_signing_key_secret"
+                                        password="True"
+                                    />
+                                </div>
+                                <div class="row">
+                                    <label
+                                        for="voiceml_phone_app_sid"
+                                        class="col-lg-4"
+                                    />
+                                    <field name="voiceml_phone_app_sid" />
+                                </div>
+                                <div class="row mt8">
+                                    <button
+                                        name="action_voiceml_phone_route_app"
+                                        type="object"
+                                        string="Route Browser Calls to Odoo"
+                                        icon="oi-arrow-right"
+                                        class="btn-link"
+                                        help="Point the TwiML App's Voice URL at this Odoo's /voiceml/webhook/phone/app, creating the app if there is none"
+                                    />
+                                </div>
+                            </div>
+                        </setting>
+                    </block>
                     <block title="Voicemail" name="voiceml_voicemail">
                         <setting
                             company_dependent="1"

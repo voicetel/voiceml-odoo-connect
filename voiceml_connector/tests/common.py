@@ -128,10 +128,6 @@ class FakeApi:
                 return json_response({"message": "gone", "code": 20404}, 404)
             self.apps[app_sid] = form
             return json_response({"sid": app_sid})
-        if path == "SIP/Domains.json":
-            return json_response({"domains": [], "next_page_uri": None})
-        if path == "SIP/CredentialLists.json":
-            return json_response({"credential_lists": [], "next_page_uri": None})
         return json_response({"message": f"unexpected {request.method} {path}"}, 500)
 
 

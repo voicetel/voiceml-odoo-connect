@@ -49,14 +49,12 @@ When the number has **Record User Calls** on, the `<Dial>` also carries
 - `timeout` is the user's ring timeout.
 - `<Number url>` is present only when the user has **Screen Calls** on.
 - No `callerId` is set, so the user sees the original caller's number.
-- With **Ring VoiceML Browser**, Odoo adds a `<Sip>` destination for the user's mapped
-  extension in this company. Screening uses the same `url` on both legs. Without a
-  VoiceML Phone, only the extension rings. Without either destination Odoo returns the
-  voicemail document.
-- On a Twilio company with the `voiceml_twilio_inbound` add-on, a user with **Ring
-  Twilio Browser** is also dialled as `<Client>` with their identity, or only that way
-  without a VoiceML Phone. Screening carries the same `url` on both. See
-  [Twilio browser phone](twilio-browser-phone.md).
+- With **Ring Browser Phone**, in a company whose browser phone is set up, Odoo adds a
+  `<Client>` leg with the user's browser identity before the `<Number>`. Screening uses
+  the same `url` on both legs, and the first to answer takes the call. Without a VoiceML
+  Phone, only the browser rings. Without either destination Odoo returns the voicemail
+  document. This is the same on both providers; see
+  [Browser phone](browser-phone.md#calls-to-a-user).
 
 ### Business hours
 
@@ -76,7 +74,8 @@ else in the user branch, in the number's timezone:
   has no VoiceML Phone.
 
 The schedule applies only to a number's **Ring User**. It is not checked for apps,
-agents, ring groups, menus, or a transfer from an agent.
+agents, ring groups, menus, a transfer from an agent, or a transfer from the browser
+phone.
 
 ### To a menu
 
@@ -99,26 +98,15 @@ owns the call from then on: it is in their call list, and a voicemail left for t
 notifies them. The number's **Record User Calls** and business hours do not apply to a
 user reached through a menu.
 
-### To an extension (SIP)
-
-A SIP call to `sip:<extension>@<domain>` reaches the domain's voice URL
-(`/voiceml/webhook/sip`). Odoo finds the credential with that username and domain and
-rings its user's extension with `<Dial><Sip>`, with the user's ring timeout and
-voicemail fallback. The `<Dial>` action is the same `/voiceml/webhook/dial/<user_id>` as
-for a call to the user's phone. A `To` address that carries a port or parameters
-(`sip:101@sip.example.com:5060;transport=tls`) is accepted. An unknown extension, or one
-without a user, hangs up. The domain must have **Route Calls** pushed for its SIP calls
-to reach Odoo.
-
-Direct SIP calls do not require **Ring VoiceML Browser**.
-
 ### To a ring group
 
 A number can ring several users at once, ten at most. Odoo logs the call and records the
-group's members on it, then dials one `<Number>` per member who has a VoiceML Phone
-(each with their own screening) for the group's **Rings For** seconds (5 to 600, default
-20). The first to answer takes the call. When nobody answers, or no member has a phone,
-the caller hears the group's voicemail greeting and leaves one message.
+group's members on it, then dials, in one `<Dial>`, a `<Client>` for each member with
+**Ring Browser Phone** and a `<Number>` for each member with a VoiceML Phone (each with
+their own screening), for the group's **Rings For** seconds (5 to 600, default 20). The
+provider rings up to ten of each at once. The first to answer takes the call. When
+nobody answers, or no member can be rung, the caller hears the group's voicemail
+greeting and leaves one message.
 
 Because the members are stored on the call, each of them can read the call and play its
 voicemail, and each is notified of the voicemail.
@@ -152,9 +140,9 @@ sequenceDiagram
 ### When the dial ends
 
 When `<Dial>` finishes, the provider posts to its `action`,
-`/voiceml/webhook/dial/<user_id>`. The same action serves a `<Dial><Number>` to the
-user's phone, a `<Dial><Sip>` to their extension, a user reached through a menu and a
-transfer from an agent.
+`/voiceml/webhook/dial/<user_id>`. The same action serves a `<Dial>` to the user's
+phone, to their browser (`<Client>`) or to both, a user reached through a menu, a
+transfer from an agent and a transfer to a colleague from the browser phone.
 
 | Result                                                          | Odoo answers         |
 | --------------------------------------------------------------- | -------------------- |
@@ -187,7 +175,8 @@ The same route receives two requests:
   and hangs up.
 - The **recording status callback**: when `RecordingStatus` is `completed`, Odoo stores
   the Recording SID on the call, schedules the download and notifies the user the call
-  was for, or every member of the ring group. It answers `204`.
+  was transferred to (by an agent or from the browser phone), else the user the call was
+  for, or else every member of the ring group. It answers `204`.
 
 ### To an app
 
@@ -230,7 +219,7 @@ with `HandoffData` set to whatever the relay sent in its `end` message.
 ```mermaid
 flowchart TD
     A[POST /voiceml/webhook/agent/3/done] --> B{HandoffData}
-    B -- "action transfer, user_id N,<br/>N is a handoff target with a phone" --> C[Dial that user, with screening and voicemail]
+    B -- "action transfer, user_id N,<br/>N is a handoff target with a phone<br/>or the browser phone" --> C[Dial that user, with screening and voicemail]
     B -- "action hangup, missing,<br/>malformed or not allowed" --> D[Say goodbye, Hangup]
 ```
 
@@ -282,41 +271,142 @@ sequenceDiagram
 
 ## Calls from the browser phone
 
-The browser phone is a SIP client in the web client. It registers on the user's SIP
-domain and places calls itself; Odoo is not in the call path.
+The browser phone runs the provider's RTC SDK in the web client, the same way on both
+providers. Every call it places goes through the company's TwiML App, whose Voice URL is
+this Odoo, so Odoo authorises each call before it starts and the provider dials the
+destination. See [Browser phone](browser-phone.md).
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant O as Odoo
+    participant P as Provider
+    participant D as Destination
+    B->>O: voiceml_dial_number(number)
+    O-->>B: E.164 number
+    B->>O: action_browser_call(number, lead)
+    O-->>B: single-use ticket
+    B->>P: device.connect(To, Ticket)
+    P->>O: POST /voiceml/webhook/phone/app (Ticket, From=client:identity)
+    O-->>P: Dial callerId answerOnBridge, Number statusCallback
+    P->>D: rings the destination
+    P->>O: POST /voiceml/webhook/phone/status (initiated, completed)
+    P->>O: POST /voiceml/webhook/phone/dial (DialCallStatus)
+```
 
 1. The phone asks Odoo for the number to dial (`res.users.voiceml_dial_number`): a phone
-   number is returned in E.164 form, formatted from the company's country; an extension
-   of up to six digits is returned as it is; anything else is refused. An entry
-   containing `*` or `#` is dialled as typed without asking.
-2. If the request came from the **Call** button and the number was refused, the button
-   falls back to the callback above.
-3. The phone sends the SIP `INVITE`.
-4. For a destination in `+`E.164 form, the phone then tells Odoo the SIP Call-ID
-   (`voiceml.call.action_track_browser_call`). Odoo queues the call in
-   `voiceml.browser.call`.
+   number is returned in E.164 form, formatted from the company's country; anything else
+   is refused. The panel dials phone numbers only.
+2. If the request came from the **Call** button and the number was refused, or the phone
+   is not ready, the button falls back to the callback above.
+3. `voiceml.call.action_browser_call` checks the user, the caller ID and the record the
+   call was placed from, and answers with a ticket that lives two minutes.
+4. The provider asks `/voiceml/webhook/phone/app`. Odoo answers from the ticket alone
+   and hangs up unless the ticket is fresh and unused and the request comes from the
+   ticket's user. The number the browser sent is ignored.
+5. The leg to the destination is logged as an outbound call of the user when the
+   provider first reports it, with the caller ID as **From**. Its status and duration
+   follow the provider's events to the end of the leg, also when it was held or
+   transferred; the `<Dial>` action finishes the record should an event have gone
+   missing.
 
-A queued call enters the call log only after the provider confirms it:
+### Hold and resume
 
-- Queuing is refused unless the company's provider is VoiceML and the user has an
-  extension. On Twilio, and for calls to extensions, nothing is logged.
-- A scheduled job asks the provider for the call. A call that has ended, and whose
-  account, direction, destination and origin match what was queued, is logged as an
-  outbound call of that user with its status and duration. Anything that does not match
-  is dropped.
-- A call the provider does not know yet is asked for again after 2, 4, 8 … minutes, up
-  to 60 minutes between attempts, for up to two days. Then it is dropped.
-- A user can have at most 20 calls waiting. A further one is refused with "Too many of
-  your browser calls are waiting to be confirmed. Try again in a few minutes."; the call
-  itself is not affected.
+The panel holds a call in one of two ways, chosen by the SDK of the call.
 
-A blind transfer from the phone is a SIP `REFER`. When the other side accepts it, the
-phone ends its own leg; when it refuses, the call continues.
+**On VoiceML, in the call.** The VoiceML RTC SDK (from 0.4.1) offers `call.hold()`. The
+panel uses it: the SDK sends a re-INVITE whose media is `sendonly`, the browser stops
+sending audio, and the other party may hear the platform's hold music. The same browser
+call stays up, and resuming sends a re-INVITE with `sendrecv`. A change the platform
+refuses leaves the call as it was. Odoo's server is not involved, and no route below is
+used. While the call is held it is still the call on screen, so the user cannot place
+another call meanwhile.
 
-On a Twilio company the browser phone is not a SIP client. With the
-`voiceml_twilio_phone` add-on, Odoo authorises each call before it starts, Twilio dials
-the destination, and the call is logged from Twilio's call events:
-[Twilio browser phone](twilio-browser-phone.md).
+**On Twilio, in a hold queue.** Twilio's Voice SDK has no hold, and the same applies to
+any SDK without `call.hold()`. Odoo puts **the other party's leg** in a queue named
+after the user's browser identity, with a REST call update, and the browser leg ends.
+Resuming is a new call from the browser that dials that queue.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant O as Odoo
+    participant P as Provider
+    participant R as Other party
+    B->>O: action_browser_hold(browser leg)
+    O->>P: POST /Calls/other leg, Twiml=Enqueue identity
+    P-->>B: the browser leg ends
+    loop about every 20 seconds
+        P->>O: POST /voiceml/webhook/phone/hold/5
+        O-->>P: Say "Please hold.", Pause 20
+        P-->>R: "Please hold."
+    end
+    B->>O: action_browser_resume(5)
+    O-->>B: resume ticket
+    B->>P: device.connect(Ticket)
+    P->>O: POST /voiceml/webhook/phone/app
+    O-->>P: Dial, Queue identity
+    P-->>R: bridged back to the browser
+```
+
+- **Which leg.** On an outbound call, the leg Odoo dialed. On an inbound call, the
+  caller's leg, after Odoo has checked with the provider that the browser leg is a live
+  child call to this user's identity. A user controls only their own calls.
+- **End.** **End** in the panel completes the held party's call through the REST API.
+- **Too long.** After 15 minutes the wait URL answers `<Leave/>`, and the queue's
+  action, `/voiceml/webhook/phone/held/<id>`, decides what follows: a caller (inbound)
+  reaches the user's voicemail; a party Odoo called (outbound) hears "The call has
+  ended. Goodbye."
+- **Hang-up.** A party who hangs up while on hold is cleared from the panel, through the
+  queue's action or `/voiceml/webhook/call-status`.
+- One call can be in the hold queue per user and company. The user may place another
+  call meanwhile.
+
+### Blind transfer
+
+The same on both providers. On a live call (held in the call or not) or on the call in
+the hold queue, the user sends the other party on to a phone number typed in the panel
+(**Transfer**) or to a colleague picked from a list (**Transfer to a colleague**). Odoo
+redirects the other party's leg with a REST call update to
+`/voiceml/webhook/phone/transfer/<id>`, and the provider asks Odoo there what to do. The
+browser leg ends.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant O as Odoo
+    participant P as Provider
+    participant R as Other party
+    B->>O: action_browser_transfer(number or colleague)
+    O->>P: POST /Calls/other leg, Url=/voiceml/webhook/phone/transfer/5
+    P-->>B: the browser leg ends
+    P->>O: POST /voiceml/webhook/phone/transfer/5
+    O-->>P: Dial the colleague, or Dial Number
+    P-->>R: rings the new party
+```
+
+- **Only the transferred party.** The transfer route answers only for the other party's
+  leg; any other request gets `<Hangup/>`.
+- **To a colleague.** The answer is the same document as a call to that user (see
+  [To a user](#to-a-user)): their browser phone and VoiceML Phone together, their
+  screening and ring timeout, and the `<Dial>` action `/voiceml/webhook/dial/<user_id>`,
+  which gives a missed-call notice and their voicemail when they do not answer. The
+  number's business hours do not apply.
+- **To a number.** The answer is
+  `<Dial action="/voiceml/webhook/phone/transferred/<id>"><Number>`: on an outbound call
+  with the caller ID the call was placed with, on an inbound call with the caller's own
+  number. When the number is busy, does not answer, fails or is not bridged, the action
+  says "The person you were transferred to is not available." Then a caller (inbound)
+  reaches the voicemail of the user who transferred them; a party Odoo called (outbound)
+  hears "Goodbye." and the call ends. Otherwise the action answers `<Hangup/>`.
+- **Recording.** When the call came in on a number with **Record User Calls** on, the
+  new `<Dial>` carries `record="record-from-answer"` and a `recordingStatusCallback` to
+  `/voiceml/webhook/recording?part=transfer`. That part is stored as the call's
+  **Recording After Transfer**, apart from the recording made before the transfer.
+- **The call log.** The call gets **Transferred By**, and **Transferred To** or
+  **Transferred To Number**; the contact's chatter gets "Call transferred by _user_ to
+  _colleague or number_." The transferred leg of an outbound call is still logged to its
+  end.
 
 ## Outbound agent call
 

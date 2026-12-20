@@ -57,17 +57,17 @@ Tools are a fixed list. An administrator enables them per agent. The model sees 
 enabled ones, with the schemas below. Arguments are validated twice: in the relay before
 the request, and in Odoo before the tool runs.
 
-| Tool                | Arguments                                                                   | What it does                                                                                                                                       | Needs                                 |
-| ------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `find_contact`      | none                                                                        | Returns the caller's contact: name, company, number of open activities                                                                             |                                       |
-| `update_contact`    | `name` (1–200), `email` (valid address); at least one                       | Writes the name and/or email on the caller's contact. Refused when that contact has an Odoo login, or is the contact of one of your own companies. | A matching contact                    |
-| `create_record`     | `name` (1–200), `description` (up to 5,000); both required                  | Creates one record in the agent's Target Model, linked to the caller's contact, with the caller's number added to the description                  | A Target Model on the agent           |
-| `schedule_callback` | `user_id`, `due_date` (`YYYY-MM-DD`, not in the past), `note` (up to 1,000) | Creates a to-do activity on the caller's contact for a handoff target                                                                              | A matching contact; a handoff target  |
-| `log_note`          | `note` (1–5,000)                                                            | Logs a note on the caller's contact                                                                                                                | A matching contact                    |
-| `transfer`          | `user_id`                                                                   | Ends the session and transfers the caller to that handoff target                                                                                   | A handoff target with a VoiceML Phone |
-| `end_call`          | none                                                                        | Ends the session; the caller then hears the goodbye                                                                                                |                                       |
-| `press_keys`        | `digits` (1–32 of `0-9`, `w`, `#`, `*`)                                     | Sends DTMF tones, for example to get through a phone menu on an outbound call                                                                      | Profile `send_digits`                 |
-| `switch_language`   | `language` (BCP-47)                                                         | Switches speech recognition and speech output to another language                                                                                  | Profile `language_switch`             |
+| Tool                | Arguments                                                                   | What it does                                                                                                                                       | Needs                                                           |
+| ------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `find_contact`      | none                                                                        | Returns the caller's contact: name, company, number of open activities                                                                             |                                                                 |
+| `update_contact`    | `name` (1–200), `email` (valid address); at least one                       | Writes the name and/or email on the caller's contact. Refused when that contact has an Odoo login, or is the contact of one of your own companies. | A matching contact                                              |
+| `create_record`     | `name` (1–200), `description` (up to 5,000); both required                  | Creates one record in the agent's Target Model, linked to the caller's contact, with the caller's number added to the description                  | A Target Model on the agent                                     |
+| `schedule_callback` | `user_id`, `due_date` (`YYYY-MM-DD`, not in the past), `note` (up to 1,000) | Creates a to-do activity on the caller's contact for a handoff target                                                                              | A matching contact; a handoff target                            |
+| `log_note`          | `note` (1–5,000)                                                            | Logs a note on the caller's contact                                                                                                                | A matching contact                                              |
+| `transfer`          | `user_id`                                                                   | Ends the session and transfers the caller to that handoff target                                                                                   | A handoff target with a VoiceML Phone or **Ring Browser Phone** |
+| `end_call`          | none                                                                        | Ends the session; the caller then hears the goodbye                                                                                                |                                                                 |
+| `press_keys`        | `digits` (1–32 of `0-9`, `w`, `#`, `*`)                                     | Sends DTMF tones, for example to get through a phone menu on an outbound call                                                                      | Profile `send_digits`                                           |
+| `switch_language`   | `language` (BCP-47)                                                         | Switches speech recognition and speech output to another language                                                                                  | Profile `language_switch`                                       |
 
 Rules that hold for every tool:
 
@@ -118,10 +118,11 @@ a company field.
 When the model calls `transfer`, the relay ends the session with `handoffData`
 `{"action": "transfer", "user_id": N}`. The provider then asks Odoo what to do next, and
 Odoo checks the target again before it dials: the user must be a handoff target of that
-agent, belong to the company and have a VoiceML Phone. The transferred call rings like
-any call to that user, with screening and voicemail. Odoo answers with the goodbye
-instead when the agent has been archived in the meantime, or when the call is not a call
-of that agent.
+agent, belong to the company, and be reachable: a VoiceML Phone, or **Ring Browser
+Phone** in a company whose browser phone is set up. The transferred call rings like any
+call to that user, with screening and voicemail, on the phone and the browser phone
+together. Odoo answers with the goodbye instead when the agent has been archived in the
+meantime, or when the call is not a call of that agent.
 
 ## Limits
 

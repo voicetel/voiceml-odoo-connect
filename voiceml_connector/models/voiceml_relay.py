@@ -187,11 +187,11 @@ class VoiceMLRelay(models.Model):
         record = model.create(values)
         return {"id": record.id, "model": model._name, "name": record.name}
 
-    def _voiceml_handoff_user(self, call, user_id, phone=False):
+    def _voiceml_handoff_user(self, call, user_id, reachable=False):
         user = call.agent_id.handoff_user_ids.filtered(
             lambda item: item.id == user_id
             and call.company_id in item.company_ids
-            and (not phone or item.voiceml_phone)
+            and (not reachable or item.sudo()._voiceml_reachable(call.company_id))
         )
         if not user:
             raise UserError(self.env._("This user is not an available handoff target."))
@@ -232,7 +232,7 @@ class VoiceMLRelay(models.Model):
         return {"ok": True}
 
     def _voiceml_tool_transfer(self, call, args):
-        user = self._voiceml_handoff_user(call, args["user_id"], phone=True)
+        user = self._voiceml_handoff_user(call, args["user_id"], reachable=True)
         return {"action": "transfer", "user_id": user.id}
 
     def _voiceml_tool_end_call(self, call, args):

@@ -3,10 +3,8 @@ from . import voiceml_number
 from . import voiceml_holiday
 from . import voiceml_app
 from . import voiceml_menu
-from . import voiceml_sip
 from . import voiceml_caller_id
 from . import voiceml_call
-from . import voiceml_browser_call
 from . import voiceml_recording_analysis
 from . import voiceml_agent
 from . import res_partner
@@ -15,3 +13,4 @@ from . import sms
 from . import res_company
 from . import res_config_settings
 from . import res_users
+from . import voiceml_phone

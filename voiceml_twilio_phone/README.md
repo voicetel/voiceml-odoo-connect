@@ -1,71 +1,47 @@
 # Twilio Browser Phone
 
-This optional Odoo 19 add-on registers the existing VoiceML phone panel with the Twilio
-Voice JavaScript SDK when the active company uses Twilio, and dials from the browser.
+This optional Odoo 19 add-on gives a company whose provider is Twilio the VoiceML
+browser phone. It ships Twilio's Voice JavaScript SDK and registers it as the phone's
+SDK for a Twilio company. Everything else (the phone panel, the settings, the access
+token, the dial tickets, hold and transfer, the webhooks and the call log) is
+`voiceml_connector`'s, the same as on VoiceML. The one difference is hold: Twilio's SDK
+has no hold of its own, so on a Twilio company the connector holds a call by moving the
+other party to the user's hold queue through the REST API.
+
+Without this add-on a Twilio company has no browser phone, and the **Call** button on
+phone fields places a click-to-call by callback.
 
 ## Setup
 
-In **Settings → VoiceML → Account**, a system administrator enters:
+Install the add-on beside `voiceml_connector`, then set the phone up in **Settings ›
+VoiceML › Browser Phone** (system administrators): switch on **Browser Phone**, enter a
+signing key (a Twilio Standard or Main API key SID and its secret, issued for the
+company's Twilio account) and a TwiML App SID, and press **Route Browser Calls to
+Odoo**. The users who should ring in the browser get **Ring Browser Phone** on their
+user record.
 
-- a Twilio Standard or Main API key SID and its secret, issued for the company's Twilio
-  account;
-- the company's Twilio account SID, if it is not there already;
-- an account-owned TwiML App SID.
+The whole setup, how calls flow, hold and blind transfer, and the webhooks are in
+[Browser phone](../docs/browser-phone.md).
 
-Use keys issued for that account. This signing key is separate from the account Auth
-Token used for callback verification. Switch on **Twilio Browser Transport**.
+## What it contains
 
-Calls from the browser need the TwiML App's Voice URL to be this Odoo's
-`/voiceml/webhook/twilio/app`, requested with `POST`. **Route Browser Calls to Odoo**
-sets it on the app. Without it the panel still registers, but every call is refused and
-ends at once.
+- **The SDK.** Twilio's Voice JavaScript SDK 2.19.1, taken unmodified from the published
+  `@twilio/voice-sdk` package, in `static/lib/twilio-voice/twilio.min.js`. The upstream
+  licence is in `static/lib/twilio-voice/LICENSE.md`. It is loaded on demand, when the
+  phone registers.
+- **The loader**, `static/src/sdk.esm.js`, which adds the SDK to the connector's phone
+  SDKs for the provider `twilio`.
+- **One legacy route**, `POST /voiceml/webhook/twilio/app`: the TwiML App's Voice URL
+  before 19.0.2.0.0. It answers like the connector's `/voiceml/webhook/phone/app`, so a
+  TwiML App that still points at it keeps working. Pressing **Route Browser Calls to
+  Odoo** moves the app to the new address.
 
-Each user needs a caller ID the destination will see: their own **Outgoing Caller ID**,
-validated and belonging to the company, or the company's default caller ID.
+## Upgrading to 19.0.2.0.0
 
-## Registration
-
-The connector derives the device identity from the current database, company and user.
-The browser receives a five-minute token; it never receives the signing secret. The
-phone panel shows **Ready** once Twilio has registered the device, **Connecting…** while
-it registers and **Offline** after an error.
-
-## Calls from the browser
-
-When the panel is ready, the keypad, the contact directory, the favorites and the
-**Call** button on phone fields all dial from the browser. On a CRM record, the call is
-logged on that record.
-
-- **Odoo authorizes each call before it starts.** The browser asks Odoo for the number
-  it wants; Odoo formats the number, checks the record it was dialed from, chooses the
-  caller ID and answers with a single-use ticket. Twilio sends that ticket back when the
-  browser calls, and only the ticket is trusted: the destination and the caller ID come
-  from Odoo, never from the browser.
-- **The call log follows the provider.** Odoo logs the leg from the caller ID to the
-  destination when Twilio reports it, keeps its status and duration from Twilio's call
-  progress events, and writes the outcome to the CRM record once. The browser's own leg
-  is kept as the parent call.
-- **The phone callback stays as the fallback.** When the panel is not ready, because the
-  transport is not configured, the device is offline or the user has no token, the
-  **Call** button places a click-to-call: the provider calls the user's own phone first.
-- Mute and DTMF work as on any call. Hold and blind transfer are SIP requests, so they
-  are not offered on a Twilio call.
-
-## Webhooks
-
-All three routes are signed like every other VoiceML webhook and answer an empty `403`
-on any doubt.
-
-| Route                                 | Twilio's request                                    | Odoo's answer                                                            |
-| ------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
-| `POST /voiceml/webhook/twilio/app`    | The TwiML App's Voice URL, when a browser leg calls | `<Dial callerId answerOnBridge action><Number statusCallback>…</Number>` |
-| `POST /voiceml/webhook/twilio/status` | Call progress events of the leg to the destination  | `204`, after logging and updating the call                               |
-| `POST /voiceml/webhook/twilio/dial`   | The `<Dial>` action, when the dial ends             | An empty `<Response/>`: the browser leg ends                             |
-
-A ticket is refused unless it is fresh, unused, and the calling leg is the client
-identity of the user it was issued to.
-
-## The SDK
-
-The bundled Twilio Voice SDK 2.19.1 was taken from the published `@twilio/voice-sdk`
-package. The upstream license is in `static/lib/twilio-voice/LICENSE.md`.
+The upgrade moves this add-on's former settings (the Twilio Browser Transport switch,
+the API key pair and the TwiML App SID) to the connector's **Browser Phone** fields, and
+merges **Ring Twilio Browser** into **Ring Browser Phone**. The add-on's own model,
+settings and the routes `/voiceml/webhook/twilio/status` and
+`/voiceml/webhook/twilio/dial` are gone; the connector's `/voiceml/webhook/phone/*`
+routes do their work. `voiceml_twilio_inbound` is retired: its routing of calls to the
+browser is part of the connector.

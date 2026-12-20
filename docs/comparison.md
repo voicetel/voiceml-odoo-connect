@@ -10,27 +10,27 @@ the open; issues and pull requests are welcome.
 > **About this comparison.** The Oduist Connect column describes the public repository
 > `github.com/oduist/connect_addons_ng`, default branch `19.0`, as read on 2026-12-11,
 > using that project's own README, documentation and licence files. The VoiceML
-> Connector column describes version 19.0.1.2.0 of this repository, as of 2026-12-13. It
+> Connector column describes version 19.0.2.0.0 of this repository, as of 2026-12-19. It
 > is a feature-level description. Both projects change; if something here is out of
 > date, please open an issue and it will be corrected.
 
 ## At a glance
 
-|                             | VoiceML Connector                                                                                              | Oduist Connect                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| **Cost of the software**    | **Free**                                                                                                       | Paid per module after a 30-day evaluation                                                    |
-| **Licence**                 | MIT with the Commons Clause: use, modify and share freely; not for resale                                      | Business Source License 1.1; converts to LGPL-3.0-or-later on 2030-07-15                     |
-| **Licence key / server**    | None                                                                                                           | Per-database instance ID, licence token per module, vendor licence server                    |
-| **Development**             | Community driven, in the open                                                                                  | Vendor driven (Oduist OÜ)                                                                    |
-| **Approach**                | Two modules (the connector and an optional CRM add-on) and one small service, built to one documented contract | A core module plus one module per provider and per business app (27 modules)                 |
-| **Telephony providers**     | VoiceML and Twilio, switched by one setting                                                                    | Twilio, Telnyx, FreeSWITCH, Asterisk, 3CX, Infobip, Bird, LiveKit                            |
-| **VoiceTel VoiceML**        | **Supported, first class**                                                                                     | Not shipped; a contributed pull request has been open since October 2026                     |
-| **How users take calls**    | On their own phone number, or the browser phone                                                                | Browser softphone, SIP desk phones, or their own phone                                       |
-| **AI voice agent**          | Built in, on `<ConversationRelay>`, with any OpenAI-compatible model                                           | Add-on modules: ElevenLabs (on Twilio), Telnyx AI Assistants, LiveKit, Pipecat, Dograh       |
-| **Multi-company**           | Yes: settings, records and webhooks are scoped per company                                                     | One global configuration                                                                     |
-| **Webhook signature check** | Always on                                                                                                      | On by default; an administrator can switch it off                                            |
-| **Odoo**                    | 19.0 Community                                                                                                 | Branches for 18.0, 19.0 and 20.0; Community, with Enterprise needed for the Helpdesk modules |
-| **Code size**               | About 8,000 lines of Python, JavaScript and XML, not counting tests and the vendored SIP library               | About 84,000 lines                                                                           |
+|                             | VoiceML Connector                                                                                                                                | Oduist Connect                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| **Cost of the software**    | **Free**                                                                                                                                         | Paid per module after a 30-day evaluation                                                    |
+| **Licence**                 | MIT with the Commons Clause: use, modify and share freely; not for resale                                                                        | Business Source License 1.1; converts to LGPL-3.0-or-later on 2030-07-15                     |
+| **Licence key / server**    | None                                                                                                                                             | Per-database instance ID, licence token per module, vendor licence server                    |
+| **Development**             | Community driven, in the open                                                                                                                    | Vendor driven (Oduist OÜ)                                                                    |
+| **Approach**                | The connector, an optional CRM add-on, an optional add-on carrying Twilio's browser SDK, and one small service, built to one documented contract | A core module plus one module per provider and per business app (27 modules)                 |
+| **Telephony providers**     | VoiceML and Twilio, switched by one setting                                                                                                      | Twilio, Telnyx, FreeSWITCH, Asterisk, 3CX, Infobip, Bird, LiveKit                            |
+| **VoiceTel VoiceML**        | **Supported, first class**                                                                                                                       | Not shipped; a contributed pull request has been open since October 2026                     |
+| **How users take calls**    | On their own phone number, or the browser phone                                                                                                  | Browser softphone, SIP desk phones, or their own phone                                       |
+| **AI voice agent**          | Built in, on `<ConversationRelay>`, with any OpenAI-compatible model                                                                             | Add-on modules: ElevenLabs (on Twilio), Telnyx AI Assistants, LiveKit, Pipecat, Dograh       |
+| **Multi-company**           | Yes: settings, records and webhooks are scoped per company                                                                                       | One global configuration                                                                     |
+| **Webhook signature check** | Always on                                                                                                                                        | On by default; an administrator can switch it off                                            |
+| **Odoo**                    | 19.0 Community                                                                                                                                   | Branches for 18.0, 19.0 and 20.0; Community, with Enterprise needed for the Helpdesk modules |
+| **Code size**               | About 8,000 lines of Python, JavaScript and XML, not counting tests and the vendored SDK bundles                                                 | About 84,000 lines                                                                           |
 
 ## Cost and licensing
 
@@ -64,27 +64,27 @@ price.
 
 ## Calls
 
-|                                        | VoiceML Connector                                                         | Oduist Connect                                  |
-| -------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
-| Route a number to a user               | Yes                                                                       | Yes                                             |
-| Route a number to a custom call flow   | Yes: markup template, Python snippet or model method                      | Yes: the same three kinds                       |
-| Route a number to an AI agent          | Yes                                                                       | Yes, with an AI add-on                          |
-| Call screening (press 1 to accept)     | **Yes**, per user                                                         | Not found                                       |
-| Voicemail                              | Yes, per user                                                             | Yes, per user and per call flow                 |
-| Click-to-call from phone fields        | Browser when registered; phone callback otherwise                         | Yes, in forms                                   |
-| Caller ID per user and company default | Yes                                                                       | Yes                                             |
-| Verify an external caller ID by call   | Yes                                                                       | Yes (Twilio)                                    |
-| Browser softphone                      | Yes (sip.js)                                                              | **Yes**                                         |
-| SIP domains, credentials, desk phones  | SIP domains, credential lists and credentials, synced                     | **Yes**                                         |
-| Extensions                             | A credential per user, mapped to an extension                             | **Yes**                                         |
-| Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                                     | **Yes**                                         |
-| Queues, call parking                   | No                                                                        | Yes, on FreeSWITCH                              |
-| Business hours and holidays            | Weekly schedule per number routed to a user, and holidays on single dates | Yes, on FreeSWITCH                              |
-| In-call controls                       | Mute, hold, DTMF and blind transfer in the browser                        | **In the softphone**                            |
-| Softphone contacts and favorites       | Odoo contact search and browser-local favorites                           | Yes                                             |
-| Record ordinary calls                  | Yes, per number                                                           | **Yes**, per user and per call flow             |
-| Recordings stored in Odoo              | Yes, as attachments, with a live fallback                                 | At the provider by default; optional S3 storage |
-| Call prices and account balance        | Yes                                                                       | Yes (Twilio, Telnyx)                            |
+|                                        | VoiceML Connector                                                                                                                                                       | Oduist Connect                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Route a number to a user               | Yes                                                                                                                                                                     | Yes                                             |
+| Route a number to a custom call flow   | Yes: markup template, Python snippet or model method                                                                                                                    | Yes: the same three kinds                       |
+| Route a number to an AI agent          | Yes                                                                                                                                                                     | Yes, with an AI add-on                          |
+| Call screening (press 1 to accept)     | **Yes**, per user                                                                                                                                                       | Not found                                       |
+| Voicemail                              | Yes, per user                                                                                                                                                           | Yes, per user and per call flow                 |
+| Click-to-call from phone fields        | Browser when registered; phone callback otherwise                                                                                                                       | Yes, in forms                                   |
+| Caller ID per user and company default | Yes                                                                                                                                                                     | Yes                                             |
+| Verify an external caller ID by call   | Yes                                                                                                                                                                     | Yes (Twilio)                                    |
+| Browser softphone                      | Yes, on the provider's own RTC SDK (VoiceML RTC SDK or Twilio's Voice JavaScript SDK)                                                                                   | **Yes**                                         |
+| SIP domains, credentials, desk phones  | No; the browser phone needs none                                                                                                                                        | **Yes**                                         |
+| Extensions                             | No; the browser phone dials phone numbers                                                                                                                               | **Yes**                                         |
+| Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                                                                                                                                   | **Yes**                                         |
+| Queues, call parking                   | No                                                                                                                                                                      | Yes, on FreeSWITCH                              |
+| Business hours and holidays            | Weekly schedule per number routed to a user, and holidays on single dates                                                                                               | Yes, on FreeSWITCH                              |
+| In-call controls                       | Mute, DTMF and, on VoiceML, hold in the browser; on Twilio, hold through a queue; blind transfer to a number or to a colleague, done by Odoo through the provider's API | **In the softphone**                            |
+| Softphone contacts and favorites       | Odoo contact search and browser-local favorites                                                                                                                         | Yes                                             |
+| Record ordinary calls                  | Yes, per number                                                                                                                                                         | **Yes**, per user and per call flow             |
+| Recordings stored in Odoo              | Yes, as attachments, with a live fallback                                                                                                                               | At the provider by default; optional S3 storage |
+| Call prices and account balance        | Yes                                                                                                                                                                     | Yes (Twilio, Telnyx)                            |
 
 ## AI voice agents
 
@@ -124,15 +124,15 @@ price.
 
 ## Odoo integration
 
-|                                                   | VoiceML Connector                                                                                                                        | Oduist Connect                  |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Call log with contact matching                    | Yes. Browser-phone calls are logged on VoiceML only, after the provider confirms them.                                                   | Yes                             |
-| Note when a call ends                             | On the contact and on the linked lead or opportunity with the CRM add-on                                                                 | Yes, also on linked records     |
-| Link calls to business records                    | Create or link one record of a number's target model (any chatter model), manually or automatically                                      | **Yes**, one bridge module each |
-| CRM call history and automatic lead matching      | Optional [VoiceML CRM](../voiceml_crm/README.md): callback and VoiceML browser call linking, unique matches, and recorded-call summaries | Yes, with the CRM bridge        |
-| Create a lead or ticket automatically from a call | Yes, from a number's record target                                                                                                       | **Yes**, by rule                |
-| Live call panel and incoming-call pop-up          | The browser phone opens for incoming SIP calls                                                                                           | **Yes**                         |
-| Missed-call notification                          | Yes                                                                                                                                      | Yes                             |
+|                                                   | VoiceML Connector                                                                                                                | Oduist Connect                  |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Call log with contact matching                    | Yes. Browser-phone calls are logged when the provider reports the leg to the destination.                                        | Yes                             |
+| Note when a call ends                             | On the contact and on the linked lead or opportunity with the CRM add-on                                                         | Yes, also on linked records     |
+| Link calls to business records                    | Create or link one record of a number's target model (any chatter model), manually or automatically                              | **Yes**, one bridge module each |
+| CRM call history and automatic lead matching      | Optional [VoiceML CRM](../voiceml_crm/README.md): callback and browser call linking, unique matches, and recorded-call summaries | Yes, with the CRM bridge        |
+| Create a lead or ticket automatically from a call | Yes, from a number's record target                                                                                               | **Yes**, by rule                |
+| Live call panel and incoming-call pop-up          | The browser phone opens for incoming calls to a user with **Ring Browser Phone**                                                 | **Yes**                         |
+| Missed-call notification                          | Yes                                                                                                                              | Yes                             |
 
 ## Security
 
@@ -144,7 +144,7 @@ price.
 | Users see                  | Their own calls and those of their ring groups; administrators see all         | Their own calls, messages and recordings; administrators see all |
 | API key visibility         | System administrators only; they alone can also change where the keys are sent | Settings managers only                                           |
 | Custom call-flow code      | Sandboxed template or `safe_eval`; administrators only                         | Templated markup or administrator-written Python                 |
-| Amount of code to review   | About 8,000 lines, not counting tests and the vendored SIP library             | About 84,000 lines                                               |
+| Amount of code to review   | About 8,000 lines, not counting tests and the vendored SDK bundles             | About 84,000 lines                                               |
 
 ## Running it
 
@@ -157,20 +157,20 @@ price.
 
 ## Quality and documentation
 
-|                        | VoiceML Connector                                                                                                                       | Oduist Connect                                                                                                      |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Automated tests        | 178 Odoo tests (169 in the connector, 9 in the CRM add-on) and 104 relay tests, run under both provider profiles; 25 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
-| Continuous integration | Workflows for linting, for the Odoo suite under both provider profiles, and for the relay's tests, types and 95% coverage floor         | A documentation build; no test workflow in the repository                                                           |
-| Type checking          | The relay passes `mypy --strict`                                                                                                        | Not determined                                                                                                      |
-| Documentation          | This set: 17 pages                                                                                                                      | A documentation site and an in-app guide                                                                            |
-| Maturity               | New. Tested against mock providers; verification on live accounts is in progress.                                                       | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
-| Releases               | 19.0.1.2.0                                                                                                                              | Versioned per module; no published releases                                                                         |
+|                        | VoiceML Connector                                                                                                                  | Oduist Connect                                                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Automated tests        | 199 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 27 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
+| Continuous integration | Workflows for linting, for the Odoo suite under both provider profiles, and for the relay's tests, types and 95% coverage floor    | A documentation build; no test workflow in the repository                                                           |
+| Type checking          | The relay passes `mypy --strict`                                                                                                   | Not determined                                                                                                      |
+| Documentation          | This set: 17 pages                                                                                                                 | A documentation site and an in-app guide                                                                            |
+| Maturity               | New. Tested against mock providers; verification on live accounts is in progress.                                                  | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
+| Releases               | 19.0.2.0.0                                                                                                                         | Versioned per module; no published releases                                                                         |
 
 ## Where Oduist Connect does more
 
 Choose it if you need any of these today:
 
-- SIP desk phones beyond the browser phone;
+- SIP desk phones and extensions;
 - queues or call parking;
 - WhatsApp or RCS;
 - a provider other than VoiceML or Twilio, or a self-hosted PBX;

@@ -1,7 +1,6 @@
 {
   "voiceml": {
     "api_host": "voiceml.voicetel.com",
-    "sip_wss_port": 8443,
     "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
     "provider_attributes": "account",
     "send_digits": false,
@@ -9,7 +8,6 @@
   },
   "twilio": {
     "api_host": "api.twilio.com",
-    "sip_wss_port": 443,
     "relay_attributes": "*",
     "provider_attributes": "per_call",
     "send_digits": true,

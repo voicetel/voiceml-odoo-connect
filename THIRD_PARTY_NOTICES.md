@@ -1,18 +1,19 @@
 # Third-party notices
 
-The voiceml_connector and voiceml_crm Odoo modules, the voiceml_twilio_phone and
-voiceml_twilio_inbound add-ons and the voiceml_relay service use third-party software
-that keeps its own licence.
+The voiceml_connector and voiceml_crm Odoo modules, the voiceml_twilio_phone add-on and
+the voiceml_relay service use third-party software that keeps its own licence.
 
 ## Vendored in this repository
 
-| Package                                  | Used by                                        | Licence                                | Upstream                                           | Files                                           |
-| ---------------------------------------- | ---------------------------------------------- | -------------------------------------- | -------------------------------------------------- | ----------------------------------------------- |
-| `sip.js` (SIP over WebSocket)            | voiceml_connector (browser phone)              | MIT                                    | https://github.com/onsip/SIP.js (v0.21.2)          | `voiceml_connector/static/lib/sip.js/`          |
-| `twilio-voice.js` (Voice JavaScript SDK) | voiceml_twilio_phone (browser phone on Twilio) | Apache-2.0; BSD-3-Clause and MIT parts | https://github.com/twilio/twilio-voice.js (2.19.1) | `voiceml_twilio_phone/static/lib/twilio-voice/` |
+| Package                                                                                   | Used by                                        | Licence                                | Upstream                                                                                       | Files                                           |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `@voicetel.com/voiceml-rtc` (VoiceML RTC SDK), browser bundle with `sip.js` 0.21.2 inside | voiceml_connector (browser phone on VoiceML)   | MIT with Commons Clause; `sip.js`: MIT | https://github.com/voicetel/voiceml-rtc-sdk (0.4.1); `sip.js`: https://github.com/onsip/SIP.js | `voiceml_connector/static/lib/voiceml-rtc/`     |
+| `twilio-voice.js` (Voice JavaScript SDK)                                                  | voiceml_twilio_phone (browser phone on Twilio) | Apache-2.0; BSD-3-Clause and MIT parts | https://github.com/twilio/twilio-voice.js (2.19.1)                                             | `voiceml_twilio_phone/static/lib/twilio-voice/` |
 
-The licence texts travel with the bundles as
-`voiceml_connector/static/lib/sip.js/sip.min.js.LICENSE.txt` and
+The VoiceML RTC SDK bundle is shipped unmodified from the published npm package. Its
+licence text is `voiceml_connector/static/lib/voiceml-rtc/LICENSE`, and the header of
+`voiceml-rtc.min.js` carries both that licence and the MIT notice of `sip.js`. The
+Twilio SDK's licence text travels with it as
 `voiceml_twilio_phone/static/lib/twilio-voice/LICENSE.md`.
 
 ## Installed from package indexes

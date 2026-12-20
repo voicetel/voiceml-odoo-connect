@@ -9,7 +9,7 @@ installation.
 4. [Numbers](#4-numbers)
 5. [Caller IDs](#5-caller-ids)
 6. [Apps](#6-apps)
-7. [SIP and the browser phone](#7-sip-and-the-browser-phone)
+7. [The browser phone](#7-the-browser-phone)
 8. [SMS](#8-sms)
 9. [AI voice agents](#9-ai-voice-agents)
 10. [Recorded-call analysis](#10-recorded-call-analysis)
@@ -18,11 +18,11 @@ installation.
 
 ## Who can configure what
 
-| Group                   | Can                                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VoiceML / User          | Use click-to-call and their browser phone, see their own calls, set their own phone and greeting, place AI calls                                  |
-| VoiceML / Administrator | Everything above for all users, plus numbers, apps, caller IDs, menus, agents, SIP domains and extensions, and the settings                       |
-| Settings (system admin) | Everything, plus read and write the API key and the language model key, and change the provider, the API host, the LLM base URL and the relay URL |
+| Group                   | Can                                                                                                                                                                         |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VoiceML / User          | Use click-to-call and their browser phone, see their own calls, set their own phone and greeting, place AI calls                                                            |
+| VoiceML / Administrator | Everything above for all users, plus numbers, apps, caller IDs, menus, agents, who rings in the browser phone, and the settings                                             |
+| Settings (system admin) | Everything, plus read and write the API key and the language model key, change the provider, the API host, the LLM base URL and the relay URL, and set up the browser phone |
 
 Odoo's system administrators are VoiceML administrators automatically.
 
@@ -57,7 +57,7 @@ Before anything else works, Odoo's base URL must be public `https://`; see
 
 ## 2. Sync the account
 
-**Sync Account** does four things, in this order:
+**Sync Account** does three things, in this order:
 
 1. **Apps.** Each app defined in Odoo is created or updated as an Application on the
    account, with its voice URL pointing at Odoo. An Application that was deleted on the
@@ -67,26 +67,17 @@ Before anything else works, Odoo's base URL must be public `https://`; see
    A number marked **Ignored** is never touched.
 3. **Caller IDs.** One caller ID per account number, plus the account's verified
    outgoing caller IDs. Validated entries that are no longer on the account are removed.
-4. **SIP.** The account's SIP domains, credential lists and credentials are mirrored;
-   records that have left the account are deleted. See
-   [SIP and the browser phone](#7-sip-and-the-browser-phone).
 
 Sync is idempotent: running it twice changes nothing the second time. Apart from
 registering apps, it never pushes anything to the provider; routing is pushed when you
 save a number. It reports one summary notification, which stays on screen if numbers
-were removed or if something went wrong with SIP.
+were removed.
 
-The SIP step stands apart from the first three:
+Sync does not set up the browser phone: its signing key and TwiML App are entered in the
+settings; see [The browser phone](#7-the-browser-phone).
 
-- One SIP record with an invalid domain name or username is skipped, and the rest are
-  synced. The notification then ends with "Skipped _n_ SIP records with an invalid
-  domain or username; see the server log."
-- If the SIP step fails as a whole (for example on an account without SIP), apps,
-  numbers and caller IDs are still synced, the SIP records stay exactly as they were,
-  and the notification says "SIP domains and extensions were not synced: _reason_".
-
-Run Sync again after buying or releasing a number, after adding an app, after verifying
-a caller ID outside Odoo, and after adding a SIP domain or credential on the provider.
+Run Sync again after buying or releasing a number, after adding an app, and after
+verifying a caller ID outside Odoo.
 
 ## 3. Users
 
@@ -104,11 +95,12 @@ the user form.
 A user can choose only a validated caller ID of one of their own companies; anything
 else is refused with "Choose a validated caller ID of one of your companies."
 
-To ring the browser on VoiceML, select the receiving company and open **Settings › Users
-› VoiceML**. Enable **Ring VoiceML Browser** for a VoiceML user with a mapped SIP
-extension, domain and stored password. Assign the number to that **Ring User**. Keep
-**VoiceML Phone** set to ring both destinations, or clear it for browser-only calls.
-Without either destination, calls go to voicemail.
+Administrators also find **Ring Browser Phone** on the **VoiceML** tab of the user form.
+It is set per company: select the receiving company before you change it. With it on,
+calls to the user ring their browser phone together with their **VoiceML Phone** when
+they have one; the first to answer takes the call. Clear **VoiceML Phone** for
+browser-only calls. Without either destination, calls go to voicemail. See
+[Calls to a user](#calls-to-a-user).
 
 ## 4. Numbers
 
@@ -150,10 +142,11 @@ a number routed to an app, an agent, a ring group or a menu.
 
 ### Ring groups
 
-A **Ring Group** rings every listed user who has a VoiceML Phone at once (each with
-their own screening) for **Rings For** seconds (5 to 600, default 20). If nobody
-answers, or no member has a phone, the caller hears the group's **Voicemail Greeting**
-and can leave one message, which notifies every member.
+A **Ring Group** rings every listed user at once, on their VoiceML Phone and, with
+**Ring Browser Phone**, on their browser phone (each with their own screening) for
+**Rings For** seconds (5 to 600, default 20). If nobody answers, or no member can be
+rung, the caller hears the group's **Voicemail Greeting** and can leave one message,
+which notifies every member.
 
 - A group has at most ten members ("A ring group has at most 10 members."), and every
   member must belong to the number's company.
@@ -223,12 +216,12 @@ default, and each company has one.
 
 Which caller ID a call uses:
 
-| Call                             | Caller ID                                                                                                                   |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Click-to-call by callback        | The user's Outgoing Caller ID when it is validated and belongs to the current company, else the company's validated default |
-| Call from the browser phone      | Decided by the provider for the extension, not by Odoo                                                                      |
-| Outbound agent call              | The company default, else the first account number that is not ignored                                                      |
-| Inbound call forwarded to a user | The original caller's number is passed through                                                                              |
+| Call                             | Caller ID                                                                                                                                          |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Click-to-call by callback        | The user's Outgoing Caller ID when it is validated and belongs to the current company, else the company's validated default                        |
+| Call from the browser phone      | The user's Outgoing Caller ID when it is validated and belongs to the current company, else the company's validated default; checked on every call |
+| Outbound agent call              | The company default, else the first account number that is not ignored                                                                             |
+| Inbound call forwarded to a user | The original caller's number is passed through                                                                                                     |
 
 ## 6. Apps
 
@@ -300,67 +293,128 @@ still fails during a call is logged with its error, and the caller is hung up on
 politely instead of hearing a provider error. Test an app with a real call before you
 route a public number to it.
 
-## 7. SIP and the browser phone
+## 7. The browser phone
 
-**Sync Account** pulls the account's SIP domains, credential lists and credentials. They
-come from Sync only: the lists and forms under **VoiceML › Configuration** have no
-**New** button, and only VoiceML administrators can open them.
+The browser phone is a phone panel in the top-right of the web client. The browser runs
+the provider's own RTC SDK: the VoiceML RTC SDK, which the connector ships, on a VoiceML
+company, and Twilio's Voice JavaScript SDK, which the optional `voiceml_twilio_phone`
+add-on ships, on a Twilio company. Both SDKs have the same API and the same access
+token, so everything else (the panel, the token, the call tickets, logging and transfer)
+is one implementation for both providers. Hold is the exception: the VoiceML RTC SDK
+holds a call in the call itself, and on Twilio Odoo moves the other party to a hold
+queue. How it works is described in [Browser phone](browser-phone.md).
 
-- **SIP Domains**: each `sip.example.com` the account owns. The browser phone registers
-  on a domain. The domain name is read-only. Changing the **Friendly Name** renames the
-  domain at the provider and changes nothing else.
-- **Credential Lists**: the named groups of credentials.
-- **Extensions**: each credential (username + password) is one extension.
+### Settings
 
-To give a user a browser phone:
+**Settings › VoiceML › Browser Phone**, per company, for system administrators:
 
-1. Open the extension and set its **Extension User** and its **Domain**. A user can have
-   one extension per company.
-2. Press **Rotate Password**. Odoo generates a new password, pushes it to the provider
-   and keeps it so the user's browser phone can register. Until this is done Odoo does
-   not know the password, and the user has no phone icon.
-3. On the domain, press **Route Calls** once. It points the domain's voice URL at Odoo
-   (`/voiceml/webhook/sip`), so that SIP calls to the domain's extensions ring their
-   users. Only this button does that; renaming a domain never changes its routing.
+| Field              | Meaning                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser Phone      | Switch the browser phone on for this company                                                                                                 |
+| Signing Key SID    | `SK` followed by 32 hexadecimal digits: a signing key (an API key resource) of the company's account. Not the account API key used for REST. |
+| Signing Key Secret | The signing key's secret. It signs the users' access tokens and is never sent anywhere. Readable by system administrators only.              |
+| TwiML App SID      | `AP` followed by 32 hexadecimal digits: the application the provider asks when a browser places a call                                       |
 
-**Rotate Password** and **Route Calls** need the VoiceML / Administrator group. The
-stored password is readable only by system administrators, and it is sent to the browser
-of the extension's own user. Assigning an extension to another user clears the stored
-password, so the new user cannot register until **Rotate Password** is pressed again.
+A SID in any other form is refused with "The signing key SID is SK and the TwiML App SID
+is AP, each followed by 32 hexadecimal digits."
 
-How the browser phone behaves:
+**Route Browser Calls to Odoo** sets the TwiML App's Voice URL to
+`<base URL>/voiceml/webhook/phone/app` (`POST`). When **TwiML App SID** is empty, it
+creates an application named "Odoo browser phone: _company_" on the account and fills
+the field. It needs an `https://` base URL ("Odoo's base URL must use https."). Press it
+again after the base URL changes.
 
-- **The icon.** The phone icon appears in the top-right of the web client only for a
-  user whose extension has a domain and a stored password.
-- **Network.** The phone registers over secure WebSocket on the port named by the
-  provider profile key `sip_wss_port`: 8443 for VoiceML, 443 for Twilio. Permit that
-  outbound TCP port, and enable SIP registration on the provider's domain.
-- **Reconnecting.** When the connection or the registration is lost, the phone tries
-  again after 2 seconds and doubles the wait each time, up to 60 seconds.
-- **A refused password.** When the provider refuses the password, the phone fetches the
-  current one from Odoo once and tries again, because it may have been rotated since the
-  page was loaded. If that is refused too, the phone stops and shows **Sign-in refused**
-  with a **Retry** button.
-- **Numbers.** Before it dials, the phone asks Odoo to put the number in E.164 form,
-  using the company's country as the default region. An extension of up to six digits,
-  and a keypad entry containing `*` or `#`, are dialled as typed.
+To set up the browser phone for a company:
+
+1. Create a signing key on the company's account and copy its SID and secret.
+2. Enter them, switch on **Browser Phone**, and enter the **TwiML App SID**, or leave it
+   empty to have one created.
+3. Press **Route Browser Calls to Odoo**.
+4. Give users a caller ID: their own validated **Outgoing Caller ID** of the company, or
+   the company's default caller ID (see [Caller IDs](#5-caller-ids)). Odoo checks it on
+   every call. Without one, a call is refused with "Sync a number, choose a caller ID
+   and use an https base URL first."
+5. On a Twilio company, install **VoiceML Twilio Browser Phone**
+   (`voiceml_twilio_phone`) as well. Without it the panel says "The browser phone is not
+   set up." and **Call** places a click-to-call by callback.
+
+The phone icon appears for a user once the company's browser phone is switched on and
+complete, Odoo's base URL is `https://`, and the user is an internal user with the
+VoiceML / User group. Users reload the page after a change.
+
+### Calls to a user
+
+**Ring Browser Phone**, on the **VoiceML** tab of the user form (VoiceML
+administrators), is set per company. With it on, a call to the user (a number routed to
+them, a menu option that dials them, an agent's transfer, a colleague's transfer from
+the browser phone) rings their browser phone together with their **VoiceML Phone** when
+they have one; the first to answer takes the call. Without a VoiceML Phone the browser
+alone rings. Screening, the ring timeout, recording, business hours and holidays, the
+missed-call notice and voicemail work as for any call to the user; screening asks to
+press 1 in the browser too.
+
+It applies only to an active internal user with the VoiceML / User group, in a company
+whose browser phone is set up. The user needs an open Odoo tab and has to allow the
+microphone; the phone shows **Ready** once it is registered. A tab that is already on a
+call ignores a new one, so the user's other tabs and phone keep ringing.
+
+### How the browser phone behaves
+
+- **Sign-in.** Odoo gives the browser an access token signed with the company's signing
+  key, valid for one hour, and renews it before it expires. The browser never receives
+  the signing secret or a password.
+- **Sign-in refused.** When the provider refuses the token, the phone stops and shows
+  **Sign-in refused** with a **Retry** button. Check the signing key and the TwiML App;
+  see [Troubleshooting](troubleshooting.md#the-phone-shows-sign-in-refused).
+- **Reconnecting.** After a network loss the SDK reconnects by itself; the phone shows
+  **Offline** until it is registered again.
+- **Numbers.** The panel dials phone numbers only. Before it dials, it asks Odoo to put
+  the number in E.164 form, using the company's country as the default region.
+- **Authorization.** Each call is authorized by Odoo with a single-use ticket that lives
+  two minutes. The provider brings the ticket back to the TwiML App's Voice URL, and
+  Odoo dials the number and caller ID the ticket names, not what the browser sent.
 - **The Call button.** With a registered phone, **Call** on a phone field dials from the
-  browser. A field value the phone cannot dial falls back to the callback described in
-  [Click-to-call](call-routing.md#click-to-call).
-- **Inbound.** SIP calls to `sip:<extension>@<domain>` ring the browser. Enable **Ring
-  VoiceML Browser** to also receive calls routed to the user.
-- **Call log.** Calls from the browser phone are logged only on the VoiceML provider and
-  only for `+`E.164 destinations, after the provider confirms the call. See
-  [Calls from the browser phone](call-routing.md#calls-from-the-browser-phone).
+  browser. A field value the phone cannot dial, or a phone that is not ready, falls back
+  to the callback described in [Click-to-call](call-routing.md#click-to-call).
+- **Hold.** On a VoiceML company the SDK holds the call in the call: the same call stays
+  up, the other party may hear the platform's hold music, and the user cannot place
+  another call until it is resumed. On a Twilio company Odoo moves the other party to
+  the user's hold queue through the REST API (one call on hold per user and company;
+  after 15 minutes the party leaves the hold), and the user may place another call
+  meanwhile. Nothing needs to be configured for either.
+- **Transfer.** The panel transfers a live or held call to a phone number or to a
+  colleague. Odoo moves the other party's call through the provider's REST API, and only
+  for the user's own calls. The colleagues offered are the active VoiceML users of the
+  company who can be rung there: those with a **VoiceML Phone** or **Ring Browser
+  Phone**. A colleague is rung with their own screening, ring timeout and voicemail.
+  When a number does not take the call, a caller is offered the transferring user's
+  voicemail; their **Voicemail Greeting** is used. An inbound call to a number routed to
+  a user with **Record User Calls** on goes on being recorded after the transfer.
+  Nothing needs to be configured. Mute and the keypad are the SDK's.
+- **Call log.** The leg to the destination of a call from the browser is logged as an
+  outbound call when the provider reports it, on both providers, and its status follows
+  the provider's events. On a CRM lead the outcome is written to that lead once.
 
-#### On a Twilio company
+### Network
 
-The SIP browser phone cannot register on Twilio. Two optional add-ons put the same phone
-panel on Twilio's Voice JavaScript SDK. A system administrator switches on **Settings ›
-VoiceML › Account › Twilio Browser Transport**, enters a Twilio API key pair and a TwiML
-App SID, and presses **Route Browser Calls to Odoo**. For incoming calls a VoiceML
-administrator selects **Ring Twilio Browser** on the user's form. Setup, the call paths
-and the limits are in [Twilio browser phone](twilio-browser-phone.md).
+- **Odoo** needs no WebSocket port for the browser phone. It serves only the `https`
+  webhooks and the panel's requests.
+- **On VoiceML**, browsers need outbound secure WebSocket to the VoiceML edge on TCP
+  port 8443 (the SDK finds the account's client domain from the token and connects to
+  `wss://<domain>:8443`), and outbound UDP to the platform's media servers. VoiceML
+  hosts no TURN relay: a network that blocks outbound UDP has signalling but no audio.
+- **On Twilio**, Twilio's SDK uses Twilio's own endpoints; see Twilio's network
+  connectivity documentation.
+
+### After upgrading to 19.0.2.0.0
+
+The upgrade removes the SIP browser phone (SIP domains, credential lists and extensions,
+and their passwords). On a VoiceML company the browser phone is off until a system
+administrator creates a signing key on the account, enters it with a TwiML App, switches
+on **Browser Phone** and presses **Route Browser Calls to Odoo**. Until then users have
+click-to-call by callback. A Twilio company keeps its settings and keeps working;
+pressing **Route Browser Calls to Odoo** moves its TwiML App to the new address. Details
+are in [Upgrading to 19.0.2.0.0](installation.md#upgrading-to-19020).
 
 ## 8. SMS
 

@@ -1,4 +1,10 @@
+from voiceml.models import CreateApplicationRequest, UpdateApplicationRequest
+
 from odoo import fields, models
+from odoo.exceptions import UserError
+
+from ..tools import client
+from .res_company import APP_PATH
 
 
 class ResConfigSettings(models.TransientModel):
@@ -44,8 +50,48 @@ class ResConfigSettings(models.TransientModel):
         related="company_id.voiceml_sms_number_id", readonly=False
     )
 
+    voiceml_phone_enabled = fields.Boolean(
+        related="company_id.voiceml_phone_enabled", readonly=False
+    )
+    voiceml_signing_key_sid = fields.Char(
+        related="company_id.voiceml_signing_key_sid", readonly=False
+    )
+    voiceml_signing_key_secret = fields.Char(
+        related="company_id.voiceml_signing_key_secret", readonly=False
+    )
+    voiceml_phone_app_sid = fields.Char(
+        related="company_id.voiceml_phone_app_sid", readonly=False
+    )
+
     def action_voiceml_sync(self):
         return self.company_id.action_voiceml_sync()
 
     def action_voiceml_balance(self):
         return self.company_id.action_voiceml_balance()
+
+    def action_voiceml_phone_route_app(self):
+        """Point the TwiML App at this Odoo, creating the app when there is none."""
+        company = self.company_id
+        company._voiceml_check_admin()
+        url = company._voiceml_signed_url(APP_PATH)
+        if not url:
+            raise UserError(self.env._("Odoo's base URL must use https."))
+        settings = company.sudo()
+        with client.client(company) as sdk:
+            if settings.voiceml_phone_app_sid:
+                sdk.applications.update(
+                    settings.voiceml_phone_app_sid,
+                    UpdateApplicationRequest(VoiceUrl=url, VoiceMethod="POST"),
+                )
+            else:
+                app = sdk.applications.create(
+                    CreateApplicationRequest(
+                        FriendlyName=f"Odoo browser phone: {company.name}"[:64],
+                        VoiceUrl=url,
+                        VoiceMethod="POST",
+                    )
+                )
+                settings.voiceml_phone_app_sid = app.sid
+        return company._voiceml_notify(
+            self.env._("The TwiML App now routes browser calls to Odoo.")
+        )

@@ -6,8 +6,7 @@
 .
 ├── voiceml_connector/      the Odoo module
 ├── voiceml_crm/            optional Odoo add-on: calls on leads and opportunities
-├── voiceml_twilio_phone/   optional Odoo add-on: the browser phone on Twilio (transport, outbound calls)
-├── voiceml_twilio_inbound/ optional Odoo add-on: calls to a user ring the browser on Twilio
+├── voiceml_twilio_phone/   optional Odoo add-on: Twilio's Voice JavaScript SDK for the browser phone
 ├── voiceml_relay/          the relay service (a separate Python package)
 ├── docker/odoo/            Odoo 19.0 image with the voiceml package
 ├── docker/odoo-test/       the same, plus Chrome for browser tests
@@ -25,6 +24,51 @@ and one test file. It depends on `crm` and `voiceml_connector` and extends
 
 The tooling comes from the OCA addons repository template (Odoo 19.0, ruff). The relay
 shares the ruff configuration and is excluded from the Odoo-only pylint hooks.
+
+### The browser phone's SDKs
+
+The browser phone runs the provider's own RTC SDK. Both are third-party files, shipped
+unmodified, and excluded from formatting and linting (pre-commit skips `static/lib/`):
+
+```
+voiceml_connector/static/lib/voiceml-rtc/
+├── voiceml-rtc.min.js      the VoiceML RTC SDK 0.4.1 browser bundle (sip.js 0.21.2 inside)
+└── LICENSE                 MIT with the Commons Clause restriction, VoiceTel
+voiceml_twilio_phone/static/lib/twilio-voice/
+├── twilio.min.js           Twilio's Voice JavaScript SDK 2.19.1
+└── LICENSE.md
+```
+
+The sip.js MIT notice is in the header of `voiceml-rtc.min.js`. Neither file is in an
+asset bundle: `static/src/webphone/sdk.esm.js` in the connector, and
+`static/src/sdk.esm.js` in the add-on, load it on demand when the phone registers, and
+register the loader under the provider's name (`voiceml`, `twilio`). The provider name
+is the only thing that decides which SDK a company's phone loads.
+
+`voiceml-rtc.min.js` and its `LICENSE` were taken from the published npm package
+`@voicetel.com/voiceml-rtc` 0.4.1 (source: https://github.com/voicetel/voiceml-rtc-sdk):
+the tarball's SHA-512 was checked against the `dist.integrity` the registry publishes,
+and `package/dist/browser/voiceml-rtc.min.js` and `package/LICENSE` were copied as they
+are. To update it, in an empty directory outside the repository:
+
+```bash
+npm pack @voicetel.com/voiceml-rtc@<version>
+npm view @voicetel.com/voiceml-rtc@<version> dist.integrity
+echo "sha512-$(openssl dgst -sha512 -binary voicetel.com-voiceml-rtc-<version>.tgz | base64 -w0)"
+```
+
+The last two lines must print the same value. Then extract the tarball and copy the two
+files over the ones in `voiceml_connector/static/lib/voiceml-rtc/`, without changing
+them:
+
+```bash
+tar -xzf voicetel.com-voiceml-rtc-<version>.tgz
+cp package/dist/browser/voiceml-rtc.min.js package/LICENSE \
+  <repository>/voiceml_connector/static/lib/voiceml-rtc/
+```
+
+Update the version named in this section, and run the browser tests: one of them checks
+that the bundle provides the `Device` the phone drives, with the methods the phone uses.
 
 ## Conventions
 
@@ -56,8 +100,8 @@ is enough), or they are silently skipped.
 ### 2. Running the Odoo tests
 
 The suite needs Odoo 19.0 with the `crm` module, PostgreSQL, the `voiceml` package and,
-for the one browser test, Chrome and `websocket-client`. The two Dockerfiles provide all
-of it:
+for the browser tests, Chrome and `websocket-client`. The two Dockerfiles provide all of
+it:
 
 ```bash
 docker network create vml-test
@@ -71,14 +115,14 @@ docker run --rm --network vml-test \
   -e HOST=vml-db -e USER=odoo -e PASSWORD=odoo \
   -e VOICEML_TEST_PROVIDER=voiceml \
   -v "$PWD":/mnt/extra-addons:ro voiceml-odoo:chrome \
-  odoo -d test -i voiceml_connector,voiceml_crm,voiceml_twilio_phone,voiceml_twilio_inbound \
+  odoo -d test -i voiceml_connector,voiceml_crm,voiceml_twilio_phone \
        --test-enable \
-       --test-tags /voiceml_connector,/voiceml_crm,/voiceml_twilio_phone,/voiceml_twilio_inbound \
+       --test-tags /voiceml_connector,/voiceml_crm,/voiceml_twilio_phone \
        --stop-after-init
 ```
 
 Run it a second time with `VOICEML_TEST_PROVIDER=twilio`. The variable selects the
-provider profile the whole suite runs under.
+provider profile the whole suite runs under. Each run has 199 tests.
 
 Continuous integration does the same. The `tests` workflow runs the suite on Odoo and on
 OCB under the VoiceML profile, and a third matrix entry sets
@@ -120,26 +164,26 @@ Give a scenario its own model script and switch Odoo off while the session is id
 - Webhook tests sign real HTTP requests with `voiceml.webhooks.compute_signature` and
   post them to the running test server.
 
-| File                 | Covers                                                                                                                                            |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `common.py`          | The fixtures above; not a test file                                                                                                               |
-| `test_install.py`    | The module installs; manifest values                                                                                                              |
-| `test_profile.py`    | Profile loading and schema failures                                                                                                               |
-| `test_jsonschema.py` | The schema subset                                                                                                                                 |
-| `test_markup.py`     | The element builder                                                                                                                               |
-| `test_client.py`     | The client factory and error mapping                                                                                                              |
-| `test_company.py`    | Settings constraints, protected endpoint fields, signature check, technical environments                                                          |
-| `test_records.py`    | Numbers, apps, caller IDs, user fields, access rights, records from calls, business hours and holidays                                            |
-| `test_sync.py`       | Sync: idempotence, removal, ignored numbers                                                                                                       |
-| `test_sip.py`        | SIP sync (skipped records, all-or-nothing failure), Route Calls, Rotate Password, the browser phone's registration values, remapping an extension |
-| `test_menus.py`      | Menu rendering, destinations, validation, one option per key, company checks                                                                      |
-| `test_webhooks.py`   | The routing matrix through signed requests; signature failures                                                                                    |
-| `test_apps.py`       | Markup, Python and method apps; sandbox escape attempts                                                                                           |
-| `test_calls.py`      | Status ordering, recordings, prices, click-to-call, browser calls, the audio route                                                                |
-| `test_sms.py`        | Sending, Send From, receipts and their reconciliation, inbound threading and deduplication                                                        |
-| `test_agents.py`     | Agents, consent, calling window, the relay methods, the JSON-2 route                                                                              |
-| `test_js.py`         | Runs the Hoot tests in `static/tests/call_button.test.js` (the Call button and the browser phone)                                                 |
-| `test_benchmarks.py` | Load tests and profiling; excluded from the normal run                                                                                            |
+| File                 | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `common.py`          | The fixtures above; not a test file                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `test_install.py`    | The module installs; manifest values                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `test_profile.py`    | Profile loading and schema failures                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `test_jsonschema.py` | The schema subset                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `test_markup.py`     | The element builder                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `test_client.py`     | The client factory and error mapping                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `test_company.py`    | Settings constraints, protected endpoint fields, signature check, technical environments                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `test_records.py`    | Numbers, apps, caller IDs, user fields, access rights, records from calls, business hours and holidays                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `test_sync.py`       | Sync: idempotence, removal, ignored numbers                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `test_menus.py`      | Menu rendering, destinations, validation, one option per key, company checks                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `test_webhooks.py`   | The routing matrix through signed requests; signature failures                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `test_apps.py`       | Markup, Python and method apps; sandbox escape attempts                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `test_calls.py`      | Status ordering, recordings, prices, click-to-call, the audio route                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `test_phone.py`      | The browser phone: the access token and who gets one, SID checks, dial tickets (single use, expiry, the client identity), the app, status and dial webhooks, the call logged once, hold, resume, transfer to a number and to a colleague (who can take one, the unanswered transfer, recording after the transfer, who transferred the call) and hang-up of a held call, control limited to the user's own calls, inbound ringing and its company scope, Route Browser Calls to Odoo, the legacy Twilio address |
+| `test_sms.py`        | Sending, Send From, receipts and their reconciliation, inbound threading and deduplication                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `test_agents.py`     | Agents, consent, calling window, the relay methods, the JSON-2 route                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `test_js.py`         | Runs the Hoot tests in `static/tests/`: `call_button.test.js` (4, the Call button) and `webphone.test.js` (22, the browser phone)                                                                                                                                                                                                                                                                                                                                                                               |
+| `test_benchmarks.py` | Load tests and profiling; excluded from the normal run                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 `voiceml_crm/tests/` has one file:
 
@@ -149,15 +193,14 @@ Give a scenario its own model script and switch Odoo off while the session is id
 
 Markup is always asserted by parsing the XML, never by comparing strings.
 
-`voiceml_twilio_phone/tests/` and `voiceml_twilio_inbound/tests/` extend the connector's
-fixtures:
+`voiceml_twilio_phone/tests/` has one file:
 
-| File                        | Covers                                                                                       |
-| --------------------------- | -------------------------------------------------------------------------------------------- |
-| `test_registration.py`      | The access token: claims, signature, who gets one                                            |
-| `test_calls.py`             | The dial authorization, every Twilio webhook route, the identity check, the call logged once |
-| `test_inbound.py`           | The inbound markup: opt-in, screening, forwarding, business hours, voicemail                 |
-| `test_js.py` in each add-on | Runs its Hoot tests in a real browser                                                        |
+| File         | Covers                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `test_js.py` | Runs the add-on's one Hoot test (`static/tests/sdk.test.js`): the bundled Twilio SDK is registered for the `twilio` provider and has the `Device` the phone drives |
+
+The add-on's legacy route, `/voiceml/webhook/twilio/app`, is tested in the connector's
+`test_phone.py`.
 
 Two rules the hosted jobs enforce:
 
@@ -259,5 +302,4 @@ module in the repository and commits them when it has a push token.
 
 `voiceml_connector/README.rst` is generated from the fragments in
 `voiceml_connector/readme/` by a pre-commit hook. Edit the fragments, not the generated
-file. `voiceml_crm/README.md`, `voiceml_twilio_phone/README.md` and
-`voiceml_twilio_inbound/README.md` are written by hand.
+file. `voiceml_crm/README.md` and `voiceml_twilio_phone/README.md` are written by hand.

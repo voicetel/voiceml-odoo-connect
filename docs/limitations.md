@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.1.2.0.
+page describes the current version, 19.0.2.0.0.
 
 ## Status
 
@@ -12,12 +12,15 @@ does not settle.
 
 ## Out of scope by design
 
-- **SIP is for the browser phone.** SIP domains, credential lists and credentials are
-  synced from VoiceML and map one credential to one user (their extension). They cannot
-  be created in Odoo. Desk-phone provisioning beyond the browser phone is not managed
-  here.
-- **No attended transfer or conferencing.** The browser phone offers mute, hold and
-  resume, DTMF and blind transfer; a user's own phone does the rest.
+- **No SIP management.** SIP domains, credentials, desk-phone provisioning, SIP trunking
+  and BYOC are not managed here, and the browser phone uses none of them.
+- **No extensions.** The browser phone dials phone numbers only, formatted to E.164 from
+  the company's country; there are no internal extensions or feature codes. A user is
+  reached through a number routed to them, a menu option, a ring group, an agent's
+  transfer or a colleague's transfer from the browser phone.
+- **No attended transfer or conferencing.** The browser phone offers mute, DTMF, hold
+  and resume, and blind transfer to a phone number or to a colleague; a user's own phone
+  does the rest. Attended transfer is on the roadmap.
 - **No queues or call parking.** A call flow is a ring group, a spoken menu, an app, or
   an AI agent.
 - **A ring group has at most ten members**, the number of simultaneous `<Number>` nouns
@@ -40,8 +43,10 @@ does not settle.
 
 - **Recording scope.** Agent calls (with **Record Calls**) and voicemail are always
   recorded; a call between a caller and a user is recorded only when the number has
-  **Record User Calls** on. A user reached through a menu, a ring group or an agent
-  transfer is not recorded.
+  **Record User Calls** on. Such a call that the user transfers from the browser phone
+  is recorded after the transfer too, as a separate **Recording After Transfer**. A user
+  reached through a menu, a ring group or an agent transfer is not recorded, and neither
+  is a call placed from the browser phone.
 - **Recorded-call analysis is narrow.** Only stored recordings of ordinary calls are
   transcribed and summarised, and only for calls created in the last seven days.
   AI-agent calls are excluded. A recording over 25 MB is not sent. An analysis is
@@ -53,15 +58,27 @@ does not settle.
 - **Click-to-call logs the user's leg.** For a callback, the status and duration
   describe the call to the user's phone, not whether the destination answered. The call
   stays Queued until it ends.
-- **Browser calls are logged late and not always.** A call from the SIP browser phone is
-  logged only on the VoiceML provider, only for a `+`E.164 destination, and only after
-  the provider confirms it. Calls to extensions are not logged. A call the provider
-  never reports is dropped after two days. A user can have 20 calls waiting. On Twilio,
-  the optional `voiceml_twilio_phone` add-on logs a call from the browser when Twilio
-  reports the leg to the destination; see
-  [Twilio browser phone](twilio-browser-phone.md).
-- **Ring groups dial phones only.** For individual users, an administrator can enable
-  **Ring VoiceML Browser** or, with `voiceml_twilio_inbound`, **Ring Twilio Browser**.
+- **Browser calls are logged after the fact.** A call from the browser phone is logged
+  when the provider reports the leg to the destination, on both providers; nothing is
+  logged before. See [Browser phone](browser-phone.md).
+- **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
+  calls from and to the browser on VoiceML, and hold, resume and blind transfer (to a
+  number and to a colleague) on either provider are covered by automated tests only.
+  _Unverified live._
+- **On VoiceML a held call keeps the panel busy.** A call is held in the call itself, so
+  it stays the call on screen: the user cannot place a second call until it is resumed
+  or ended. Consultation calls come with attended transfer, which is on the roadmap.
+- **On Twilio, one call on hold per user** and company. The user may place another call
+  meanwhile, but cannot hold it too. A call left on hold for 15 minutes leaves the hold:
+  a caller is offered the user's voicemail, a party the user called hears a goodbye.
+- **Blind transfer only.** A call is transferred to a number typed in the panel or to a
+  colleague picked from a list, without a consultation first, and not to a ring group or
+  a menu. The colleague list shows at most 15 names; a search by name narrows it.
+- **The browser needs outbound UDP on VoiceML.** VoiceML hosts no TURN relay, so the
+  audio goes straight to the platform's media servers, and a browser on a network that
+  blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.
+- **The browser rings only in an open tab.** A user is rung in the browser only while an
+  Odoo tab is open, the microphone is allowed and the phone shows **Ready**.
 - **Click-to-call dials any valid number.** Restrict destinations at the provider.
 - **Spoken prompts are English.** The fixed prompts ("Please leave a message after the
   tone.", the screening prompt, the goodbye, "Press N for …" in a menu) are not
@@ -77,8 +94,8 @@ does not settle.
 ## Recordings and prices
 
 - **A failed download is retried on the next four runs**, then given up. A call's
-  recording and its voicemail are counted separately. The call then offers **Listen**,
-  which works only while the provider keeps the file.
+  recording, its voicemail and its recording after a transfer are counted separately.
+  The call then offers **Listen**, which works only while the provider keeps the file.
 - **The size limit is checked after downloading**, so a very large file is fetched
   before it is discarded. **Listen** has the same limit and the same order: the file is
   fetched whole, then refused with `413` if it is too large.
@@ -155,19 +172,20 @@ does not settle.
 ## Provider differences
 
 Under the VoiceML profile, `press_keys`, `switch_language`, per-agent speech providers,
-`interruptible` and `speechTimeout` are not available. The SIP browser phone does not
-register on Twilio: a Twilio company needs the two optional add-ons for a browser phone,
-and a Twilio browser call offers neither hold nor blind transfer. See
-[Provider profiles](provider-profiles.md) and
-[Twilio browser phone](twilio-browser-phone.md).
+`interruptible` and `speechTimeout` are not available. The browser phone works the same
+on both providers, but a Twilio company needs the optional `voiceml_twilio_phone`
+add-on, which ships Twilio's SDK; without it a Twilio company has no browser phone and
+**Call** places a click-to-call by callback. See
+[Provider profiles](provider-profiles.md) and [Browser phone](browser-phone.md).
 
 ## Administration
 
 - **The relay's API key is minted from an Odoo shell.** There is no button.
 - **Apps are registered with the provider only by Sync**, and deleting an app leaves its
   Application on the account.
-- **SIP records come from Sync only.** A domain or an extension is created at the
-  provider, then synced. Odoo stores an extension's password only after **Rotate
-  Password**, so an extension whose password was set at the provider cannot be used by
-  the browser phone until it is rotated.
+- **The browser phone's signing key is created at the provider.** Odoo creates the TwiML
+  App if there is none, but not the signing key.
+- **After the upgrade to 19.0.2.0.0, a VoiceML company has no browser phone** until a
+  signing key and a TwiML App are entered, **Browser Phone** is switched on and **Route
+  Browser Calls to Odoo** is pressed; until then users have click-to-call by callback.
 - **One account per company**, and one company per account.

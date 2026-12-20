@@ -1,16 +1,20 @@
+import base64
+import hmac
+import json
 import logging
 import re
+import secrets
+import time
 from urllib.parse import urlsplit
 
 from voiceml.webhooks import validate_request
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import AccessError, ValidationError
 
 from ..tools import client, profile
 from ..tools.sms_api import SmsApiVoiceML
 from .voiceml_number import E164, PHONE_SID
-from .voiceml_sip import CREDENTIAL_SID, DOMAIN_SID, LIST_SID, USERNAME
 
 _logger = logging.getLogger(__name__)
 
@@ -18,6 +22,11 @@ ACCOUNT_SID = re.compile(r"^AC[0-9A-Za-z]{32}$")
 HOSTNAME = re.compile(
     r"^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
 )
+# the browser phone's access token: its lifetime, and what signs it
+TOKEN_TTL = 3600
+SIGNING_KEY_SID = re.compile(r"^SK[0-9a-fA-F]{32}$")
+APP_SID = re.compile(r"^AP[0-9a-fA-F]{32}$")
+APP_PATH = "/voiceml/webhook/phone/app"
 TECHNICAL_USERS = ("user_voiceml_webhook", "user_voiceml_relay")
 # where the API key and the LLM key are sent: as sensitive as the keys
 ENDPOINT_FIELDS = (
@@ -26,6 +35,10 @@ ENDPOINT_FIELDS = (
     "voiceml_llm_url",
     "voiceml_relay_url",
 )
+
+
+def _encoded(value):
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
 
 
 def _plain_url(value, scheme):
@@ -75,6 +88,19 @@ class ResCompany(models.Model):
     voiceml_sms = fields.Boolean("Send SMS via VoiceML")
     voiceml_sms_number_id = fields.Many2one(
         "voiceml.number", "Default SMS Number", check_company=True
+    )
+
+    voiceml_phone_enabled = fields.Boolean(
+        "Browser Phone", groups="base.group_system", copy=False
+    )
+    voiceml_signing_key_sid = fields.Char(
+        "Signing Key SID", groups="base.group_system", copy=False
+    )
+    voiceml_signing_key_secret = fields.Char(
+        "Signing Key Secret", groups="base.group_system", copy=False
+    )
+    voiceml_phone_app_sid = fields.Char(
+        "TwiML App SID", groups="base.group_system", copy=False
     )
 
     _voiceml_account_sid_uniq = models.Constraint(
@@ -234,18 +260,6 @@ class ResCompany(models.Model):
                 if E164.match(c.phone_number or "")
             ]
         self._voiceml_sync_caller_ids(env, caller_ids)
-        sip, sip_error = None, None
-        try:
-            # all or nothing: a failure half way leaves the SIP records as they were
-            with client.client(self) as sdk, self.env.cr.savepoint():
-                sip = self._voiceml_sip_sync(env, sdk)
-        except UserError as exc:  # an account without SIP still syncs its numbers
-            sip_error = str(exc.args[0] if exc.args else exc)[:300]
-            _logger.warning(
-                "SIP sync failed for company %s, nothing changed: %s",
-                self.id,
-                sip_error,
-            )
         message = self.env._(
             "Synced %(apps)s apps and %(numbers)s numbers (%(added)s new).",
             apps=len(apps),
@@ -256,106 +270,8 @@ class ResCompany(models.Model):
             message += " " + self.env._(
                 "Removed numbers no longer on the account: %s", ", ".join(removed)
             )
-        if sip:
-            message += " " + self.env._(
-                "%(domains)s domains, %(lists)s lists, %(credentials)s credentials.",
-                domains=sip[0],
-                lists=sip[1],
-                credentials=sip[2],
-            )
-            if sip[3]:
-                message += " " + self.env._(
-                    "Skipped %s SIP records with an invalid domain or username; "
-                    "see the server log.",
-                    sip[3],
-                )
-        if sip_error:
-            message += " " + self.env._(
-                "SIP domains and extensions were not synced: %s", sip_error
-            )
-        sticky = bool(removed or sip_error or (sip and sip[3]))
+        sticky = bool(removed)
         return self._voiceml_notify(message, sticky=sticky)
-
-    def _voiceml_sip_sync(self, env, sdk):
-        """Sync SIP domains, credential lists and credentials; never push back."""
-        Domain = env["voiceml.sip.domain"]
-        List = env["voiceml.sip.credential.list"]
-        Credential = env["voiceml.sip.credential"]
-        skipped = 0
-        remote_domains = {
-            d.sid: d for d in sdk.sip.domains.iter() if DOMAIN_SID.match(d.sid or "")
-        }
-        # an item the local constraints would refuse is skipped on its own, and
-        # stays as it is locally, so that it cannot abort the rest of the sync
-        domains = {
-            sid: d
-            for sid, d in remote_domains.items()
-            if HOSTNAME.match(d.domain_name or "")
-        }
-        for sid in remote_domains.keys() - domains.keys():
-            skipped += 1
-            _logger.warning("SIP sync skipped domain %s: invalid domain name", sid)
-        local = {d.sid: d for d in Domain.search([("company_id", "=", self.id)])}
-        for sid, item in domains.items():
-            values = {
-                "domain_name": item.domain_name,
-                "friendly_name": item.friendly_name,
-            }
-            if sid in local:
-                local[sid].write(values)
-            else:
-                Domain.create({**values, "sid": sid, "company_id": self.id})
-        Domain.browse(
-            [d.id for d in local.values() if d.sid not in remote_domains]
-        ).unlink()
-        lists = {
-            c.sid: c
-            for c in sdk.sip.credential_lists.list(page_size=1000).credential_lists
-            if LIST_SID.match(c.sid or "")
-        }
-        local_lists = {c.sid: c for c in List.search([("company_id", "=", self.id)])}
-        for sid, item in lists.items():
-            values = {"friendly_name": (item.friendly_name or "")[:64]}
-            if sid in local_lists:
-                local_lists[sid].write(values)
-            else:
-                List.create({**values, "sid": sid, "company_id": self.id})
-        List.browse([c.id for c in local_lists.values() if c.sid not in lists]).unlink()
-        local_credentials = {
-            c.sid: c for c in Credential.search([("company_id", "=", self.id)])
-        }
-        seen, synced = set(), 0
-        for list_item in List.search([("company_id", "=", self.id)]):
-            for item in (
-                sdk.sip.credential_lists.credentials(list_item.sid)
-                .list(page_size=1000)
-                .credentials
-            ):
-                if not CREDENTIAL_SID.match(item.sid or ""):
-                    continue
-                seen.add(item.sid)
-                if not USERNAME.match(item.username or ""):
-                    skipped += 1
-                    _logger.warning(
-                        "SIP sync skipped credential %s: invalid username", item.sid
-                    )
-                    continue
-                synced += 1
-                values = {
-                    "username": item.username,
-                    "credential_list_id": list_item.id,
-                }
-                credential = local_credentials.get(item.sid)
-                if credential:
-                    credential.write(values)
-                else:
-                    Credential.create(
-                        {**values, "sid": item.sid, "company_id": self.id}
-                    )
-        Credential.browse(
-            [c.id for c in local_credentials.values() if c.sid not in seen]
-        ).unlink()
-        return len(domains), len(lists), synced, skipped
 
     def _voiceml_sync_numbers(self, env, remote):
         local = env["voiceml.number"].search([("company_id", "=", self.id)])
@@ -410,3 +326,70 @@ class ResCompany(models.Model):
             "tag": "display_notification",
             "params": {"message": message, "sticky": sticky, "type": "info"},
         }
+
+    @api.constrains("voiceml_signing_key_sid", "voiceml_phone_app_sid")
+    def _check_voiceml_phone(self):
+        for company in self.sudo():
+            key = company.voiceml_signing_key_sid
+            app = company.voiceml_phone_app_sid
+            if (key and not SIGNING_KEY_SID.fullmatch(key)) or (
+                app and not APP_SID.fullmatch(app)
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "The signing key SID is SK and the TwiML App SID is AP, "
+                        "each followed by 32 hexadecimal digits."
+                    )
+                )
+
+    def _voiceml_phone_configured(self):
+        self.ensure_one()
+        company = self.sudo()
+        return bool(
+            company.voiceml_account_sid
+            and SIGNING_KEY_SID.fullmatch(company.voiceml_signing_key_sid or "")
+            and (company.voiceml_signing_key_secret or "").strip()
+            and APP_SID.fullmatch(company.voiceml_phone_app_sid or "")
+        )
+
+    def _voiceml_phone_ready(self):
+        """Whether this company's users register a browser phone."""
+        self.ensure_one()
+        return bool(
+            self.sudo().voiceml_phone_enabled
+            and self._voiceml_phone_configured()
+            and self._voiceml_signed_url(APP_PATH)
+        )
+
+    def _voiceml_phone_token(self, identity):
+        """An access token for ``identity``, signed with the company's signing key."""
+        self.ensure_one()
+        company = self.sudo()
+        key = company.voiceml_signing_key_sid
+        now = int(time.time())
+        segments = (
+            {"alg": "HS256", "typ": "JWT", "cty": "twilio-fpa;v=1"},
+            {
+                "iss": key,
+                "sub": company.voiceml_account_sid,
+                "iat": now,
+                "exp": now + TOKEN_TTL,
+                "jti": f"{key}-{secrets.token_hex(16)}",
+                "grants": {
+                    "identity": identity,
+                    "voice": {
+                        "incoming": {"allow": True},
+                        "outgoing": {"application_sid": company.voiceml_phone_app_sid},
+                    },
+                },
+            },
+        )
+        claims = ".".join(
+            _encoded(json.dumps(segment).encode()) for segment in segments
+        )
+        signature = hmac.digest(
+            company.voiceml_signing_key_secret.strip().encode(),
+            claims.encode(),
+            "sha256",
+        )
+        return f"{claims}.{_encoded(signature)}"
