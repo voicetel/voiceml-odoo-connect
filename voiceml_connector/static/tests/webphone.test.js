@@ -2281,3 +2281,543 @@ test("a call that rings in the tab with the phone is answered from another", asy
     await until(() => first.state.phase === "active");
     expect.verifySteps(["registration", "accept"]);
 });
+
+// Conferences: host rooms, participant controls, and colleague invitations
+
+const CONFERENCE_ID = 42;
+const CONFERENCE_TICKET = "c".repeat(32);
+const CONFERENCE_LEG = `CA${"4".repeat(32)}`;
+const ROOM = `${MENU} .o_voiceml_conference`;
+const INVITATION = `${MENU} .o_voiceml_conference_invite`;
+const START_CONFERENCE = `${MENU} button[title='Start a conference']`;
+const hasText = (selector, text) => () =>
+    [...document.querySelectorAll(selector)].some((element) =>
+        element.textContent.includes(text)
+    );
+const participantHas = (text) =>
+    hasText(`${ROOM} .o_voiceml_conference_participant`, text);
+
+function conferenceSnapshot(status = "connecting") {
+    return {
+        id: CONFERENCE_ID,
+        name: "odoo-conference",
+        state: "active",
+        participants: [
+            {
+                id: 1,
+                call_sid: CONFERENCE_LEG,
+                label: "Host User",
+                number: "",
+                user_id: user.userId,
+                status: "connected",
+                muted: false,
+                hold: false,
+                is_host: true,
+            },
+            {
+                id: 2,
+                call_sid: LEG,
+                label: DESTINATION,
+                number: DESTINATION,
+                user_id: false,
+                status,
+                muted: false,
+                hold: false,
+                is_host: false,
+            },
+        ],
+    };
+}
+
+function mockConferenceStart(snapshot) {
+    onRpc("voiceml.call", "action_browser_conference", ({args}) => {
+        expect.step(`conference start:${args[0]}`);
+        return {
+            ticket: CONFERENCE_TICKET,
+            remote: DESTINATION,
+            conference: typeof snapshot === "function" ? snapshot() : snapshot,
+        };
+    });
+}
+
+/** Start a host room and answer its replacement leg. */
+async function hostConference(phone) {
+    const old = phone.session;
+    expect(await phone.startConference()).toBe(true);
+    const joined = phone.session;
+    expect(joined).not.toBe(old);
+    // StartConference uses the call returned by connect(), not just its side effects.
+    expect(phone.conferenceCall).toBe(joined);
+    expect(joined.customParameters).toEqual({
+        To: DESTINATION,
+        Ticket: CONFERENCE_TICKET,
+    });
+    joined.answered(CONFERENCE_LEG);
+    await until(() => phone.state.phase === "active");
+    await waitFor(ROOM);
+    return {old, joined};
+}
+
+/** Accept the registration invitation and answer the guest leg. */
+async function guestConference(phone) {
+    expect(await phone.acceptConference()).toBe(true);
+    const joined = phone.session;
+    expect(phone.conferenceCall).toBe(joined);
+    expect(joined.customParameters).toEqual({
+        To: "Ada",
+        Ticket: CONFERENCE_TICKET,
+    });
+    joined.answered(CONFERENCE_LEG);
+    await until(() => phone.state.phase === "active");
+    await waitFor(ROOM);
+    return joined;
+}
+
+test("conference start disconnects the old leg and a late event cannot clear its replacement", async () => {
+    mockPhone();
+    mockConferenceStart(conferenceSnapshot());
+    const phone = await mountRegistered();
+    const old = await activeCall(phone);
+    const disconnect = old.disconnect.bind(old);
+    old.disconnect = () => {
+        disconnect();
+        old.emit("disconnect");
+    };
+    const starting = phone.startConference();
+    // A second click while the start RPC is pending is refused.
+    expect(await phone.startConference()).toBe(false);
+    expect(await starting).toBe(true);
+    const joined = phone.session;
+    expect(joined).not.toBe(old);
+    expect(phone.conferenceCall).toBe(joined);
+    joined.answered(CONFERENCE_LEG);
+    await until(() => phone.state.phase === "active");
+    await waitFor(ROOM);
+    expect(phone.state.conferenceHost).toBe(true);
+    expect(`${ROOM} button[title='Remove participant']`).toHaveCount(1);
+    // The provider's delayed event for the old leg is only a stale event.
+    old.emit("disconnect");
+    expect(phone.session).toBe(joined);
+    expect(phone.state.conference.id).toBe(CONFERENCE_ID);
+    // A host leg ending retains only room-level controls until the done event.
+    joined.emit("disconnect");
+    await until(() => phone.state.phase === null);
+    expect(phone.state.conference.id).toBe(CONFERENCE_ID);
+    expect(phone.conferenceLegActive).toBe(false);
+    await waitFor(`${ROOM} .o_voiceml_conference_disconnected`);
+    expect(`${ROOM} input[aria-label='Number to invite']`).toHaveCount(0);
+    expect(`${ROOM} button[title='Remove participant']`).toHaveCount(0);
+    expect(`${ROOM} button[title='Refresh conference']`).toHaveCount(1);
+    expect(`${ROOM} button[title='Leave conference']`).toHaveCount(1);
+    const done = {...conferenceSnapshot(), state: "done"};
+    phone.onConferenceEvent({
+        id: CONFERENCE_ID,
+        kind: "state",
+        state: "done",
+        conference: done,
+    });
+    await until(gone(ROOM));
+    expect(phone.state.conference).toBe(false);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `conference start:${LEG}`,
+        "disconnect",
+        `connect:${CONFERENCE_TICKET}`,
+    ]);
+});
+
+test("the expected old-leg disconnect during start does not cancel the rejoin", async () => {
+    mockPhone();
+    let resolveStart = null;
+    let startRequested = false;
+    const pending = new Promise((resolve) => {
+        resolveStart = resolve;
+    });
+    onRpc("voiceml.call", "action_browser_conference", ({args}) => {
+        expect.step(`conference start:${args[0]}`);
+        startRequested = true;
+        return pending;
+    });
+    const phone = await mountRegistered();
+    const old = await activeCall(phone);
+    const starting = phone.startConference();
+    await until(() => startRequested);
+    old.emit("disconnect");
+    expect(phone.conferenceOperation.cancelled).toBe(false);
+    resolveStart({
+        ticket: CONFERENCE_TICKET,
+        remote: DESTINATION,
+        conference: conferenceSnapshot(),
+    });
+    expect(await starting).toBe(true);
+    expect(phone.session).not.toBe(old);
+    expect(phone.state.conference.id).toBe(CONFERENCE_ID);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `conference start:${LEG}`,
+        "disconnect",
+        `connect:${CONFERENCE_TICKET}`,
+    ]);
+});
+
+test("hangup during start cancels the rejoin and leaves a room the server created", async () => {
+    mockPhone();
+    let resolveStart = null;
+    let startRequested = false;
+    const pending = new Promise((resolve) => {
+        resolveStart = resolve;
+    });
+    onRpc("voiceml.call", "action_browser_conference", ({args}) => {
+        expect.step(`conference start:${args[0]}`);
+        startRequested = true;
+        return pending;
+    });
+    onRpc("voiceml.call", "action_browser_conference_leave", ({args}) => {
+        expect.step(`conference leave:${args[0]}`);
+        return true;
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    const starting = phone.startConference();
+    await until(() => startRequested);
+    phone.hangup();
+    expect(phone.conferenceOperation.cancelled).toBe(true);
+    resolveStart({
+        ticket: CONFERENCE_TICKET,
+        remote: DESTINATION,
+        conference: conferenceSnapshot(),
+    });
+    expect(await starting).toBe(false);
+    expect(phone.session).toBe(null);
+    expect(phone.state.conference).toBe(false);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `conference start:${LEG}`,
+        "disconnect",
+        `conference leave:${CONFERENCE_ID}`,
+    ]);
+});
+
+test("a failed conference rejoin keeps and refreshes the host snapshot", async () => {
+    mockPhone();
+    mockConferenceStart(conferenceSnapshot());
+    onRpc("voiceml.call", "action_browser_conference_state", ({args}) => {
+        expect.step(`conference state:${args[0]}`);
+        return conferenceSnapshot("connected");
+    });
+    const phone = await mountRegistered();
+    const notifications = mockNotifications(phone);
+    const old = await activeCall(phone);
+    phone.device.connect = async () => {
+        throw new Error("no microphone");
+    };
+    expect(await phone.startConference()).toBe(false);
+    expect(phone.session).toBe(null);
+    expect(phone.state.conference.id).toBe(CONFERENCE_ID);
+    expect(phone.state.conference.participants[1].status).toBe("connected");
+    expect(notifications.shown).toBe(2);
+    await waitFor(`${ROOM} .o_voiceml_conference_disconnected`);
+    expect(`${ROOM} input[aria-label='Number to invite']`).toHaveCount(0);
+    expect(`${ROOM} button[title='Refresh conference']`).toHaveCount(1);
+    old.emit("disconnect");
+    expect(phone.state.conference.id).toBe(CONFERENCE_ID);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `conference start:${LEG}`,
+        "disconnect",
+        "notify:warning",
+        "notify:warning",
+        `conference state:${CONFERENCE_ID}`,
+    ]);
+});
+
+test("conference participants follow a legacy bus refresh and can be removed", async () => {
+    mockPhone();
+    let snapshot = conferenceSnapshot();
+    mockConferenceStart(() => snapshot);
+    onRpc("voiceml.call", "action_browser_conference_state", ({args}) => {
+        expect.step(`conference state:${args[0]}`);
+        return snapshot;
+    });
+    onRpc("voiceml.call", "action_browser_conference_remove", ({args}) => {
+        expect.step(`conference remove:${args.join(",")}`);
+        snapshot = conferenceSnapshot("connected");
+        return snapshot;
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await hostConference(phone);
+    expect(hasText(ROOM, "Host User")()).toBe(true);
+    expect(hasText(ROOM, DESTINATION)()).toBe(true);
+    expect(hasText(ROOM, "connecting")()).toBe(true);
+    const refreshed = conferenceSnapshot("connected");
+    refreshed.participants.push({
+        id: 3,
+        call_sid: "",
+        label: "Ada",
+        number: "",
+        user_id: 5,
+        status: "invited",
+        muted: false,
+        hold: false,
+        is_host: false,
+    });
+    snapshot = refreshed;
+    // No snapshot in this payload: the host uses the state RPC as before.
+    phone.onConferenceEvent({id: CONFERENCE_ID, kind: "state", state: "active"});
+    await until(participantHas("Ada"));
+    expect(hasText(ROOM, "connected")()).toBe(true);
+    await contains(`${ROOM} button[data-participant-id='3']`).click();
+    await until(() => !participantHas("Ada")());
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `conference start:${LEG}`,
+        "disconnect",
+        `connect:${CONFERENCE_TICKET}`,
+        `conference state:${CONFERENCE_ID}`,
+        `conference remove:${CONFERENCE_ID},3`,
+    ]);
+});
+
+test("a host invites a normalized number and a searchable colleague without transfer or dial", async () => {
+    mockPhone();
+    let snapshot = conferenceSnapshot();
+    mockConferenceStart(() => snapshot);
+    onRpc("voiceml.call", "action_browser_conference_invite", ({args}) => {
+        expect.step(`conference invite:${args.join(",")}`);
+        const number = args[1];
+        const userId = args[2];
+        snapshot = {
+            ...snapshot,
+            participants: [
+                ...snapshot.participants,
+                {
+                    id: number ? 3 : 4,
+                    call_sid: "",
+                    label: number || ADA.name,
+                    number: number || "",
+                    user_id: userId || false,
+                    status: number ? "ringing" : "invited",
+                    muted: false,
+                    hold: false,
+                    is_host: false,
+                },
+            ],
+        };
+        return snapshot;
+    });
+    onRpc("res.users", "voiceml_phone_colleagues", ({args}) => {
+        expect.step(`colleagues:${args[0]}`);
+        return [ADA, BEA];
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await hostConference(phone);
+    await contains(`${ROOM} input[aria-label='Number to invite']`).edit(
+        "+1 216 528 5911",
+        {confirm: false}
+    );
+    await contains(`${ROOM} button[title='Invite number']`).click();
+    await until(participantHas(CALLER));
+    expect(phone.state.conferenceNumber).toBe("");
+    await contains(`${ROOM} button[title='Invite a colleague']`).click();
+    await until(hasText(`${ROOM} .o_voiceml_conference_colleagues`, "Ada"));
+    expect(
+        `${ROOM} .o_voiceml_conference_colleagues button[data-user-id='6']`
+    ).toHaveAttribute("disabled");
+    await contains(
+        `${ROOM} .o_voiceml_conference_colleagues button[data-user-id='5']`
+    ).click();
+    await until(participantHas("Ada"));
+    expect(phone.state.colleaguesOpen).toBe(false);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `conference start:${LEG}`,
+        "disconnect",
+        `connect:${CONFERENCE_TICKET}`,
+        `conference invite:${CONFERENCE_ID},${CALLER},false`,
+        "colleagues:",
+        `conference invite:${CONFERENCE_ID},false,5`,
+    ]);
+});
+
+test("Leave conference ends the room and disconnects the host leg", async () => {
+    mockPhone();
+    mockConferenceStart(conferenceSnapshot());
+    onRpc("voiceml.call", "action_browser_conference_leave", ({args}) => {
+        expect.step(`conference leave:${args[0]}`);
+        return true;
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await hostConference(phone);
+    await contains(`${ROOM} button[title='Leave conference']`).click();
+    await until(() => !phone.session && !phone.state.conference);
+    await until(gone(ROOM));
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `conference start:${LEG}`,
+        "disconnect",
+        `connect:${CONFERENCE_TICKET}`,
+        `conference leave:${CONFERENCE_ID}`,
+        "disconnect",
+    ]);
+});
+
+test("registration restores an invitation, second lines block acceptance, and decline or invite-end clears it", async () => {
+    mockPhone({conference_invite: {id: CONFERENCE_ID, host: "Ada"}});
+    onRpc("voiceml.call", "action_browser_conference_decline", ({args}) => {
+        expect.step(`conference decline:${args[0]}`);
+        return true;
+    });
+    const phone = await mountRegistered();
+    await until(hasText(INVITATION, "Ada"));
+    phone.state.held = {id: 7, remote: CALLER};
+    expect(phone.canAcceptConference).toBe(false);
+    phone.state.held = false;
+    phone.state.waiting = {remote: CALLER, label: CALLER};
+    expect(phone.canAcceptConference).toBe(false);
+    phone.state.waiting = false;
+    phone.state.otherLine = {remote: CALLER, label: CALLER};
+    expect(phone.canAcceptConference).toBe(false);
+    phone.state.otherLine = false;
+    phone.other = {call: null, fields: {}};
+    expect(phone.canAcceptConference).toBe(false);
+    phone.other = null;
+    expect(phone.canAcceptConference).toBe(true);
+    await contains(
+        `${INVITATION} button[title='Decline conference invitation']`
+    ).click();
+    await until(gone(INVITATION));
+    phone.onConferenceEvent({id: 43, kind: "invite", host: "Bea"});
+    await until(hasText(INVITATION, "Bea"));
+    phone.onConferenceEvent({id: 43, kind: "invite-end", host: "Bea"});
+    await until(gone(INVITATION));
+    expect.verifySteps([`conference decline:${CONFERENCE_ID}`]);
+});
+
+test("a guest accepts, applies authorized bus snapshots without the host RPC, and clears on disconnect", async () => {
+    let snapshot = conferenceSnapshot();
+    mockPhone({conference_invite: {id: CONFERENCE_ID, host: "Ada"}});
+    onRpc("voiceml.call", "action_browser_conference_accept", ({args}) => {
+        expect.step(`conference accept:${args[0]}`);
+        return {ticket: CONFERENCE_TICKET, remote: "Ada", conference: snapshot};
+    });
+    onRpc("voiceml.call", "action_browser_conference_state", () => {
+        expect.step("unexpected guest state RPC");
+        return snapshot;
+    });
+    const phone = await mountRegistered();
+    await contains(
+        `${INVITATION} button[title='Accept conference invitation']`
+    ).click();
+    await until(() => Boolean(phone.session));
+    const joined = phone.session;
+    expect(phone.conferenceCall).toBe(joined);
+    joined.answered(CONFERENCE_LEG);
+    await until(() => phone.state.phase === "active");
+    await waitFor(ROOM);
+    expect(phone.state.conferenceHost).toBe(false);
+    expect(phone.state.conferenceInvite).toBe(false);
+    expect(hasText(ROOM, "Joined as a guest.")()).toBe(true);
+    for (const title of [
+        "Invite number",
+        "Invite a colleague",
+        "Refresh conference",
+        "Leave conference",
+        "Remove participant",
+    ]) {
+        expect(`${ROOM} button[title='${title}']`).toHaveCount(0);
+    }
+    snapshot = conferenceSnapshot("connected");
+    snapshot.participants.push({
+        id: 3,
+        call_sid: "",
+        label: "Bea",
+        number: "",
+        user_id: 6,
+        status: "connected",
+        muted: false,
+        hold: false,
+        is_host: false,
+    });
+    phone.onConferenceEvent({
+        id: CONFERENCE_ID,
+        kind: "state",
+        state: "active",
+        conference: snapshot,
+    });
+    await until(participantHas("Bea"));
+    expect(phone.state.conference).toEqual(snapshot);
+    // A legacy active payload still cannot make a guest call the host-only RPC.
+    phone.onConferenceEvent({id: CONFERENCE_ID, kind: "state", state: "active"});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    joined.emit("disconnect");
+    await until(gone(ROOM));
+    expect(phone.state.conference).toBe(false);
+    expect(phone.session).toBe(null);
+    expect.verifySteps([
+        `conference accept:${CONFERENCE_ID}`,
+        `connect:${CONFERENCE_TICKET}`,
+    ]);
+});
+
+test("an authorized done snapshot cleans up a joined guest without a state RPC", async () => {
+    const snapshot = conferenceSnapshot("connected");
+    mockPhone({conference_invite: {id: CONFERENCE_ID, host: "Ada"}});
+    onRpc("voiceml.call", "action_browser_conference_accept", ({args}) => {
+        expect.step(`conference accept:${args[0]}`);
+        return {ticket: CONFERENCE_TICKET, remote: "Ada", conference: snapshot};
+    });
+    onRpc("voiceml.call", "action_browser_conference_state", () => {
+        expect.step("unexpected guest state RPC");
+        return snapshot;
+    });
+    const phone = await mountRegistered();
+    await guestConference(phone);
+    phone.onConferenceEvent({
+        id: CONFERENCE_ID,
+        kind: "state",
+        state: "done",
+        conference: {...snapshot, state: "done"},
+    });
+    await until(gone(ROOM));
+    expect(phone.state.conference).toBe(false);
+    expect(phone.session).toBe(null);
+    expect.verifySteps([
+        `conference accept:${CONFERENCE_ID}`,
+        `connect:${CONFERENCE_TICKET}`,
+        "disconnect",
+    ]);
+});
+
+test("practice refuses to start or join a real conference", async () => {
+    mockPhone({practice: true});
+    const phone = await mountRegistered();
+    phone.togglePractice();
+    await until(
+        () =>
+            phone.state.practice &&
+            phone.state.status === "registered" &&
+            typeof phone.device?.simulateIncoming === "function"
+    );
+    phone.state.entry = CALLER;
+    await phone.dialEntry();
+    await until(() => phone.state.phase === "active");
+    const notifications = mockNotifications(phone);
+    expect(START_CONFERENCE).toHaveAttribute("disabled");
+    expect(await phone.startConference()).toBe(false);
+    phone.state.conferenceInvite = {id: CONFERENCE_ID, host: "Ada"};
+    expect(await phone.acceptConference()).toBe(false);
+    expect(phone.state.conference).toBe(false);
+    expect(notifications.shown).toBe(2);
+    expect.verifySteps(["notify:info", "notify:info"]);
+    phone.session.disconnect();
+});

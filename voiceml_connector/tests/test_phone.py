@@ -7,6 +7,7 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
+from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
@@ -82,8 +83,10 @@ class TestPhoneRegistration(VoiceMLCase):
                 "park_slots",
                 "own_phone",
                 "practice",
+                "conference_invite",
             },
         )
+        self.assertFalse(result["conference_invite"])
         self.assertFalse(result["own_phone"])
         self.phone_user.voiceml_phone = "+12165285911"
         self.assertTrue(self.registration()["own_phone"])
@@ -1015,6 +1018,739 @@ class TestPhoneCalls(VoiceMLHttpCase):
         )
         with self.assertRaises(AccessError):
             self.Call.with_user(outsider).action_browser_pick_up(1)
+
+    def test_conference_start_invite_and_leave(self):
+        row = self._connected()
+        calls = self.Call.with_user(self.user)
+        conference_sid = sid("CF", 201)
+        invited_sid = sid("CA", 202)
+        host_sid = sid("CA", 203)
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            path = request.url.path
+            if request.method == "POST" and path.endswith(f"/Calls/{LEG}.json"):
+                return json_response({"sid": LEG, "status": "in-progress"})
+            if request.method == "POST" and path.endswith("/Participants.json"):
+                return json_response({"call_sid": invited_sid, "status": "ringing"})
+            if request.method == "GET" and path.endswith("/Conferences.json"):
+                name = (
+                    self.env["voiceml.phone.conference"]
+                    .sudo()
+                    .search([("user_id", "=", self.user.id)], limit=1)
+                    .name
+                )
+                return json_response(
+                    {
+                        "conferences": [
+                            {
+                                "sid": conference_sid,
+                                "friendly_name": name,
+                                "status": "in-progress",
+                            }
+                        ]
+                    }
+                )
+            if request.method == "GET" and path.endswith("/Participants.json"):
+                return json_response(
+                    {
+                        "participants": [
+                            {
+                                "call_sid": host_sid,
+                                "status": "connected",
+                                "label": "host",
+                                "muted": False,
+                                "hold": False,
+                            }
+                        ]
+                    }
+                )
+            if request.method == "DELETE":
+                return httpx.Response(204)
+            if request.method == "POST" and path.endswith(
+                f"/Conferences/{conference_sid}.json"
+            ):
+                return json_response({"sid": conference_sid, "status": "completed"})
+            return json_response({"message": "not found", "code": 20404}, 404)
+
+        with self.mock_api(handler):
+            started = calls.action_browser_conference(BROWSER)
+            conference = (
+                self.env["voiceml.phone.conference"]
+                .sudo()
+                .browse(started["conference"]["id"])
+            )
+            self.assertEqual(row.state, "conference")
+            self.assertEqual(len(started["ticket"]), 32)
+            self.assertEqual(len(conference.participant_ids), 2)
+            redirect = next(request for request in requests if request.method == "POST")
+            body = form(redirect)
+            self.assertIn("Twiml", body)
+            document = ET.fromstring(body["Twiml"])
+            room = document.find("Dial/Conference")
+            self.assertEqual(room.text, conference.name)
+            self.assertEqual(room.get("endConferenceOnExit"), "false")
+            self.assertEqual(room.get("maxParticipants"), "10")
+            self.assertEqual(
+                room.get("statusCallback"),
+                f"{BASE_URL}/voiceml/webhook/phone/conference/{conference.id}",
+            )
+            # The host uses the returned single-use ticket to join the same room.
+            response = self.post(
+                APP,
+                {
+                    "CallSid": host_sid,
+                    "From": f"client:{self.identity()}",
+                    "Ticket": started["ticket"],
+                },
+            )
+            room = ET.fromstring(response.text).find("Dial/Conference")
+            self.assertEqual(room.text, conference.name)
+            self.assertEqual(room.get("endConferenceOnExit"), "true")
+            self.assertEqual(row.browser_sid, host_sid)
+            self.assertEqual(row.state, "active")
+            # A number is invited through the participant REST resource.
+            invited = calls.action_browser_conference_invite(
+                conference.id, number=OTHER_NUMBER
+            )
+            participant = conference.participant_ids.filtered(
+                lambda participant: participant.call_sid == invited_sid
+            )
+            self.assertEqual(participant.number, OTHER_NUMBER)
+            self.assertEqual(participant.status, "ringing")
+            self.assertEqual(len(invited["participants"]), 3)
+            invite_request = [
+                request
+                for request in requests
+                if request.method == "POST"
+                and request.url.path.endswith("/Participants.json")
+            ][-1]
+            invite_body = form(invite_request)
+            self.assertEqual(invite_body["From"], CALLER)
+            self.assertEqual(invite_body["To"], OTHER_NUMBER)
+            self.assertEqual(invite_body["EndConferenceOnExit"], "false")
+            self.assertTrue(self.Call.search([("sid", "=", invited_sid)]).exists())
+            # Participant state is read back from the provider and reconciled.
+            state = calls.action_browser_conference_state(conference.id)
+            self.assertEqual(state["id"], conference.id)
+            self.assertEqual(conference.sid, conference_sid)
+            # Removing a participant uses its stable Odoo id.
+            calls.action_browser_conference_remove(conference.id, participant.id)
+            self.assertEqual(participant.status, "completed")
+            self.assertNotIn(
+                participant.id,
+                [item["id"] for item in conference._data()["participants"]],
+                "finished participants leave the live snapshot",
+            )
+            # Leaving ends the room and every browser row belonging to it.
+            self.assertTrue(calls.action_browser_conference_leave(conference.id))
+            self.assertEqual(conference.state, "done")
+            self.assertEqual(row.state, "done")
+
+    def test_conference_browser_invite_and_host_callback_cleanup(self):
+        row = self._connected()
+        colleague = self._colleague("vml_conference_colleague", name="Conf Colleague")
+        colleague.voiceml_ring_browser = True
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+            conference = (
+                self.env["voiceml.phone.conference"]
+                .sudo()
+                .browse(started["conference"]["id"])
+            )
+            invited = calls.action_browser_conference_invite(
+                conference.id, user_id=colleague.id
+            )
+        invite = self.Phone.search(
+            [("conference_id", "=", conference.id), ("user_id", "=", colleague.id)]
+        )
+        self.assertTrue(invite.conference_invite)
+        self.assertEqual(invite.state, "ticket")
+        self.assertEqual(
+            self.env["res.users"]
+            .with_user(colleague)
+            .voiceml_phone_registration()["conference_invite"]["id"],
+            conference.id,
+        )
+        self.assertEqual(len(invited["participants"]), 3)
+        accepted = self.Call.with_user(colleague).action_browser_conference_accept(
+            conference.id
+        )
+        self.assertEqual(accepted["ticket"], invite.ticket)
+        host_sid = sid("CA", 211)
+        guest_sid = sid("CA", 212)
+        self.post(
+            APP,
+            {
+                "CallSid": host_sid,
+                "From": f"client:{self.identity()}",
+                "Ticket": started["ticket"],
+            },
+        )
+        response = self.post(
+            APP,
+            {
+                "CallSid": guest_sid,
+                "From": f"client:{self.identity(colleague)}",
+                "Ticket": accepted["ticket"],
+            },
+        )
+        room = ET.fromstring(response.text).find("Dial/Conference")
+        self.assertEqual(room.get("endConferenceOnExit"), "false")
+        self.assertEqual(invite.state, "active")
+        self.assertEqual(invite.browser_sid, guest_sid)
+        # A signed participant-leave event for the host cleans up the whole room.
+        self.post(
+            f"/voiceml/webhook/phone/conference/{conference.id}",
+            {
+                "ConferenceSid": sid("CF", 213),
+                "FriendlyName": conference.name,
+                "StatusCallbackEvent": "participant-leave",
+                "CallSid": host_sid,
+                "ParticipantLabel": f"host-{conference.id}",
+            },
+        )
+        self.assertEqual(conference.state, "done")
+        self.assertEqual(row.state, "done")
+        self.assertEqual(invite.state, "done")
+        self.assertEqual(
+            set(conference.participant_ids.mapped("status")), {"completed"}
+        )
+        with self.assertRaisesRegex(UserError, "expired"):
+            self.Call.with_user(colleague).action_browser_conference_accept(
+                conference.id
+            )
+
+    def test_conference_callbacks_and_invite_expiry(self):
+        row = self._connected()
+        colleague = self._colleague("vml_conference_events", name="Event Colleague")
+        colleague.voiceml_ring_browser = True
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+            conference = (
+                self.env["voiceml.phone.conference"]
+                .sudo()
+                .browse(started["conference"]["id"])
+            )
+            calls.action_browser_conference_invite(conference.id, user_id=colleague.id)
+        invite = self.Phone.search(
+            [("conference_id", "=", conference.id), ("user_id", "=", colleague.id)]
+        )
+        participant = conference.participant_ids.filtered(
+            lambda participant: participant.phone_call_id == invite
+        )
+        host_sid = sid("CA", 221)
+        guest_sid = sid("CA", 222)
+        self.post(
+            APP,
+            {
+                "CallSid": host_sid,
+                "From": f"client:{self.identity()}",
+                "Ticket": started["ticket"],
+            },
+        )
+        accepted = self.Call.with_user(colleague).action_browser_conference_accept(
+            conference.id
+        )
+        self.post(
+            APP,
+            {
+                "CallSid": guest_sid,
+                "From": f"client:{self.identity(colleague)}",
+                "Ticket": accepted["ticket"],
+            },
+        )
+        callback = f"/voiceml/webhook/phone/conference/{conference.id}"
+        common = {
+            "ConferenceSid": sid("CF", 224),
+            "FriendlyName": conference.name,
+            "CallSid": guest_sid,
+            "ParticipantLabel": participant.marker,
+        }
+        self.post(callback, {**common, "StatusCallbackEvent": "participant-join"})
+        self.assertEqual(participant.status, "connected")
+        self.post(
+            callback,
+            {**common, "StatusCallbackEvent": "participant-mute", "Muted": "true"},
+        )
+        self.assertTrue(participant.muted)
+        self.post(
+            callback,
+            {**common, "StatusCallbackEvent": "participant-hold", "Hold": "true"},
+        )
+        self.assertTrue(participant.hold)
+        self.assertEqual(participant.status, "on-hold")
+        self.post(callback, {**common, "StatusCallbackEvent": "participant-leave"})
+        self.assertEqual(participant.status, "completed")
+        self.assertEqual(invite.state, "done", "the guest browser row is cleaned up")
+        self.assertEqual(conference.state, "active", "a guest leaving keeps the room")
+        self.assertEqual(row.state, "active")
+        # A callback for another room cannot change this one.
+        self.post(
+            callback,
+            {
+                **common,
+                "FriendlyName": "another-room",
+                "StatusCallbackEvent": "conference-end",
+            },
+        )
+        self.assertEqual(conference.state, "active")
+        # An invitation that was not accepted expires and disappears.
+        other = self._colleague("vml_conference_expired", name="Expired Colleague")
+        other.voiceml_ring_browser = True
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            calls.action_browser_conference_invite(conference.id, user_id=other.id)
+        expired = self.Phone.search(
+            [("conference_id", "=", conference.id), ("user_id", "=", other.id)]
+        )
+        with patch(f"{PHONE}.TICKET_TTL", timedelta(seconds=-1)):
+            with self.assertRaisesRegex(UserError, "expired"):
+                self.Call.with_user(other).action_browser_conference_accept(
+                    conference.id
+                )
+        self.assertEqual(expired.state, "done")
+        self.assertEqual(
+            conference.participant_ids.filtered(
+                lambda participant: participant.phone_call_id == expired
+            ).status,
+            "completed",
+        )
+        # The host's leave event finishes the room and all its browser rows.
+        self.post(
+            callback,
+            {
+                "ConferenceSid": sid("CF", 224),
+                "FriendlyName": conference.name,
+                "StatusCallbackEvent": "participant-leave",
+                "CallSid": host_sid,
+                "ParticipantLabel": f"host-{conference.id}",
+            },
+        )
+        self.assertEqual(conference.state, "done")
+        self.assertEqual(row.state, "done")
+
+    def test_conference_recording_and_host_only_controls(self):
+        self.company.voiceml_browser_recording = "always"
+        self._connected()
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+        conference = (
+            self.env["voiceml.phone.conference"]
+            .sudo()
+            .browse(started["conference"]["id"])
+        )
+        other = self._colleague("vml_conference_other")
+        with self.assertRaisesRegex(UserError, "cannot control"):
+            self.Call.with_user(other).action_browser_conference_state(conference.id)
+        host_sid = sid("CA", 231)
+        self.post(
+            APP,
+            {
+                "CallSid": host_sid,
+                "From": f"client:{self.identity()}",
+                "Ticket": started["ticket"],
+            },
+        )
+        with self.assertRaisesRegex(UserError, "conference controls"):
+            calls.action_browser_hold(host_sid)
+        recording = sid("RE", 231)
+        self.post(
+            f"/voiceml/webhook/phone/conference-recording/{conference.id}",
+            {"RecordingSid": recording, "RecordingStatus": "completed"},
+        )
+        self.assertEqual(
+            self.Call.search([("sid", "=", LEG)]).transfer_recording_sid,
+            recording,
+        )
+
+    def test_conference_decline_and_capacity(self):
+        row = self._connected()
+        colleague = self._colleague("vml_conference_decline", name="Decline Colleague")
+        colleague.voiceml_ring_browser = True
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+            conference = (
+                self.env["voiceml.phone.conference"]
+                .sudo()
+                .browse(started["conference"]["id"])
+            )
+            calls.action_browser_conference_invite(conference.id, user_id=colleague.id)
+        invite = self.Phone.search(
+            [("conference_id", "=", conference.id), ("user_id", "=", colleague.id)]
+        )
+        self.assertTrue(
+            self.Call.with_user(colleague).action_browser_conference_decline(
+                conference.id
+            )
+        )
+        self.assertEqual(invite.state, "done")
+        self.assertEqual(conference.state, "active")
+        self.assertEqual(
+            conference.participant_ids.filtered(
+                lambda participant: participant.phone_call_id == invite
+            ).status,
+            "completed",
+        )
+        with self.assertRaisesRegex(UserError, "expired"):
+            self.Call.with_user(colleague).action_browser_conference_accept(
+                conference.id
+            )
+        # The host and the original party plus eight others fill the room.
+        for n in range(8):
+            conference._new_participant(
+                label=f"Extra {n}", status="connected", call_sid=sid("CA", 300 + n)
+            )
+        with self.assertRaisesRegex(UserError, "at most 10"):
+            calls.action_browser_conference_invite(conference.id, number=OTHER_NUMBER)
+        self.assertEqual(row.state, "conference")
+
+    def test_conference_unjoined_host_expires(self):
+        row = self._connected()
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+        conference = (
+            self.env["voiceml.phone.conference"]
+            .sudo()
+            .browse(started["conference"]["id"])
+        )
+        host_sid = sid("CA", 903)
+        self.post(
+            APP,
+            {
+                "CallSid": host_sid,
+                "From": f"client:{self.identity()}",
+                "Ticket": started["ticket"],
+            },
+        )
+
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            if request.method == "GET" and request.url.path.endswith(
+                "/Conferences.json"
+            ):
+                return json_response({"conferences": []})
+            return json_response({"sid": LEG, "status": "completed"})
+
+        with (
+            patch(
+                "odoo.addons.voiceml_connector.models.voiceml_conference.CONFERENCE_JOIN_TTL",
+                timedelta(seconds=-1),
+            ),
+            self.mock_api(handler),
+        ):
+            self.env["voiceml.phone.conference"]._cron_conference_cleanup()
+        self.assertEqual(conference.state, "done")
+        self.assertEqual(row.state, "done")
+        self.assertTrue(
+            any(
+                request.method == "POST"
+                and request.url.path.endswith(f"/Calls/{LEG}.json")
+                and form(request).get("Status") == "completed"
+                for request in requests
+            ),
+            "the original party is hung up even when no room SID resolves",
+        )
+        self.assertTrue(
+            any(
+                request.method == "POST"
+                and request.url.path.endswith(f"/Calls/{host_sid}.json")
+                and form(request).get("Status") == "completed"
+                for request in requests
+            ),
+            "a redeemed host leg which never joined is also hung up",
+        )
+
+    def test_conference_refresh_ends_provider_before_local_cleanup(self):
+        row = self._connected()
+        calls = self.Call.with_user(self.user)
+        conference_sid = sid("CF", 242)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+        conference = (
+            self.env["voiceml.phone.conference"]
+            .sudo()
+            .browse(started["conference"]["id"])
+        )
+        host_sid = sid("CA", 243)
+        self.post(
+            APP,
+            {
+                "CallSid": host_sid,
+                "From": f"client:{self.identity()}",
+                "Ticket": started["ticket"],
+            },
+        )
+        party = conference.participant_ids.filtered(
+            lambda participant: participant.call_sid == LEG
+        )
+        requests = []
+        states = []
+
+        def handler(request):
+            requests.append(request)
+            path = request.url.path
+            if request.method == "GET" and path.endswith("/Conferences.json"):
+                return json_response(
+                    {
+                        "conferences": [
+                            {
+                                "sid": conference_sid,
+                                "friendly_name": conference.name,
+                                "status": "in-progress",
+                            }
+                        ]
+                    }
+                )
+            if request.method == "GET" and path.endswith("/Participants.json"):
+                return json_response(
+                    {
+                        "participants": [
+                            {
+                                "call_sid": LEG,
+                                "label": party.marker,
+                                "status": "connected",
+                                "muted": False,
+                                "hold": False,
+                            }
+                        ]
+                    }
+                )
+            if request.method == "POST" and path.endswith(
+                f"/Conferences/{conference_sid}.json"
+            ):
+                states.append(conference.state)
+                return json_response({"sid": conference_sid, "status": "completed"})
+            return json_response({"message": "not found"}, 404)
+
+        with (
+            patch(
+                "odoo.addons.voiceml_connector.models.voiceml_conference.CONFERENCE_JOIN_TTL",
+                timedelta(seconds=-1),
+            ),
+            self.mock_api(handler),
+        ):
+            calls.action_browser_conference_state(conference.id)
+        self.assertEqual(states, ["active"], "the provider is ended before local done")
+        self.assertEqual(conference.state, "done")
+        self.assertEqual(row.state, "done")
+        self.assertTrue(
+            any(
+                request.method == "POST"
+                and request.url.path.endswith(f"/Conferences/{conference_sid}.json")
+                for request in requests
+            )
+        )
+
+    def test_conference_cleanup_does_not_starve_behind_healthy_rooms(self):
+        Conference = self.env["voiceml.phone.conference"].sudo()
+        healthy = Conference.create(
+            {
+                "company_id": self.company.id,
+                "user_id": self.user.id,
+                "name": "healthy-room",
+            }
+        )
+        healthy._new_participant(
+            is_host=True,
+            joined=True,
+            status="connected",
+            call_sid=sid("CA", 970),
+        )
+        needing = Conference.create(
+            {
+                "company_id": self.company.id,
+                "user_id": self.user.id,
+                "name": "needing-room",
+            }
+        )
+        needing._new_participant(
+            is_host=True,
+            joined=False,
+            status="connecting",
+            call_sid=sid("CA", 971),
+        )
+        needing._new_participant(
+            status="connecting",
+            call_sid=sid("CA", 972),
+        )
+
+        def handler(request):
+            if request.method == "GET" and request.url.path.endswith(
+                "/Conferences.json"
+            ):
+                return json_response({"conferences": []})
+            return json_response({"sid": "CA" + "0" * 32, "status": "completed"})
+
+        with (
+            patch(
+                "odoo.addons.voiceml_connector.models.voiceml_conference.CONFERENCE_JOIN_TTL",
+                timedelta(seconds=-1),
+            ),
+            self.mock_api(handler),
+        ):
+            Conference._cron_conference_cleanup(limit=1)
+        self.assertEqual(healthy.state, "active")
+        self.assertEqual(needing.state, "done")
+
+    def test_conference_terminal_status_releases_capacity(self):
+        self._connected()
+        calls = self.Call.with_user(self.user)
+        conference_sid = sid("CF", 241)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+        conference = (
+            self.env["voiceml.phone.conference"]
+            .sudo()
+            .browse(started["conference"]["id"])
+        )
+        party = conference.participant_ids.filtered(
+            lambda participant: participant.call_sid == LEG
+        )
+
+        def handler(request):
+            if request.method == "GET" and request.url.path.endswith(
+                "/Conferences.json"
+            ):
+                return json_response(
+                    {
+                        "conferences": [
+                            {
+                                "sid": conference_sid,
+                                "friendly_name": conference.name,
+                                "status": "in-progress",
+                            }
+                        ]
+                    }
+                )
+            if request.method == "GET" and request.url.path.endswith(
+                "/Participants.json"
+            ):
+                return json_response(
+                    {
+                        "participants": [
+                            {
+                                "call_sid": LEG,
+                                "label": party.marker,
+                                "status": "complete",
+                                "muted": False,
+                                "hold": False,
+                            }
+                        ]
+                    }
+                )
+            return json_response({"message": "not found"}, 404)
+
+        with self.mock_api(handler):
+            calls.action_browser_conference_state(conference.id)
+        self.assertEqual(party.status, "completed")
+        self.assertNotIn(
+            party.id, [item["id"] for item in conference._data()["participants"]]
+        )
+        self.assertEqual(
+            conference._event_values("", {"CallStatus": "busy"})["status"],
+            "failed",
+        )
+        self.assertEqual(
+            conference._event_values("", {"CallStatus": "no-answer"})["status"],
+            "failed",
+        )
+
+    def test_conference_expired_invite_releases_capacity(self):
+        self._connected()
+        colleague = self._colleague(
+            "vml_conference_capacity", name="Capacity Colleague"
+        )
+        colleague.voiceml_ring_browser = True
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+            conference = (
+                self.env["voiceml.phone.conference"]
+                .sudo()
+                .browse(started["conference"]["id"])
+            )
+            for n in range(7):
+                conference._new_participant(
+                    label=f"Extra {n}",
+                    status="connected",
+                    joined=True,
+                    call_sid=sid("CA", 250 + n),
+                )
+            calls.action_browser_conference_invite(conference.id, user_id=colleague.id)
+        invite = self.Phone.search(
+            [("conference_id", "=", conference.id), ("user_id", "=", colleague.id)]
+        )
+        participant = conference.participant_ids.filtered(
+            lambda participant: participant.phone_call_id == invite
+        )
+        self.assertEqual(len(conference._data()["participants"]), 10)
+        with patch(f"{PHONE}.TICKET_TTL", timedelta(seconds=-1)):
+            conference._check_capacity()
+        self.assertEqual(invite.state, "done")
+        self.assertEqual(participant.status, "completed")
+        self.assertEqual(len(conference._data()["participants"]), 9)
+        conference._new_participant(
+            label="One more", status="connected", joined=True, call_sid=sid("CA", 260)
+        )
+        with self.assertRaisesRegex(UserError, "at most 10"):
+            conference._check_capacity()
+
+    def test_ticket_redemption_checks_the_row_lock(self):
+        row = self.Phone.create(
+            {
+                "company_id": self.company.id,
+                "user_id": self.user.id,
+                "direction": "outbound",
+                "state": "held",
+                "ticket": "q" * 32,
+                "ticket_date": fields.Datetime.now(),
+                "held_since": fields.Datetime.now(),
+                "destination": DESTINATION,
+                "caller_id": CALLER,
+                "remote": DESTINATION,
+                "parent_sid": sid("CA", 901),
+                "browser_sid": sid("CA", 900),
+                "other_sid": sid("CA", 902),
+            }
+        )
+        identity = self.identity()
+        with patch.object(
+            type(self.Phone), "try_lock_for_update", return_value=self.Phone.browse()
+        ) as lock:
+            self.assertIsNone(row._use(self.env, sid("CA", 910), f"client:{identity}"))
+            lock.assert_called_once()
+        self.assertEqual(row.state, "held")
+        self.assertEqual(row.ticket, "q" * 32)
+        self.assertIsNotNone(row._use(self.env, sid("CA", 910), f"client:{identity}"))
+        self.assertIsNone(row._use(self.env, sid("CA", 911), f"client:{identity}"))
+        self.assertEqual(row.state, "active")
+        self.assertFalse(row.ticket)
 
     def test_hang_up_a_held_call(self):
         row = self._connected()

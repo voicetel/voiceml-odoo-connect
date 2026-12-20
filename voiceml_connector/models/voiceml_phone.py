@@ -63,6 +63,7 @@ class VoiceMLPhoneCall(models.Model):
             ("active", "Active"),
             ("held", "On Hold"),
             ("parked", "Parked"),
+            ("conference", "In Conference"),
             ("done", "Finished"),
         ],
         required=True,
@@ -89,6 +90,11 @@ class VoiceMLPhoneCall(models.Model):
     # a parked call: its slot, and who parked it; picked up, it is the taker's
     park_slot = fields.Integer(readonly=True)
     parked_by_id = fields.Many2one("res.users", readonly=True)
+    # A host rejoining a room, or a colleague accepting a browser invitation.
+    conference_id = fields.Many2one(
+        "voiceml.phone.conference", readonly=True, ondelete="set null"
+    )
+    conference_invite = fields.Boolean(readonly=True)
 
     _ticket_uniq = models.Constraint("UNIQUE (ticket)", "A ticket is issued once.")
     _parent_uniq = models.Constraint(
@@ -151,28 +157,40 @@ class VoiceMLPhoneCall(models.Model):
 
     def _use(self, env, sid, caller):
         """The TwiML for the browser leg ``sid`` that brought this ticket back."""
+        # Redeem the ticket while holding its row lock. A concurrent request
+        # with another Call SID skips the locked row instead of redeeming it too.
+        self = self.try_lock_for_update()
+        if not self:
+            return None
+        # Re-read after the lock, not from a cache filled before it.
+        self.invalidate_recordset()
         self.ensure_one()
         identity = self.user_id._voiceml_phone_identity(self.company_id)
         allowed = bool(
             CALL_SID.fullmatch(sid)
             and self._fresh()
-            and self.state in ("ticket", "held", "parked")
+            and self.state in ("ticket", "held", "parked", "conference")
             and caller == f"client:{identity}"
         )
         if not allowed:
             return None
+        conference = self.conference_id
         parked = self.state == "parked"
         resume = self.state in ("held", "parked")
         values = {"ticket": False, "browser_sid": sid, "state": "active"}
         if resume:
             values["held_since"] = False
-        else:
+        elif not conference or self.state == "ticket":
+            # A host keeps the first leg as parent; an invite is a new call.
             values["parent_sid"] = sid
         try:
             with env.cr.savepoint():
                 self.write(values)
         except UniqueViolation:  # the same leg reached Odoo twice
             return None
+        if conference:
+            conference._browser_joined(self, sid)
+            return conference._browser_document(self).encode()
         signed = self.company_id._voiceml_signed_url
         dial = signed("/voiceml/webhook/phone/dial")
         if resume:
@@ -387,6 +405,12 @@ class VoiceMLPhoneCall(models.Model):
         if item:
             if item.state != "active":
                 raise UserError(self.env._("This call has ended."))
+            if item.conference_id:
+                raise UserError(
+                    self.env._(
+                        "This call is in a conference; use its conference controls."
+                    )
+                )
             if not item.other_sid:
                 item._find_other(sdk)
             return item
@@ -471,6 +495,32 @@ class VoiceMLPhoneCall(models.Model):
         if not item or not item._holding():
             return False
         return {"id": item.id, "remote": item.remote or ""}
+
+    @api.model
+    def _conference_invite_for(self, user, company):
+        """A pending browser invitation for this user, if it is still fresh."""
+        call = self.search(
+            [
+                ("company_id", "=", company.id),
+                ("user_id", "=", user.id),
+                ("conference_invite", "=", True),
+                ("state", "=", "ticket"),
+            ],
+            limit=1,
+        )
+        if call and call._fresh() and call.conference_id.state == "active":
+            return {
+                "id": call.conference_id.id,
+                "host": call.conference_id.user_id.name,
+            }
+        if call:
+            conference = call.conference_id
+            call._end()
+            conference.participant_ids.filtered(
+                lambda participant: participant.phone_call_id == call
+            ).write({"status": "completed"})
+            conference._notify()
+        return False
 
     # call control
 
@@ -928,11 +978,22 @@ class VoiceMLPhoneCall(models.Model):
     @api.model
     def _other_ended(self, company, sid):
         """The other party hung up: its calls are over, held or not."""
-        if CALL_SID.fullmatch(sid or ""):
-            self.search(
-                [
-                    ("other_sid", "=", sid),
-                    ("company_id", "=", company.id),
-                    ("state", "!=", "done"),
-                ]
-            )._end()
+        if not CALL_SID.fullmatch(sid or ""):
+            return
+        rows = self.search(
+            [
+                ("other_sid", "=", sid),
+                ("company_id", "=", company.id),
+                ("state", "!=", "done"),
+            ]
+        )
+        for item in rows:
+            if item.conference_id and not item.conference_invite:
+                # The host stays in the room when the original party leaves.
+                conference = item.conference_id
+                conference.participant_ids.filtered(
+                    lambda participant: participant.call_sid == sid
+                ).write({"status": "completed"})
+                conference._notify()
+            else:
+                item._end()

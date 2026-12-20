@@ -25,12 +25,13 @@ the right user on their own phone, run a call flow (a spoken menu, a
 ring group, or an app), or reach an AI voice agent. A browser phone in
 the web client, running the provider's own RTC SDK, places calls, rings
 for calls to the user, holds them, transfers them to a number or to a
-colleague, parks them for a colleague to pick up, and shows the user's
-texts as conversations by number, with replies sent from the panel, a
-number card with the contact's recent calls, texts and records, and the
-user's call activities. Calls, recordings, voicemail, transcripts and
-SMS are logged on the contact, and stored recordings of ordinary calls
-can be transcribed and summarised through a model API. The optional
+colleague, runs controlled conferences with invitations and participant
+state, parks them for a colleague to pick up, and shows the user's texts
+as conversations by number, with replies sent from the panel, a number
+card with the contact's recent calls, texts and records, and the user's
+call activities. Calls, recordings, voicemail, transcripts and SMS are
+logged on the contact, and stored recordings of ordinary calls can be
+transcribed and summarised through a model API. The optional
 ``voiceml_crm`` add-on links calls to CRM leads and opportunities. The
 same module also works against Twilio when the provider is switched.
 
@@ -186,9 +187,12 @@ Usage
   provider's RTC SDK and dials phone numbers, answers, mutes, sends
   DTMF, holds and resumes (in the call on VoiceML, through a hold queue
   on Twilio), and makes blind transfers, and attended transfers after a
-  consultation, to a phone number or to a colleague. A second call
-  during a call can be declined, or answered with the first on hold; on
-  VoiceML the two calls can be switched between, and a call held to dial
+  consultation, to a phone number or to a colleague. Start a conference
+  to invite numbers or colleagues, see and remove participants, and end
+  the room; browser invitations expire after two minutes, and a host who
+  never joins is cleaned up after five minutes. A second call during a
+  call can be declined, or answered with the first on hold; on VoiceML
+  the two calls can be switched between, and a call held to dial
   another. A colleague is rung like any call to them; the call records
   who transferred it and to whom. **Park** puts a call in one of the
   company's parking slots (Settings › VoiceML › Browser Phone › Call
@@ -330,10 +334,10 @@ Known issues / Roadmap
 - Live verification of the rebuilt browser phone on both providers:
   registration, calls from and to the browser, calls to a colleague, Do
   Not Disturb, hold, resume, a second call during a call, blind and
-  attended transfer to a number and to a colleague, call parking, and
-  texts in and out in the panel.
-- Conferencing and inbound call queues with agent pickup for the browser
-  phone.
+  attended transfer to a number and to a colleague, conferencing with
+  invites and participant cleanup, call parking, and texts in and out in
+  the panel.
+- Inbound call queues with agent pickup for the browser phone.
 - A settings button to mint the relay API key (today it is a documented
   provisioning command).
 

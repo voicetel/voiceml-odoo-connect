@@ -58,18 +58,20 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   provider's side. A second call during a call can be answered with the first on hold.
   Odoo makes blind transfers, and attended transfers after a consultation, to a phone
   number or to a colleague, on the provider's side, and the call log records who
-  transferred the call and to whom. A call can be parked in one of the company's slots
-  for any colleague to pick up from their own browser phone; one nobody picks up within
-  three minutes rings the user who parked it. It searches colleagues and contacts, calls
-  colleagues by name with their status, and keeps favourites. Its **Messages** tab shows
-  the user's texts as conversations by number, with unread counts, and sends replies
-  through the company's SMS sending. A number card shows a number's contact, its latest
-  calls and texts and the contact's records in other apps, and logs a call made
-  elsewhere; the **Activities** tab lists the user's call activities to call, reschedule
-  or mark done. A user with **Ring Browser Phone** has calls to them ring the browser,
-  alone or next to their own phone; **Do Not Disturb** stops anything ringing them for a
-  while. Practice mode swaps the phone for a simulated one, with no setup, for training:
-  its calls reach nobody and are not logged. During a call the panel shrinks to a mini
+  transferred the call and to whom. A controlled conference invites numbers or
+  colleagues, shows participant state and ends with the host or with each guest's own
+  hang-up. A call can be parked in one of the company's slots for any colleague to pick
+  up from their own browser phone; one nobody picks up within three minutes rings the
+  user who parked it. It searches colleagues and contacts, calls colleagues by name with
+  their status, and keeps favourites. Its **Messages** tab shows the user's texts as
+  conversations by number, with unread counts, and sends replies through the company's
+  SMS sending. A number card shows a number's contact, its latest calls and texts and
+  the contact's records in other apps, and logs a call made elsewhere; the
+  **Activities** tab lists the user's call activities to call, reschedule or mark done.
+  A user with **Ring Browser Phone** has calls to them ring the browser, alone or next
+  to their own phone; **Do Not Disturb** stops anything ringing them for a while.
+  Practice mode swaps the phone for a simulated one, with no setup, for training: its
+  calls reach nobody and are not logged. During a call the panel shrinks to a mini
   phone, in a window of its own where the browser offers Picture-in-Picture. With
   several Odoo tabs open, one holds the phone and the others show and control its call.
 - **Click-to-call.** Every phone field gets a Call button. With a registered browser
@@ -107,7 +109,7 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
 
 - **No SIP management.** SIP domains, credentials, extensions, desk-phone provisioning,
   SIP trunking and BYOC are not managed here; the browser phone needs none of them.
-- **No queues**, no conferencing, and no WhatsApp, RCS or fax.
+- **No inbound queues**, and no WhatsApp, RCS or fax.
 
 See [Known limitations](limitations.md) for the full list.
 

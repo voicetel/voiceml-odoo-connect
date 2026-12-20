@@ -394,6 +394,41 @@ screen; to place a second call meanwhile, use **Hold and dial** instead.
 
 The messages are in [Hold and transfer](#hold-and-transfer).
 
+### Conferencing
+
+- **There is no Start a conference button.** It is offered only during a connected,
+  ordinary call with no other line, no call in the hold queue and no call waiting, and
+  not in practice. Finish or resume the other call first. A following tab shows the
+  conference label, but participant controls are in the tab with the phone.
+- **The old call ended when the conference started.** That is the intended rejoin: the
+  host receives a new ticket and a replacement browser leg. A late disconnect from the
+  old leg does not clear the replacement. If the replacement cannot connect, use
+  **Refresh conference** or **Leave conference** in the preserved room panel.
+- **A conference ended when somebody hung up.** The host's departure ends the room for
+  everyone. A guest's **Hang up** leaves only that guest; it does not end the room.
+- **An invitation expired or a participant disappeared.** Browser invitations live for
+  two minutes and are single-use. Finished participants leave the live list; ignored
+  invitations release their place even if the invitee never opens the panel.
+- **The first party waited after a failed rejoin.** A scheduled check ends a room whose
+  host has not confirmed a join after five minutes. Established rooms are cleaned up by
+  provider events, not by that join deadline.
+- **Hold, transfer, parking or recording is unavailable.** These controls are
+  deliberately disabled for a conference leg, and the server refuses the corresponding
+  ordinary call-control request. Use the conference section's participant and leave
+  controls.
+
+| Message                                                    | Cause                                                                                                         |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| This call is already in a conference.                      | The call has already been moved into a room; use its conference section rather than starting another          |
+| This call is in a conference; use its conference controls. | Hold, transfer, parking, recording or another ordinary call-control action was requested for a conference leg |
+| You cannot control this conference.                        | The current user is not the host in this company                                                              |
+| This conference has ended.                                 | The host left, the room ended, or its cleanup completed                                                       |
+| This conference invitation has expired.                    | The two-minute ticket elapsed, was used, was declined, or the room ended                                      |
+| A conference has at most 10 participants.                  | The room is full; remove a participant or wait for an invitation to expire                                    |
+| The conference is not connected yet.                       | The provider has not materialised the room or returned its participant list yet; refresh after the legs join  |
+| The host leaves the conference instead.                    | **Remove** cannot remove the host; use **Leave conference** to end the room                                   |
+| Practice: conferences are not available.                   | Practice simulates a phone only and never creates a real provider room                                        |
+
 ### Call parking
 
 - **There is no Parked tab and no Park button.** The company's **Parking Slots** is 0,
