@@ -31,7 +31,9 @@ Odoo answers each call before it starts. Hold is the one place where the SDKs di
 the VoiceML RTC SDK holds a call in the call itself (`call.hold()`), while with Twilio's
 SDK Odoo moves the other party's leg to a hold queue through the REST API. Transfer and
 parking are not SDK features on either provider: Odoo moves the other party's leg
-through the REST API.
+through the REST API. Texts are not SDK features either: the panel's
+[Messages](#messages) go through the provider's messaging REST API and the connector's
+SMS webhook, as every SMS of the company does.
 
 ## Setup
 
@@ -135,16 +137,18 @@ their browser phone is not rung. See [Call routing](call-routing.md#to-a-user).
 
 ### Tabs
 
-While the phone is ready and no call is on screen, the panel has three tabs, and a
-fourth, **Parked**, when the company has parking slots. During a call, and while the
-phone is not ready, it shows the keypad alone. After
-[Hold and dial](#hold-and-dial-voiceml) it shows the keypad tab.
+While the phone is ready and no call is on screen, the panel has four tabs, and a fifth,
+**Parked**, when the company has parking slots. During a call, and while the phone is
+not ready, it shows the keypad alone; during a call the **Messages** button shows the
+conversations beside it. After [Hold and dial](#hold-and-dial-voiceml) it shows the
+keypad tab.
 
 | Tab       | Content                                                                                                                         |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Keypad    | The dial field and its contact and colleague search, the keypad, **Dial**                                                       |
 | Recent    | The user's latest calls; see [Recent calls](#recent-calls)                                                                      |
 | Favorites | The starred numbers and colleagues. Click one to call it, or its star to remove it                                              |
+| Messages  | The user's conversations by text, with a badge counting the unread texts; see [Messages](#messages)                             |
 | Parked    | The company's parking slots, with a badge counting the occupied ones; see [Picking up a parked call](#picking-up-a-parked-call) |
 
 Favourites are kept in this browser's local storage, up to 50, under a key per provider
@@ -177,6 +181,10 @@ contacts:
 - **Enter**, when the field holds a name, calls the first colleague listed who can be
   rung, or else dials the first contact listed; otherwise it dials what was typed, as
   **Dial** does. During a call Enter does nothing.
+- **Text this number** (the speech bubble beside the field, while no call is on screen)
+  puts what was typed in E.164 form from the company's country and opens the
+  [conversation](#messages) with that number on the **Messages** tab. An empty field
+  says "Enter the number to text."
 
 A failed contact search shows "Could not load contacts." A failed colleague search lists
 no colleague, and the contacts are still shown.
@@ -237,9 +245,10 @@ side:
 | Either         | In progress                        | Any other status                                                                               |
 
 The arrow is red for Missed, Voicemail, No answer, Busy and Failed. Clicking a line
-calls the number back, or, on an internal call, calls the colleague; the link icon opens
-the call record; the star adds the number, or the colleague, to the favourites or
-removes it.
+calls the number back, or, on an internal call, calls the colleague; the speech bubble,
+on a line with a number, opens the [conversation](#messages) with that number; the link
+icon opens the call record; the star adds the number, or the colleague, to the
+favourites or removes it.
 
 A call to a user is marked **Missed** (`missed` on `voiceml.call`) when nobody took it
 where it rang: the `<Dial>` action of a call to a user (`/voiceml/webhook/dial/<user>`,
@@ -269,6 +278,8 @@ Every call on screen, incoming and outgoing, has a caller card:
   `res.users.voiceml_phone_identify(identity)`, which names the user only for an
   identity of the same database and the current company, of an internal user of that
   company. Otherwise the card shows "A colleague".
+- **Text the caller** (the speech bubble) for a phone number in E.164 form: it opens the
+  [conversation](#messages) with that number beside the call.
 
 The call log matches its own contact by its own rule; see
 [Known limitations](limitations.md#calls).
@@ -286,7 +297,9 @@ the last 24.
 While a call is on screen and the panel is closed, the systray shows the call's duration
 once it is connected, and a red **Hang up** button beside the phone icon. On a call that
 is still ringing in, the button rejects it. The phone icon also shows a bell for a
-ringing call and a pause sign for a call in the [hold queue](#hold-queue-twilio).
+ringing call and a pause sign for a call in the [hold queue](#hold-queue-twilio), and a
+red badge with the number of unread texts in all the user's [conversations](#messages),
+read as soon as the panel has its registration.
 
 ### Desktop alerts
 
@@ -929,6 +942,118 @@ Sources: TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) (t
 URL, `QueueTime`, the action and `QueueResult`) and
 [`<Queue>`](https://www.twilio.com/docs/voice/twiml/queue).
 
+## Messages
+
+The **Messages** tab shows the user's texts as conversations, one per number, and sends
+texts from the panel. It works the same on both providers: a text goes out through the
+provider's messaging REST API and comes in through the connector's SMS webhook, as every
+SMS of the company does (see [SMS](sms.md)). The panel adds no messaging channel of its
+own.
+
+### Which texts are shown
+
+A conversation is made of the chatter messages of type SMS that carry its number
+(`voiceml_sms_number` on `mail.message`):
+
+- **A received text** is tagged by the SMS webhook with the sender's number, and marked
+  received (`voiceml_sms_inbound`), on whichever record it is posted to (see
+  [Inbound routing](sms.md#inbound-routing)).
+- **A sent text** is tagged with the number it was sent to when its SMS notification is
+  made. Texts sent elsewhere in Odoo (the SMS composer, a record's **Send SMS**) join
+  the conversation with that number as well as those sent from the panel.
+
+A user sees the texts on records they may read (Odoo's access rules on messages), of the
+current company or of no company. The panel reads the latest 500 such texts, newest
+first, to build the conversations. Only VoiceML users have conversations or may text
+from the panel; the methods answer nobody else.
+
+### Conversations
+
+`res.users.voiceml_phone_threads()` answers the conversations, newest first, at most 30:
+`{number, name, partner_id, last, date, inbound, unread}`. `name` and `partner_id` name
+the contact when exactly one contact the user may read, of the current company or of
+none, has the number (`phone_sanitized`), as the caller card does; otherwise the list
+shows the number. `last` is the latest text as plain text, its first 120 characters, and
+`inbound` says whether it was received. `unread` counts the received texts newer than
+the last one the user has read in that conversation.
+
+The tab reads the list each time it opens. A failed read says "Could not load the
+texts." With no conversation it says "No texts yet. Type a number and press the speech
+bubble to send one."
+
+### A conversation
+
+Clicking a conversation opens it. `res.users.voiceml_phone_thread(number)` puts the
+number in E.164 form from the company's country ("… is not a valid phone number."
+otherwise) and answers `{number, name, partner_id, messages}`: the latest 50 texts,
+oldest first, each `{id, body, date, inbound, author, record}` with the body as plain
+text. The panel shows received texts on the left and sent ones on the right, each with
+its date and time. The back arrow ("All conversations") returns to the list. While no
+call is on screen, **Call this number** (the phone button) dials the number.
+
+Opening a conversation marks it read up to its latest text, for that user and company
+only: other users keep their own unread counts. The marks are kept in `voiceml.sms.read`
+(see [Data model](data-model.md#voicemlsmsread-read-marks-of-conversations)).
+
+A conversation is opened from:
+
+- the **Messages** tab;
+- **Text this number** beside the [dial field](#the-dial-field);
+- the speech bubble on a line of the [recent calls](#recent-calls) with a number;
+- **Text the caller** on the [caller card](#the-caller-card), during a call with a phone
+  number.
+
+### Sending a text
+
+The text box takes at most 1,600 characters; **Send the text** (the paper plane) sends
+it. `res.users.voiceml_phone_text(number, body)` trims the text, refuses an empty one
+("Write the text first.") and a longer one ("A text has at most 1600 characters."), and
+posts it as an SMS to the number on the conversation's record:
+
+1. **The record of the conversation's latest text** the user may read, when it still
+   exists and can take an SMS. A conversation with a lead therefore stays on the lead.
+2. Otherwise **the one contact with the number** (`phone_sanitized`, of the current
+   company or of none).
+3. Otherwise **a new contact named after the number**, with the number as its phone, as
+   an inbound text from an unknown number makes one.
+
+The text is sent as any SMS of the company: with **Send SMS via VoiceML** on, from the
+company's Default SMS Number through the provider's REST API, with delivery receipts
+(see [Sending](sms.md#sending)). It is posted with the user's own rights. Sending marks
+the conversation read, and the answer is the conversation again, which the panel shows.
+
+### A new text
+
+When the SMS webhook posts a received text, Odoo sends the bus notification
+`voiceml_phone/sms` with `{number}`, the sender's number, to every internal VoiceML user
+of the company. Each panel then:
+
+- **with that conversation open** and the panel open, reads the conversation again; the
+  text appears there and is read;
+- **otherwise** reads the unread count again (`res.users.voiceml_phone_unread()`, the
+  sum over the conversations), reads the list again when it is on screen, and, when the
+  count went up, shows "New text." The notification carries no number: a text the user
+  may not read changes no count and shows nothing.
+
+The unread counts show on the **Messages** tab and on the [systray](#the-systray) icon.
+
+### During a call
+
+During a call, **Messages** (the two speech bubbles, among the call's buttons) shows the
+conversations beside the call, and pressed again hides them. **Text the caller** opens
+the caller's conversation there. A text can be read and sent without leaving the call;
+the conversation has no **Call** button while a call is on screen. When the call ends, a
+conversation open beside it stays open, on the **Messages** tab.
+
+### In-call messages and pictures
+
+- **In-call messages are not used.** The RTC SDK's `call.sendMessage` carries
+  application data between the browser and the platform during a call; it is not a text
+  to the other party, so the panel does not use it.
+- **Pictures.** Received media are links in the text's body, as on the chatter (see
+  [What is posted](sms.md#what-is-posted)); the panel shows the text as plain text.
+  Sending pictures is not offered.
+
 ## Recording
 
 A company chooses whether the browser phone records, in **Record Browser Calls** (see
@@ -1039,8 +1164,18 @@ call.
   `voiceml_phone_parked` answer only VoiceML users, for the slots of the current
   company; any of them may pick up any parked call there. The slot list names a contact
   only to a user who may read it, and otherwise shows the number.
+  `voiceml_phone_threads`, `voiceml_phone_unread` and `voiceml_phone_thread` answer only
+  VoiceML users (`[]`, 0 and `False` otherwise), with the texts the user may read under
+  Odoo's access rules on messages, of the current company or of none.
+  `voiceml_phone_text` refuses anyone else ("Only VoiceML users can send texts."), and
+  posts the text, and creates a contact when it needs one, with the user's own rights.
 - **Parking notifications** (`voiceml_phone/parked`) carry nothing: the panel reads the
   slots again.
+- **Text notifications** (`voiceml_phone/sms`) carry the sender's number only, and go to
+  every internal VoiceML user of the company; the panel then asks Odoo, which answers
+  with the texts that user may read.
+- **Read marks** (`voiceml.sms.read`) are readable and writable by system administrators
+  only; the panel's methods write the current user's own marks, in the current company.
 - **Browser recordings** (`voiceml.call.recording`) are readable by the VoiceML users
   who may read their call (the record rules go through the call), and by VoiceML
   administrators all of them; the webhook user creates and updates them. A user stops
@@ -1128,6 +1263,17 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
   a pick-up needs a free screen.
 - **A parked call is not recorded** while it waits. Under **Always** the taker's call is
   recorded again from the pick-up.
+- **Conversations are bounded.** The panel builds them from the latest 500 texts the
+  user may read in the company: at most 30 conversations, each showing its latest 50
+  texts. An older conversation, and the unread texts in it, are not shown.
+- **Texts before 19.0.2.8.0** are in the conversations when the upgrade could name their
+  number (a text received through the webhook from an author with a phone, or a text
+  sent with an SMS notification); others stay in the chatter of their records only.
+- **A text sent to several numbers at once** joins the conversation of one of them.
+- **A reply is posted on the conversation's record** with the user's own rights: a user
+  who may read that record but not post on it, or who may not create contacts when a new
+  number needs one, is refused by Odoo.
+- **Text only.** Pictures received show as links in the text; the panel sends none.
 - **Conferencing and queues** are not offered yet.
 
 ## Upgrading to 19.0.2.2.0
@@ -1188,22 +1334,29 @@ records), call parking (the company's slots and their limit, the queue the other
 is moved to, a taken slot, the slot list and who may see the contact's name, the first
 pick-up winning, the taker's control and call log, the chatter notes, a parked call
 nobody picks up ringing the user who parked it, and a party who hangs up while parked),
-and the phone panel in a real browser: the contact and colleague search and Enter,
-colleague favourites, the tabs, the recent calls and calling a colleague back, the
-caller card and a colleague's call, Do Not Disturb, keyboard tones, the systray hang-up,
-the ringer, desktop alerts, the call errors, two lines (a waiting call declined, ended
-by its caller, and ringing on screen once the call on screen ends; hold and answer on
-VoiceML and on Twilio; hold and dial; switching lines and ending either one), attended
-transfer (consulting a number and transferring the call on hold to it, hanging up a
-consultation and the caller coming back off hold, a consultation that cannot be placed,
-and on Twilio a transfer the caller cannot follow and the resume from the queue),
-parking (parking a call in a free slot and the browser leaving it, picking one up from
-the **Parked** tab as it follows the server, and no tab or button without slots), the
-record button (start, stop, the company's recording, no button under **Off**), and the
-audio view (devices chosen and kept for the next sign-in, a browser that cannot choose
-an output, unnamed devices, a refused microphone test, reconnect held back during a call
-and an unplugged device). The rebuilt browser phone has not been verified against a live
-account yet.
+texts in the panel (a received text tagged and announced to the company's VoiceML users,
+the conversation with the contact's name and its unread count, read for one user only, a
+reply sent to the number and posted on the conversation's record, a text to a new number
+making a contact, and the refusals: an empty or too long text, an invalid number, a user
+without VoiceML access), and the phone panel in a real browser: the contact and
+colleague search and Enter, colleague favourites, the tabs, the recent calls and calling
+a colleague back, the caller card and a colleague's call, Do Not Disturb, keyboard
+tones, the systray hang-up, the ringer, desktop alerts, the call errors, two lines (a
+waiting call declined, ended by its caller, and ringing on screen once the call on
+screen ends; hold and answer on VoiceML and on Twilio; hold and dial; switching lines
+and ending either one), attended transfer (consulting a number and transferring the call
+on hold to it, hanging up a consultation and the caller coming back off hold, a
+consultation that cannot be placed, and on Twilio a transfer the caller cannot follow
+and the resume from the queue), parking (parking a call in a free slot and the browser
+leaving it, picking one up from the **Parked** tab as it follows the server, and no tab
+or button without slots), messages (the **Messages** tab and its unread badges, opening
+a conversation and sending a reply, texting a number typed in the dial field, a new text
+announced, and texting the caller during a call with the conversation staying after it),
+the record button (start, stop, the company's recording, no button under **Off**), and
+the audio view (devices chosen and kept for the next sign-in, a browser that cannot
+choose an output, unnamed devices, a refused microphone test, reconnect held back during
+a call and an unplugged device). The rebuilt browser phone has not been verified against
+a live account yet.
 
 ## Sources
 

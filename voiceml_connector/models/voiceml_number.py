@@ -243,13 +243,18 @@ class VoiceMLNumber(models.Model):
                     link,
                     link,
                 )
-        target.message_post(
+        message = target.message_post(
             body=body,
             message_type="sms",
             subtype_xmlid="mail.mt_comment",
             author_id=partner.id or False,
             message_id=message_id,
         )
+        message.sudo().write(
+            {"voiceml_sms_number": sender, "voiceml_sms_inbound": True}
+        )
+        # the panels ask what they may read: the number is not told to all
+        env["res.users"]._voiceml_phone_tell(company, "voiceml_phone/sms", {})
 
     @api.model
     def _voiceml_sms_seen(self, message_id):

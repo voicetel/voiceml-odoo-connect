@@ -1,10 +1,13 @@
+import importlib.util
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import httpx
 from freezegun import freeze_time
 
-from odoo.tests import Form, tagged
+from odoo.exceptions import UserError
+from odoo.tests import Form, new_test_user, tagged
+from odoo.tools.misc import file_path
 
 from odoo.addons.sms.tools.sms_api import SmsApi
 
@@ -404,3 +407,131 @@ class TestSms(VoiceMLHttpCase):
         linked = self.env["res.partner"].search([("parent_id", "=", self.partner.id)])
         self.assertEqual(linked.name, f"SMS from {CUSTOMER}")
         self.assertTrue(self.env["mail.notification"]._fields["sms_number"].index)
+
+    # the browser phone's conversations
+
+    def texter(self, login="vml_texter"):
+        return new_test_user(
+            self.env,
+            login,
+            groups="base.group_user,base.group_partner_manager,"
+            "voiceml_connector.group_voiceml_user",
+        )
+
+    def test_panel_conversations(self):
+        user = self.texter()
+        Users = self.env["res.users"].with_user(user)
+        with patch.object(type(self.env["bus.bus"]), "_sendone") as told:
+            self.inbound()
+        self.assertIn(
+            (user.partner_id, "voiceml_phone/sms", {}),
+            [call.args for call in told.call_args_list],
+            "every browser phone user of the company is told, not the number",
+        )
+        (thread,) = Users.voiceml_phone_threads()
+        self.assertEqual(
+            {
+                k: thread[k]
+                for k in ("number", "name", "partner_id", "inbound", "unread")
+            },
+            {
+                "number": CUSTOMER,
+                "name": "Customer",
+                "partner_id": self.partner.id,
+                "inbound": True,
+                "unread": 1,
+            },
+        )
+        self.assertEqual(thread["last"], "Hi <script>")
+        self.assertEqual(Users.voiceml_phone_unread(), 1)
+        # opening it reads it, for this user only
+        opened = Users.voiceml_phone_thread("+1 500-555-0100")
+        self.assertEqual(
+            [(m["body"], m["inbound"], m["author"]) for m in opened["messages"]],
+            [("Hi <script>", True, "Customer")],
+        )
+        self.assertEqual(Users.voiceml_phone_unread(), 0)
+        other = self.texter("vml_texter_2")
+        self.assertEqual(
+            self.env["res.users"].with_user(other).voiceml_phone_unread(), 1
+        )
+        # a reply from the panel goes to the number, on the conversation's record
+        sent = []
+
+        def handler(request):
+            sent.append(dict(httpx.QueryParams(request.content.decode())))
+            return message_response(sent[-1], len(sent))
+
+        with self.mock_api(handler):
+            replied = Users.voiceml_phone_text(CUSTOMER, "  On my way  ")
+            self.env["sms.sms"].sudo().search([("state", "=", "outgoing")]).send()
+        self.assertEqual((sent[0]["To"], sent[0]["Body"]), (CUSTOMER, "On my way"))
+        self.assertEqual(
+            [(m["body"], m["inbound"]) for m in replied["messages"]],
+            [("Hi <script>", True), ("On my way", False)],
+        )
+        posted = self.partner.message_ids.filtered(lambda m: m.message_type == "sms")
+        self.assertEqual(len(posted), 2, "both on the contact")
+        self.assertEqual(Users.voiceml_phone_threads()[0]["unread"], 0)
+        # the next text is unread again
+        self.inbound(2)
+        self.assertEqual(Users.voiceml_phone_unread(), 1)
+
+    def test_panel_texts_to_a_new_number_and_refusals(self):
+        user = self.texter()
+        Users = self.env["res.users"].with_user(user)
+        stranger = "+15005550188"
+        with self.mock_api(
+            lambda request: message_response(
+                {"To": stranger, "From": LINE, "Body": "x"}
+            )
+        ):
+            Users.voiceml_phone_text(stranger, "Hello")
+        partner = self.env["res.partner"].search([("phone", "=", stranger)])
+        self.assertEqual(partner.name, stranger, "a contact named after the number")
+        (thread,) = [
+            t for t in Users.voiceml_phone_threads() if t["number"] == stranger
+        ]
+        self.assertFalse(thread["inbound"])
+        for number, body, error in (
+            (stranger, "   ", "Write the text"),
+            (stranger, "x" * 1601, "at most"),
+            ("abc", "Hello", "valid phone"),
+        ):
+            with self.assertRaisesRegex(UserError, error):
+                Users.voiceml_phone_text(number, body)
+        outsider = new_test_user(self.env, "vml_no_phone", groups="base.group_user")
+        Outsider = self.env["res.users"].with_user(outsider)
+        self.assertEqual(Outsider.voiceml_phone_threads(), [])
+        self.assertFalse(Outsider.voiceml_phone_thread(stranger))
+        with self.assertRaisesRegex(UserError, "Only VoiceML users"):
+            Outsider.voiceml_phone_text(stranger, "Hello")
+
+    def test_upgrade_puts_earlier_texts_in_conversations(self):
+        self.inbound()
+        with self.mock_api(
+            lambda request: message_response(
+                {"To": CUSTOMER, "From": LINE, "Body": "x"}
+            )
+        ):
+            self.partner._message_sms("Earlier", partner_ids=self.partner.ids)
+        self.env.flush_all()
+        texts = self.partner.message_ids.filtered(lambda m: m.message_type == "sms")
+        self.assertEqual(len(texts), 2)
+        # as a database from before 19.0.2.8.0 has them
+        self.env.cr.execute(
+            "UPDATE mail_message SET voiceml_sms_number = NULL,"
+            " voiceml_sms_inbound = FALSE WHERE id IN %s",
+            [tuple(texts.ids)],
+        )
+        texts.invalidate_recordset()
+        path = file_path("voiceml_connector/migrations/19.0.2.8.0/post-migrate.py")
+        spec = importlib.util.spec_from_file_location("voiceml_post_2_8", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.migrate(self.env.cr, "19.0.2.7.0")
+        texts.invalidate_recordset()
+        self.assertEqual(
+            sorted((m.voiceml_sms_number, m.voiceml_sms_inbound) for m in texts),
+            [(CUSTOMER, False), (CUSTOMER, True)],
+        )

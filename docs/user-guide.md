@@ -111,9 +111,10 @@ minus-circle icon turns on [Do Not Disturb](#do-not-disturb) for an hour, or off
 while it is on, the dialer shows "Do not disturb: nothing rings you." The sliders icon
 opens the [audio devices and phone checks](#audio-devices-and-phone-checks).
 
-When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
-**Favorites**, and a fourth, **Parked**, when your company uses
-[call parking](#parking-a-call).
+When there is no call, the dialer has four tabs: **Keypad**, **Recent**, **Favorites**
+and [**Messages**](#texting-from-the-browser-phone), and a fifth, **Parked**, when your
+company uses [call parking](#parking-a-call). A red badge on **Messages**, and on the
+phone icon, counts the texts you have not read.
 
 ### Calling
 
@@ -157,7 +158,8 @@ When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
   shows their name and photo with "Colleague".
 - **Mute**, **Hold**, **Hang up**, **Transfer**, **Transfer to a colleague** and
   [**Consult first, then transfer**](#consulting-before-a-transfer), **Park** (the car
-  icon; see [Parking a call](#parking-a-call)), and on VoiceML
+  icon; see [Parking a call](#parking-a-call)), **Messages** (two speech bubbles; see
+  [Texting from the browser phone](#texting-from-the-browser-phone)), and on VoiceML
   [**Hold and dial**](#a-second-call).
 - **Record**, when your company lets you choose (its **Record Browser Calls** is
   **User's Choice**). The button is enabled once the call is connected. Press it to
@@ -385,6 +387,37 @@ person who parked it, as any call to them: your phone and browser phone, with yo
 screening, and your voicemail when you do not answer, or at once while Do Not Disturb is
 on. If the other person hangs up while parked, the slot is free again.
 
+### Texting from the browser phone
+
+The **Messages** tab lists your conversations by text, one per number, newest first: the
+contact's name (when exactly one of your contacts has the number) or the number, the
+last text, and a red badge with the texts you have not read. It works the same on
+VoiceML and Twilio. You see the texts on the records you may see, in the current
+company.
+
+- **Open a conversation** by clicking it. Its latest 50 texts are shown, the ones you
+  received on the left and the ones sent on the right, each with its date and time.
+  Opening it marks it read for you; your colleagues keep their own unread counts. The
+  back arrow returns to the list. The phone button calls the number.
+- **Reply** in the text box under the conversation, up to 1,600 characters, and press
+  the paper plane. The text leaves from your company's SMS number, as any text sent from
+  Odoo, and is posted on the record the conversation is on: the record of its latest
+  text (a lead's conversation stays on the lead), otherwise the contact with that
+  number, otherwise a new contact named after the number.
+- **Text a new number**: type it in the dial field and press the speech bubble beside
+  the field ("Text this number"). You can also press the speech bubble on a line of
+  **Recent**, or, during a call, **Text the caller** on the caller's card.
+- **During a call**, the **Messages** button (two speech bubbles) shows your
+  conversations beside the call. A conversation open when the call ends stays open on
+  the **Messages** tab.
+- **A new text** appears at once in the conversation you have open. Otherwise the dialer
+  says "New text." and the badges count it.
+
+Texts you send from a record's **Send SMS** join the conversation with that number too.
+Pictures you receive show as links; the dialer sends text only. Texts from before your
+company's update to this version are not in the conversations; they stay in the chatter
+of their records.
+
 ### Which calls ring the browser phone
 
 If an administrator selected **Ring Browser Phone** on your user, calls routed to you (a
@@ -509,12 +542,16 @@ through VoiceML:
 
 A failed message can be sent again with Odoo's normal resend action.
 
+With the browser phone you can also text from the dialer; see
+[Texting from the browser phone](#texting-from-the-browser-phone).
+
 ## Receive a text message
 
 A reply arrives in the chatter of the record you texted from. A message from someone you
 have not texted lands on the record your administrator configured for that number, or on
 the sender's contact; if the number is unknown, a contact is created with the number as
-its name. Picture messages arrive as links, at most ten per message.
+its name. Picture messages arrive as links, at most ten per message. With the browser
+phone the text also appears in its conversation on the **Messages** tab.
 
 ## Call a contact with an AI agent
 

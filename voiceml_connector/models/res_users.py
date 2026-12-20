@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools import html2plaintext
 
 from .voiceml_number import E164
 
@@ -11,6 +12,12 @@ from .voiceml_number import E164
 MAX_COLLEAGUES = 15
 # calls the panel's recent list shows at most
 MAX_RECENT = 100
+# the panel's conversations: how many, how many messages each, and how far
+# back the messages are read to find them
+MAX_THREADS = 30
+MAX_THREAD_MESSAGES = 50
+THREAD_SCAN = 500
+MAX_SMS_BODY = 1600
 # a call still in progress after this long is not taken to be one any more
 CALL_WINDOW = timedelta(hours=4)
 # how long the panel's Do Not Disturb lasts, in minutes, at most a day
@@ -154,6 +161,182 @@ class ResUsers(models.Model):
         if not user.has_group("voiceml_connector.group_voiceml_user"):
             return False
         return self.env["voiceml.phone.call"].sudo()._held_for(user, self.env.company)
+
+    # conversations: texts to and from a number, as the panel shows them
+
+    @api.model
+    def _voiceml_phone_tell(self, company, kind, payload):
+        """Tell every browser phone user of ``company`` that ``kind`` changed."""
+        users = self.sudo().search(
+            [
+                ("share", "=", False),
+                ("company_ids", "in", company.id),
+                (
+                    "group_ids",
+                    "in",
+                    self.env.ref("voiceml_connector.group_voiceml_user").id,
+                ),
+            ]
+        )
+        for partner in users.partner_id:
+            self.env["bus.bus"].sudo()._sendone(partner, kind, payload)
+
+    @api.model
+    def _voiceml_sms_messages(self, number=None, limit=THREAD_SCAN):
+        """The texts of this company the current user may read, newest first."""
+        Message = self.env["mail.message"]
+        # the access-checked search of mail.message does not flush what it reads
+        Message.flush_model(["voiceml_sms_number", "voiceml_sms_inbound"])
+        messages = Message.search(
+            [
+                ("voiceml_sms_number", "!=", False),
+                ("message_type", "=", "sms"),
+                ("record_company_id", "in", [self.env.company.id, False]),
+            ],
+            order="id desc",
+            limit=THREAD_SCAN,
+        )
+        if number:
+            messages = messages.filtered(
+                lambda message: message.voiceml_sms_number == number
+            )
+        return messages[:limit]
+
+    @api.model
+    def _voiceml_sms_name(self, number):
+        """The name of the one contact with ``number`` the user may read."""
+        partners = self.env["res.partner"].search(
+            [
+                ("phone_sanitized", "=", number),
+                ("company_id", "in", [False, self.env.company.id]),
+            ],
+            limit=2,
+        )
+        return (
+            (partners.display_name, partners.id) if len(partners) == 1 else ("", False)
+        )
+
+    @api.model
+    def voiceml_phone_threads(self):
+        """The user's conversations, newest first, with what is unread in each."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return []
+        latest = {}
+        received = {}
+        for message in self._voiceml_sms_messages():
+            number = message.voiceml_sms_number
+            if number not in latest:
+                if len(latest) >= MAX_THREADS:
+                    continue
+                latest[number] = message
+            if message.voiceml_sms_inbound:
+                received.setdefault(number, []).append(message.id)
+        marks = (
+            self.env["voiceml.sms.read"].sudo()._marks(user, self.env.company, latest)
+        )
+        threads = []
+        for number, message in latest.items():
+            name, partner_id = self._voiceml_sms_name(number)
+            seen = marks.get(number, 0)
+            threads.append(
+                {
+                    "number": number,
+                    "name": name,
+                    "partner_id": partner_id,
+                    "last": html2plaintext(message.body or "")[:120],
+                    "date": fields.Datetime.to_string(message.date),
+                    "inbound": message.voiceml_sms_inbound,
+                    "unread": len([i for i in received.get(number, []) if i > seen]),
+                }
+            )
+        return threads
+
+    @api.model
+    def voiceml_phone_unread(self):
+        """How many texts the user has not read, all conversations together."""
+        return sum(thread["unread"] for thread in self.voiceml_phone_threads())
+
+    def _voiceml_sms_target(self, number):
+        """Where a text to ``number`` is posted: the conversation's last record.
+
+        Else the one contact with the number, else a new contact named after
+        it, as an inbound text from an unknown number makes one.
+        """
+        for message in self._voiceml_sms_messages(number, limit=MAX_THREAD_MESSAGES):
+            if message.model and message.res_id and message.model in self.env:
+                record = self.env[message.model].browse(message.res_id).exists()
+                if record and hasattr(record, "_message_sms"):
+                    return record
+        partners = self.env["res.partner"].search(
+            [
+                ("phone_sanitized", "=", number),
+                ("company_id", "in", [False, self.env.company.id]),
+            ],
+            limit=2,
+        )
+        if len(partners) == 1:
+            return partners
+        return self.env["res.partner"].create({"name": number, "phone": number})
+
+    @api.model
+    def voiceml_phone_thread(self, number):
+        """The conversation with ``number``, oldest first; it is read from now."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return False
+        number = self.env["voiceml.call"]._voiceml_destination(number)
+        messages = self._voiceml_sms_messages(number, limit=MAX_THREAD_MESSAGES)
+        if messages:
+            self.env["voiceml.sms.read"].sudo()._mark(
+                user, self.env.company, number, messages[0].id
+            )
+        name, partner_id = self._voiceml_sms_name(number)
+        return {
+            "number": number,
+            "name": name,
+            "partner_id": partner_id,
+            "messages": [
+                {
+                    "id": message.id,
+                    "body": html2plaintext(message.body or ""),
+                    "date": fields.Datetime.to_string(message.date),
+                    "inbound": message.voiceml_sms_inbound,
+                    "author": message.author_id.name or "",
+                    "record": message.record_name or "",
+                }
+                for message in reversed(messages)
+            ],
+        }
+
+    @api.model
+    def voiceml_phone_text(self, number, body):
+        """Text ``number`` from the panel, in its conversation."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            raise UserError(self.env._("Only VoiceML users can send texts."))
+        number = self.env["voiceml.call"]._voiceml_destination(number)
+        body = body.strip() if isinstance(body, str) else ""
+        if not body:
+            raise UserError(self.env._("Write the text first."))
+        if len(body) > MAX_SMS_BODY:
+            raise UserError(
+                self.env._("A text has at most %s characters.", MAX_SMS_BODY)
+            )
+        target = self._voiceml_sms_target(number)
+        message = target._message_sms(
+            body,
+            subtype_id=self.env["ir.model.data"]._xmlid_to_res_id("mail.mt_comment"),
+            partner_ids=[],
+            sms_numbers=[number],
+        )
+        # its notification is made just before the commit: the conversation
+        # takes it now
+        message.sudo().voiceml_sms_number = number
+        self.env["voiceml.sms.read"].sudo()._mark(
+            user, self.env.company, number, message.id
+        )
+        return self.voiceml_phone_thread(number)
 
     @api.model
     def voiceml_phone_parked(self):
