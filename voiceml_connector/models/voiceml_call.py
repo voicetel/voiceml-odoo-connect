@@ -764,6 +764,28 @@ class VoiceMLCall(models.Model):
         return True
 
     @api.model
+    def action_browser_join(self, call_sid, other_sid=False, session_id=False):
+        """Transfer the call on hold to the call on screen ``call_sid``.
+
+        The call on hold is the browser's other line (``other_sid``), or the
+        user's hold queue (``session_id``). The browser leaves both; False
+        when the caller could not follow, and stays on hold.
+        """
+        user = self._voiceml_phone_user()
+        company = self.env.company
+        Phone = self.env["voiceml.phone.call"].sudo()
+        with client.client(company) as sdk:
+            consult = Phone._for_control(company, user, call_sid, sdk)
+            held = (
+                Phone._held(user, session_id)
+                if session_id
+                else Phone._for_control(company, user, other_sid, sdk)
+            )
+            if held == consult:
+                raise UserError(self.env._("Choose the call to transfer to."))
+            return held._join(sdk, consult)
+
+    @api.model
     def action_browser_hangup_held(self, session_id):
         """End the call on hold."""
         user = self._voiceml_phone_user()

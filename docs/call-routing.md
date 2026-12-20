@@ -472,6 +472,44 @@ sequenceDiagram
   _colleague or number_." The transferred leg of an outbound call is still logged to its
   end.
 
+### Attended transfer
+
+The same on both providers. **Consult** holds the call on screen as for a second line
+(in the call on VoiceML, in the hold queue on Twilio) and calls a number or a colleague
+from the browser. **Transfer** in the "On hold" banner then joins the call on hold to
+the connected call on screen. Odoo moves the other party of each with a REST call update
+carrying a document of its own (`Twiml`), the consulted party first, into a conference
+of two with a random name:
+`<Dial><Conference beep="false" waitUrl="" startConferenceOnEnter="true" endConferenceOnExit="true" maxParticipants="2">`.
+The browser leaves both calls.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant O as Odoo
+    participant P as Provider
+    B->>O: action_browser_join(call on screen, call on hold)
+    O->>P: POST /Calls/consulted party's leg, Twiml=Dial Conference
+    O->>P: POST /Calls/caller's leg, Twiml=the same Dial Conference
+    P-->>B: both browser legs end
+```
+
+- **Failure.** When the first update is refused, nothing has changed. When the second is
+  refused, the consulted party hears "The transfer could not be completed." and is hung
+  up, and the caller stays on hold with the user.
+- **No transfer.** When the consultation ends without a transfer, the panel takes the
+  caller off hold: the other line in the call on VoiceML, a resume from the hold queue
+  on Twilio.
+- **Recording.** When the caller's call came in on a number with **Record User Calls**
+  on, the conference carries `record="record-from-start"` and a
+  `recordingStatusCallback` to `/voiceml/webhook/phone/joined/<id>`, which stores the
+  recording as the call's **Recording After Transfer**. Otherwise the room is not
+  recorded.
+- **The call log.** As for a blind transfer: **Transferred By**, and **Transferred To**,
+  the colleague consulted, or **Transferred To Number**, and the chatter note.
+
+The panel's side is described in [Browser phone](browser-phone.md#attended-transfer).
+
 ## Outbound agent call
 
 A user presses **AI Call** on a contact, or code calls

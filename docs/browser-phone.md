@@ -492,7 +492,8 @@ the SDK of the call on screen:
 | Twilio's Voice SDK, or any SDK without `call.hold()`: every Twilio company | [In the user's hold queue](#hold-queue-twilio), moved there by Odoo     | A new browser call brings the party back |
 
 Blind transfer works the same way on both providers: Odoo moves the other party's leg
-through the REST API. **Mute and tones** are the SDK's on both.
+through the REST API. So does an [attended transfer](#attended-transfer). **Mute and
+tones** are the SDK's on both.
 
 ### Moving the other party's leg
 
@@ -525,7 +526,8 @@ The VoiceML RTC SDK, from version 0.4.1, can hold an open call: `call.hold(onHol
 - **A second line.** **Hold and answer** and **Hold and dial** hold the call this way
   and keep it aside as the other line, while the user takes or places another call; see
   [Two lines](#two-lines). Pressing **Hold** alone keeps the held call on screen.
-  Consultation calls belong to attended transfer, which is on the roadmap.
+  **Consult** holds the call the same way for an
+  [attended transfer](#attended-transfer).
 - **Transfer.** A call held this way can be transferred as any live call; see
   [Blind transfer](#blind-transfer).
 
@@ -548,6 +550,8 @@ any SDK that does not offer `call.hold()`:
   `<Dial action="/voiceml/webhook/phone/dial"><Queue>identity</Queue></Dial>`, which
   brings the held party back to this browser.
 - **End.** `action_browser_hangup_held` ends the held party's call (`Status=completed`).
+- **Transfer**, while a call is on screen and connected: sends the held party to the
+  call on screen; see [Attended transfer](#attended-transfer).
 - **A hold that lasts too long.** After 15 minutes the party leaves the queue. A caller
   (inbound) is offered the user's voicemail; a party Odoo called (outbound) hears "The
   call has ended. Goodbye." A party who hangs up while on hold is cleared from the
@@ -577,16 +581,18 @@ browser leg ends, and the panel shows "The call was transferred."
   [Colleagues](#colleagues): the button is disabled for one who cannot be rung), or
   press **Transfer to a colleague** (the users icon) and search by name. That list shows
   up to 15 [colleagues](#colleagues), each with a **Transfer** button, without their
-  status. Odoo checks the colleague when the transfer is made and refuses one who cannot
-  take a call, Do Not Disturb included: "This colleague cannot take a call right now." A
-  colleague on a call can take a transfer. The colleague is rung exactly like any
-  [call to them](#calls-to-a-user): browser phone and phone together, their screening
-  and ring timeout, and their voicemail and a missed-call notice when they do not answer
-  (the `<Dial>` action `/voiceml/webhook/dial/<user>`). A number's business hours do not
-  apply to a transferred call. The colleague is shown the caller's own number on an
-  inbound call, and on an outbound call the company number the call was placed with, the
-  number Odoo presents for every call to the public network; their screening prompt
-  names the party Odoo called.
+  status, and a **Consult** button while the second line is free (see
+  [Attended transfer](#attended-transfer)). Odoo checks the colleague when the transfer
+  is made and refuses one who cannot take a call, Do Not Disturb included: "This
+  colleague cannot take a call right now." A colleague on a call can take a transfer.
+  The colleague is rung exactly like any [call to them](#calls-to-a-user): browser phone
+  and phone together, their screening and ring timeout, and their voicemail and a
+  missed-call notice when they do not answer (the `<Dial>` action
+  `/voiceml/webhook/dial/<user>`). A number's business hours do not apply to a
+  transferred call. The colleague is shown the caller's own number on an inbound call,
+  and on an outbound call the company number the call was placed with, the number Odoo
+  presents for every call to the public network; their screening prompt names the party
+  Odoo called.
 
 **Recording.** An inbound call to a number routed to a user with **Record User Calls**
 on (the calls Odoo records) is recorded after the transfer too, from the moment the new
@@ -680,22 +686,139 @@ with:
 - **Resume**, when no call is on screen: takes the other line off hold and brings it
   back on screen.
 - **End** ("End the other call"): hangs up the other line. The call on screen goes on.
+- **Transfer**, while the call on screen is connected: sends the other line's party to
+  the call on screen; see [Attended transfer](#attended-transfer).
 
 Each line keeps its own caller card, duration, tones, mute, hold and recording state,
 and finds them again when it comes back on screen. **Mute**, the keypad's tones,
 **Transfer** and **Record** act on the call on screen only.
 
 When the call on screen ends, by either side or by a transfer, the other line comes back
-on screen still on hold: press **Hold** to take it off hold. When the other line's party
-hangs up, the banner goes, and the call on screen goes on. While the screen is free and
-the other line waits, a new incoming call rings on screen as an ordinary call, and the
-user may place one.
+on screen still on hold: press **Hold** to take it off hold. A line held by **Consult**
+is taken off hold by itself; see [Coming back](#coming-back). When the other line's
+party hangs up, the banner goes, and the call on screen goes on. While the screen is
+free and the other line waits, a new incoming call rings on screen as an ordinary call,
+and the user may place one.
 
 A refused change shows "The other party did not accept the hold change."
 
 On Twilio there is no switching between two live calls: Twilio's SDK has no hold, and a
 user has one [hold queue](#hold-queue-twilio). The second line there is the hold queue:
 hold one call, take or place another, and resume the held one once the line is free.
+
+## Attended transfer
+
+The user speaks to the new party first, then hands the call over or goes back to the
+caller. It works on both providers with the same panel: the consultation is a second
+call, as in [Two lines](#two-lines), and Odoo makes the transfer through the REST API.
+
+### Consult
+
+During a connected call, while the second line is free (no other line, no call in the
+hold queue and no waiting call), the panel offers:
+
+- **Consult first, then transfer** (the speech-bubble icon), beside the keypad's
+  **Transfer**, for the number typed in the dial field. A field that holds no phone
+  number shows "Enter the number to consult."
+- **Consult** ("Consult this colleague first"), beside each colleague's **Transfer** in
+  the **Transfer to a colleague** list. It is disabled for a colleague who cannot be
+  rung.
+
+The call on screen goes on hold as for a second line: on VoiceML it is
+[held in the call](#hold-in-the-call-voiceml) and kept as
+[the other line](#the-other-line-voiceml); on Twilio its other party goes to the
+[hold queue](#hold-queue-twilio). Then the panel calls the number or the colleague, as
+**Dial** does; a colleague is rung as for any
+[call to a colleague](#calls-to-a-colleague). That call is the consultation. When the
+hold is refused, nothing is dialled and the panel shows the message, as for
+[Hold and answer](#hold-and-answer).
+
+### Transfer to the call on screen
+
+While the call on screen is connected, the "On hold" banner (the other line on VoiceML,
+the hold queue on Twilio) has a **Transfer** button, "Transfer the call on hold to this
+call". It works for any call on hold and any connected call on screen: after
+**Consult**, and also after **Hold and answer**, **Hold and dial**, or on Twilio a call
+placed after **Hold**.
+
+The panel calls `voiceml.call.action_browser_join(call_sid, other_sid, session_id)` with
+the browser leg on screen, and either the other line's browser leg (VoiceML) or the call
+in the hold queue (Twilio). Odoo checks both calls as for hold and transfer, refuses the
+same call twice ("Choose the call to transfer to."), and moves the other party of each
+with a REST call update (`Twiml`) into a room of their own:
+
+```xml
+<Response>
+  <Dial>
+    <Conference
+      beep="false"
+      waitUrl=""
+      startConferenceOnEnter="true"
+      endConferenceOnExit="true"
+      maxParticipants="2"
+    >odoo-(32 random hexadecimal characters)</Conference>
+  </Dial>
+</Response>
+```
+
+The room has a random name and room for two. There is no beep, and silence while the
+first party waits for the second (`waitUrl=""`). Both parties start it and either one
+ends it, so when one hangs up the other is let go. The two talk to each other; the
+browser leaves both calls, and the panel shows "The call was transferred."
+
+**Order and failure.** The consulted party is moved first:
+
+- When the provider refuses that move, nothing has changed: both calls stay as they
+  were, and Odoo shows its message, "The provider refused the request: …".
+- When the caller then cannot follow, Odoo logs "The caller of browser call _id_ was not
+  transferred". The consulted party hears "The transfer could not be completed." and is
+  hung up. The caller stays on hold with the user, and the panel shows "The transfer
+  could not be completed: the call on hold comes back." It brings the caller back when
+  the consultation ends, as below.
+
+**A colleague on the call on screen.** When the call on screen is with a colleague's
+browser phone (the colleague consulted, who answered in their browser, or a colleague
+who called the user), their browser phone controls the caller after the transfer: their
+**Hold** and **Transfer** move the caller, no longer the user who transferred it. Their
+caller card still shows that user.
+
+### Coming back
+
+When the consultation ends without a transfer (the user hangs up, the other party hangs
+up or does not answer, or the call cannot be placed), the caller comes back off hold by
+itself:
+
+| Provider | The caller                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| VoiceML  | The other line comes back on screen and is taken off hold in the call                                                                       |
+| Twilio   | The panel resumes the call from the hold queue, a new browser call. When that fails: "The call on hold could not be resumed: press Resume." |
+
+A call on hold that **Consult** did not put there is not resumed by itself, unless a
+transfer to it failed: it comes back as described in [Two lines](#two-lines).
+
+### The call log and recording
+
+The caller's call log entry (the entry of the held call's other party) gets
+**Transferred By**, the user, and **Transferred To**, the colleague on the call on
+screen (consulted, or who called the user), or else **Transferred To Number**, the
+number of the call on screen. The contact's chatter gets "Call transferred by _user_ to
+_colleague or number_.", as after a [blind transfer](#blind-transfer). The consultation
+is logged as any browser call: an outbound call to the number, or an internal call to
+the colleague.
+
+When the caller's call is recorded by its number (an inbound call to a number routed to
+a user with **Record User Calls** on), the room is recorded from the start
+(`record="record-from-start"`), with the recording status callback
+`/voiceml/webhook/phone/joined/<id>`. The completed recording is stored as the call's
+**Recording After Transfer**, as after a blind transfer, and downloaded like any
+recording. Otherwise the room is not recorded; a [browser recording](#recording) ends
+with its browser leg.
+
+**The hold queue's action on Twilio.** A caller the transfer moves out of the hold queue
+leaves the `<Enqueue>`, and Twilio requests its action URL; Odoo answers `<Hangup/>`,
+since the call is no longer on hold. Twilio documents the request, not what it does with
+the answer for a call that was redirected. A blind transfer of a held call works the
+same way. _Unverified live._
 
 ## Recording
 
@@ -756,6 +879,7 @@ User Calls) and **Recording After Transfer**.
 | `POST /voiceml/webhook/phone/held/<id>`        | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                 |
 | `POST /voiceml/webhook/phone/transfer/<id>`    | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                                                 |
 | `POST /voiceml/webhook/phone/transferred/<id>` | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                   |
+| `POST /voiceml/webhook/phone/joined/<id>`      | The recording status callback of an attended transfer's room           | `204`. When the recording is completed, stores it as the caller's call's **Recording After Transfer** and schedules the download                                |
 | `POST /voiceml/webhook/phone/recording/<id>`   | The recording status callback of a browser call's recording            | `204`. Only for a browser leg of this call: notes the recording and its status and duration, and schedules the download when it is completed                    |
 | `POST /voiceml/webhook/twilio/app`             | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                        |
 
@@ -796,7 +920,9 @@ call.
   calls the user may read as a VoiceML user in the current company. The contact search
   and the caller card read contacts with the user's own access rights.
   `action_browser_recording` and `action_browser_record` answer only VoiceML users, for
-  their own live call, with the same checks as hold.
+  their own live call, with the same checks as hold. `action_browser_join` answers only
+  VoiceML users, and checks both calls as hold and transfer do: the user's own live
+  browser leg, and their own other line or call in the hold queue.
 - **Browser recordings** (`voiceml.call.recording`) are readable by the VoiceML users
   who may read their call (the record rules go through the call), and by VoiceML
   administrators all of them; the webhook user creates and updates them. A user stops
@@ -845,6 +971,7 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **Several tabs ring together.** An incoming call opens in every idle tab of the user;
   the first that answers takes it and the others clear.
 - **Hold on Twilio:** one call on hold per user and company, for at most 15 minutes.
+  **Consult** is therefore not offered while a call is in the hold queue.
 - **Two calls at most in a tab:** the call on screen and one other, waiting or on hold.
   A third call is ignored by the tab and rings the user's other tabs and their phone.
   See [Two lines](#two-lines).
@@ -873,7 +1000,11 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
   on Twilio when the call goes to the hold queue.
 - **Always, on a call answered in the browser,** records from the moment the panel
   reports the answer, not from the provider's answer.
-- **Attended transfer, conferencing, queues and parking** are not offered yet.
+- **An attended transfer stays in one tab.** The call on hold and the consultation must
+  be in the same tab.
+- **The room of an attended transfer is recorded** only when the caller's number records
+  its calls (**Record User Calls**).
+- **Conferencing, queues and parking** are not offered yet.
 
 ## Upgrading to 19.0.2.2.0
 
@@ -917,26 +1048,32 @@ Covered by tests under both provider profiles: the token and its claims, the dia
 resume tickets and their refusals, every webhook route, the identity check, the call
 logged once, the CRM record written once, hold and resume in the hold queue, a hold that
 runs out, a party who hangs up on hold, transfer of a live and of a held call to a
-number, a transfer nobody answers, transfer of an inbound call to a colleague with its
-recording, call log and voicemail notice, who can take a transfer, hold and resume in
-the call and a refused hold change, the browser ringing with the phone and its company
-scope, the recent calls and their outcomes, the **Missed** mark set by a user's and a
-ring group's dial action, a call to a colleague (its checks, routing, log, status and
-recent lines on both sides), the colleague named from a browser identity, Do Not
-Disturb, a colleague on a call, recording (on demand with several recordings per call,
-the request sent to the provider with the tone only on VoiceML, the status callback and
-the download, who may read the recordings, a refusal under **Off**, **Always** at the
-dial and on an answered inbound call, a call the number records), and the phone panel in
-a real browser: the contact and colleague search and Enter, colleague favourites, the
-tabs, the recent calls and calling a colleague back, the caller card and a colleague's
-call, Do Not Disturb, keyboard tones, the systray hang-up, the ringer, desktop alerts,
-the call errors, two lines (a waiting call declined, ended by its caller, and ringing on
-screen once the call on screen ends; hold and answer on VoiceML and on Twilio; hold and
-dial; switching lines and ending either one), the record button (start, stop, the
-company's recording, no button under **Off**), and the audio view (devices chosen and
-kept for the next sign-in, a browser that cannot choose an output, unnamed devices, a
-refused microphone test, reconnect held back during a call and an unplugged device). The
-rebuilt browser phone has not been verified against a live account yet.
+number, attended transfer from the hold queue and in the call to a colleague (the room,
+the call log, the room's recording and the colleague's control of the caller) and a
+transfer that fails at either move, a transfer nobody answers, transfer of an inbound
+call to a colleague with its recording, call log and voicemail notice, who can take a
+transfer, hold and resume in the call and a refused hold change, the browser ringing
+with the phone and its company scope, the recent calls and their outcomes, the
+**Missed** mark set by a user's and a ring group's dial action, a call to a colleague
+(its checks, routing, log, status and recent lines on both sides), the colleague named
+from a browser identity, Do Not Disturb, a colleague on a call, recording (on demand
+with several recordings per call, the request sent to the provider with the tone only on
+VoiceML, the status callback and the download, who may read the recordings, a refusal
+under **Off**, **Always** at the dial and on an answered inbound call, a call the number
+records), and the phone panel in a real browser: the contact and colleague search and
+Enter, colleague favourites, the tabs, the recent calls and calling a colleague back,
+the caller card and a colleague's call, Do Not Disturb, keyboard tones, the systray
+hang-up, the ringer, desktop alerts, the call errors, two lines (a waiting call
+declined, ended by its caller, and ringing on screen once the call on screen ends; hold
+and answer on VoiceML and on Twilio; hold and dial; switching lines and ending either
+one), attended transfer (consulting a number and transferring the call on hold to it,
+hanging up a consultation and the caller coming back off hold, a consultation that
+cannot be placed, and on Twilio a transfer the caller cannot follow and the resume from
+the queue), the record button (start, stop, the company's recording, no button under
+**Off**), and the audio view (devices chosen and kept for the next sign-in, a browser
+that cannot choose an output, unnamed devices, a refused microphone test, reconnect held
+back during a call and an unplugged device). The rebuilt browser phone has not been
+verified against a live account yet.
 
 ## Sources
 
@@ -950,6 +1087,7 @@ rebuilt browser phone has not been verified against a live account yet.
 - TwiML [`<Dial>`](https://www.twilio.com/docs/voice/twiml/dial),
   [`<Number>`](https://www.twilio.com/docs/voice/twiml/number),
   [`<Client>`](https://www.twilio.com/docs/voice/twiml/client),
+  [`<Conference>`](https://www.twilio.com/docs/voice/twiml/conference),
   [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) and
   [`<Queue>`](https://www.twilio.com/docs/voice/twiml/queue).
 - [Modify calls in progress](https://www.twilio.com/docs/voice/tutorials/how-to-modify-calls-in-progress).

@@ -12,6 +12,7 @@ import re
 import secrets
 from datetime import timedelta
 
+import voiceml
 from psycopg2.errors import UniqueViolation
 from voiceml.models import (
     StartRecordingRequest,
@@ -506,6 +507,117 @@ class VoiceMLPhoneCall(models.Model):
         self._end()
         self._log_transfer()
         self._redirect(sdk, UpdateCallRequest(Url=url, Method="POST"))
+
+    def _join(self, sdk, consult):
+        """Transfer this call's other party to ``consult``'s; the browser leaves both.
+
+        The two are moved into a room of their own, which ends when either
+        hangs up. The consulted party goes first: should that fail, nothing
+        changed. Should the caller then not follow, the consulted party is
+        told, and the caller stays on hold with the user. True when the two
+        were joined.
+        """
+        self.ensure_one()
+        consult.ensure_one()
+        recorded = self._recorded()
+        callback = self.company_id._voiceml_signed_url(
+            f"/voiceml/webhook/phone/joined/{self.id}"
+        )
+        if not callback:
+            raise UserError(self.env._("Odoo's base URL must use https."))
+        room = _twiml(
+            E(
+                "Dial",
+                E(
+                    "Conference",
+                    f"odoo-{secrets.token_hex(16)}",
+                    beep=False,
+                    # silence, for the moment one waits for the other
+                    waitUrl="",
+                    startConferenceOnEnter=True,
+                    endConferenceOnExit=True,
+                    maxParticipants=2,
+                    # recorded as the part after a blind transfer is
+                    record="record-from-start" if recorded else None,
+                    recordingStatusCallback=callback if recorded else None,
+                ),
+            )
+        )
+        # a colleague takes the call: the one consulted, or the one who called
+        colleague = consult._colleague()
+        # written first, as for a transfer: the dials that end wait for it
+        with self.env.cr.savepoint():
+            consult._end()
+            consult._redirect(sdk, UpdateCallRequest(Twiml=room))
+        try:
+            with self.env.cr.savepoint():
+                self.write(
+                    {
+                        "transfer_user_id": colleague.id,
+                        "transfer_number": False
+                        if colleague
+                        else consult.destination or consult.remote,
+                    }
+                )
+                self._end()
+                self._log_transfer()
+                self._redirect(sdk, UpdateCallRequest(Twiml=room))
+        except voiceml.VoiceMLError:
+            _logger.warning(
+                "The caller of browser call %s was not transferred", self.id
+            )
+            sorry = _twiml(
+                E("Say", self.env._("The transfer could not be completed.")),
+                E("Hangup"),
+            )
+            try:
+                consult._redirect(sdk, UpdateCallRequest(Twiml=sorry))
+            except voiceml.VoiceMLError:
+                _logger.warning("Browser call %s could not be told", consult.id)
+            return False
+        if colleague:
+            self._hand_over(consult, colleague)
+        return True
+
+    def _colleague(self):
+        """The colleague at the other end: called, or calling from their browser."""
+        self.ensure_one()
+        if self.direction == "internal":
+            return self.colleague_id
+        call = self._call_log() if self.direction == "inbound" else None
+        if call and call.direction == "internal":
+            return call.user_id
+        return self.env["res.users"]
+
+    def _hand_over(self, consult, colleague):
+        """The colleague on the call on screen now has the caller.
+
+        Their hold and transfer move the caller, no longer the user who
+        consulted them. A leg to the colleague's own phone is never
+        presented by a browser, so its row is never used.
+        """
+        leg = consult.other_sid
+        if not CALL_SID.fullmatch(leg or ""):
+            return
+        values = {"other_sid": self.other_sid, "remote": self.remote or ""}
+        row = self.search(
+            [("browser_sid", "=", leg), ("company_id", "=", self.company_id.id)],
+            limit=1,
+        )
+        if row:
+            if row.user_id == colleague and row.state == "active":
+                row.write(values)
+            return
+        self.create(
+            {
+                "company_id": self.company_id.id,
+                "user_id": colleague.id,
+                "direction": "inbound",
+                "state": "active",
+                "browser_sid": leg,
+                **values,
+            }
+        )
 
     def _call_log(self):
         """The call log entry of the other party's leg."""
