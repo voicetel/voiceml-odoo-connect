@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <templates xml:space="preserve">
     <t t-name="voiceml_connector.Webphone">
-        <span class="o_voiceml_webphone position-relative">
+        <span class="o_voiceml_webphone position-relative d-flex align-items-center">
             <button class="btn btn-sm btn-light" t-on-click="toggle" title="Phone">
                 <i class="fa fa-phone" />
                 <i t-if="state.phase === 'incoming'" class="fa fa-bell text-warning" />
                 <i t-elif="state.held" class="fa fa-pause text-info" />
+                <span
+                    t-if="state.phase === 'active' and !state.open"
+                    class="o_voiceml_systray_timer small ms-1"
+                    t-esc="elapsedLabel"
+                />
+            </button>
+            <button
+                t-if="hasCall and !state.open"
+                class="o_voiceml_systray_hangup btn btn-sm btn-danger ms-1"
+                t-on-click="hangup"
+                t-att-disabled="state.phase === 'ending'"
+                title="Hang up the call in progress"
+            >
+                <i class="fa fa-phone" />
             </button>
             <div
                 t-if="state.open"
@@ -17,16 +31,31 @@
                 <t t-else="">
                     <div class="d-flex align-items-center gap-2 mb-2">
                         <span t-attf-class="o_voiceml_status_dot {{ state.status }}" />
-                        <span class="fw-bold small">
+                        <span class="fw-bold small flex-grow-1">
                             <t t-if="state.status === 'registered'">Ready</t>
                             <t t-elif="state.status === 'registering'">Connecting…</t>
                             <t t-elif="state.error">Sign-in refused</t>
                             <t t-elif="state.status === 'failed'">Offline</t>
                             <t t-else="">…</t>
                         </span>
-                        <span t-if="state.remote" class="small text-primary">— <t
-                            t-esc="state.callerName || state.remote"
-                        /></span>
+                        <button
+                            t-attf-class="btn btn-sm btn-link p-0 {{ state.ringerMuted ? 'text-danger' : 'text-muted' }}"
+                            t-on-click="toggleRinger"
+                            t-att-aria-pressed="state.ringerMuted ? 'true' : 'false'"
+                            title="Mute the ringer"
+                        >
+                            <i
+                                t-attf-class="fa {{ state.ringerMuted ? 'fa-bell-slash' : 'fa-bell' }}"
+                            />
+                        </button>
+                        <button
+                            t-attf-class="btn btn-sm btn-link p-0 {{ state.alerts ? 'text-primary' : 'text-muted' }}"
+                            t-on-click="toggleAlerts"
+                            t-att-aria-pressed="state.alerts ? 'true' : 'false'"
+                            title="Desktop alerts for incoming calls"
+                        >
+                            <i class="fa fa-desktop" />
+                        </button>
                     </div>
 
                     <div t-if="state.error" class="alert alert-danger small p-2 mb-2">
@@ -37,6 +66,51 @@
                             t-on-click="retry"
                         >Retry</button>
                     </div>
+
+                    <div
+                        t-if="state.phase"
+                        class="o_voiceml_caller d-flex align-items-center gap-2 mb-2"
+                    >
+                        <img
+                            t-if="state.callerId"
+                            class="rounded"
+                            width="32"
+                            height="32"
+                            alt=""
+                            t-att-src="callerAvatar"
+                        />
+                        <div class="flex-grow-1 text-truncate">
+                            <div class="fw-bold text-truncate">
+                                <t t-esc="state.callerName or state.remote" />
+                            </div>
+                            <div class="small text-muted">
+                                <t t-if="state.callerName" t-esc="state.remote" />
+                                <t t-if="state.phase === 'active'">· <t
+                                    t-esc="elapsedLabel"
+                                /></t>
+                            </div>
+                        </div>
+                        <button
+                            t-if="state.callerId"
+                            class="btn btn-sm btn-outline-secondary"
+                            t-on-click="openCaller"
+                            title="Open contact"
+                        >
+                            <i class="fa fa-user" />
+                        </button>
+                        <button
+                            t-elif="canCreateCaller"
+                            class="btn btn-sm btn-outline-secondary"
+                            t-on-click="createCaller"
+                            title="Create contact"
+                        >
+                            <i class="fa fa-user-plus" />
+                        </button>
+                    </div>
+                    <div
+                        t-if="state.tones"
+                        class="o_voiceml_tones small text-muted mb-2"
+                    >Tones: <t t-esc="state.tones" /></div>
 
                     <div
                         t-if="state.held"
@@ -73,93 +147,198 @@
                         >Reject</button>
                     </div>
 
-                    <div class="input-group mb-2">
-                        <input
-                            class="form-control"
-                            t-att-value="state.entry"
-                            placeholder="Number to call or transfer to"
-                            t-on-input="onEntry"
-                        />
-                        <button
-                            t-if="canTransfer"
-                            class="btn btn-outline-secondary"
-                            t-on-click="transfer"
-                            t-att-disabled="state.pending"
-                            title="Transfer"
-                        >
-                            <i class="fa fa-random" />
-                        </button>
-                        <button
-                            t-if="canTransfer"
-                            class="btn btn-outline-secondary"
-                            t-on-click="toggleColleagues"
-                            t-att-aria-expanded="state.colleaguesOpen ? 'true' : 'false'"
-                            title="Transfer to a colleague"
-                        >
-                            <i class="fa fa-users" />
-                        </button>
-                    </div>
-
-                    <section
-                        t-if="canTransfer and state.colleaguesOpen"
-                        class="o_voiceml_colleagues mb-2"
+                    <ul
+                        t-if="!state.phase and state.status === 'registered'"
+                        class="nav nav-tabs nav-fill small mb-2"
                     >
-                        <form
-                            class="input-group input-group-sm"
-                            t-on-submit.prevent="searchColleagues"
-                        >
+                        <li class="nav-item">
+                            <button
+                                t-attf-class="nav-link {{ state.tab === 'keypad' ? 'active' : '' }}"
+                                t-on-click="setTab"
+                                data-tab="keypad"
+                            >Keypad</button>
+                        </li>
+                        <li class="nav-item">
+                            <button
+                                t-attf-class="nav-link {{ state.tab === 'recent' ? 'active' : '' }}"
+                                t-on-click="setTab"
+                                data-tab="recent"
+                            >Recent</button>
+                        </li>
+                        <li class="nav-item">
+                            <button
+                                t-attf-class="nav-link {{ state.tab === 'favorites' ? 'active' : '' }}"
+                                t-on-click="setTab"
+                                data-tab="favorites"
+                            >Favorites</button>
+                        </li>
+                    </ul>
+
+                    <t t-if="showKeypad">
+                        <div class="input-group mb-1">
                             <input
-                                type="search"
                                 class="form-control"
-                                placeholder="Colleague's name"
-                                aria-label="Find a colleague"
-                                t-model="state.colleagueQuery"
+                                t-att-value="state.entry"
+                                placeholder="Name or number"
+                                aria-label="Name or number to call"
+                                t-on-input="onEntry"
+                                t-on-keydown="onEntryKeydown"
                             />
                             <button
-                                class="btn btn-secondary"
-                                type="submit"
-                            >Search</button>
-                        </form>
-                        <ul class="list-unstyled mb-0 mt-2">
+                                t-if="canTransfer"
+                                class="btn btn-outline-secondary"
+                                t-on-click="transfer"
+                                t-att-disabled="state.pending"
+                                title="Transfer"
+                            >
+                                <i class="fa fa-random" />
+                            </button>
+                            <button
+                                t-if="canTransfer"
+                                class="btn btn-outline-secondary"
+                                t-on-click="toggleColleagues"
+                                t-att-aria-expanded="state.colleaguesOpen ? 'true' : 'false'"
+                                title="Transfer to a colleague"
+                            >
+                                <i class="fa fa-users" />
+                            </button>
+                        </div>
+                        <ul
+                            t-if="state.matches.length"
+                            class="o_voiceml_matches list-unstyled mb-2"
+                        >
                             <li
-                                t-foreach="state.colleagues"
-                                t-as="colleague"
-                                t-key="colleague.id"
+                                t-foreach="state.matches"
+                                t-as="match"
+                                t-key="match.id"
                                 class="d-flex justify-content-between align-items-center"
                             >
-                                <span t-esc="colleague.name" />
                                 <button
-                                    class="btn btn-sm btn-outline-primary"
-                                    t-on-click="transferToColleague"
-                                    t-att-data-user-id="colleague.id"
-                                    t-att-disabled="state.pending"
-                                    title="Transfer to this colleague"
-                                >Transfer</button>
+                                    class="btn btn-link btn-sm text-start text-truncate"
+                                    t-on-click="pickMatch"
+                                    t-att-data-number="match.phone_sanitized"
+                                >
+                                    <t t-esc="match.display_name" />
+                                    <span
+                                        class="text-muted"
+                                        t-esc="match.phone_sanitized"
+                                    />
+                                </button>
+                                <button
+                                    class="btn btn-sm"
+                                    t-on-click="toggleFavorite"
+                                    t-att-data-number="match.phone_sanitized"
+                                    title="Toggle favorite"
+                                >
+                                    <i
+                                        t-attf-class="fa {{ state.favorites.includes(match.phone_sanitized) ? 'fa-star' : 'fa-star-o' }}"
+                                    />
+                                </button>
                             </li>
+                        </ul>
+
+                        <section
+                            t-if="canTransfer and state.colleaguesOpen"
+                            class="o_voiceml_colleagues mb-2"
+                        >
+                            <form
+                                class="input-group input-group-sm"
+                                t-on-submit.prevent="searchColleagues"
+                            >
+                                <input
+                                    type="search"
+                                    class="form-control"
+                                    placeholder="Colleague's name"
+                                    aria-label="Find a colleague"
+                                    t-model="state.colleagueQuery"
+                                />
+                                <button
+                                    class="btn btn-secondary"
+                                    type="submit"
+                                >Search</button>
+                            </form>
+                            <ul class="list-unstyled mb-0 mt-2">
+                                <li
+                                    t-foreach="state.colleagues"
+                                    t-as="colleague"
+                                    t-key="colleague.id"
+                                    class="d-flex justify-content-between align-items-center"
+                                >
+                                    <span t-esc="colleague.name" />
+                                    <button
+                                        class="btn btn-sm btn-outline-primary"
+                                        t-on-click="transferToColleague"
+                                        t-att-data-user-id="colleague.id"
+                                        t-att-disabled="state.pending"
+                                        title="Transfer to this colleague"
+                                    >Transfer</button>
+                                </li>
+                                <li
+                                    t-if="!state.colleagues.length"
+                                    class="text-muted small"
+                                >No colleague can take a call.</li>
+                            </ul>
+                        </section>
+
+                        <div class="o_voiceml_keypad">
+                            <button
+                                t-foreach="keys"
+                                t-as="digit"
+                                t-key="digit"
+                                class="btn btn-light"
+                                t-on-click="press"
+                                t-att-data-digit="digit"
+                            >
+                                <t t-esc="digit" />
+                            </button>
+                            <button class="btn btn-light" t-on-click="backspace">
+                                <i class="fa fa-long-arrow-left" />
+                            </button>
+                        </div>
+                    </t>
+
+                    <RecentCalls
+                        t-if="!state.phase and state.status === 'registered' and state.tab === 'recent'"
+                        favorites="state.favorites"
+                        onCall.bind="dial"
+                        onToggleFavorite.bind="toggleFavoriteNumber"
+                    />
+
+                    <section
+                        t-if="!state.phase and state.status === 'registered' and state.tab === 'favorites'"
+                        class="o_voiceml_favorites"
+                    >
+                        <div
+                            t-if="!state.favorites.length"
+                            class="text-muted small"
+                        >Star a number in search or in recent calls to keep it here.</div>
+                        <ul class="list-unstyled mb-0">
                             <li
-                                t-if="!state.colleagues.length"
-                                class="text-muted small"
-                            >No colleague can take a call.</li>
+                                t-foreach="state.favorites"
+                                t-as="number"
+                                t-key="number"
+                                class="d-flex justify-content-between"
+                            >
+                                <button
+                                    class="btn btn-link btn-sm"
+                                    t-on-click="dialDirectoryNumber"
+                                    t-att-data-number="number"
+                                >
+                                    <t t-esc="number" />
+                                </button>
+                                <button
+                                    class="btn btn-sm"
+                                    t-on-click="toggleFavorite"
+                                    t-att-data-number="number"
+                                    title="Remove favorite"
+                                >
+                                    <i class="fa fa-star" />
+                                </button>
+                            </li>
                         </ul>
                     </section>
 
-                    <div class="o_voiceml_keypad">
-                        <button
-                            t-foreach="keys"
-                            t-as="digit"
-                            t-key="digit"
-                            class="btn btn-light"
-                            t-on-click="press"
-                            t-att-data-digit="digit"
-                        >
-                            <t t-esc="digit" />
-                        </button>
-                        <button class="btn btn-light" t-on-click="backspace">
-                            <i class="fa fa-long-arrow-left" />
-                        </button>
-                    </div>
-
-                    <div class="btn-group w-100 mt-2">
+                    <div t-if="showKeypad" class="btn-group w-100 mt-2">
                         <button
                             t-if="state.phase and state.phase !== 'incoming'"
                             class="btn btn-danger"
@@ -198,90 +377,66 @@
                             />
                         </button>
                     </div>
-                    <button
-                        type="button"
-                        class="btn btn-outline-secondary btn-sm mt-2 w-100"
-                        t-if="!state.phase and state.status === 'registered'"
-                        t-on-click="toggleDirectory"
-                        t-att-aria-expanded="state.directoryOpen ? 'true' : 'false'"
-                    >Contacts and favorites</button>
-                    <section
-                        t-if="state.directoryOpen and !state.phase and state.status === 'registered'"
-                        class="mt-2"
-                    >
-                        <form
-                            class="input-group input-group-sm"
-                            t-on-submit.prevent="searchDirectory"
-                        >
-                            <input
-                                type="search"
-                                class="form-control"
-                                placeholder="Name or number"
-                                aria-label="Find a contact"
-                                t-model="state.query"
-                            />
-                            <button
-                                class="btn btn-secondary"
-                                type="submit"
-                            >Search</button>
-                        </form>
-                        <ul class="list-unstyled mb-0 mt-2">
-                            <li
-                                t-foreach="state.contacts"
-                                t-as="contact"
-                                t-key="contact.id"
-                                class="d-flex justify-content-between"
-                            >
-                                <button
-                                    class="btn btn-link btn-sm text-start"
-                                    t-on-click="dialDirectoryNumber"
-                                    t-att-data-number="contact.phone_sanitized"
-                                >
-                                    <t t-esc="contact.display_name" />
-                                </button>
-                                <button
-                                    class="btn btn-sm"
-                                    t-on-click="toggleFavorite"
-                                    t-att-data-number="contact.phone_sanitized"
-                                    title="Toggle favorite"
-                                >
-                                    <i
-                                        t-attf-class="fa {{ state.favorites.includes(contact.phone_sanitized) ? 'fa-star' : 'fa-star-o' }}"
-                                    />
-                                </button>
-                            </li>
-                        </ul>
-                        <div
-                            t-if="state.favorites.length"
-                            class="fw-bold small mt-2"
-                        >Favorites</div>
-                        <ul class="list-unstyled mb-0">
-                            <li
-                                t-foreach="state.favorites"
-                                t-as="number"
-                                t-key="number"
-                                class="d-flex justify-content-between"
-                            >
-                                <button
-                                    class="btn btn-link btn-sm"
-                                    t-on-click="dialDirectoryNumber"
-                                    t-att-data-number="number"
-                                >
-                                    <t t-esc="number" />
-                                </button>
-                                <button
-                                    class="btn btn-sm"
-                                    t-on-click="toggleFavorite"
-                                    t-att-data-number="number"
-                                    title="Remove favorite"
-                                >
-                                    <i class="fa fa-star" />
-                                </button>
-                            </li>
-                        </ul>
-                    </section>
                 </t>
             </div>
         </span>
+    </t>
+
+    <t t-name="voiceml_connector.RecentCalls">
+        <section class="o_voiceml_recent">
+            <div t-if="state.loading" class="text-muted small">Loading…</div>
+            <div
+                t-elif="!state.groups.length"
+                class="text-muted small"
+            >No calls yet.</div>
+            <t t-foreach="state.groups" t-as="group" t-key="group.label">
+                <div class="fw-bold small mt-2" t-esc="group.label" />
+                <ul class="list-unstyled mb-0">
+                    <li
+                        t-foreach="group.lines"
+                        t-as="line"
+                        t-key="line.id"
+                        class="o_voiceml_recent_line d-flex align-items-center gap-1"
+                    >
+                        <i
+                            t-attf-class="fa {{ line.direction === 'inbound' ? 'fa-arrow-down' : 'fa-arrow-up' }} {{ line.unanswered ? 'text-danger' : 'text-muted' }}"
+                        />
+                        <button
+                            class="btn btn-link btn-sm text-start text-truncate flex-grow-1"
+                            t-on-click="call"
+                            t-att-data-number="line.number"
+                            t-att-disabled="!line.number"
+                            title="Call back"
+                        >
+                            <t t-esc="line.name or line.number" />
+                            <div class="small text-muted">
+                                <t t-esc="line.outcomeLabel" /> · <t
+                                t-esc="line.time"
+                            />
+                            </div>
+                        </button>
+                        <button
+                            class="btn btn-sm"
+                            t-on-click="open"
+                            t-att-data-id="line.id"
+                            title="Open the call"
+                        >
+                            <i class="fa fa-external-link" />
+                        </button>
+                        <button
+                            t-if="line.number"
+                            class="btn btn-sm"
+                            t-on-click="toggleFavorite"
+                            t-att-data-number="line.number"
+                            title="Toggle favorite"
+                        >
+                            <i
+                                t-attf-class="fa {{ props.favorites.includes(line.number) ? 'fa-star' : 'fa-star-o' }}"
+                            />
+                        </button>
+                    </li>
+                </ul>
+            </t>
+        </section>
     </t>
 </templates>

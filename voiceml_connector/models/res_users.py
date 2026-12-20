@@ -7,6 +7,9 @@ from .voiceml_number import E164
 
 # colleagues the panel lists for one search
 MAX_COLLEAGUES = 15
+# calls the panel's recent list shows at most
+MAX_RECENT = 100
+
 USER_FIELDS = [
     "voiceml_phone",
     "voiceml_ring_timeout",
@@ -213,3 +216,30 @@ class ResUsers(models.Model):
         ):
             raise UserError(self.env._("This colleague cannot take a call right now."))
         return target
+
+    @api.model
+    def voiceml_phone_recent(self, limit=40):
+        """The current user's latest calls in this company, for the panel.
+
+        Each outcome is named from the user's side: a call to them was
+        answered, missed, or left a voicemail; one they placed was answered,
+        not answered, busy, cancelled or failed.
+        """
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return []
+        limit = limit if isinstance(limit, int) and 0 < limit <= MAX_RECENT else 40
+        calls = self.env["voiceml.call"].search(
+            [
+                ("company_id", "=", self.env.company.id),
+                # the calls the user may read as a VoiceML user (rule_call_own)
+                "|",
+                "|",
+                ("user_id", "=", user.id),
+                ("handoff_target_id", "=", user.id),
+                ("ring_user_ids", "in", user.ids),
+            ],
+            order="create_date desc, id desc",
+            limit=limit,
+        )
+        return [call._voiceml_recent_line() for call in calls]

@@ -1,7 +1,14 @@
-import {Component, onMounted, onWillUnmount, useState} from "@odoo/owl";
+import {
+    Component,
+    onMounted,
+    onWillUnmount,
+    useExternalListener,
+    useState,
+} from "@odoo/owl";
 import {useBus, useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
 import {browser} from "@web/core/browser/browser";
+import {RecentCalls} from "./recent.esm";
 import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
 import {user} from "@web/core/user";
@@ -16,6 +23,27 @@ const SYSTRAY_KEY = "voiceml_connector.webphone";
 const HELD = "voiceml_phone/held";
 // Errors after which the device stays signed out until it gets a new token.
 const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31207]);
+// How long the dial field waits for more typing before it searches.
+const SEARCH_DELAY = 250;
+const MATCHES = 8;
+// What went wrong with a call, said so that the user knows what to do.
+const CALL_ERRORS = {
+    31401: _t(
+        "The browser refused the microphone. Allow it for this site, then call again."
+    ),
+    31402: _t(
+        "No microphone could be used. Check that one is connected and not used by another application."
+    ),
+    31003: _t(
+        "The connection to the phone server timed out. Check the network or the firewall."
+    ),
+    31005: _t(
+        "The connection to the phone server was lost. Check the network or the firewall."
+    ),
+    53405: _t(
+        "The call's audio could not be connected. The network may block it: check the firewall."
+    ),
+};
 
 /**
  * The browser phone in the systray. It runs the provider's RTC SDK: Odoo
@@ -25,6 +53,7 @@ const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31207]);
  */
 export class Webphone extends Component {
     static template = "voiceml_connector.Webphone";
+    static components = {RecentCalls};
     static props = ["*"];
 
     setup() {
@@ -32,6 +61,7 @@ export class Webphone extends Component {
         this.notification = useService("notification");
         this.phone = useService("voiceml_webphone");
         this.bus = useService("bus_service");
+        this.action = useService("action");
         this.state = useState({
             status: "loading",
             error: "",
@@ -40,10 +70,20 @@ export class Webphone extends Component {
             callerName: "",
             callSid: "",
             entry: "",
-            directoryOpen: false,
-            query: "",
-            contacts: [],
+            // What the dial field found: contacts by name or number
+            matches: [],
+            // The panel's page while there is no call: keypad, recent, favorites
+            tab: "keypad",
             favorites: [],
+            // The caller's contact, when exactly one readable contact has the number
+            callerId: false,
+            callerChecked: false,
+            callerShared: false,
+            // Tones sent during the call, as typed
+            tones: "",
+            elapsed: 0,
+            ringerMuted: false,
+            alerts: false,
             colleaguesOpen: false,
             colleagueQuery: "",
             colleagues: [],
@@ -64,6 +104,7 @@ export class Webphone extends Component {
             detail.handled = this.dialFromField(detail.number, detail.leadId);
         });
         this.onHeldChanged = () => this.refreshHeld();
+        useExternalListener(browser, "keydown", (ev) => this.onKeydown(ev));
         onMounted(() => {
             this.bus.subscribe(HELD, this.onHeldChanged);
             this.start();
@@ -83,6 +124,34 @@ export class Webphone extends Component {
             this.state.phase === "active" &&
             Boolean(this.state.callSid) &&
             !this.state.pending
+        );
+    }
+
+    /** A call on screen, whatever its phase: the systray can hang it up. */
+    get hasCall() {
+        return Boolean(this.state.phase);
+    }
+
+    /** The keypad shows during a call, on its tab, and before the phone is ready. */
+    get showKeypad() {
+        return (
+            Boolean(this.state.phase) ||
+            this.state.status !== "registered" ||
+            this.state.tab === "keypad"
+        );
+    }
+
+    get callerAvatar() {
+        return `/web/image/res.partner/${this.state.callerId}/avatar_128`;
+    }
+
+    /** A number no readable contact has, once the lookup said so. */
+    get canCreateCaller() {
+        return (
+            this.state.callerChecked &&
+            !this.state.callerId &&
+            !this.state.callerShared &&
+            /^\+\d+$/.test(this.state.remote)
         );
     }
 
@@ -117,6 +186,7 @@ export class Webphone extends Component {
             }
             this.sdk = registration.sdk;
             this.loadFavorites(registration.favorites_from);
+            this.loadPreferences();
             this.state.held = registration.held || false;
             this.state.status = "registering";
             const {Device} = await load();
@@ -128,6 +198,7 @@ export class Webphone extends Component {
                 closeProtection: true,
             });
             this.device = device;
+            this.applyRinger();
             const live = () => current() && this.device === device;
             device.on("registered", () => {
                 if (live()) {
@@ -216,6 +287,7 @@ export class Webphone extends Component {
     stop() {
         this.stopped = true;
         clearTimeout(this.leaveTimer);
+        clearTimeout(this.searchTimer);
         this.releaseDevice();
     }
 
@@ -229,25 +301,63 @@ export class Webphone extends Component {
         }
         this.track(call, "incoming", call.parameters?.From || "");
         this.identifyCaller(call);
+        this.alertIncoming(call);
     }
 
+    /**
+     * The contact on the other end: named only when exactly one contact the
+     * user can read has the number, so a shared number names nobody.
+     */
     async identifyCaller(call) {
         if (!/^\+\d+$/.test(this.state.remote)) {
             return;
         }
         try {
-            const [contact] = await this.orm.searchRead(
+            const contacts = await this.orm.searchRead(
                 "res.partner",
                 [["phone_sanitized", "=", this.state.remote]],
                 ["display_name"],
-                {limit: 1}
+                {limit: 2}
             );
             if (this.session === call) {
+                const [contact] = contacts.length === 1 ? contacts : [];
                 this.state.callerName = contact?.display_name || "";
+                this.state.callerId = contact?.id || false;
+                // A number contacts share names nobody, and gets no new contact
+                this.state.callerShared = contacts.length > 1;
+                this.state.callerChecked = true;
             }
         } catch {
             // The number is still shown if contact lookup is unavailable.
         }
+    }
+
+    openCaller() {
+        if (this.state.callerId) {
+            this.action.doAction({
+                type: "ir.actions.act_window",
+                res_model: "res.partner",
+                res_id: this.state.callerId,
+                views: [[false, "form"]],
+                target: "current",
+            });
+        }
+    }
+
+    createCaller() {
+        this.action.doAction(
+            {
+                type: "ir.actions.act_window",
+                res_model: "res.partner",
+                views: [[false, "form"]],
+                target: "new",
+                context: {default_phone: this.state.remote},
+            },
+            {
+                // A contact made during the call names the caller at once.
+                onClose: () => this.session && this.identifyCaller(this.session),
+            }
+        );
     }
 
     track(call, phase, remote) {
@@ -260,9 +370,11 @@ export class Webphone extends Component {
         });
         call.on("accept", () => {
             if (this.session === call) {
+                this.closeAlert();
                 this.state.callSid = call.parameters?.CallSid || "";
                 if (this.state.phase !== "ending") {
                     this.state.phase = "active";
+                    this.startTimer(call);
                 }
             }
         });
@@ -275,14 +387,33 @@ export class Webphone extends Component {
         call.on("disconnect", () => this.clearCall(call));
         call.on("cancel", () => this.clearCall(call));
         call.on("reject", () => this.clearCall(call));
-        call.on("error", () => {
+        call.on("error", (error) => {
             if (this.session === call && this.state.phase !== "ending") {
-                this.notification.add(_t("The phone could not complete the call."), {
-                    type: "warning",
-                });
+                this.notification.add(
+                    CALL_ERRORS[error?.code] ||
+                        _t("The phone could not complete the call."),
+                    {type: "warning"}
+                );
             }
             this.clearCall(call);
         });
+    }
+
+    startTimer(call) {
+        clearInterval(this.timer);
+        const started = Date.now();
+        this.state.elapsed = 0;
+        this.timer = setInterval(() => {
+            if (this.session === call) {
+                this.state.elapsed = Math.floor((Date.now() - started) / 1000);
+            }
+        }, 1000);
+    }
+
+    get elapsedLabel() {
+        const seconds = this.state.elapsed;
+        const minutes = Math.floor(seconds / 60);
+        return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
     }
 
     clearCall(call) {
@@ -290,12 +421,19 @@ export class Webphone extends Component {
             return;
         }
         clearTimeout(this.leaveTimer);
+        clearInterval(this.timer);
+        this.closeAlert();
         this.session = null;
         Object.assign(this.state, {
             phase: null,
             remote: "",
             callerName: "",
+            callerId: false,
+            callerChecked: false,
+            callerShared: false,
             callSid: "",
+            tones: "",
+            elapsed: 0,
             muted: false,
             onHold: false,
         });
@@ -374,7 +512,10 @@ export class Webphone extends Component {
     }
 
     toggleFavorite(ev) {
-        const number = ev.currentTarget.dataset.number;
+        this.toggleFavoriteNumber(ev.currentTarget.dataset.number);
+    }
+
+    toggleFavoriteNumber(number) {
         const favorites = this.state.favorites;
         this.state.favorites = favorites.includes(number)
             ? favorites.filter((favorite) => favorite !== number)
@@ -382,33 +523,53 @@ export class Webphone extends Component {
         this.saveFavorites();
     }
 
-    toggleDirectory() {
-        this.state.directoryOpen = !this.state.directoryOpen;
+    setTab(ev) {
+        this.state.tab = ev.currentTarget.dataset.tab;
     }
 
-    async searchDirectory() {
-        const query = this.state.query.trim();
-        this.state.contacts = [];
-        if (query.length < 2) {
+    /**
+     * Contacts for what the dial field holds: by name once it has letters,
+     * by number once it has three digits. Clicking one dials it, or during a
+     * call, puts its number in the field for a transfer.
+     */
+    searchEntry() {
+        clearTimeout(this.searchTimer);
+        const query = this.state.entry.trim();
+        const digits = query.replace(/\D/g, "");
+        if (!/\p{L}/u.test(query) && digits.length < 3) {
+            this.state.matches = [];
             return;
         }
-        try {
-            const contacts = await this.orm.searchRead(
-                "res.partner",
-                [
-                    ["phone_sanitized", "!=", false],
-                    "|",
-                    ["name", "ilike", query],
-                    ["phone_sanitized", "ilike", query],
-                ],
-                ["display_name", "phone_sanitized"],
-                {limit: 15, order: "name, id"}
-            );
-            if (!this.stopped && query === this.state.query.trim()) {
-                this.state.contacts = contacts;
+        this.searchTimer = setTimeout(async () => {
+            const domain = /\p{L}/u.test(query)
+                ? [["name", "ilike", query]]
+                : [["phone_sanitized", "ilike", digits]];
+            try {
+                const matches = await this.orm.searchRead(
+                    "res.partner",
+                    [["phone_sanitized", "!=", false], ...domain],
+                    ["display_name", "phone_sanitized"],
+                    {limit: MATCHES, order: "name, id"}
+                );
+                if (!this.stopped && query === this.state.entry.trim()) {
+                    this.state.matches = matches;
+                }
+            } catch {
+                this.notification.add(_t("Could not load contacts."), {
+                    type: "warning",
+                });
             }
-        } catch {
-            this.notification.add(_t("Could not load contacts."), {type: "warning"});
+        }, SEARCH_DELAY);
+    }
+
+    pickMatch(ev) {
+        const number = ev.currentTarget.dataset.number;
+        this.state.matches = [];
+        if (this.state.phase) {
+            this.state.entry = number;
+        } else {
+            this.state.entry = "";
+            this.dial(number);
         }
     }
 
@@ -418,15 +579,182 @@ export class Webphone extends Component {
 
     onEntry(ev) {
         this.state.entry = ev.target.value;
+        this.searchEntry();
+    }
+
+    /** Enter dials: the first contact found by name, else what was typed. */
+    onEntryKeydown(ev) {
+        if (ev.key !== "Enter" || this.state.phase) {
+            return;
+        }
+        ev.preventDefault();
+        const [first] = this.state.matches;
+        if (first && /\p{L}/u.test(this.state.entry)) {
+            this.state.matches = [];
+            this.state.entry = "";
+            this.dial(first.phone_sanitized);
+            return;
+        }
+        this.dialEntry();
+    }
+
+    sendTone(digit) {
+        this.session.sendDigits(digit);
+        this.state.tones = `${this.state.tones}${digit}`.slice(-24);
     }
 
     press(ev) {
         const digit = ev.currentTarget.dataset.digit;
         if (this.state.phase === "active") {
-            this.session.sendDigits(digit);
+            this.sendTone(digit);
         } else if (!this.session) {
             this.state.entry += digit;
+            this.searchEntry();
         }
+    }
+
+    /**
+     * During a call, the computer keyboard's digits, * and # send tones, one
+     * per key, unless a field or an editor has the focus.
+     */
+    onKeydown(ev) {
+        if (
+            this.state.phase !== "active" ||
+            !this.session ||
+            !KEYS.includes(ev.key) ||
+            ev.ctrlKey ||
+            ev.metaKey ||
+            ev.altKey ||
+            ev.repeat
+        ) {
+            return;
+        }
+        const target = ev.target;
+        if (
+            target?.isContentEditable ||
+            ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName)
+        ) {
+            return;
+        }
+        ev.preventDefault();
+        this.sendTone(ev.key);
+    }
+
+    // The ringer and desktop alerts, remembered per user in this browser
+
+    get preferencesKey() {
+        return `voiceml.phone.preferences:${user.userId}`;
+    }
+
+    loadPreferences() {
+        try {
+            const saved = JSON.parse(browser.localStorage.getItem(this.preferencesKey));
+            this.state.ringerMuted = Boolean(saved?.ringerMuted);
+            this.state.alerts = Boolean(saved?.alerts);
+        } catch {
+            // The defaults: the ringer on, no desktop alerts.
+        }
+    }
+
+    savePreferences() {
+        try {
+            browser.localStorage.setItem(
+                this.preferencesKey,
+                JSON.stringify({
+                    ringerMuted: this.state.ringerMuted,
+                    alerts: this.state.alerts,
+                })
+            );
+        } catch {
+            // Kept for this page when storage is disabled.
+        }
+    }
+
+    applyRinger() {
+        // Both SDKs play their ringtone through device.audio.
+        this.device?.audio?.incoming?.(!this.state.ringerMuted);
+    }
+
+    toggleRinger() {
+        this.state.ringerMuted = !this.state.ringerMuted;
+        this.savePreferences();
+        this.applyRinger();
+    }
+
+    async toggleAlerts() {
+        const Notification = browser.Notification;
+        if (this.state.alerts) {
+            this.state.alerts = false;
+            this.savePreferences();
+            return;
+        }
+        if (!Notification) {
+            this.notification.add(_t("This browser cannot show desktop alerts."), {
+                type: "warning",
+            });
+            return;
+        }
+        const permission =
+            Notification.permission === "granted"
+                ? "granted"
+                : await Notification.requestPermission();
+        if (permission !== "granted") {
+            this.notification.add(
+                _t(
+                    "The browser does not allow desktop alerts for this site. Allow them in the site settings."
+                ),
+                {type: "warning"}
+            );
+            return;
+        }
+        this.state.alerts = true;
+        this.savePreferences();
+    }
+
+    /**
+     * A desktop alert for a call that rings while the page is hidden. It
+     * names nobody: whoever sees the screen does not learn who calls.
+     */
+    alertIncoming(call) {
+        const Notification = browser.Notification;
+        if (
+            !this.state.alerts ||
+            !Notification ||
+            Notification.permission !== "granted" ||
+            !this.pageHidden()
+        ) {
+            return;
+        }
+        try {
+            const alert = new Notification(_t("Incoming call"), {
+                body: _t("Open Odoo to answer."),
+                tag: "voiceml-incoming",
+                requireInteraction: true,
+            });
+            alert.onclick = () => {
+                window.focus();
+                if (this.session === call) {
+                    this.state.open = true;
+                }
+                if (this.alert === alert) {
+                    this.closeAlert();
+                } else {
+                    alert.close();
+                }
+            };
+            this.alert = alert;
+        } catch {
+            // The panel still opens in the page.
+        }
+    }
+
+    pageHidden() {
+        return document.visibilityState === "hidden";
+    }
+
+    closeAlert() {
+        this.alert?.close();
+        this.alert = null;
     }
 
     backspace() {
@@ -538,6 +866,7 @@ export class Webphone extends Component {
             return;
         }
         this.track(call, "outgoing", remote);
+        this.identifyCaller(call);
     }
 
     answer() {

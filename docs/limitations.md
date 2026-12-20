@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.0.0.
+page describes the current version, 19.0.2.1.0.
 
 ## Status
 
@@ -79,6 +79,17 @@ does not settle.
   blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.
 - **The browser rings only in an open tab.** A user is rung in the browser only while an
   Odoo tab is open, the microphone is allowed and the phone shows **Ready**.
+- **Desktop alerts need the browser's permission** and appear only for a call that
+  starts ringing while the Odoo page is hidden. They name nobody.
+- **The panel's favourites and preferences are per browser.** Favourites (up to 50), the
+  muted ringer and desktop alerts are kept in the browser's local storage, not in Odoo:
+  another browser, or a cleared storage, starts without them.
+- **Colleagues are not in the panel's contact search.** The dial field finds contacts; a
+  colleague is reached through **Transfer to a colleague** during a call. Calling a
+  colleague from the panel is not offered yet.
+- **Older calls are not marked Missed.** A call logged before the **Missed** field
+  existed, that nobody answered, whose caller left no voicemail and whose leg completed,
+  shows as Answered in the panel's recent calls.
 - **Click-to-call dials any valid number.** Restrict destinations at the provider.
 - **Spoken prompts are English.** The fixed prompts ("Please leave a message after the
   tone.", the screening prompt, the goodbye, "Press N for …" in a menu) are not

@@ -5,9 +5,14 @@
 - **Browser phone**: a phone icon in the web client registers with the provider's RTC
   SDK and dials phone numbers, answers, mutes, sends DTMF, holds and resumes (in the
   call on VoiceML, through a hold queue on Twilio), and makes blind transfers to a phone
-  number or to a colleague, with a contact search and favourites. A colleague is rung
-  like any call to them; the call records who transferred it and to whom. With **Ring
-  Browser Phone**, calls to the user ring it together with their own phone.
+  number or to a colleague. A colleague is rung like any call to them; the call records
+  who transferred it and to whom. With **Ring Browser Phone**, calls to the user ring it
+  together with their own phone.
+- **The phone panel**: the dial field searches contacts by name or number; tabs list the
+  user's recent calls, with what became of each, and their favourites. A caller card
+  names the contact, or offers to create one; keyboard digits send tones; the systray
+  shows a call's duration and a **Hang up** button. The ringer can be muted, and desktop
+  alerts can announce a call to a hidden page.
 - **Business hours**: answer calls to a user only inside a weekly schedule and its
   holidays; outside it, play a message or go to voicemail.
 - **Call recording and transcription**: record ordinary calls to a user, and ask the
