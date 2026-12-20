@@ -2,17 +2,17 @@
 
 ## What you need
 
-| Item                             | Detail                                                                                                             |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Odoo                             | 19.0 Community, PostgreSQL                                                                                         |
-| Python packages                  | `voiceml` (0.9.5 is the tested version), `phonenumbers` and `httpx` in Odoo's Python environment                   |
-| Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                             |
-| Public URL for Odoo              | `https://`, reachable by the provider                                                                              |
-| For the browser phone on VoiceML | A SIP domain with registration enabled; browsers that may use the microphone and reach the domain's WebSocket port |
-| For the browser phone on Twilio  | The two optional add-ons, a Twilio API key pair and a TwiML App on the account; browser microphone permission      |
-| For AI agents                    | `voiceml_relay` on a public `wss://` URL, and an OpenAI-compatible chat completions endpoint with its key          |
-| For recorded-call analysis       | A model API with `/audio/transcriptions` and `/chat/completions`                                                   |
-| Standard Odoo modules            | `base`, `mail`, `phone_validation`, `rpc`, `sms`, `web`; `crm` for the optional `voiceml_crm` add-on               |
+| Item                             | Detail                                                                                                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Odoo                             | 19.0 Community, PostgreSQL                                                                                                                                           |
+| Python packages                  | `voiceml` (0.9.5 is the tested version), `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
+| Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                                                                               |
+| Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                |
+| For the browser phone on VoiceML | A signing key and a TwiML App on the account; browsers that may use the microphone, reach the VoiceML edge over secure WebSocket on TCP port 8443 and send UDP media |
+| For the browser phone on Twilio  | The optional `voiceml_twilio_phone` add-on, a signing key (API key) and a TwiML App on the account; browser microphone permission                                    |
+| For AI agents                    | `voiceml_relay` on a public `wss://` URL, and an OpenAI-compatible chat completions endpoint with its key                                                            |
+| For recorded-call analysis       | A model API with `/audio/transcriptions` and `/chat/completions`                                                                                                     |
+| Standard Odoo modules            | `base`, `mail`, `phone_validation`, `rpc`, `sms`, `web`; `crm` for the optional `voiceml_crm` add-on                                                                 |
 
 Calls, click-to-call, the browser phone, voicemail, SMS and recorded-call analysis work
 without the relay. Only AI agents need it.
@@ -40,7 +40,7 @@ stack can only receive calls through a tunnel or a reverse proxy.
 
 1. Put `voiceml_connector` on Odoo's addons path, and `voiceml_crm` beside it if you
    want calls on leads and opportunities. For the browser phone on a Twilio company, put
-   `voiceml_twilio_phone` and `voiceml_twilio_inbound` beside them as well.
+   `voiceml_twilio_phone` beside them as well.
 2. Install the Python dependencies in the environment Odoo runs in:
 
    ```bash
@@ -64,12 +64,13 @@ stack can only receive calls through a tunnel or a reverse proxy.
 4. Optionally install **VoiceML CRM**. It needs Odoo's **CRM** app and installs it if it
    is missing. It has no settings of its own; see
    [VoiceML CRM](../voiceml_crm/README.md).
-5. For the browser phone on a Twilio company, optionally install **VoiceML Twilio
-   Browser Phone** and **VoiceML Twilio Incoming Calls**, then follow
-   [Twilio browser phone](twilio-browser-phone.md#setup).
+5. For the browser phone on a Twilio company, install **VoiceML Twilio Browser Phone**
+   as well. It carries Twilio's Voice JavaScript SDK and nothing else; the browser phone
+   on VoiceML needs no add-on. Set the phone up as described in
+   [Configuration](configuration.md#7-the-browser-phone).
 
 Installing the connector creates four groups, two technical users
-(`__voiceml_webhook__`, inactive; `__voiceml_relay__`, active with no password), five
+(`__voiceml_webhook__`, inactive; `__voiceml_relay__`, active with no password), four
 scheduled jobs (listed in [Architecture](architecture.md#scheduled-jobs)) and the list
 of agent tools.
 
@@ -192,18 +193,54 @@ the relay could not reach Odoo, or its session cap is reached.
 ## After installing
 
 Continue with [Configuration](configuration.md): enter the account, press **Sync
-Account**, route the numbers, set each user's phone, and map extensions to users for the
-browser phone.
+Account**, route the numbers, set each user's phone, and set up the browser phone.
 
 ## Upgrading
 
-Update the code, restart Odoo with `-u voiceml_connector,voiceml_crm` (leave
-`voiceml_crm` out if it is not installed), and restart the relay.
+Update the code, restart Odoo with
+`-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (leave out the add-ons that are
+not installed), and restart the relay.
 
 Upgrading to 19.0.1.1.0 runs a migration that updates the "own calls" record rule on
 existing databases, so that ring-group members can read the calls that rang them. The
 rule is loaded once and never overwritten by a plain module update, which is why a
 migration carries the change. New databases get the rule at installation.
+
+### Upgrading to 19.0.2.0.0
+
+`voiceml_connector` 19.0.2.0.0 and `voiceml_twilio_phone` 19.0.2.0.0 replace the SIP
+browser phone with the provider's RTC SDK; see [Browser phone](browser-phone.md). The
+migration:
+
+- moves the settings of the Twilio add-on (**Twilio Browser Transport**, the API key SID
+  and secret, the TwiML App SID) to the connector's **Browser Phone** settings;
+- merges **Ring VoiceML Browser** and **Ring Twilio Browser** into **Ring Browser
+  Phone**: a user who rang in the browser in a company, under either flag, still does;
+- drops the SIP domain, credential list and credential tables, so no SIP password stays
+  in the database, and the tables of the old pending browser calls and Twilio dial
+  tickets;
+- retires `voiceml_twilio_inbound`, whose work is now done by the connector. Its
+  directory is gone from the repository; Odoo logs two warnings once, that its manifest
+  is missing.
+
+After the upgrade:
+
+1. **On a VoiceML company** the browser phone is off. Create a signing key on the
+   account, enter it with a TwiML App under **Settings › VoiceML › Browser Phone**,
+   switch on **Browser Phone** and press **Route Browser Calls to Odoo**; see
+   [Configuration](configuration.md#7-the-browser-phone). Until then users have
+   click-to-call by callback.
+2. **On a Twilio company** the phone keeps working: `voiceml_twilio_phone` still answers
+   the TwiML App's old address, `/voiceml/webhook/twilio/app`. Press **Route Browser
+   Calls to Odoo** to move the app to the new address, `/voiceml/webhook/phone/app`.
+3. The upgrade changes nothing on the provider. A SIP domain that **Route Calls**
+   pointed at `/voiceml/webhook/sip` keeps that voice URL, which Odoo no longer answers,
+   and the SIP credentials stay on the account. Change or remove them in the provider's
+   console.
+
+Phone favorites that the SIP phone stored in the browser move to the browser phone: the
+upgrade records where they were, and each browser moves its own the first time it signs
+in.
 
 The relay stops cleanly on `SIGTERM`: it closes its sockets and delivers the transcript
 of every live call before it exits. Give it a stop timeout of 120 seconds

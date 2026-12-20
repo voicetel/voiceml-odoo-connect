@@ -2,14 +2,14 @@
 
 ## Trust boundaries
 
-| Party          | Reaches                                                                                              | Trusted for                                                                                | How it is authenticated                           |
-| -------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| Provider       | `/voiceml/webhook/*`, the relay's `/ws/`                                                             | That a request really concerns the account                                                 | `X-Twilio-Signature` (HMAC-SHA1 with the API key) |
-| Caller         | Nothing directly                                                                                     | Nothing. Speech, key presses and SMS text are data.                                        | Not authenticated; caller ID can be forged        |
-| Language model | Nothing directly                                                                                     | Nothing. Its output is validated before any effect.                                        |                                                   |
-| Relay          | Four methods on `voiceml.call`                                                                       | Running tools for calls that exist                                                         | An API key of the relay technical user            |
-| Browser phone  | Two methods on `res.users`, one on `voiceml.call` (with the Twilio add-ons: one method more on each) | Nothing. What it reports about a call is checked against the provider before it is logged. | The Odoo session of its user                      |
-| Odoo users     | The Odoo interface                                                                                   | What their groups allow                                                                    | Odoo sign-in                                      |
+| Party          | Reaches                                              | Trusted for                                                                                                  | How it is authenticated                                                    |
+| -------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Provider       | `/voiceml/webhook/*`, the relay's `/ws/`             | That a request really concerns the account                                                                   | `X-Twilio-Signature` (HMAC-SHA1 with the API key)                          |
+| Caller         | Nothing directly                                     | Nothing. Speech, key presses and SMS text are data.                                                          | Not authenticated; caller ID can be forged                                 |
+| Language model | Nothing directly                                     | Nothing. Its output is validated before any effect.                                                          |                                                                            |
+| Relay          | Four methods on `voiceml.call`                       | Running tools for calls that exist                                                                           | An API key of the relay technical user                                     |
+| Browser phone  | Three methods on `res.users`, five on `voiceml.call` | Nothing. Each call needs a single-use ticket from Odoo, and what is logged comes from the provider's events. | The Odoo session of its user; at the provider, an access token Odoo signed |
+| Odoo users     | The Odoo interface                                   | What their groups allow                                                                                      | Odoo sign-in                                                               |
 
 ## Groups
 
@@ -24,12 +24,13 @@ Odoo's Settings group implies VoiceML / Administrator.
 
 Some actions need more than the group that can open the form:
 
-| Action                                                                     | Needs                           |
-| -------------------------------------------------------------------------- | ------------------------------- |
-| **Sync Account**, **Get Balance**                                          | VoiceML / Administrator         |
-| **Route Calls** on a SIP domain, **Rotate Password** on an extension       | VoiceML / Administrator         |
-| Reading or writing the API key, the LLM API key or an extension's password | Settings (system administrator) |
-| Changing the provider, the API host, the LLM base URL or the relay URL     | Settings (system administrator) |
+| Action                                                                                                 | Needs                                                                       |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| **Sync Account**, **Get Balance**                                                                      | VoiceML / Administrator                                                     |
+| **Ring Browser Phone** on a user                                                                       | VoiceML / Administrator                                                     |
+| **Route Browser Calls to Odoo**                                                                        | VoiceML / Administrator, in a settings block only system administrators see |
+| Reading or writing the API key, the LLM API key or the browser phone settings (signing key, TwiML App) | Settings (system administrator)                                             |
+| Changing the provider, the API host, the LLM base URL or the relay URL                                 | Settings (system administrator)                                             |
 
 The last row exists because those four values decide where the API key and the language
 model key are sent. A VoiceML administrator who could point the API host or the LLM base
@@ -41,46 +42,38 @@ API host, the LLM base URL and the relay URL."
 
 R = read, W = write, C = create, D = delete.
 
-| Model                         | User | Administrator | Webhook | Relay | Settings |
-| ----------------------------- | ---- | ------------- | ------- | ----- | -------- |
-| `voiceml.number`              | R    | RWCD          | R       |       |          |
-| `voiceml.holiday`             | R    | RWCD          | R       |       |          |
-| `voiceml.app`                 |      | RWCD          | R       |       |          |
-| `voiceml.caller.id`           | R    | RWCD          | RW      |       |          |
-| `voiceml.call`                | R    | RWCD          | RWC     |       |          |
-| `voiceml.agent`               | R    | RWCD          | R       |       |          |
-| `voiceml.agent.tool`          | R    | R             |         |       |          |
-| `voiceml.menu`                | R    | RWCD          | R       |       |          |
-| `voiceml.menu.option`         | R    | RWCD          | R       |       |          |
-| `voiceml.sip.domain`          |      | RWCD          | R       |       |          |
-| `voiceml.sip.credential.list` |      | RWCD          | R       |       |          |
-| `voiceml.sip.credential`      |      | RWCD          | R       |       |          |
-| `voiceml.browser.call`        |      |               |         |       | RWCD     |
-| `voiceml.twilio.call`         |      |               |         |       | RWCD     |
-| `res.partner`                 |      |               | R       |       |          |
+| Model                 | User | Administrator | Webhook | Relay | Settings |
+| --------------------- | ---- | ------------- | ------- | ----- | -------- |
+| `voiceml.number`      | R    | RWCD          | R       |       |          |
+| `voiceml.holiday`     | R    | RWCD          | R       |       |          |
+| `voiceml.app`         |      | RWCD          | R       |       |          |
+| `voiceml.caller.id`   | R    | RWCD          | RW      |       |          |
+| `voiceml.call`        | R    | RWCD          | RWC     |       |          |
+| `voiceml.agent`       | R    | RWCD          | R       |       |          |
+| `voiceml.agent.tool`  | R    | R             |         |       |          |
+| `voiceml.menu`        | R    | RWCD          | R       |       |          |
+| `voiceml.menu.option` | R    | RWCD          | R       |       |          |
+| `voiceml.phone.call`  |      |               |         |       | RWCD     |
+| `res.partner`         |      |               | R       |       |          |
 
-The relay user has no access rights on any model. Plain VoiceML users cannot read the
-SIP models: a user gets their own extension's registration values through
-`res.users.voiceml_webphone()` and nothing else. `voiceml.browser.call` is a technical
-queue that only the Settings group can open; so is `voiceml.twilio.call`, the dial
-tickets of the Twilio add-on. The `res.partner` row is what this module grants; users
-keep whatever access to contacts their other groups give them.
-
-Although VoiceML administrators may create SIP records, the SIP forms and lists have no
-**New** button: domains, credential lists and extensions come from Sync.
+The relay user has no access rights on any model. `voiceml.phone.call` holds the tickets
+and legs of browser calls; only the Settings group can open it, and users reach their
+own rows only through the browser phone's methods. The `res.partner` row is what this
+module grants; users keep whatever access to contacts their other groups give them.
 
 ## Record rules
 
-| Rule                                                                                                             | Applies to              | Domain                                                                                    |
-| ---------------------------------------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------- |
-| Multi-company, on numbers, apps, caller IDs, agents, calls, menus, SIP domains, credential lists and credentials | Everyone                | `company_id in company_ids`                                                               |
-| Multi-company, on menu options                                                                                   | Everyone                | `menu_id.company_id in company_ids`                                                       |
-| Own calls                                                                                                        | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` or `ring_user_ids` contains the user |
-| All calls                                                                                                        | VoiceML / Administrator | everything                                                                                |
+| Rule                                                                                      | Applies to              | Domain                                                                                    |
+| ----------------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------- |
+| Multi-company, on numbers, apps, caller IDs, agents, calls, menus and browser phone calls | Everyone                | `company_id in company_ids`                                                               |
+| Multi-company, on menu options                                                            | Everyone                | `menu_id.company_id in company_ids`                                                       |
+| Own calls                                                                                 | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` or `ring_user_ids` contains the user |
+| All calls                                                                                 | VoiceML / Administrator | everything                                                                                |
 
-A user therefore sees the calls where they are the **User**, calls an agent transferred
-to them, and calls that rang a ring group they were a member of at the time. Other calls
-answered by an agent are visible to administrators.
+A user therefore sees the calls where they are the **User**, calls an agent or a
+colleague on the browser phone transferred to them (**Transferred To**), and calls that
+rang a ring group they were a member of at the time. Other calls answered by an agent
+are visible to administrators.
 
 The rules are loaded once and are not overwritten by a module update. Databases
 installed before 19.0.1.1.0 get the ring-group clause of the own-calls rule from the
@@ -98,24 +91,63 @@ when it is installed and when a company is created.
 
 ## Secrets
 
-| Secret                 | Stored                                      | Readable by            | Leaves Odoo                                                                                                                                |
-| ---------------------- | ------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Provider API key       | `res.company.voiceml_api_key`               | System administrators  | Only as HTTP Basic authentication to the API host                                                                                          |
-| Language model key     | `res.company.voiceml_llm_key`               | System administrators  | To the relay, in `voiceml_relay_start`, for a live session; and as a bearer header to the LLM base URL from the recorded-call analysis job |
-| SIP extension password | `voiceml.sip.credential.password`           | System administrators  | To the provider when it is rotated; to the browser of the extension's own user, so the browser phone can register                          |
-| Twilio signing key     | `res.company.voiceml_twilio_signing_secret` | System administrators  | Never: it signs the five-minute access tokens of the browser phone on Twilio                                                               |
-| Relay's Odoo API key   | The relay's environment                     | Whoever runs the relay | Only as a bearer header to Odoo                                                                                                            |
+| Secret                    | Stored                                   | Readable by            | Leaves Odoo                                                                                                                                |
+| ------------------------- | ---------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Provider API key          | `res.company.voiceml_api_key`            | System administrators  | Only as HTTP Basic authentication to the API host                                                                                          |
+| Language model key        | `res.company.voiceml_llm_key`            | System administrators  | To the relay, in `voiceml_relay_start`, for a live session; and as a bearer header to the LLM base URL from the recorded-call analysis job |
+| Browser phone signing key | `res.company.voiceml_signing_key_secret` | System administrators  | Never: it signs the one-hour access tokens of the browser phone                                                                            |
+| Relay's Odoo API key      | The relay's environment                  | Whoever runs the relay | Only as a bearer header to Odoo                                                                                                            |
 
 None of the company keys is copied when a company is duplicated, and none is logged.
-Error messages shown to users never include credentials. The keys and the extension
-passwords are stored as ordinary database values, like other Odoo credentials; protect
-database dumps accordingly.
+Error messages shown to users never include credentials. The keys are stored as ordinary
+database values, like other Odoo credentials; protect database dumps accordingly.
 
-An extension's password is generated by Odoo (**Rotate Password**) and stored so that
-the browser phone can sign in. `res.users.voiceml_webphone()` returns it only to the
-user the extension is mapped to, in the current company. When an extension is mapped to
-another user, the stored password is cleared, so the new user never receives the
-previous user's password.
+### The browser phone
+
+The browser never receives the signing secret or a SIP password: it gets an access
+token, and for each call a ticket.
+
+- **The access token.** `res.users.voiceml_phone_registration()` gives an internal user
+  with the VoiceML / User group a token for the current company, and nothing to anyone
+  else. It is signed (HS256) with the company's signing key secret, lives one hour, and
+  names the account, the signing key, the TwiML App and the user's client identity,
+  `odoo_<first 16 hex digits of the SHA-256 of the database UUID>_<company id>_<user id>`.
+  It allows receiving calls for that identity and placing calls through the TwiML App,
+  nothing else. Because the identity names the database, two databases on one account
+  never ring each other's users. The panel renews the token before it expires.
+- **Call tickets.** Odoo authorizes each call from the browser with a ticket of 32
+  random characters, stored on `voiceml.phone.call`, used once and valid for two
+  minutes. It names the user, the destination and the caller ID, which Odoo checks when
+  it issues it. The TwiML App's request is answered from the ticket alone, and only when
+  the ticket is fresh and unused and the request comes from `client:<identity>` of the
+  ticket's user; the number the browser sent is ignored. Anything else is hung up, with
+  a warning in the log.
+- **Call control.** Hold in the hold queue (Twilio), resume, transfer and ending a held
+  call act only on the user's own calls in the current company. A hold on VoiceML is
+  done in the call by the SDK and reaches no Odoo method. An outbound call is known from
+  its ticket. On an incoming call Odoo checks the browser leg with the provider the
+  first time: it must be in the company's account, ring `client:<identity>` of this
+  user, be in progress and have a parent call. Anything else is refused, with a warning
+  in the log.
+- **Transfer to a colleague.** `res.users.voiceml_phone_colleagues()` answers only a
+  VoiceML user, and gives names and user ids only: active internal users of the current
+  company with the VoiceML / User group who can be rung there, not the user. The list is
+  not trusted: `action_browser_transfer` checks the colleague it is given again (an
+  existing, active, internal user other than the caller, a member of the current company
+  with the VoiceML / User group, with a VoiceML Phone or **Ring Browser Phone**) and
+  refuses anything else with "This colleague cannot take a call right now." before the
+  provider is asked. The colleague becomes the call's **Transferred To**, so they may
+  read the call, and its voicemail notice goes to them.
+- **The transfer webhook.** The provider fetches the transferred party's instructions
+  from `/voiceml/webhook/phone/transfer/<id>`, signed like every webhook. Odoo answers
+  only when the request names the other party's leg of that browser call, and hangs up
+  anything else; the destination is read from the row, never from the request.
+- **The rows.** `voiceml.phone.call` is readable by system administrators only and has a
+  multi-company rule. Rows older than a day are deleted when a new ticket is issued.
+- **No SIP password remains.** The 19.0.2.0.0 upgrade drops the tables of the SIP
+  domains, credential lists and credentials, so the extension passwords the SIP browser
+  phone stored are gone from the database. The credentials themselves stay on the
+  provider account until they are deleted there.
 
 ### Recorded-call analysis
 
@@ -153,9 +185,8 @@ the LLM base URL decides where recordings go, only a system administrator can ch
 | `HandoffData`                  | Parsed as JSON and checked against a closed schema                                                                                                  |
 | SMS body                       | Converted to escaped HTML; never interpreted as markup                                                                                              |
 | Media URLs                     | At most ten; kept only when they start with `https://`; shown as links; never fetched                                                               |
-| SIP `To` address               | Matched against a strict pattern; only the username and the domain are used                                                                         |
-| Numbers from the browser phone | Formatted and checked by the server; a call is logged only after the provider confirms it                                                           |
-| Twilio dial ticket             | 32 random characters, single-use, two minutes. The TwiML App request is answered from the ticket and must come from the client identity of its user |
+| Numbers from the browser phone | Formatted and checked by the server; the number dialled is the ticket's, and a call is logged only when the provider reports it                     |
+| Browser call ticket            | 32 random characters, single-use, two minutes. The TwiML App request is answered from the ticket and must come from the client identity of its user |
 | Model API answers              | A transcript or summary must be non-empty text; cut at 100,000 and 8,000 characters                                                                 |
 | Markup templates               | Rendered in `jinja2.sandbox.SandboxedEnvironment` with autoescaping                                                                                 |
 | Python apps                    | Run through Odoo's `safe_eval` with only `E` and `params`                                                                                           |
@@ -197,16 +228,18 @@ write, and each place is narrow:
 | Logging the call's note on a contact; notifying users of a missed call or a voicemail                         | The webhook user cannot write contacts or send notifications                                                                                                                                  |
 | Creating a contact and a target record for a call (**Create a Record From Calls**), and linking them          | The webhook user cannot write business records. From the **Create Record** button the record is created with the user's own rights; only the contact and the link are written with elevation. |
 | Reading the linked record's model name                                                                        | Users cannot read `ir.model`                                                                                                                                                                  |
-| Triggering the download, browser-call and analysis jobs                                                       | Scheduled jobs are administrator records                                                                                                                                                      |
+| Triggering the download and analysis jobs                                                                     | Scheduled jobs are administrator records                                                                                                                                                      |
 | Inbound SMS: finding the target, creating a contact, posting                                                  | The webhook user cannot write business records                                                                                                                                                |
 | SMS status and receipt reconciliation: updating the tracker, marking the SMS for deletion                     | Trackers are administrator-only technical records                                                                                                                                             |
 | Sending SMS: reading the chosen sender and the default number                                                 | The sending user may not read the SMS rows or the company settings                                                                                                                            |
 | Showing **Send From** only when the company sends through VoiceML                                             | Users cannot read that company setting                                                                                                                                                        |
 | Click-to-call and outbound agent calls: writing the call row                                                  | Users have read-only access to calls                                                                                                                                                          |
-| Browser calls: queuing the call, reading the user's own extension, and the job that confirms calls            | Users cannot read SIP credentials or the queue                                                                                                                                                |
-| Twilio browser calls: issuing a dial ticket, and the three webhooks                                           | Users cannot read dial tickets. The webhooks run as the webhook user and use the superuser for the ticket only                                                                                |
-| `voiceml_twilio_inbound`: the user's browser identity on the call's `<Dial>`                                  | The webhook user has no access to `res.users`; the opt-in and the identity are read as the superuser                                                                                          |
-| Storing the balance; storing a rotated extension password; clearing the password of a remapped extension      | The fields are restricted to system administrators or read-only                                                                                                                               |
+| The browser phone's access token: reading the signing key and the TwiML App                                   | The settings are restricted to system administrators                                                                                                                                          |
+| Browser calls: issuing a ticket, hold, resume, transfer and ending a held call; the browser phone's webhooks  | Users and the webhook user cannot read `voiceml.phone.call`. Each method checks the user, the company and the call before it acts, and each webhook its signature and the ticket or leg       |
+| Calls to a user: **Ring Browser Phone** and the user's browser identity on the call's `<Dial>`                | The webhook user has no access to `res.users`                                                                                                                                                 |
+| Transfer to a colleague: listing and checking the colleagues                                                  | Whether a colleague can be rung depends on their groups, companies and company-specific **Ring Browser Phone**, which a user may not read. Only names and ids are returned                    |
+| A transfer: writing who transferred the call and to whom on the call, and the note on the contact             | Users have read-only access to calls; the note is logged whatever the user's rights on the contact                                                                                            |
+| Storing the balance                                                                                           | The field is read-only                                                                                                                                                                        |
 | Checking a user's own caller ID choice                                                                        | The check must see caller IDs the user may not                                                                                                                                                |
 | The recorded-call analysis job                                                                                | It runs as a scheduled job over every company's calls                                                                                                                                         |
 | The relay's company check, call lookup and tool handlers                                                      | The relay user has no access rights                                                                                                                                                           |
@@ -225,8 +258,9 @@ write, and each place is narrow:
 - **Recordings and the model API.** Recorded-call analysis uploads call audio and
   transcripts to the configured model API. See
   [Recorded-call analysis](#recorded-call-analysis).
-- **Extension passwords.** They are stored so the browser phone can register, and reach
-  the browser of the extension's user. Rotate one when a user leaves or changes role.
+- **The browser phone's signing key.** Whoever has its secret can sign access tokens for
+  the account. Use a signing key created for this Odoo, and delete it on the account if
+  it may have leaked.
 - **Recording and AI disclosure.** The greeting check and the consent fields support
   your compliance process; they do not replace it.
 - **Transcripts.** Call transcripts, voicemail transcripts and summaries can contain

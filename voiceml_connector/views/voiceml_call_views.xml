@@ -50,6 +50,10 @@
                         <field name="recording_id" />
                         <field name="voicemail_id" />
                         <field
+                            name="transfer_recording_id"
+                            invisible="not transfer_recording_id"
+                        />
+                        <field
                             name="voicemail_transcript"
                             colspan="2"
                             nolabel="1"
@@ -57,14 +61,24 @@
                         />
                         <field name="audio_skipped" invisible="1" />
                         <field name="voicemail_skipped" invisible="1" />
+                        <field name="transfer_recording_skipped" invisible="1" />
                         <button
                             name="action_listen"
                             type="object"
                             string="Listen"
                             icon="fa-play"
-                            invisible="not audio_skipped and not voicemail_skipped"
+                            invisible="not audio_skipped and not voicemail_skipped and not transfer_recording_skipped"
                         />
                         <field name="sid" />
+                    </group>
+                    <group
+                        string="Transfer"
+                        name="transfer"
+                        invisible="not transferred_by_id"
+                    >
+                        <field name="transferred_by_id" />
+                        <field name="handoff_target_id" />
+                        <field name="transfer_number" />
                     </group>
                     <group string="AI Agent" name="agent" invisible="not agent_id">
                         <field name="agent_id" />

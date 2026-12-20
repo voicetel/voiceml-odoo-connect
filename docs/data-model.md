@@ -11,16 +11,14 @@ erDiagram
     res_company ||--o{ voiceml_agent : owns
     res_company ||--o{ voiceml_call : owns
     res_company ||--o{ voiceml_menu : owns
-    res_company ||--o{ voiceml_sip_domain : owns
+    res_company ||--o{ voiceml_phone_call : owns
     voiceml_number }o--o| res_users : "rings"
     voiceml_number }o--o{ res_users : "rings as a group"
     voiceml_number }o--o| voiceml_app : "runs"
     voiceml_number }o--o| voiceml_agent : "connects"
     voiceml_number }o--o| voiceml_menu : "plays"
     voiceml_menu ||--o{ voiceml_menu_option : "offers"
-    voiceml_sip_credential }o--|| voiceml_sip_credential_list : "belongs to"
-    voiceml_sip_credential }o--o| voiceml_sip_domain : "registers on"
-    voiceml_sip_credential }o--o| res_users : "is the extension of"
+    voiceml_phone_call }o--|| res_users : "placed or taken by"
     voiceml_agent }o--o{ voiceml_agent_tool : "enables"
     voiceml_agent }o--o{ res_users : "hands off to"
     voiceml_call }o--o| res_partner : "contact"
@@ -84,47 +82,6 @@ occasion and the date.
 The hours follow the weekday's rules: equal hours close the day, and a closing hour
 below the opening hour closes after midnight. Without hours, a holiday has no evening
 that runs past midnight.
-
-## `voiceml.sip.domain`, `.credential.list`, `.credential`: extensions
-
-SIP domains (`SD…`), credential lists (`CL…`) and credentials (`CR…`) are created and
-removed by Sync. A credential is a user's extension: a username plus a password that
-only system administrators can read, mapped to a user and a domain.
-
-`voiceml.sip.domain`:
-
-| Field           | Type                 | Notes                                                         |
-| --------------- | -------------------- | ------------------------------------------------------------- |
-| `sid`           | Char                 | `SD…`. Read-only.                                             |
-| `domain_name`   | Char, required       | The registration domain, a bare hostname. Unique per company. |
-| `friendly_name` | Char                 | Changing it renames the domain at the provider                |
-| `company_id`    | Many2one res.company | Required                                                      |
-
-`voiceml.sip.credential.list`:
-
-| Field            | Type                            | Notes                  |
-| ---------------- | ------------------------------- | ---------------------- |
-| `sid`            | Char                            | `CL…`. Read-only.      |
-| `friendly_name`  | Char, required                  |                        |
-| `company_id`     | Many2one res.company            | Required               |
-| `credential_ids` | One2many voiceml.sip.credential | The list's credentials |
-
-`voiceml.sip.credential`:
-
-| Field                | Type                                 | Notes                                                                                                        |
-| -------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `sid`                | Char                                 | `CR…`. Read-only.                                                                                            |
-| `username`           | Char, required                       | Up to 64 letters, digits, `.`, `_` and `-`. Read-only.                                                       |
-| `password`           | Char                                 | System administrators only. Set by **Rotate Password**; cleared when the extension is given to another user. |
-| `credential_list_id` | Many2one voiceml.sip.credential.list | Required; same company                                                                                       |
-| `domain_id`          | Many2one voiceml.sip.domain          | Same company                                                                                                 |
-| `user_id`            | Many2one res.users                   | Extension User. One extension per user and company.                                                          |
-| `company_id`         | Many2one res.company                 | Required                                                                                                     |
-
-Methods: `voiceml.sip.domain.action_push()` is **Route Calls**: it pushes the domain's
-voice URL (`/voiceml/webhook/sip`) so SIP calls to its extensions reach Odoo.
-`voiceml.sip.credential.action_rotate_password()` is **Rotate Password**. Both need
-write access, which only VoiceML administrators have.
 
 ## `voiceml.menu` and `voiceml.menu.option`: spoken menus
 
@@ -191,48 +148,53 @@ has started; only a validated entry can be the default, one per company.
 ## `voiceml.call`: the call log
 
 Record name: the Call SID. Newest first. Every field is read-only; calls are written by
-webhooks, by click-to-call, by the browser-call job, by the analysis job and by the
-relay.
+webhooks, by click-to-call, by the analysis job and by the relay.
 
-| Field                  | Type                   | Notes                                                                                                   |
-| ---------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| `sid`                  | Char, required, unique | `CA…`                                                                                                   |
-| `parent_sid`           | Char                   | Reserved for the parent call's SID                                                                      |
-| `company_id`           | Many2one res.company   | Required                                                                                                |
-| `direction`            | Selection              | `inbound`, `outbound`                                                                                   |
-| `from_number`          | Char                   | E.164, or empty when the provider sent something else                                                   |
-| `to_number`            | Char                   | Same                                                                                                    |
-| `partner_id`           | Many2one res.partner   | Matched on the other party's number; on an outbound agent call, the contact the call was placed for     |
-| `user_id`              | Many2one res.users     | The user rung, the user reached through a menu, or who placed the call                                  |
-| `ring_user_ids`        | Many2many res.users    | The ring-group members this call rang; each of them may read the call                                   |
-| `status`               | Selection              | `queued`, `initiated`, `ringing`, `in-progress`, `completed`, `busy`, `failed`, `no-answer`, `canceled` |
-| `date_end`             | Datetime               | When the final status arrived                                                                           |
-| `duration`             | Integer                | Seconds                                                                                                 |
-| `price`                | Float (12, 5)          | Stored as a positive amount                                                                             |
-| `price_unit`           | Char                   | Currency code                                                                                           |
-| `price_done`           | Boolean                | The price has been read, or given up                                                                    |
-| `price_tries`          | Integer                | Polls that found no price yet; given up at 12                                                           |
-| `recording_sid`        | Char                   | `RE…`                                                                                                   |
-| `recording_id`         | Many2one ir.attachment | The downloaded recording                                                                                |
-| `recording_requested`  | Boolean                | The provider was asked to record this agent call                                                        |
-| `audio_skipped`        | Boolean                | Recording Skipped: its download failed or it was too large                                              |
-| `audio_tries`          | Integer                | Recording Tries: failed downloads of the recording; given up at 5                                       |
-| `voicemail_sid`        | Char                   | `RE…`                                                                                                   |
-| `voicemail_id`         | Many2one ir.attachment | The downloaded voicemail                                                                                |
-| `voicemail_skipped`    | Boolean                | The voicemail's download failed or it was too large                                                     |
-| `voicemail_tries`      | Integer                | Failed downloads of the voicemail; given up at 5                                                        |
-| `voicemail_transcript` | Text                   | The provider's transcription of the voicemail                                                           |
-| `agent_id`             | Many2one voiceml.agent | Set on agent calls                                                                                      |
-| `handoff_target_id`    | Many2one res.users     | Who the agent transferred to                                                                            |
-| `agent_outcome`        | Selection              | `completed`, `hangup`, `transfer`, `machine`, `max_duration`, `max_turns`, `idle`, `error`              |
-| `relay_finished_at`    | Datetime               | When the relay delivered the session's result                                                           |
-| `transcript`           | Text                   | From the relay on an agent call; from the analysis job on a recorded call                               |
-| `summary`              | Text                   | Same                                                                                                    |
-| `analysis_state`       | Selection              | Recorded-call analysis: empty (not attempted), `pending`, `completed`, `failed`, `skipped`              |
-| `analysis_attempts`    | Integer                | Failed analysis attempts; `failed` at 4                                                                 |
-| `analysis_retry_at`    | Datetime               | Earliest time of the next attempt                                                                       |
-| `record_model_id`      | Many2one ir.model      | The linked record's model                                                                               |
-| `record_res_id`        | Integer                | The linked record's id                                                                                  |
+| Field                        | Type                   | Notes                                                                                                                                            |
+| ---------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sid`                        | Char, required, unique | `CA…`                                                                                                                                            |
+| `parent_sid`                 | Char                   | The parent call's SID; on a call placed from the browser phone, the browser's own leg                                                            |
+| `company_id`                 | Many2one res.company   | Required                                                                                                                                         |
+| `direction`                  | Selection              | `inbound`, `outbound`                                                                                                                            |
+| `from_number`                | Char                   | E.164, or empty when the provider sent something else                                                                                            |
+| `to_number`                  | Char                   | Same                                                                                                                                             |
+| `partner_id`                 | Many2one res.partner   | Matched on the other party's number; on an outbound agent call, the contact the call was placed for                                              |
+| `user_id`                    | Many2one res.users     | The user rung, the user reached through a menu, or who placed the call                                                                           |
+| `ring_user_ids`              | Many2many res.users    | The ring-group members this call rang; each of them may read the call                                                                            |
+| `status`                     | Selection              | `queued`, `initiated`, `ringing`, `in-progress`, `completed`, `busy`, `failed`, `no-answer`, `canceled`                                          |
+| `date_end`                   | Datetime               | When the final status arrived                                                                                                                    |
+| `duration`                   | Integer                | Seconds                                                                                                                                          |
+| `price`                      | Float (12, 5)          | Stored as a positive amount                                                                                                                      |
+| `price_unit`                 | Char                   | Currency code                                                                                                                                    |
+| `price_done`                 | Boolean                | The price has been read, or given up                                                                                                             |
+| `price_tries`                | Integer                | Polls that found no price yet; given up at 12                                                                                                    |
+| `recording_sid`              | Char                   | `RE…`                                                                                                                                            |
+| `recording_id`               | Many2one ir.attachment | The downloaded recording                                                                                                                         |
+| `recording_requested`        | Boolean                | The provider was asked to record this agent call                                                                                                 |
+| `audio_skipped`              | Boolean                | Recording Skipped: its download failed or it was too large                                                                                       |
+| `audio_tries`                | Integer                | Recording Tries: failed downloads of the recording; given up at 5                                                                                |
+| `voicemail_sid`              | Char                   | `RE…`                                                                                                                                            |
+| `voicemail_id`               | Many2one ir.attachment | The downloaded voicemail                                                                                                                         |
+| `voicemail_skipped`          | Boolean                | The voicemail's download failed or it was too large                                                                                              |
+| `voicemail_tries`            | Integer                | Failed downloads of the voicemail; given up at 5                                                                                                 |
+| `voicemail_transcript`       | Text                   | The provider's transcription of the voicemail                                                                                                    |
+| `transfer_recording_sid`     | Char                   | `RE…`: the part recorded after a browser phone user transferred the call                                                                         |
+| `transfer_recording_id`      | Many2one ir.attachment | Recording After Transfer: the downloaded part after the transfer                                                                                 |
+| `transfer_recording_skipped` | Boolean                | Its download failed or it was too large                                                                                                          |
+| `transfer_recording_tries`   | Integer                | Failed downloads of it; given up at 5                                                                                                            |
+| `agent_id`                   | Many2one voiceml.agent | Set on agent calls                                                                                                                               |
+| `handoff_target_id`          | Many2one res.users     | Transferred To: the user an agent or a browser phone user transferred the call to. They may read the call, and its voicemail notice goes to them |
+| `transferred_by_id`          | Many2one res.users     | Transferred By: the browser phone user who transferred the call                                                                                  |
+| `transfer_number`            | Char                   | Transferred To Number: the number a browser phone user transferred the call to                                                                   |
+| `agent_outcome`              | Selection              | `completed`, `hangup`, `transfer`, `machine`, `max_duration`, `max_turns`, `idle`, `error`                                                       |
+| `relay_finished_at`          | Datetime               | When the relay delivered the session's result                                                                                                    |
+| `transcript`                 | Text                   | From the relay on an agent call; from the analysis job on a recorded call                                                                        |
+| `summary`                    | Text                   | Same                                                                                                                                             |
+| `analysis_state`             | Selection              | Recorded-call analysis: empty (not attempted), `pending`, `completed`, `failed`, `skipped`                                                       |
+| `analysis_attempts`          | Integer                | Failed analysis attempts; `failed` at 4                                                                                                          |
+| `analysis_retry_at`          | Datetime               | Earliest time of the next attempt                                                                                                                |
+| `record_model_id`            | Many2one ir.model      | The linked record's model                                                                                                                        |
+| `record_res_id`              | Integer                | The linked record's id                                                                                                                           |
 
 The three `analysis_*` fields and the job that fills them come from the abstract model
 `voiceml.recording.analysis.mixin`, which `voiceml.call` inherits. It holds the part of
@@ -240,59 +202,55 @@ the call log that talks to the model API, and `voiceml.call` is its only user.
 
 Public methods:
 
-| Method                                                      | Use                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action_click_to_call(number)`                              | Place a click-to-call by callback for the current user                                                                                                                                                                                    |
-| `action_track_browser_call(call_id, number, lead_id=False)` | Called by the browser phone after it sent a call: queues the call until the provider confirms it. Returns `False` when the call cannot be logged.                                                                                         |
-| `action_twilio_browser_call(number, lead_id=False)`         | With `voiceml_twilio_phone`. Authorizes one call from the browser on a Twilio company: formats the number, checks the caller ID and the record the call was placed from, and returns `{ticket, to}`, or `False` when the transport is off |
-| `action_listen()`                                           | Open the live audio URL of whichever audio was not downloaded                                                                                                                                                                             |
-| `action_create_record()`                                    | Create a record of the number's target model and link it; on a linked call, open the linked record                                                                                                                                        |
-| `action_open_record()`                                      | Open the linked record, after checking the user may read it                                                                                                                                                                               |
-| `voiceml_relay_verify/start/tool/finish`                    | The relay's methods; see [Webhook reference](webhooks.md#relay-facing-methods)                                                                                                                                                            |
+| Method                                                                             | Use                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `action_click_to_call(number)`                                                     | Place a click-to-call by callback for the current user                                                                                                                                                                                           |
+| `action_browser_call(number, lead_id=False)`                                       | Authorizes one call from the browser phone: formats the number, checks the caller ID and the record the call was placed from, and returns `{ticket, to}`, or `False` when the company's browser phone is not set up                              |
+| `action_browser_hold(call_sid)`                                                    | Puts the other party of the user's browser leg `call_sid` in the user's hold queue; returns `{id, remote}`. Used by the panel when the call's SDK has no `call.hold()` (Twilio)                                                                  |
+| `action_browser_resume(session_id)`                                                | Returns `{ticket}`, a ticket with which the browser brings the user's call on hold back                                                                                                                                                          |
+| `action_browser_transfer(number, call_sid=False, session_id=False, user_id=False)` | Blind transfer of the other party, on the live browser leg `call_sid` or the call on hold `session_id`, to the colleague `user_id` or else to `number`. Refuses a colleague who cannot take a call. Records who transferred the call and to whom |
+| `action_browser_hangup_held(session_id)`                                           | Ends the user's call on hold                                                                                                                                                                                                                     |
+| `action_listen()`                                                                  | Open the live audio URL of the first audio that was not downloaded: the recording, the voicemail, then the recording after a transfer                                                                                                            |
+| `action_create_record()`                                                           | Create a record of the number's target model and link it; on a linked call, open the linked record                                                                                                                                               |
+| `action_open_record()`                                                             | Open the linked record, after checking the user may read it                                                                                                                                                                                      |
+| `voiceml_relay_verify/start/tool/finish`                                           | The relay's methods; see [Webhook reference](webhooks.md#relay-facing-methods)                                                                                                                                                                   |
 
 `voiceml_crm` adds no fields to `voiceml.call`. It adds the method
 `action_voiceml_create_lead()` (**Create CRM Lead**), links an ending call to its
 matching lead, and logs the call's one-line note on the linked lead.
 
-## `voiceml.browser.call`: browser calls waiting to be confirmed
+## `voiceml.phone.call`: browser phone calls
 
-One row per call placed from the browser phone that the provider has not confirmed yet.
-Rows are written by `voiceml.call.action_track_browser_call` and removed by the
-**confirm browser calls** job, which turns a confirmed call into a `voiceml.call`. Only
-system administrators have access to the model.
+"Browser Phone Call": one row per call of the browser phone, from the ticket that
+authorises it to the end of the call. `voiceml.call.action_browser_call` writes the row
+of an outbound call; the first hold in the hold queue or transfer of an inbound call
+writes its row. The **On Hold** state and the hold fields are used by the hold queue
+(Twilio); a call held in the call on VoiceML changes nothing here, since Odoo's server
+is not involved. The ticket is all the browser receives. Only system administrators have
+access to the model, within their companies. See [Browser phone](browser-phone.md).
 
-| Field                 | Type                   | Notes                                                                                       |
-| --------------------- | ---------------------- | ------------------------------------------------------------------------------------------- |
-| `sid`                 | Char, required, unique | The Call SID the provider will give the call, derived from the SIP Call-ID                  |
-| `company_id`          | Many2one res.company   | Required                                                                                    |
-| `user_id`             | Many2one res.users     | Required. Who placed the call.                                                              |
-| `address`             | Char, required         | The extension's address, `<username>@<domain>`                                              |
-| `presented_caller_id` | Char                   | The credential list's caller ID, when it is an E.164 number                                 |
-| `destination`         | Char, required         | The number dialled, E.164                                                                   |
-| `lead_id`             | Integer                | The lead the call was started from, when `voiceml_crm` is installed                         |
-| `next_check`          | Datetime, required     | When the provider is asked next                                                             |
-| `tries`               | Integer                | Lookups the provider answered with "not found"; each one doubles the wait, up to 60 minutes |
+| Field              | Type                 | Notes                                                                                     |
+| ------------------ | -------------------- | ----------------------------------------------------------------------------------------- |
+| `company_id`       | Many2one res.company | Required                                                                                  |
+| `user_id`          | Many2one res.users   | Required. Who placed or took the call                                                     |
+| `direction`        | Selection, required  | `outbound`, `inbound`                                                                     |
+| `state`            | Selection, required  | `ticket` (Ticket Issued), `active`, `held` (On Hold), `done` (Finished)                   |
+| `ticket`           | Char, unique         | 32 random characters; single use, cleared when used. A resume ticket replaces it on hold. |
+| `ticket_date`      | Datetime             | A ticket is refused two minutes after this                                                |
+| `destination`      | Char                 | The number dialled, E.164                                                                 |
+| `caller_id`        | Char                 | The caller ID the destination sees                                                        |
+| `remote`           | Char                 | Other Party: the number shown in the panel                                                |
+| `record_model_id`  | Many2one ir.model    | The type of the record the call was placed from (a CRM lead)                              |
+| `record_res_id`    | Integer              | That record                                                                               |
+| `parent_sid`       | Char, unique         | First Browser Leg of an outbound call: the dialed leg reports with it as its parent       |
+| `browser_sid`      | Char, unique         | Browser Leg: the current one, a new one after a resume                                    |
+| `other_sid`        | Char                 | Other Party's Leg: the leg hold and transfer move                                         |
+| `held_since`       | Datetime             | When the call was put on hold; the hold ends after 15 minutes                             |
+| `logged`           | Boolean              | The call log entry of the dialed leg has its final status                                 |
+| `transfer_user_id` | Many2one res.users   | Transferred To: the colleague the user transferred the call to                            |
+| `transfer_number`  | Char                 | Transferred To Number: the number the user transferred the call to                        |
 
-## `voiceml.twilio.call`: dial tickets for calls from the browser on Twilio
-
-With the `voiceml_twilio_phone` add-on. One row per call a user is about to place from
-the browser. `voiceml.call.action_twilio_browser_call(number, lead_id=False)` writes it
-and answers the browser with its ticket and nothing else. Only system administrators
-have access to the model. See [Twilio browser phone](twilio-browser-phone.md).
-
-| Field             | Type                   | Notes                                                                                  |
-| ----------------- | ---------------------- | -------------------------------------------------------------------------------------- |
-| `ticket`          | Char, required, unique | 32 random characters; what the browser sends back through Twilio                       |
-| `company_id`      | Many2one res.company   | Required                                                                               |
-| `user_id`         | Many2one res.users     | Required. Who asked for the call                                                       |
-| `destination`     | Char, required         | The number dialled, E.164                                                              |
-| `caller_id`       | Char, required         | The caller ID the destination sees                                                     |
-| `record_model_id` | Many2one ir.model      | The type of the record the call was placed from                                        |
-| `record_res_id`   | Integer                | That record                                                                            |
-| `parent_sid`      | Char, unique           | The browser's own leg, once the ticket has been used                                   |
-| `call_sid`        | Char                   | The leg to the destination, once Twilio has reported it; it becomes the `voiceml.call` |
-| `done`            | Boolean                | The dial is over, or Twilio reported its outcome                                       |
-| `create_date`     | Datetime               | A ticket is refused after two minutes; rows older than a day are removed               |
+Rows older than a day are deleted when a new ticket is issued.
 
 ## `voiceml.agent`: AI voice agents
 
@@ -354,27 +312,27 @@ values are plain: text, numbers, booleans or `None`.
 
 ### `res.company`
 
-| Field                           | Type                             | Notes                                                                                                                   |
-| ------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `voiceml_provider`              | Selection, required              | `voiceml` or `twilio`. Default `voiceml`. Changed by system administrators only.                                        |
-| `voiceml_api_host`              | Char, computed, stored, editable | From the profile. Changed by system administrators only.                                                                |
-| `voiceml_account_sid`           | Char, unique                     |                                                                                                                         |
-| `voiceml_api_key`               | Char                             | System administrators only                                                                                              |
-| `voiceml_relay_url`             | Char                             | `wss://`. Changed by system administrators only.                                                                        |
-| `voiceml_llm_url`               | Char                             | `https://`. Changed by system administrators only.                                                                      |
-| `voiceml_llm_model`             | Char                             |                                                                                                                         |
-| `voiceml_llm_key`               | Char                             | System administrators only                                                                                              |
-| `voiceml_analyze_calls`         | Boolean                          | Transcribe and Summarize Recorded Calls                                                                                 |
-| `voiceml_speech_model`          | Char                             | Speech-to-Text Model                                                                                                    |
-| `voiceml_fetch_prices`          | Boolean                          |                                                                                                                         |
-| `voiceml_balance`               | Char                             | Read-only                                                                                                               |
-| `voiceml_transcribe_voicemail`  | Boolean                          | Transcribe Voicemail                                                                                                    |
-| `voiceml_sms`                   | Boolean                          | Send SMS via VoiceML                                                                                                    |
-| `voiceml_sms_number_id`         | Many2one voiceml.number          | Default SMS Number                                                                                                      |
-| `voiceml_twilio_phone_enabled`  | Boolean                          | With `voiceml_twilio_phone`. Twilio Browser Transport. System administrators only                                       |
-| `voiceml_twilio_signing_sid`    | Char                             | With `voiceml_twilio_phone`. Twilio API key SID. System administrators only                                             |
-| `voiceml_twilio_signing_secret` | Char                             | With `voiceml_twilio_phone`. Twilio API key secret, not copied when a company is duplicated. System administrators only |
-| `voiceml_twilio_phone_app_sid`  | Char                             | With `voiceml_twilio_phone`. TwiML App SID. System administrators only                                                  |
+| Field                          | Type                             | Notes                                                                                   |
+| ------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------- |
+| `voiceml_provider`             | Selection, required              | `voiceml` or `twilio`. Default `voiceml`. Changed by system administrators only.        |
+| `voiceml_api_host`             | Char, computed, stored, editable | From the profile. Changed by system administrators only.                                |
+| `voiceml_account_sid`          | Char, unique                     |                                                                                         |
+| `voiceml_api_key`              | Char                             | System administrators only                                                              |
+| `voiceml_relay_url`            | Char                             | `wss://`. Changed by system administrators only.                                        |
+| `voiceml_llm_url`              | Char                             | `https://`. Changed by system administrators only.                                      |
+| `voiceml_llm_model`            | Char                             |                                                                                         |
+| `voiceml_llm_key`              | Char                             | System administrators only                                                              |
+| `voiceml_analyze_calls`        | Boolean                          | Transcribe and Summarize Recorded Calls                                                 |
+| `voiceml_speech_model`         | Char                             | Speech-to-Text Model                                                                    |
+| `voiceml_fetch_prices`         | Boolean                          |                                                                                         |
+| `voiceml_balance`              | Char                             | Read-only                                                                               |
+| `voiceml_transcribe_voicemail` | Boolean                          | Transcribe Voicemail                                                                    |
+| `voiceml_sms`                  | Boolean                          | Send SMS via VoiceML                                                                    |
+| `voiceml_sms_number_id`        | Many2one voiceml.number          | Default SMS Number                                                                      |
+| `voiceml_phone_enabled`        | Boolean                          | Browser Phone. System administrators only                                               |
+| `voiceml_signing_key_sid`      | Char                             | Signing Key SID, `SK` and 32 hexadecimal digits. System administrators only             |
+| `voiceml_signing_key_secret`   | Char                             | Signing Key Secret, not copied when a company is duplicated. System administrators only |
+| `voiceml_phone_app_sid`        | Char                             | TwiML App SID, `AP` and 32 hexadecimal digits. System administrators only               |
 
 Each has a related field of the same name on `res.config.settings`.
 
@@ -393,20 +351,25 @@ Readable and writable by the user themselves.
 `voiceml_caller_id_id` accepts only a validated caller ID of one of the user's
 companies.
 
-`voiceml_ring_sip` is an administrator-only, company-dependent Boolean. On VoiceML, it
-adds the user's mapped SIP extension to direct calls. It defaults to off.
+`voiceml_ring_browser` (Ring Browser Phone) is a company-dependent Boolean that only
+VoiceML administrators read and write, not the user. It makes calls to the user ring
+their browser phone, alongside their VoiceML Phone when they have one, on both
+providers: when the user is called, through a ring group, through an agent's transfer,
+and through a colleague's transfer from the browser phone. It defaults to off.
 
-With `voiceml_twilio_inbound`, `voiceml_ring_browser` (Boolean, company-dependent) is
-set by a VoiceML administrator, not by the user: on a Twilio company it makes calls
-routed to the user ring their browser as well.
+`voiceml_phone_favorites_from` (system administrators only) is set by the upgrade to
+19.0.2.0.0: the browser storage key under which the SIP phone kept the user's
+favourites. The registration passes it to the browser, which moves those favourites
+once.
 
 Public methods, all for the browser phone and all limited to VoiceML users:
 
-| Method                          | Use                                                                                                                                                                                                                                            |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `voiceml_webphone()`            | The current user's own registration values (`username`, `password`, `domain`, `wss_url`) in the current company, and nothing else. Empty when the user has no extension with a domain and a stored password.                                   |
-| `voiceml_dial_number(number)`   | What the browser phone dials for `number`: the E.164 form of a phone number, formatted from the company's country; an extension of up to six digits as it is; `False` for anything else.                                                       |
-| `voiceml_twilio_registration()` | With `voiceml_twilio_phone`. What the browser phone on a Twilio company needs to register: `{provider, token}`, a five-minute access token for the user and the company, or `{}` and `{provider}` alone when there is nothing to register with |
+| Method                               | Use                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `voiceml_phone_registration()`       | What the browser phone needs to register in the current company: `{sdk, token, held}`, with a one-hour access token (and `favorites_from` for a user of the SIP phone); `{sdk}` alone when the company's phone is not set up; `{}` otherwise                                                                                              |
+| `voiceml_phone_held()`               | The current user's call in the hold queue (Twilio) in the current company, `{id, remote}`, or `False`                                                                                                                                                                                                                                     |
+| `voiceml_dial_number(number)`        | What the browser phone dials for `number`: the E.164 form of a phone number, formatted from the company's country; `False` for anything else                                                                                                                                                                                              |
+| `voiceml_phone_colleagues(query="")` | The colleagues the current user can transfer a call to, `[{id, name}]`, by name, at most 15: active internal users of the current company with the VoiceML User group who can be rung there (a VoiceML Phone, or Ring Browser Phone with the company's browser phone set up), other than the user. `[]` for a user without VoiceML access |
 
 ### `res.partner`
 
@@ -448,19 +411,18 @@ Public methods: `action_voiceml_calls()` opens the lead's calls;
 
 ## Data records
 
-| XML id                                           | What                                                      |
-| ------------------------------------------------ | --------------------------------------------------------- |
-| `voiceml_connector.group_voiceml_user`           | VoiceML / User                                            |
-| `voiceml_connector.group_voiceml_admin`          | VoiceML / Administrator                                   |
-| `voiceml_connector.group_voiceml_webhook`        | Technical group for webhooks                              |
-| `voiceml_connector.group_voiceml_relay`          | Technical group for the relay                             |
-| `voiceml_connector.user_voiceml_webhook`         | `__voiceml_webhook__`, inactive                           |
-| `voiceml_connector.user_voiceml_relay`           | `__voiceml_relay__`, active, no password                  |
-| `voiceml_connector.cron_fetch_audio`             | Download recordings and voicemail (hourly)                |
-| `voiceml_connector.cron_fetch_prices`            | Read call prices (every 5 minutes)                        |
-| `voiceml_connector.cron_reconcile_browser_calls` | Confirm browser calls (every 2 minutes)                   |
-| `voiceml_connector.cron_reconcile_sms_receipts`  | Ask for missing SMS delivery receipts (every 10 minutes)  |
-| `voiceml_connector.cron_analyze_recordings`      | Transcribe and summarize recorded calls (every 5 minutes) |
-| `voiceml_connector.tool_*`                       | The nine agent tools                                      |
+| XML id                                          | What                                                      |
+| ----------------------------------------------- | --------------------------------------------------------- |
+| `voiceml_connector.group_voiceml_user`          | VoiceML / User                                            |
+| `voiceml_connector.group_voiceml_admin`         | VoiceML / Administrator                                   |
+| `voiceml_connector.group_voiceml_webhook`       | Technical group for webhooks                              |
+| `voiceml_connector.group_voiceml_relay`         | Technical group for the relay                             |
+| `voiceml_connector.user_voiceml_webhook`        | `__voiceml_webhook__`, inactive                           |
+| `voiceml_connector.user_voiceml_relay`          | `__voiceml_relay__`, active, no password                  |
+| `voiceml_connector.cron_fetch_audio`            | Download recordings and voicemail (hourly)                |
+| `voiceml_connector.cron_fetch_prices`           | Read call prices (every 5 minutes)                        |
+| `voiceml_connector.cron_reconcile_sms_receipts` | Ask for missing SMS delivery receipts (every 10 minutes)  |
+| `voiceml_connector.cron_analyze_recordings`     | Transcribe and summarize recorded calls (every 5 minutes) |
+| `voiceml_connector.tool_*`                      | The nine agent tools                                      |
 
 What each job does is in [Architecture](architecture.md#scheduled-jobs).

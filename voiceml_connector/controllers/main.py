@@ -21,10 +21,6 @@ from ..tools.markup import E, response
 
 _logger = logging.getLogger(__name__)
 PARAM_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}$")
-# sip:user@host[:port][;parameters][?headers]; only the user and the host count
-SIP_URI = re.compile(
-    r"^sip:([^@\s:;?]+)@([A-Za-z0-9.-]+)(?::[0-9]{1,5})?(?:;[^?\s]*)?(?:\?\S*)?$"
-)
 SMS_UUID = re.compile(r"^[0-9a-f]{32}$")
 RECORD_ID = re.compile(r"^[0-9]{1,9}$")  # ASCII digits only, unlike str.isdigit
 MAX_PARAMS = 100
@@ -107,6 +103,15 @@ def _call(env, sid):
     return env["voiceml.call"].search([("sid", "=", sid or "")], limit=1)
 
 
+def recording_callback(company, kind="recording"):
+    """Where the provider reports a recording; the part after a transfer apart."""
+    if kind == "transfer_recording":
+        return company._voiceml_signed_url(
+            "/voiceml/webhook/recording", "part=transfer"
+        )
+    return company._voiceml_signed_url("/voiceml/webhook/recording")
+
+
 def hangup(env, text=None):
     return response(E("Say", text) if text else None, E("Hangup"))
 
@@ -158,14 +163,21 @@ class VoiceMLWebhooks(http.Controller):
             return self._dial_group(env, company, number)
         return hangup(env, env._("Sorry, this number cannot take calls right now."))
 
-    def _dial_user(self, env, company, user, record=False, number=None):
+    def _dial_user(
+        self, env, company, user, record=False, number=None, recording="recording"
+    ):
+        """Ring ``user``: browser phone and phone, screening, voicemail.
+
+        ``recording`` names the audio a recorded call keeps: ``recording``, or
+        ``transfer_recording`` for the part after a transfer.
+        """
         user = user.sudo()  # the webhook user has no access to res.users
         # the schedule first: a closed number plays its message to everyone
         if number and not number._voiceml_open():
             return self._voiceml_closed(env, company, user, number)
         phone = user.voiceml_phone
-        uri = user._voiceml_inbound_uri(company)
-        if not (phone or uri):
+        identity = user._voiceml_browser_client(company.sudo())
+        if not (phone or identity):
             return self._voicemail(env, company, user)
         screen = user.voiceml_screen and company._voiceml_signed_url(
             f"/voiceml/webhook/screen/{user.id}"
@@ -176,12 +188,11 @@ class VoiceMLWebhooks(http.Controller):
         }
         if record:
             dial["record"] = "record-from-answer"
-            dial["recordingStatusCallback"] = company._voiceml_signed_url(
-                "/voiceml/webhook/recording"
-            )
+            dial["recordingStatusCallback"] = recording_callback(company, recording)
+        # the browser and the phone ring together; the first to answer takes it
         legs = []
-        if uri:
-            legs.append(E("Sip", uri, url=screen or None))
+        if identity:
+            legs.append(E("Client", identity, url=screen or None))
         if phone:
             legs.append(E("Number", phone, url=screen or None))
         return response(E("Dial", *legs, **dial))
@@ -195,27 +206,32 @@ class VoiceMLWebhooks(http.Controller):
         return response(E("Say", message[:500]), E("Hangup"))
 
     def _dial_group(self, env, company, number):
-        members = number.sudo().ring_user_ids.filtered("voiceml_phone")
+        """Every member at once, on their phone and their browser phone.
+
+        The provider dials up to ten <Number> and ten <Client> nouns in one
+        <Dial>, and a ring group has at most ten members.
+        """
+        company = company.sudo()
+        members = number.sudo().ring_user_ids.filtered(
+            lambda member: member._voiceml_reachable(company)
+        )
         if not members:
             greeting = number.ring_greeting or env._(
                 "No one is available right now. Please leave a message after the tone."
             )
             return self._voicemail_document(env, company, greeting)
         action = company._voiceml_signed_url(f"/voiceml/webhook/ring/dial/{number.id}")
-        legs = [
-            E(
-                "Number",
-                member.voiceml_phone,
-                url=(
-                    member.voiceml_screen
-                    and company._voiceml_signed_url(
-                        f"/voiceml/webhook/screen/{member.id}"
-                    )
-                )
-                or None,
-            )
-            for member in members
-        ]
+        legs = []
+        for member in members:
+            screen = (
+                member.voiceml_screen
+                and company._voiceml_signed_url(f"/voiceml/webhook/screen/{member.id}")
+            ) or None
+            identity = member._voiceml_browser_client(company)
+            if identity:
+                legs.append(E("Client", identity, url=screen))
+            if member.voiceml_phone:
+                legs.append(E("Number", member.voiceml_phone, url=screen))
         return response(E("Dial", *legs, timeout=number.ring_timeout, action=action))
 
     def _voicemail_document(self, env, company, greeting):
@@ -281,9 +297,10 @@ class VoiceMLWebhooks(http.Controller):
         if digits is None:
             url = company._voiceml_signed_url(f"/voiceml/webhook/screen/{user_id}")
             call = _call(env, params.get("ParentCallSid"))
-            caller = (
-                call.partner_id.name or call.from_number or env._("an unknown number")
-            )
+            # the other party: who called, or on a call Odoo placed, who was
+            # called (a transferred one)
+            other = call.to_number if call.direction == "outbound" else call.from_number
+            caller = call.partner_id.name or other or env._("an unknown number")
             prompt = env._("Call from %s. Press 1 to accept.", caller)
             gather = E(
                 "Gather", E("Say", prompt[:300]), numDigits=1, timeout=10, action=url
@@ -312,44 +329,6 @@ class VoiceMLWebhooks(http.Controller):
                     _call(env, params.get("CallSid"))._voiceml_notify_missed(user)
                 return self._voicemail(env, company, user)
         return hangup(env)
-
-    @webhook("/voiceml/webhook/sip")
-    def sip(self, env, company, params):
-        match = SIP_URI.match(params.get("To", ""))
-        if not match:
-            return hangup(env)
-        username, domain_name = match.groups()
-        credential = env["voiceml.sip.credential"].search(
-            [
-                ("username", "=", username),
-                ("domain_id.domain_name", "=", domain_name.lower()),
-                ("company_id", "=", company.id),
-            ],
-            limit=1,
-        )
-        if not credential or not credential.user_id:
-            return hangup(env)
-        user = credential.user_id
-        env["voiceml.call"]._voiceml_log(
-            company,
-            params.get("CallSid", ""),
-            "inbound",
-            params.get("From"),
-            match.group(0),
-            user_id=user.id,
-        )
-        return self._dial_sip(env, company, user, match.group(0))
-
-    def _dial_sip(self, env, company, user, uri):
-        user = user.sudo()
-        return response(
-            E(
-                "Dial",
-                E("Sip", uri),
-                timeout=user.voiceml_ring_timeout,
-                action=company._voiceml_signed_url(f"/voiceml/webhook/dial/{user.id}"),
-            )
-        )
 
     @webhook("/voiceml/webhook/ring/dial/<int:number_id>")
     def ring_dial(self, env, company, params, number_id):
@@ -415,12 +394,13 @@ class VoiceMLWebhooks(http.Controller):
             handoff = validate(json.loads(params.get("HandoffData") or "null"), HANDOFF)
         except (ValueError, SchemaError, RecursionError):
             handoff = None
-        # a transfer goes only to this agent's targets, in this company, with a phone
+        # a transfer goes only to this agent's targets, in this company, who can
+        # be rung on a phone or the browser phone
         target = agent.sudo().handoff_user_ids.filtered(
             lambda user: handoff
             and handoff.get("user_id") == user.id
             and company in user.company_ids
-            and user.voiceml_phone
+            and user._voiceml_reachable(company.sudo())
         )
         if not (handoff and handoff["action"] == "transfer" and target):
             return hangup(env, env._("Thank you for calling, goodbye."))
@@ -439,8 +419,12 @@ class VoiceMLWebhooks(http.Controller):
     @webhook("/voiceml/webhook/recording")
     def recording(self, env, company, params):
         call = _call(env, params.get("CallSid"))
+        transferred = request.httprequest.args.get("part") == "transfer"
         if params.get("RecordingStatus") == "completed" and call:
-            call._voiceml_store_audio("recording", params.get("RecordingSid"))
+            call._voiceml_store_audio(
+                "transfer_recording" if transferred else "recording",
+                params.get("RecordingSid"),
+            )
 
     @webhook("/voiceml/webhook/transcription")
     def transcription(self, env, company, params):
@@ -471,6 +455,9 @@ class VoiceMLWebhooks(http.Controller):
             call._voiceml_status(params)
         else:
             _logger.info("Status for unknown call %s ignored", sid)
+        if STATUS_RANK[status] == 4:
+            # a caller who hangs up while on hold, or talking to a browser
+            env["voiceml.phone.call"].sudo()._other_ended(company, sid)
 
     @webhook("/voiceml/webhook/amd")
     def amd(self, env, company, params):
@@ -504,7 +491,7 @@ class VoiceMLWebhooks(http.Controller):
 
 class VoiceMLAudio(http.Controller):
     @http.route(
-        "/voiceml/audio/<int:call_id>/<any(recording,voicemail):kind>",
+        "/voiceml/audio/<int:call_id>/<any(recording,voicemail,transfer_recording):kind>",
         type="http",
         auth="user",
         methods=["GET"],

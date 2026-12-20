@@ -1,5 +1,5 @@
 1. Install the module in an Odoo 19.0 Community instance with the Python packages
-   `voiceml`, `phonenumbers` and `httpx` available (`sip.js` is vendored). See
+   `voiceml`, `phonenumbers` and `httpx` available (the VoiceML RTC SDK is bundled). See
    `requirements.txt`. The module depends on the standard modules `base`, `mail`,
    `phone_validation`, `rpc`, `sms` and `web`.
 2. Optionally install `voiceml_crm` as well, to link calls to CRM leads and
@@ -12,10 +12,16 @@
 4. If you use the stock Twilio SMS provider too, install `sms_twilio` alongside it: the
    module coexists with it and passes non-VoiceML companies through untouched.
 
-The browser phone needs no extra installation. It registers over WebSocket against the
-user's SIP domain, which must have SIP registration enabled on the provider, and the
-browser must allow microphone access.
+The browser phone needs no extra installation on VoiceML: the connector ships the
+VoiceML RTC SDK 0.4.1. On a Twilio company, install the optional `voiceml_twilio_phone`
+add-on, which ships Twilio's Voice JavaScript SDK. The browser must allow microphone
+access.
 
 When upgrading an existing database to 19.0.1.1.0, update with
 `-u voiceml_connector,voiceml_crm`: a migration updates the record rule that lets
 ring-group members see the calls that rang them.
+
+When upgrading to 19.0.2.0.0, update with
+`-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the modules installed). The
+SIP extensions and their passwords are dropped and `voiceml_twilio_inbound` is retired;
+a VoiceML company then sets up the browser phone with a signing key and a TwiML App.

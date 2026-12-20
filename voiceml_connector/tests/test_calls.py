@@ -7,10 +7,8 @@ from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 
-from ..models.voiceml_browser_call import MAX_PENDING
 from ..models.voiceml_call import MAX_PRICE_TRIES
 from ..models.voiceml_recording_analysis import MAX_AGE_DAYS, MAX_ATTEMPTS
-from ..tools import client
 from .common import VoiceMLCase, json_response, sid
 
 ANALYSIS = "odoo.addons.voiceml_connector.models.voiceml_recording_analysis"
@@ -436,75 +434,6 @@ class TestCalls(VoiceMLCase):
             self.Call._cron_fetch_prices(batch=3)
         self.assertEqual((hopeless | waiting).mapped("price_done"), [True] * 3)
         self.assertFalse(asked, "given up on after a bounded number of polls")
-
-    def _pending_browser_calls(self):
-        # browser calls are confirmed only on the VoiceML provider
-        self.company.voiceml_provider = "voiceml"
-        domain = self.env["voiceml.sip.domain"].create(
-            {"sid": sid("SD", 1), "domain_name": "sip.example.com"}
-        )
-        clist = self.env["voiceml.sip.credential.list"].create(
-            {"sid": sid("CL", 1), "friendly_name": "Users"}
-        )
-        self.env["voiceml.sip.credential"].create(
-            {
-                "sid": sid("CR", 1),
-                "domain_id": domain.id,
-                "credential_list_id": clist.id,
-                "username": "101",
-                "password": "password",
-                "user_id": self.user.id,
-            }
-        )
-        return self.Call.with_user(self.user), self.env["voiceml.browser.call"]
-
-    def test_browser_call_queue_is_bounded(self):
-        calls, queue = self._pending_browser_calls()
-        for bad in (
-            "abc",
-            "x" * 129,
-            "has space-id",
-            "call\nid-1",
-            "-leading",
-            "é" * 8,
-        ):
-            self.assertFalse(calls.action_track_browser_call(bad, DESTINATION), bad)
-        self.assertFalse(queue.search([]))
-        for n in range(MAX_PENDING):
-            self.assertTrue(calls.action_track_browser_call(f"call-{n}", DESTINATION))
-        with self.assertRaisesRegex(UserError, "waiting to be confirmed"):
-            calls.action_track_browser_call("call-one-too-many", DESTINATION)
-        self.assertTrue(
-            calls.action_track_browser_call("call-0", DESTINATION),
-            "a call that is queued already is not one more",
-        )
-        self.assertEqual(queue.search_count([]), MAX_PENDING)
-
-    def test_browser_call_polling_backs_off(self):
-        calls, queue = self._pending_browser_calls()
-        calls.action_track_browser_call("call-1", DESTINATION)
-        calls.action_track_browser_call("call-2", DESTINATION)
-        items = queue.search([])
-        waits = []
-        clients = []
-        real = client.client
-
-        def counted(company):
-            clients.append(company)
-            return real(company)
-
-        with (
-            self.mock_api(lambda request: json_response({"code": 20404}, 404)),
-            patch.object(client, "client", counted),
-        ):
-            for _run in range(7):
-                items.next_check = items[0].create_date
-                queue._cron_reconcile()
-                moment = fields.Datetime.now()
-                waits.append(round((items[0].next_check - moment).total_seconds() / 60))
-        self.assertEqual(waits, [2, 4, 8, 16, 32, 60, 60])
-        self.assertEqual(len(clients), 7, "one client per company and run")
-        self.assertEqual(items.mapped("tries"), [7, 7])
 
     def test_visibility(self):
         other = new_test_user(

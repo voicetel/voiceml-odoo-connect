@@ -22,28 +22,32 @@ All routes under `/voiceml/webhook/` share these rules (see
 
 ## Routes at a glance
 
-| Route                                         | Purpose                                                            |
-| --------------------------------------------- | ------------------------------------------------------------------ |
-| `POST /voiceml/webhook/number`                | Voice URL of a number                                              |
-| `POST /voiceml/webhook/app/<app_id>`          | A call-flow app, called directly                                   |
-| `POST /voiceml/webhook/screen/<user_id>`      | Call screening; the second step of a screened click-to-call        |
-| `POST /voiceml/webhook/dial/<user_id>`        | `<Dial>` action of a call to a user or an extension                |
-| `POST /voiceml/webhook/sip`                   | Voice URL of a SIP domain                                          |
-| `POST /voiceml/webhook/twilio/app`            | With `voiceml_twilio_phone`: the TwiML App's Voice URL             |
-| `POST /voiceml/webhook/twilio/status`         | With `voiceml_twilio_phone`: events of the leg to the destination  |
-| `POST /voiceml/webhook/twilio/dial`           | With `voiceml_twilio_phone`: the `<Dial>` action of a browser call |
-| `POST /voiceml/webhook/ring/dial/<number_id>` | `<Dial>` action of a ring group                                    |
-| `POST /voiceml/webhook/menu/<menu_id>`        | A spoken menu and its key presses                                  |
-| `POST /voiceml/webhook/agent/<agent_id>/done` | `<Connect>` action of an agent call                                |
-| `POST /voiceml/webhook/voicemail`             | `<Record>` action and recording callback of voicemail              |
-| `POST /voiceml/webhook/recording`             | Recording callback of agent calls and recorded user calls          |
-| `POST /voiceml/webhook/transcription`         | Transcription callback of voicemail                                |
-| `POST /voiceml/webhook/call-status`           | Call status callback                                               |
-| `POST /voiceml/webhook/amd`                   | Answering machine detection callback                               |
-| `POST /voiceml/webhook/caller-id`             | Caller ID verification callback                                    |
-| `POST /voiceml/webhook/sms`                   | SMS URL of a number                                                |
-| `POST /voiceml/webhook/sms-status/<uuid>`     | Delivery callback of one message                                   |
-| `GET /voiceml/audio/<call_id>/<kind>`         | Plays a recording for a signed-in user                             |
+| Route                                          | Purpose                                                                |
+| ---------------------------------------------- | ---------------------------------------------------------------------- |
+| `POST /voiceml/webhook/number`                 | Voice URL of a number                                                  |
+| `POST /voiceml/webhook/app/<app_id>`           | A call-flow app, called directly                                       |
+| `POST /voiceml/webhook/screen/<user_id>`       | Call screening; the second step of a screened click-to-call            |
+| `POST /voiceml/webhook/dial/<user_id>`         | `<Dial>` action of a call to a user                                    |
+| `POST /voiceml/webhook/phone/app`              | The browser phone's TwiML App Voice URL                                |
+| `POST /voiceml/webhook/phone/status`           | Events of the leg a browser call dialed                                |
+| `POST /voiceml/webhook/phone/dial`             | `<Dial>` action of a browser leg                                       |
+| `POST /voiceml/webhook/phone/hold/<id>`        | Wait URL of the browser phone's hold queue (hold on Twilio)            |
+| `POST /voiceml/webhook/phone/held/<id>`        | Action of the hold queue, when the party leaves it (hold on Twilio)    |
+| `POST /voiceml/webhook/phone/transfer/<id>`    | What a party transferred from the browser phone does                   |
+| `POST /voiceml/webhook/phone/transferred/<id>` | `<Dial>` action of a transfer to a number                              |
+| `POST /voiceml/webhook/twilio/app`             | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 |
+| `POST /voiceml/webhook/ring/dial/<number_id>`  | `<Dial>` action of a ring group                                        |
+| `POST /voiceml/webhook/menu/<menu_id>`         | A spoken menu and its key presses                                      |
+| `POST /voiceml/webhook/agent/<agent_id>/done`  | `<Connect>` action of an agent call                                    |
+| `POST /voiceml/webhook/voicemail`              | `<Record>` action and recording callback of voicemail                  |
+| `POST /voiceml/webhook/recording`              | Recording callback of agent calls and recorded user calls              |
+| `POST /voiceml/webhook/transcription`          | Transcription callback of voicemail                                    |
+| `POST /voiceml/webhook/call-status`            | Call status callback                                                   |
+| `POST /voiceml/webhook/amd`                    | Answering machine detection callback                                   |
+| `POST /voiceml/webhook/caller-id`              | Caller ID verification callback                                        |
+| `POST /voiceml/webhook/sms`                    | SMS URL of a number                                                    |
+| `POST /voiceml/webhook/sms-status/<uuid>`      | Delivery callback of one message                                       |
+| `GET /voiceml/audio/<call_id>/<kind>`          | Plays a recording for a signed-in user                                 |
 
 Identifiers are checked against these patterns before use:
 
@@ -68,14 +72,14 @@ The Voice URL of every managed number.
 | `From`    | Logged; matched to a contact    |
 | `CallSid` | The call record's identifier    |
 
-| Destination | Answer                                                                                                                                                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| User        | `<Dial timeout action><Number [url]>…</Number></Dial>`, or the voicemail document when the user has no phone. Outside the number's business hours: `<Say>` the closed message and `<Hangup/>`, or the voicemail document. |
-| App         | The app's rendered document                                                                                                                                                                                               |
-| Agent       | `<Connect action><ConversationRelay …/></Connect>`                                                                                                                                                                        |
-| Menu        | `<Gather numDigits="1" timeout action><Say>…</Say></Gather>`                                                                                                                                                              |
-| Ring group  | `<Dial timeout action>` with one `<Number [url]>` per member who has a phone, or the group's voicemail document when none has                                                                                             |
-| None        | `<Say>Sorry, this number cannot take calls right now.</Say><Hangup/>`                                                                                                                                                     |
+| Destination | Answer                                                                                                                                                                                                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| User        | `<Dial timeout action>` with `<Client [url]>` for a user rung in the browser and `<Number [url]>` for the user's phone, or the voicemail document when the user has neither. Outside the number's business hours: `<Say>` the closed message and `<Hangup/>`, or the voicemail document. |
+| App         | The app's rendered document                                                                                                                                                                                                                                                              |
+| Agent       | `<Connect action><ConversationRelay …/></Connect>`                                                                                                                                                                                                                                       |
+| Menu        | `<Gather numDigits="1" timeout action><Say>…</Say></Gather>`                                                                                                                                                                                                                             |
+| Ring group  | `<Dial timeout action>` with, per member, a `<Client [url]>` for **Ring Browser Phone** and a `<Number [url]>` for their phone, or the group's voicemail document when no member can be rung                                                                                             |
+| None        | `<Say>Sorry, this number cannot take calls right now.</Say><Hangup/>`                                                                                                                                                                                                                    |
 
 With **Record User Calls** on, the user branch adds `record="record-from-answer"` and
 `recordingStatusCallback` to the `<Dial>`. With **Create a Record From Calls** on, every
@@ -103,8 +107,9 @@ Reads `ParentCallSid` to name the caller in the prompt.
 
 ### `POST /voiceml/webhook/dial/<user_id>`
 
-The `<Dial>` action of every call to one user: `<Dial><Number>` from a number, from a
-menu option or from an agent transfer, and `<Dial><Sip>` to the user's extension.
+The `<Dial>` action of every call to one user, from a number, from a menu option, from
+an agent transfer or from a browser phone user's transfer to a colleague, whether it
+rang the user's phone (`<Number>`), their browser phone (`<Client>`) or both.
 
 | Reads                           | Answer                                                                                                                                    |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -117,11 +122,11 @@ declined screening (`DialBridged=false`) is not a miss.
 
 Both the `<Record>` action and its recording status callback.
 
-| Request                              | Effect                                                                                                                    | Answer                                    |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Has `RecordingStatus=completed`      | Stores `RecordingSid` as the call's voicemail, schedules the download, notifies the call's user or its ring-group members | `204`                                     |
-| Has `RecordingStatus`, another value | None                                                                                                                      | `204`                                     |
-| No `RecordingStatus`                 | None                                                                                                                      | `<Say>Thank you, goodbye.</Say><Hangup/>` |
+| Request                              | Effect                                                                                                                                                                  | Answer                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Has `RecordingStatus=completed`      | Stores `RecordingSid` as the call's voicemail, schedules the download, notifies the user the call was transferred to, else the call's user, else its ring-group members | `204`                                     |
+| Has `RecordingStatus`, another value | None                                                                                                                                                                    | `204`                                     |
+| No `RecordingStatus`                 | None                                                                                                                                                                    | `<Say>Thank you, goodbye.</Say><Hangup/>` |
 
 Reads `CallSid`, `RecordingSid`, `RecordingStatus`.
 
@@ -130,7 +135,9 @@ Reads `CallSid`, `RecordingSid`, `RecordingStatus`.
 Recording status callback for agent calls (the agent's **Record Calls**) and for calls
 routed to a user (the number's **Record User Calls**). On `RecordingStatus=completed` it
 stores `RecordingSid` as the call's recording and schedules the download. Answers `204`.
-A call keeps the first recording of each kind; later ones are ignored.
+With the query `?part=transfer`, which the browser phone's transfer of a recorded call
+adds to the callback, the recording is stored as the call's **Recording After Transfer**
+instead. A call keeps the first recording of each kind; later ones are ignored.
 
 ### `POST /voiceml/webhook/transcription`
 
@@ -155,7 +162,8 @@ Answers `204`. A call keeps its first transcription; later ones are ignored.
 | `Direction`, `To`, `From` | Used to create the record for an unknown inbound call to a company number |
 | `AnsweredBy`              | On an agent call, a value starting with `machine` or `fax` ends the call  |
 
-Answers `204` always. See [Call status](call-routing.md#call-status).
+Answers `204` always. See [Call status](call-routing.md#call-status). A final status
+also clears a browser phone call whose other party this leg was, held or not.
 
 ### `POST /voiceml/webhook/amd`
 
@@ -168,15 +176,6 @@ The answering machine detection callback of an outbound agent call
 | `AnsweredBy` | A value starting with `machine`, or `fax`, sets the outcome and ends the call |
 
 Answers `204`.
-
-### `POST /voiceml/webhook/sip`
-
-The voice URL of a SIP domain. `To` is `sip:<username>@<domain>`, optionally followed by
-a port, parameters and headers (`sip:101@sip.example.com:5060;transport=tls`); only the
-username and the domain are used. Odoo looks up the credential, logs the call for its
-user and rings the extension with `<Dial timeout action><Sip>`, where the action is
-`/voiceml/webhook/dial/<user_id>`. An unknown or unmapped extension, or a malformed
-`To`, hangs up.
 
 ### `POST /voiceml/webhook/menu/<menu_id>`
 
@@ -247,16 +246,33 @@ Status callback of a caller ID verification.
 
 Answers `204`.
 
-### Twilio browser phone routes
+### Browser phone routes
 
-With the `voiceml_twilio_phone` add-on installed, three more routes carry a call placed
-from the browser on a Twilio company: `/voiceml/webhook/twilio/app` answers the TwiML
-App from a single-use ticket, `/voiceml/webhook/twilio/status` receives the call
-progress events of the leg to the destination, and `/voiceml/webhook/twilio/dial`
-receives the outcome of the `<Dial>`. With `voiceml_twilio_inbound`,
-`/voiceml/webhook/number` and `/voiceml/webhook/dial/<user_id>` also serve a user rung
-in the browser. They follow the common rules above and are described in
-[Twilio browser phone](twilio-browser-phone.md#webhooks).
+Seven routes carry the calls of the browser phone, on both providers:
+
+| Route                                          | Reads                                                          | Answer                                                                                                                                                                                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /voiceml/webhook/phone/app`              | `Ticket`, `CallSid`, `From`                                    | For a dial ticket, `<Dial callerId answerOnBridge action><Number statusCallback statusCallbackEvent>`; for a resume ticket, `<Dial action><Queue>`; otherwise `<Hangup/>`                                                                       |
+| `POST /voiceml/webhook/phone/status`           | `ParentCallSid`, `CallSid`, `CallStatus`, `From`, `To`         | `204`, after the dialed leg is logged and its status updated                                                                                                                                                                                    |
+| `POST /voiceml/webhook/phone/dial`             | `CallSid`, `DialCallStatus`, `DialCallSid`, `DialCallDuration` | An empty `<Response/>`: the browser leg ends. Finishes the log entry should an event have gone missing                                                                                                                                          |
+| `POST /voiceml/webhook/phone/hold/<id>`        | `CallSid`, `QueueTime`                                         | `<Say>Please hold.</Say><Pause length="20"/>` while the call is on hold; `<Leave/>` after 15 minutes or for a call that is not                                                                                                                  |
+| `POST /voiceml/webhook/phone/held/<id>`        | `CallSid`, `QueueResult`                                       | After a hold that ran out (`leave`): the user's voicemail for a caller, "The call has ended. Goodbye." for a party Odoo called. Otherwise `<Hangup/>`                                                                                           |
+| `POST /voiceml/webhook/phone/transfer/<id>`    | `CallSid`                                                      | Only for the transferred party's leg: to a colleague, the same document as a call to that user; to a number, `<Dial [callerId] action [record recordingStatusCallback]><Number>`. Otherwise `<Hangup/>`                                         |
+| `POST /voiceml/webhook/phone/transferred/<id>` | `CallSid`, `DialCallStatus`, `DialBridged`                     | `no-answer`, `busy`, `failed` or `DialBridged=false`: "The person you were transferred to is not available.", then the transferring user's voicemail for a caller, or "Goodbye." and `<Hangup/>` for a party Odoo called. Otherwise `<Hangup/>` |
+
+The ticket is single-use, lives two minutes, and is accepted only from
+`client:<identity>` of the user it was issued to; the number the browser sent is
+ignored. The two hold routes serve the hold queue, which a Twilio company uses; on
+VoiceML the SDK holds a call in the call itself and no webhook is involved. The two
+transfer routes serve a blind transfer on both providers: Odoo redirects the other
+party's leg to the transfer route with a REST call update (`Url`, `Method=POST`). A
+transfer to a number presents the call's caller ID on an outbound call, and lets the
+caller's number through on an inbound one; on an inbound call to a number with **Record
+User Calls** on it records from answer, with the callback
+`/voiceml/webhook/recording?part=transfer`. With the `voiceml_twilio_phone` add-on,
+`/voiceml/webhook/twilio/app` answers like `/voiceml/webhook/phone/app`, for a TwiML App
+still routed to its address before 19.0.2.0.0. They follow the common rules above and
+are described in [Browser phone](browser-phone.md#webhooks).
 
 ## Messaging routes
 
@@ -292,10 +308,11 @@ one tracker. Answers `204`. Status mapping is in [SMS](sms.md#delivery-receipts)
 
 ## User-facing route
 
-### `GET /voiceml/audio/<call_id>/<recording|voicemail>`
+### `GET /voiceml/audio/<call_id>/<recording|voicemail|transfer_recording>`
 
-Plays a recording from the provider for a signed-in user. Odoo fetches the whole file
-from the provider and then sends it; it does not stream it through.
+Plays a recording from the provider for a signed-in user: the call's recording, its
+voicemail, or the part recorded after a browser phone transfer. Odoo fetches the whole
+file from the provider and then sends it; it does not stream it through.
 
 | Condition                                                       | Answer                                                |
 | --------------------------------------------------------------- | ----------------------------------------------------- |
@@ -342,7 +359,6 @@ same call does not ask for a second recording. Returns:
   "llm": {"base_url": "https://…", "model": "…", "key": "…"},
   "profile": {
     "api_host": "…",
-    "sip_wss_port": 443,
     "relay_attributes": "*",
     "provider_attributes": "per_call",
     "send_digits": true,
