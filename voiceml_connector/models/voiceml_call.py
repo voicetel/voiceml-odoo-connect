@@ -61,6 +61,16 @@ AUDIO_STATE = {
 }
 
 
+# what became of a call to the public network the user placed
+OUTBOUND_OUTCOMES = {
+    "completed": "answered",
+    "no-answer": "no_answer",
+    "busy": "busy",
+    "canceled": "cancelled",
+    "failed": "failed",
+}
+
+
 def _validated_in(caller_id, company):
     """A caller ID only this company may present."""
     return caller_id.state == "validated" and caller_id.company_id == company
@@ -125,6 +135,8 @@ class VoiceMLCall(models.Model):
     handoff_target_id = fields.Many2one("res.users", "Transferred To", readonly=True)
     transferred_by_id = fields.Many2one("res.users", readonly=True)
     transfer_number = fields.Char("Transferred To Number", readonly=True)
+    # nobody took the call where it rang: a user, a ring group or a transfer
+    missed = fields.Boolean(readonly=True)
     agent_outcome = fields.Selection([(o, o) for o in OUTCOMES], readonly=True)
     transcript = fields.Text(readonly=True)
     summary = fields.Text(readonly=True)
@@ -272,8 +284,39 @@ class VoiceMLCall(models.Model):
             user=f" ({self.user_id.name})" if self.user_id else "",
         )
 
+    def _voiceml_recent_line(self):
+        """This call as a line of the browser phone's recent calls."""
+        self.ensure_one()
+        inbound = self.direction == "inbound"
+        if inbound:
+            if self.voicemail_sid:
+                outcome = "voicemail"
+            elif self.missed or self.status in (
+                "busy",
+                "failed",
+                "no-answer",
+                "canceled",
+            ):
+                outcome = "missed"
+            else:
+                outcome = "answered" if self.status == "completed" else "in_progress"
+        else:
+            outcome = OUTBOUND_OUTCOMES.get(self.status, "in_progress")
+        return {
+            "id": self.id,
+            "direction": self.direction,
+            "number": (self.from_number if inbound else self.to_number) or "",
+            "name": self.partner_id.display_name or "",
+            "partner_id": self.partner_id.id or False,
+            "outcome": outcome,
+            "duration": self.duration,
+            "date": fields.Datetime.to_string(self.create_date),
+        }
+
     def _voiceml_notify_missed(self, user):
         """Tell the user they missed this call; the webhook user may not notify."""
+        if self:
+            self.missed = True
         if not user:
             return
         caller = self.partner_id.name or self.from_number or "?"

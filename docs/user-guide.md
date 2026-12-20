@@ -93,21 +93,73 @@ The line at the top shows the phone's state:
 | Offline         | Not connected. The phone reconnects by itself and shows **Ready** again once it is registered |
 | Sign-in refused | The phone server refused this browser's sign-in; see below                                    |
 
+The bell next to the state mutes the ringer: incoming calls still open the dialer, but
+the browser plays no ringtone. The screen icon turns on
+[desktop alerts](#desktop-alerts). Both are remembered for you in this browser.
+
+When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
+**Favorites**.
+
 ### Calling
 
-- Type a number, or press the keypad, and press the dial button. You can type a number
-  the way you would write it: Odoo puts it in international form before it is dialled,
-  using your company's country. The phone dials phone numbers only, not extensions.
-- **Contacts and favorites** opens a search box. Type at least two characters of a name
-  or number, press **Search**, and click a contact to call it. The star next to a
-  contact adds its number to your favourites, which are listed below the search. Up to
-  50 favourites are kept, in this browser only.
-- During a call: **Mute**, **Hold**, the keypad (sends tones), **Hang up**, **Transfer**
-  and **Transfer to a colleague**.
-- An incoming call opens the dialer and shows the caller's name when the number belongs
-  to a contact. Press **Answer** or **Reject**. While you are on a call, a new incoming
-  call is left to ring in your other tabs and on your **VoiceML Phone**.
+- Type a number in the field ("Name or number"), or press the keypad, and press the dial
+  button or **Enter**. You can type a number the way you would write it: Odoo puts it in
+  international form before it is dialled, using your company's country. The phone dials
+  phone numbers only, not extensions.
+- **To find a contact**, type part of their name, or three digits or more of their
+  number, in the same field. Up to eight contacts are listed under it; click one to call
+  it. **Enter** calls the first contact listed when you typed a name. The star next to a
+  contact adds its number to your favourites. Colleagues are not found here yet.
+- **Recent** lists your latest calls in the current company, newest first, under
+  **Today**, **Yesterday** or the date: calls to you, calls you placed, calls your ring
+  group rang and calls transferred to you. Each shows the contact or number, what became
+  of it (Answered, Missed or Voicemail for a call to you; Answered, No answer, Busy,
+  Cancelled or Failed for a call you placed; In progress) and the time. Unanswered calls
+  have a red arrow. Click a call to call back, the link icon to open the call, or the
+  star to keep the number in your favourites.
+- **Favorites** lists the numbers you starred. Click one to call it, or its star to
+  remove it. Up to 50 favourites are kept, in this browser only.
 - If you close a tab during a call, the browser asks you first.
+
+### During a call
+
+- The dialer shows the other person's photo and name when exactly one of your contacts
+  has the number, otherwise the number, and the call's duration. **Open contact** opens
+  that contact. For a number none of your contacts has, **Create contact** opens a new
+  contact with the number filled in (a number several contacts share offers neither);
+  once you save it, the dialer shows the name.
+- **Mute**, **Hold**, **Hang up**, **Transfer** and **Transfer to a colleague**.
+- The keypad sends tones, and so do the digits, `*` and `#` of your keyboard, unless you
+  are typing in a field. The tones you sent are shown under the caller ("Tones: …").
+- With the dialer closed, the phone icon shows the call's duration, and a red **Hang
+  up** button next to it ends the call.
+
+### Incoming calls
+
+An incoming call opens the dialer and shows the caller as above. Press **Answer** or
+**Reject**; while the dialer is closed, the red button next to the phone icon rejects
+the call. While you are on a call, a new incoming call is left to ring in your other
+tabs and on your **VoiceML Phone**.
+
+### Desktop alerts
+
+Press the screen icon at the top of the dialer and allow notifications when the browser
+asks. From then on, a call that rings while Odoo is not on screen (another tab in front,
+or the window minimised) shows a desktop alert, "Incoming call", that names nobody.
+Click it to bring Odoo to the front, and answer in the dialer. If the browser cannot
+show alerts, or notifications are blocked for the site, the dialer says so; allow them
+in the browser's site settings and press the icon again.
+
+### If a call fails
+
+| Message                                                                                       | What to do                                                            |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| The browser refused the microphone. Allow it for this site, then call again.                  | Allow the microphone in the browser's site settings                   |
+| No microphone could be used. Check that one is connected and not used by another application. | Connect a headset, or close the application that holds the microphone |
+| The connection to the phone server timed out. Check the network or the firewall.              | Check your network connection; if it persists, ask your administrator |
+| The connection to the phone server was lost. Check the network or the firewall.               | The same                                                              |
+| The call's audio could not be connected. The network may block it: check the firewall.        | Ask your administrator: the network may block the call's audio        |
+| The phone could not complete the call.                                                        | Call again; if it persists, ask your administrator                    |
 
 ### Hold
 

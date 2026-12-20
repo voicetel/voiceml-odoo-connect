@@ -338,6 +338,8 @@ class VoiceMLWebhooks(http.Controller):
         if not number:
             return hangup(env)
         missed = params.get("DialCallStatus") in ("no-answer", "busy", "failed")
+        if missed:
+            _call(env, params.get("CallSid")).missed = True
         if missed or params.get("DialBridged") == "false":
             greeting = number.ring_greeting or env._(
                 "No one is available right now. Please leave a message after the tone."

@@ -25,7 +25,7 @@ const DESTINATION = "+16313530000";
 const CALLER = "+12165285911";
 const LEG = `CA${"1".repeat(32)}`;
 const MENU = ".o_voiceml_webphone";
-const REMOTE = `${MENU} .text-primary`;
+const REMOTE = `${MENU} .o_voiceml_caller`;
 const MUTE = `${MENU} button[title='Mute']`;
 const HOLD = `${MENU} button[title='Hold']`;
 const TRANSFER = `${MENU} button[title='Transfer']`;
@@ -112,6 +112,8 @@ class FakeDevice extends Endpoint {
         created.push(this);
         this.token = token;
         this.options = options;
+        // The ringtone switch both SDKs have
+        this.audio = {incoming: (on) => (this.ringer = on)};
     }
     async register() {
         this.emit("registered");
@@ -436,7 +438,7 @@ test("transfer sends the live call on, then a held one", async () => {
     const phone = await mountRegistered();
     patchWithCleanup(phone.notification, {add: () => notifications.shown++});
     let call = await activeCall(phone);
-    await contains(`${MENU} input`).edit(CALLER);
+    await contains(`${MENU} input`).edit(CALLER, {confirm: false});
     await contains(TRANSFER).click();
     await until(() => notifications.shown === 1);
     expect(phone.state.entry).toBe("");
@@ -447,7 +449,7 @@ test("transfer sends the live call on, then a held one", async () => {
     await waitFor(HELD);
     call.emit("disconnect");
     await until(gone(REMOTE));
-    await contains(`${MENU} input`).edit(CALLER);
+    await contains(`${MENU} input`).edit(CALLER, {confirm: false});
     await contains(TRANSFER).click();
     await until(gone(HELD));
     const dialed = [`ticket:${DESTINATION}:false`, `connect:${TICKET}`];
@@ -529,21 +531,281 @@ test("a failed registration request is retried with backoff", async () => {
     await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
 });
 
-test("the phone can find a contact and dial from favorites", async () => {
+test("the dial field finds contacts by name, Enter dials, favorites have a tab", async () => {
     mockPhone();
-    onRpc("res.partner", "search_read", () => [
-        {id: 1, display_name: "Test Contact", phone_sanitized: DESTINATION},
-    ]);
+    onRpc("res.partner", "search_read", ({kwargs}) => {
+        const [, criterion] = kwargs.domain;
+        expect.step(`search:${criterion.join(" ")}`);
+        return [{id: 1, display_name: "Test Contact", phone_sanitized: DESTINATION}];
+    });
     const phone = await mountRegistered();
-    await contains("button:contains(Contacts and favorites)").click();
-    await contains("input[aria-label='Find a contact']").edit("Test");
-    await contains("button:contains(Search)").click();
-    await contains("button[title='Toggle favorite']").click();
+    const field = `${MENU} input[aria-label='Name or number to call']`;
+    await contains(field).edit("Tes", {confirm: false});
+    await waitFor(`${MENU} .o_voiceml_matches li:contains(Test Contact)`);
+    await contains(
+        `${MENU} .o_voiceml_matches button[title='Toggle favorite']`
+    ).click();
     expect(phone.state.favorites).toEqual([DESTINATION]);
-    await contains(`button:contains(${DESTINATION})`).click();
+    // Digits search the numbers, from the third one
+    await contains(field).edit("63", {confirm: false});
+    await until(() => !phone.state.matches.length);
+    await contains(field).edit("631", {confirm: false});
+    await until(() => phone.state.matches.length === 1);
+    await contains(field).edit("Test", {confirm: false});
+    await until(() => phone.state.matches.length === 1);
+    await contains(field).press("Enter");
     await waitFor(REMOTE);
     expect(phone.state.remote).toBe(DESTINATION);
-    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+    phone.session.emit("disconnect");
+    await until(gone(REMOTE));
+    await contains(`${MENU} button[data-tab='favorites']`).click();
+    await contains(
+        `${MENU} .o_voiceml_favorites button:contains(${DESTINATION})`
+    ).click();
+    await waitFor(REMOTE);
+    expect.verifySteps([
+        "search:name ilike Tes",
+        "search:phone_sanitized ilike 631",
+        "search:name ilike Test",
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+    ]);
+});
+
+test("keyboard digits send tones during a call, not while typing in a field", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    const key = (target, value, options = {}) =>
+        target.dispatchEvent(
+            new KeyboardEvent("keydown", {key: value, bubbles: true, ...options})
+        );
+    key(document.body, "5");
+    key(document.body, "#");
+    key(document.body, "a");
+    key(document.body, "7", {ctrlKey: true});
+    key(document.body, "7", {repeat: true});
+    key(document.querySelector(`${MENU} input`), "9");
+    await waitFor(`${MENU} .o_voiceml_tones:contains(5#)`);
+    // The keypad sends tones too, shown with the others
+    await contains(`${MENU} [data-digit='1']`).click();
+    await waitFor(`${MENU} .o_voiceml_tones:contains(5#1)`);
+    phone.session.emit("disconnect");
+    await until(gone(REMOTE));
+    key(document.body, "3");
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "digits:5",
+        "digits:#",
+        "digits:1",
+    ]);
+});
+
+test("recent calls are grouped by day and call back, open or star", async () => {
+    mockPhone();
+    const stamp = (days) =>
+        luxon.DateTime.utc().minus({days}).toFormat("yyyy-MM-dd HH:mm:ss");
+    onRpc("res.users", "voiceml_phone_recent", () => [
+        {
+            id: 3,
+            direction: "inbound",
+            number: CALLER,
+            name: "Caller Co",
+            partner_id: 9,
+            outcome: "missed",
+            duration: 0,
+            date: stamp(0),
+        },
+        {
+            id: 2,
+            direction: "outbound",
+            number: DESTINATION,
+            name: "",
+            partner_id: false,
+            outcome: "answered",
+            duration: 61,
+            date: stamp(1),
+        },
+        {
+            id: 1,
+            direction: "outbound",
+            number: DESTINATION,
+            name: "",
+            partner_id: false,
+            outcome: "busy",
+            duration: 0,
+            date: stamp(9),
+        },
+    ]);
+    const phone = await mountRegistered();
+    patchWithCleanup(phone.env.services.action, {
+        doAction: (action) => expect.step(`open:${action.res_model}:${action.res_id}`),
+    });
+    await contains(`${MENU} button[data-tab='recent']`).click();
+    await waitFor(`${MENU} .o_voiceml_recent .fw-bold:contains(Today)`);
+    expect(`${MENU} .o_voiceml_recent .fw-bold:contains(Yesterday)`).toHaveCount(1);
+    expect(`${MENU} .o_voiceml_recent_line`).toHaveCount(3);
+    expect(`${MENU} .o_voiceml_recent_line:contains(Missed)`).toHaveCount(1);
+    expect(`${MENU} .o_voiceml_recent_line .text-danger`).toHaveCount(2);
+    await contains(
+        `${MENU} .o_voiceml_recent_line button[title='Toggle favorite']`
+    ).click();
+    expect(phone.state.favorites).toEqual([CALLER]);
+    await contains(
+        `${MENU} .o_voiceml_recent_line button[title='Open the call']`
+    ).click();
+    await contains(`${MENU} .o_voiceml_recent_line button[title='Call back']`).click();
+    await waitFor(REMOTE);
+    expect.verifySteps([
+        "open:voiceml.call:3",
+        `ticket:${CALLER}:false`,
+        `connect:${TICKET}`,
+    ]);
+});
+
+test("the ringer can be muted, and stays muted for the next device", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    expect(created[0].ringer).toBe(true);
+    await contains(`${MENU} button[title='Mute the ringer']`).click();
+    expect(created[0].ringer).toBe(false);
+    expect(`${MENU} button[title='Mute the ringer'] .fa-bell-slash`).toHaveCount(1);
+    created[0].emit("error", {code: 31202});
+    await contains(`${MENU} .alert-danger button`).click();
+    await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
+    expect(created[1].ringer).toBe(false);
+    expect(phone.state.ringerMuted).toBe(true);
+    expect.verifySteps(["registration"]);
+});
+
+test("a desktop alert shows a call that rings in a hidden page", async () => {
+    mockPhone();
+    class FakeNotification {
+        static permission = "default";
+        static async requestPermission() {
+            expect.step("permission");
+            FakeNotification.permission = "granted";
+            return "granted";
+        }
+        constructor(title, options) {
+            expect.step(`alert:${title}:${options.body}`);
+            FakeNotification.last = this;
+        }
+        close() {
+            expect.step("alert closed");
+        }
+    }
+    patchWithCleanup(browser, {Notification: FakeNotification});
+    patchWithCleanup(Webphone.prototype, {pageHidden: () => true});
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[title='Desktop alerts for incoming calls']`).click();
+    await until(() => phone.state.alerts);
+    phone.state.open = false;
+    const call = new FakeCall({From: CALLER, CallSid: LEG});
+    created[0].emit("incoming", call);
+    await until(() => Boolean(FakeNotification.last));
+    FakeNotification.last.onclick();
+    expect(phone.state.open).toBe(true);
+    call.emit("cancel");
+    expect.verifySteps([
+        "permission",
+        "alert:Incoming call:Open Odoo to answer.",
+        "alert closed",
+    ]);
+});
+
+test("a call in progress can be hung up from the systray", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await contains(`${MENU} > button[title='Phone']`).click();
+    expect(phone.state.open).toBe(false);
+    await contains(`${MENU} .o_voiceml_systray_hangup`).click();
+    expect(phone.state.phase).toBe("ending");
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "disconnect",
+    ]);
+});
+
+test("the caller card opens a known contact and creates an unknown one", async () => {
+    mockPhone();
+    let contacts = [{id: 9, display_name: "Dest"}];
+    onRpc("res.partner", "search_read", () => contacts);
+    const phone = await mountRegistered();
+    patchWithCleanup(phone.env.services.action, {
+        doAction: (action) =>
+            expect.step(
+                `action:${action.res_id || "new"}:${action.context?.default_phone || ""}`
+            ),
+    });
+    let call = await activeCall(phone);
+    await waitFor(`${MENU} .o_voiceml_caller:contains(Dest)`);
+    expect(`${MENU} .o_voiceml_caller img`).toHaveCount(1);
+    await contains(`${MENU} button[title='Open contact']`).click();
+    call.emit("disconnect");
+    await until(gone(REMOTE));
+    // A number two contacts share names nobody, and offers no new contact
+    contacts = [
+        {id: 9, display_name: "Dest"},
+        {id: 10, display_name: "Other"},
+    ];
+    call = await activeCall(phone);
+    await until(() => phone.state.callerChecked);
+    expect(`${MENU} .o_voiceml_caller button`).toHaveCount(0);
+    expect(`${MENU} .o_voiceml_caller:contains(Dest)`).toHaveCount(0);
+    call.emit("disconnect");
+    await until(gone(REMOTE));
+    // An unknown number can become a contact
+    contacts = [];
+    call = await activeCall(phone);
+    await waitFor(`${MENU} button[title='Create contact']`);
+    await contains(`${MENU} button[title='Create contact']`).click();
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "action:9:",
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `action:new:${DESTINATION}`,
+    ]);
+});
+
+test("a call that fails says what to do", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    const messages = [];
+    patchWithCleanup(phone.notification, {
+        add: (message) => messages.push(String(message)),
+    });
+    let call = await activeCall(phone);
+    call.emit("error", {code: 31401});
+    await until(() => messages.length === 1);
+    expect(messages[0]).toInclude("microphone");
+    await until(gone(REMOTE));
+    call = await activeCall(phone);
+    call.emit("error", {code: 31005});
+    await until(() => messages.length === 2);
+    await until(gone(REMOTE));
+    expect(messages[1]).toInclude("network");
+    call = await activeCall(phone);
+    call.emit("error", {code: 31486});
+    await until(() => messages.length === 3);
+    expect(messages[2]).toBe("The phone could not complete the call.");
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+    ]);
 });
 
 test("the SIP phone's favorites move to the browser phone once", async () => {

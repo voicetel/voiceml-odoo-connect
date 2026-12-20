@@ -1036,6 +1036,127 @@ class TestPhoneCalls(VoiceMLHttpCase):
             self.env["res.users"].with_user(self.user).voiceml_phone_held()
         )
 
+    # the panel
+
+    def test_recent_calls_say_what_became_of_each_call(self):
+        partner = self.env["res.partner"].create(
+            {"name": "Caller Co", "phone": OTHER_NUMBER}
+        )
+        peer = self._colleague("vml_recent_peer")
+
+        def log(n, direction, status, **values):
+            other = {"from_number": OTHER_NUMBER, "to_number": LINE}
+            if direction == "outbound":
+                other = {"from_number": CALLER, "to_number": DESTINATION}
+            return self.Call.create(
+                {
+                    "sid": sid("CA", 200 + n),
+                    "company_id": self.company.id,
+                    "direction": direction,
+                    "status": status,
+                    "user_id": self.user.id,
+                    **other,
+                    **values,
+                }
+            )
+
+        answered = log(1, "inbound", "completed", partner_id=partner.id, duration=42)
+        missed = log(2, "inbound", "completed", missed=True)
+        voicemail = log(3, "inbound", "completed", voicemail_sid=sid("RE", 9))
+        gone = log(4, "inbound", "no-answer")
+        placed = log(5, "outbound", "completed")
+        busy = log(6, "outbound", "busy")
+        ringing = log(7, "outbound", "ringing")
+        rang = log(8, "inbound", "completed", user_id=False)
+        rang.ring_user_ids = self.user
+        handed = log(9, "inbound", "completed", user_id=peer.id)
+        handed.handoff_target_id = self.user
+        log(10, "inbound", "completed", user_id=peer.id)  # someone else's
+        lines = self.env["res.users"].with_user(self.user).voiceml_phone_recent()
+        by_id = {line["id"]: line for line in lines}
+        self.assertEqual(
+            {
+                call.id: by_id[call.id]["outcome"]
+                for call in (
+                    answered,
+                    missed,
+                    voicemail,
+                    gone,
+                    placed,
+                    busy,
+                    ringing,
+                    rang,
+                    handed,
+                )
+            },
+            {
+                answered.id: "answered",
+                missed.id: "missed",
+                voicemail.id: "voicemail",
+                gone.id: "missed",
+                placed.id: "answered",
+                busy.id: "busy",
+                ringing.id: "in_progress",
+                rang.id: "answered",
+                handed.id: "answered",
+            },
+        )
+        self.assertEqual(len(lines), 9, "only the user's own calls")
+        self.assertEqual(
+            {
+                k: by_id[answered.id][k]
+                for k in ("number", "name", "partner_id", "direction", "duration")
+            },
+            {
+                "number": OTHER_NUMBER,
+                "name": "Caller Co",
+                "partner_id": partner.id,
+                "direction": "inbound",
+                "duration": 42,
+            },
+        )
+        self.assertEqual(by_id[placed.id]["number"], DESTINATION)
+        self.assertEqual([line["id"] for line in lines][0], handed.id, "newest first")
+        self.assertEqual(
+            len(self.env["res.users"].with_user(self.user).voiceml_phone_recent(3)), 3
+        )
+        outsider = new_test_user(
+            self.env, "vml_recent_outsider", groups="base.group_user"
+        )
+        self.assertEqual(
+            self.env["res.users"].with_user(outsider).voiceml_phone_recent(), []
+        )
+
+    def test_a_missed_call_is_marked(self):
+        number = self.env["voiceml.number"].create(
+            {"phone": LINE, "sid": sid("PN", 69), "user_id": self.user.id}
+        )
+        params = {"CallSid": sid("CA", 210), "From": OTHER_NUMBER, "To": number.phone}
+        self.post("/voiceml/webhook/number", params)
+        call = self.Call.search([("sid", "=", sid("CA", 210))])
+        self.assertFalse(call.missed)
+        self.post(
+            f"/voiceml/webhook/dial/{self.user.id}",
+            {"CallSid": call.sid, "DialCallStatus": "no-answer"},
+        )
+        self.assertTrue(call.missed)
+        group = self.env["voiceml.number"].create(
+            {
+                "phone": "+15005550007",
+                "sid": sid("PN", 70),
+                "ring_user_ids": [(6, 0, self.user.ids)],
+            }
+        )
+        self.post(
+            "/voiceml/webhook/number",
+            {"CallSid": sid("CA", 211), "From": OTHER_NUMBER, "To": group.phone},
+        )
+        self.post(
+            f"/voiceml/webhook/ring/dial/{group.id}",
+            {"CallSid": sid("CA", 211), "DialCallStatus": "busy"},
+        )
+        self.assertTrue(self.Call.search([("sid", "=", sid("CA", 211))]).missed)
+
     # setup
 
     def test_route_app_points_the_twiml_app_at_odoo(self):
