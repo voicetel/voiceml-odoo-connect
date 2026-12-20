@@ -294,8 +294,8 @@ Every call on screen, incoming and outgoing, has a caller card:
   under it, and neither **Open contact** nor **Create contact**. An incoming call from a
   browser comes from `client:<identity>`; the panel asks
   `res.users.voiceml_phone_identify(identity)`, which names the user only for an
-  identity of the same database and the current company, of an internal user of that
-  company. Otherwise the card shows "A colleague".
+  identity of the same database and the current company, of an active internal VoiceML
+  user of that company. Otherwise the card shows "A colleague".
 - **Text the caller** (the speech bubble) for a phone number in E.164 form: it opens the
   [conversation](#messages) with that number beside the call.
 - **Number card** (the address-card icon) for a phone number in E.164 form: it opens the
@@ -1572,10 +1572,11 @@ the invitee never opens the panel.
 
 When the company's recording policy requires it, the room is recorded from the start.
 `/voiceml/webhook/phone/conference-recording/<id>` stores the completed recording as the
-host call's **Recording After Transfer** and schedules its download. A following tab
-shows that the other tab is in a conference and can hang up there; participant controls,
-the keypad and the audio remain in the tab with the phone. The mini phone keeps its
-ordinary call controls, not the participant list.
+host call's **Conference Recording**, separate from its **Recording After Transfer**,
+and schedules its download. A following tab shows that the other tab is in a conference
+and can hang up there; participant controls, the keypad and the audio remain in the tab
+with the phone. The mini phone keeps its ordinary call controls, not the participant
+list.
 
 ## Inbound queues
 
@@ -1688,7 +1689,7 @@ call form lists them under **Browser Recordings**. When a recording is completed
 scheduled job "download recordings and voicemail" downloads it into an attachment on the
 call, `recording-<Call SID>-<Recording SID>.wav`, with the same size limit and retries
 as other audio. Browser recordings are separate from the call's **Recording** (Record
-User Calls) and **Recording After Transfer**.
+User Calls), **Recording After Transfer** and **Conference Recording**.
 
 ## Webhooks
 
@@ -1705,7 +1706,7 @@ User Calls) and **Recording After Transfer**.
 | `POST /voiceml/webhook/phone/transferred/<id>`          | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                              |
 | `POST /voiceml/webhook/phone/joined/<id>`               | The recording status callback of an attended transfer's room           | `204`. When the recording is completed, stores it as the caller's call's **Recording After Transfer** and schedules the download                                           |
 | `POST /voiceml/webhook/phone/conference/<id>`           | Signed conference and participant events                               | `204` after reconciling the room, participant state and call log; a host leave or conference end finishes the room                                                         |
-| `POST /voiceml/webhook/phone/conference-recording/<id>` | The recording status callback of a conference room                     | `204`. On completion, stores the recording as the host call's **Recording After Transfer** and schedules the download                                                      |
+| `POST /voiceml/webhook/phone/conference-recording/<id>` | The recording status callback of a conference room                     | `204`. On completion, stores the recording as the host call's **Conference Recording** and schedules the download                                                          |
 | `POST /voiceml/webhook/queue/wait/<id>`                 | A queue caller's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, with position when available; `<Leave/>` at timeout; ringing/active polls hold rather than tear down the agent call         |
 | `POST /voiceml/webhook/queue/left/<id>`                 | The Enqueue action when a caller leaves the queue                      | Handles QueueResult: bridged, hangup, leave, error, queue-full, system-error and redirects; fallback retries replay stored TwiML                                           |
 | `POST /voiceml/webhook/queue/agent/<id>`                | The signed URL fetched after call-specific dequeue                     | `<Dial><Client>` for the selected agent and exact caller, with answered status callback and remaining wait as timeout                                                      |
@@ -1746,20 +1747,20 @@ call.
   `action_browser_call` check the colleague they are given (active, internal, of the
   current company, a VoiceML user, reachable there and not in Do Not Disturb, not the
   user) whatever the list showed. `voiceml_phone_identify` answers only VoiceML users,
-  and names a user only from an identity of the same database and the current company,
-  with their name and id. `voiceml_phone_dnd` answers only VoiceML users and sets only
-  the user's own field. `voiceml_phone_recent` answers only VoiceML users, with the
-  calls the user may read as a VoiceML user in the current company. The contact search
-  and the caller card read contacts with the user's own access rights.
-  `action_browser_recording` and `action_browser_record` answer only VoiceML users, for
-  their own live call, with the same checks as hold. `action_browser_join` answers only
-  VoiceML users, and checks both calls as hold and transfer do: the user's own live
-  browser leg, and their own other line or call in the hold queue. `action_browser_park`
-  answers only VoiceML users, for their own live call, with the same checks as hold, and
-  only for a slot of the current company. `action_browser_pick_up` and
-  `voiceml_phone_parked` answer only VoiceML users, for the slots of the current
-  company; any of them may pick up any parked call there. The slot list names a contact
-  only to a user who may read it, and otherwise shows the number.
+  and names an active internal VoiceML user only from an identity of the same database
+  and the current company, with their name and id. `voiceml_phone_dnd` answers only
+  VoiceML users and sets only the user's own field. `voiceml_phone_recent` answers only
+  VoiceML users, with the calls the user may read as a VoiceML user in the current
+  company. The contact search and the caller card read contacts with the user's own
+  access rights. `action_browser_recording` and `action_browser_record` answer only
+  VoiceML users, for their own live call, with the same checks as hold.
+  `action_browser_join` answers only VoiceML users, and checks both calls as hold and
+  transfer do: the user's own live browser leg, and their own other line or call in the
+  hold queue. `action_browser_park` answers only VoiceML users, for their own live call,
+  with the same checks as hold, and only for a slot of the current company.
+  `action_browser_pick_up` and `voiceml_phone_parked` answer only VoiceML users, for the
+  slots of the current company; any of them may pick up any parked call there. The slot
+  list names a contact only to a user who may read it, and otherwise shows the number.
   `action_browser_conference`, `action_browser_conference_state`,
   `action_browser_conference_invite`, `action_browser_conference_remove` and
   `action_browser_conference_leave` answer only the host in the current company.

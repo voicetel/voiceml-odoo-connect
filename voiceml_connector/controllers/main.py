@@ -550,7 +550,7 @@ class VoiceMLWebhooks(http.Controller):
 
 class VoiceMLAudio(http.Controller):
     @http.route(
-        "/voiceml/audio/<int:call_id>/<any(recording,voicemail,transfer_recording):kind>",
+        "/voiceml/audio/<int:call_id>/<any(recording,voicemail,transfer_recording,conference_recording):kind>",
         type="http",
         auth="user",
         methods=["GET"],

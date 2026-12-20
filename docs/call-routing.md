@@ -546,8 +546,8 @@ App. Signed `/voiceml/webhook/phone/conference/<id>` events reconcile participan
 finish the room on host leave; a guest leave closes only that guest's row. A one-minute
 cron ends a room whose host never confirms a join after five minutes. Room recording,
 when required, reports to `/voiceml/webhook/phone/conference-recording/<id>` and is
-stored as the host call's **Recording After Transfer**. See
-[Browser phone](browser-phone.md#conferencing).
+stored as the host call's **Conference Recording**, apart from its **Recording After
+Transfer**. See [Browser phone](browser-phone.md#conferencing).
 
 ### Inbound queues
 

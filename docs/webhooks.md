@@ -284,7 +284,7 @@ Nineteen routes carry the calls of the browser phone, on both providers:
 | `POST /voiceml/webhook/phone/transferred/<id>`          | `CallSid`, `DialCallStatus`, `DialBridged`                                                          | `no-answer`, `busy`, `failed` or `DialBridged=false`: "The person you were transferred to is not available.", then the transferring user's voicemail for a caller, or "Goodbye." and `<Hangup/>` for a party Odoo called. Otherwise `<Hangup/>`                                                                     |
 | `POST /voiceml/webhook/phone/joined/<id>`               | `RecordingSid`, `RecordingStatus`                                                                   | `204`. On `completed`, for a browser call of the company with a call log entry: stores `RecordingSid` as that call's **Recording After Transfer** (once) and schedules the download. Otherwise ignored                                                                                                              |
 | `POST /voiceml/webhook/phone/conference/<id>`           | `ConferenceSid`, `FriendlyName`, `StatusCallbackEvent`, `CallSid`, `ParticipantLabel`, `CallStatus` | `204`. Reconciles the provider SID and participant state, updates the call log, and finishes the room on host leave or conference end; other rooms and companies are ignored                                                                                                                                        |
-| `POST /voiceml/webhook/phone/conference-recording/<id>` | `RecordingSid`, `RecordingStatus`                                                                   | `204`. On `completed`, stores the room recording as the host call's **Recording After Transfer** and schedules the download                                                                                                                                                                                         |
+| `POST /voiceml/webhook/phone/conference-recording/<id>` | `RecordingSid`, `RecordingStatus`                                                                   | `204`. On `completed`, stores the room recording as the host call's **Conference Recording** and schedules the download                                                                                                                                                                                             |
 | `POST /voiceml/webhook/queue/wait/<id>`                 | `CallSid`, `QueueTime`                                                                              | `<Say>Please hold.</Say><Pause length="20"/>`, with position when available; `<Leave/>` when a waiting caller times out or for another leg; ringing/active polls hold for the provider Dial result                                                                                                                  |
 | `POST /voiceml/webhook/queue/left/<id>`                 | `CallSid`, `QueueResult`, `CallStatus`                                                              | Updates the entry and call log; timeout/error takes the fallback, hangup marks abandon, and a bridged call finishes with the agent                                                                                                                                                                                  |
 | `POST /voiceml/webhook/queue/fallback/<id>`             | `CallSid`                                                                                           | Returns the stored fallback document, or creates it once for a timed-out entry; retries replay the exact TwiML without new side effects, including after another callback made the entry terminal                                                                                                                   |
@@ -313,7 +313,7 @@ and the room of a call that **Record User Calls** records reports its recording 
 the same direct `<Dial><Conference>` documents, with up to ten participants. Its signed
 conference route reconciles join, leave, mute, hold and call-status events; a host leave
 or conference end finishes the room. Its recording route stores the room recording as
-the host call's **Recording After Transfer**. See
+the host call's **Conference Recording**. See
 [Conferencing](browser-phone.md#conferencing). The recording route serves the browser
 phone's own recordings, started from the panel or by the company's **Always** policy
 (see [Recording](browser-phone.md#recording)): the TwiML App's `<Dial>` carries
@@ -383,11 +383,12 @@ its normalized content type. Missing, mismatched, tampered or expired tokens ans
 
 ## User-facing route
 
-### `GET /voiceml/audio/<call_id>/<recording|voicemail|transfer_recording>`
+### `GET /voiceml/audio/<call_id>/<recording|voicemail|transfer_recording|conference_recording>`
 
 Plays a recording from the provider for a signed-in user: the call's recording, its
-voicemail, or the part recorded after a browser phone transfer. Odoo fetches the whole
-file from the provider and then sends it; it does not stream it through.
+voicemail, the part recorded after a browser phone transfer, or the host call's
+conference recording. Odoo fetches the whole file from the provider and then sends it;
+it does not stream it through.
 
 | Condition                                                       | Answer                                                |
 | --------------------------------------------------------------- | ----------------------------------------------------- |

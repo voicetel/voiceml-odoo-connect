@@ -201,6 +201,21 @@ class TestAudioRoute(VoiceMLHttpCase):
         self.assertEqual(
             self.url_open(f"/voiceml/audio/{call.id + 99}/voicemail").status_code, 404
         )
+        conference = self.env["voiceml.call"].create(
+            {
+                "sid": sid("CA", 3),
+                "company_id": self.company.id,
+                "direction": "internal",
+                "user_id": user.id,
+                "conference_recording_sid": sid("RE", 1),
+            }
+        )
+        self.gone = False
+        with self.mock_api(handler):
+            response = self.url_open(
+                f"/voiceml/audio/{conference.id}/conference_recording"
+            )
+        self.assertEqual((response.status_code, response.content), (200, b"RIFF"))
 
     def test_audio_limits_errors_and_ring_members(self):
         member = new_test_user(

@@ -642,7 +642,15 @@ class ResUsers(models.Model):
         if match.group(1) != own.split("_")[1] or int(match.group(2)) != company.id:
             return False  # another database or another company
         colleague = self.sudo().browse(int(match.group(3))).exists()
-        if not colleague or colleague.share or company not in colleague.company_ids:
+        if not (
+            colleague
+            and colleague.active
+            and not colleague.share
+            and company in colleague.company_ids
+            and colleague.with_user(colleague)
+            .with_context(allowed_company_ids=[company.id])
+            .has_group("voiceml_connector.group_voiceml_user")
+        ):
             return False
         return {"id": colleague.id, "name": colleague.name}
 

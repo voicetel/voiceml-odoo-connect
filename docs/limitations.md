@@ -52,11 +52,13 @@ does not settle.
 - **Recording scope.** Agent calls (with **Record Calls**) and voicemail are always
   recorded; a call between a caller and a user is recorded only when the number has
   **Record User Calls** on. Such a call that the user transfers from the browser phone
-  is recorded after the transfer too, as a separate **Recording After Transfer**. A user
-  reached through a menu, a ring group or an agent transfer is not recorded by it, and
-  neither is a call placed from the browser phone, to a number or to a colleague. The
-  browser phone's own recording, under the company's **Record Browser Calls**, records
-  calls placed or answered in the browser, internal calls included; see
+  is recorded after the transfer too, as a separate **Recording After Transfer**. A
+  recorded browser conference stores its room recording as **Conference Recording** on
+  the host call, apart from any transfer recording. A user reached through a menu, a
+  ring group or an agent transfer is not recorded by it, and neither is a call placed
+  from the browser phone, to a number or to a colleague. The browser phone's own
+  recording, under the company's **Record Browser Calls**, records calls placed or
+  answered in the browser, internal calls included; see
   [Browser phone](browser-phone.md#recording).
 - **Browser recording has no pause.** Stopping and starting again makes a new recording;
   a call keeps every one.

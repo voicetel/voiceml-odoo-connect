@@ -55,6 +55,10 @@
                             invisible="not transfer_recording_id"
                         />
                         <field
+                            name="conference_recording_id"
+                            invisible="not conference_recording_id"
+                        />
+                        <field
                             name="voicemail_transcript"
                             colspan="2"
                             nolabel="1"
@@ -63,12 +67,13 @@
                         <field name="audio_skipped" invisible="1" />
                         <field name="voicemail_skipped" invisible="1" />
                         <field name="transfer_recording_skipped" invisible="1" />
+                        <field name="conference_recording_skipped" invisible="1" />
                         <button
                             name="action_listen"
                             type="object"
                             string="Listen"
                             icon="fa-play"
-                            invisible="not audio_skipped and not voicemail_skipped and not transfer_recording_skipped"
+                            invisible="not audio_skipped and not voicemail_skipped and not transfer_recording_skipped and not conference_recording_skipped"
                         />
                         <field name="sid" />
                     </group>

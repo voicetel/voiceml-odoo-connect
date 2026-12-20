@@ -271,7 +271,7 @@ class VoiceMLPhone(http.Controller):
 
     @webhook("/voiceml/webhook/phone/conference-recording/<int:conference_id>")
     def conference_recording(self, env, company, params, conference_id):
-        """Keep the room recording with the host call's later audio."""
+        """Keep the room recording with the host call."""
         conference = (
             env["voiceml.phone.conference"]
             .sudo()
@@ -282,7 +282,9 @@ class VoiceMLPhone(http.Controller):
         host = conference and conference._host_call()
         call = host and host._call_log()
         if call and params.get("RecordingStatus") == "completed":
-            call._voiceml_store_audio("transfer_recording", params.get("RecordingSid"))
+            call._voiceml_store_audio(
+                "conference_recording", params.get("RecordingSid")
+            )
         return None
 
     @webhook("/voiceml/webhook/phone/transfer/<int:session_id>")

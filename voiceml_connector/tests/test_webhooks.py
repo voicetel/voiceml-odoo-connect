@@ -628,6 +628,11 @@ class TestWebhooks(VoiceMLHttpCase):
         )
 
     def test_voicemail_and_recording(self):
+        other = new_test_user(
+            self.env,
+            "vml_agent_other",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
         self.inbound()
         call = self.env["voiceml.call"].search([])
         root = self.call(
@@ -671,6 +676,20 @@ class TestWebhooks(VoiceMLHttpCase):
             },
         )
         self.assertEqual(call.recording_sid, sid("RE", 2))
+        self.post(
+            "/voiceml/webhook/recording",
+            {
+                "CallSid": sid("CA", 1),
+                "RecordingSid": sid("RE", 3),
+                "RecordingStatus": "completed",
+            },
+            query="part=transfer",
+        )
+        self.assertEqual(call.transfer_recording_sid, sid("RE", 3))
+        notices = self.env["mail.message"].search([("subject", "=", "New voicemail")])
+        self.assertEqual(len(notices), 1, "a recording never notifies anyone")
+        self.assertEqual(notices.partner_ids, self.user.partner_id)
+        self.assertNotIn(other.partner_id, notices.partner_ids)
 
     def test_call_status(self):
         self.inbound()

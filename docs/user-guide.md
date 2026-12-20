@@ -453,7 +453,7 @@ Conferencing works on VoiceML and Twilio. Ordinary hold, transfer, parking, seco
 and recording controls are not available for a conference leg. The audio, keypad and
 participant controls stay in the tab with the phone; another tab shows the conference
 and can hang up there. When recording is required by company policy, the room recording
-is kept as the host call's **Recording After Transfer**. See
+is kept as the host call's **Conference Recording**. See
 [Browser phone](browser-phone.md#conferencing) for the provider and security details.
 
 ### Inbound queues
