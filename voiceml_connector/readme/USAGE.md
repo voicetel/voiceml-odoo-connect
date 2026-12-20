@@ -60,6 +60,14 @@
   Parking, recording and calls from the user's phone are off. Practice calls reach
   nobody and are never logged, and no text is sent; activities and the other records in
   the panel stay real. **Leave practice** signs the real phone in again.
+- **Mini phone**: during a call, **Shrink to a mini phone** (the compress icon) closes
+  the panel and keeps the call in a mini phone: the caller, the duration, "On hold" when
+  held, **Mute**, **Hold**, a keypad for tones, **Back to the panel** and **Hang up**.
+  In Chromium-based browsers it opens in a small window of its own (Document
+  Picture-in-Picture) that stays above other windows; elsewhere it stays in the bottom
+  right corner of the page. Closing it, or its window, shows the panel again and never
+  ends the call; it closes when the call ends. Keys pressed in its window send no tones:
+  its keypad does.
 - **Business hours**: answer calls to a user only inside a weekly schedule and its
   holidays; outside it, play a message or go to voicemail.
 - **Call recording and transcription**: record ordinary calls to a user, and ask the

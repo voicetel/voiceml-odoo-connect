@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 13:17+0000\n"
-"PO-Revision-Date: 2026-12-20 13:17+0000\n"
+"POT-Creation-Date: 2026-12-20 13:31+0000\n"
+"PO-Revision-Date: 2026-12-20 13:31+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -2387,6 +2387,12 @@ msgid "Away"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Back to the panel"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_balance
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_balance
 msgid "Balance"
@@ -4633,6 +4639,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "On hold"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "On hold:"
 msgstr ""
 
@@ -5720,6 +5732,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/res_users.py:0
 msgid "Several contacts have this number: log the call on the contact."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Shrink to a mini phone"
 msgstr ""
 
 #. module: voiceml_connector
