@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.12.0.
+page describes the current version, 19.0.2.13.0.
 
 ## Status
 
@@ -85,12 +85,11 @@ does not settle.
   calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
   hold, resume, a second call during a call, blind transfer (to a number and to a
   colleague), attended transfer, call parking, recording, texts in the panel and calls
-  placed from the user's phone on either provider are covered by automated tests only.
-  _Unverified live._
-- **Two calls at most in a tab.** The panel holds the call on screen and one other: a
-  call waiting, or on VoiceML a call held beside it. A third call is ignored by the tab
-  and rings the user's other tabs and their phone. The panel does not open by itself for
-  a waiting call.
+  placed from the user's phone on either provider, and several tabs sharing one phone,
+  are covered by automated tests only. _Unverified live._
+- **Two calls at most in the panel.** The panel holds the call on screen and one other:
+  a call waiting, or on VoiceML a call held beside it. A third call is ignored by the
+  panel and rings the user's phone, and their browser phone in another browser.
 - **On Twilio, one call on hold per user** and company, and no switching between two
   live calls. The second line is the hold queue: the user may take or place another call
   meanwhile, but cannot hold it too, and resumes the held call once the line is free. A
@@ -133,12 +132,12 @@ does not settle.
   called from the browser. The choice is kept per browser, and the panel learns of a
   **VoiceML Phone** set or cleared only when the phone signs in again. See
   [Browser phone](browser-phone.md#calls-from-your-phone).
-- **Practice simulates the phone only.** It lasts for the page it was started in, and
-  while it is on, calls to the user do not ring that tab. Practice calls are never
-  logged and reach nobody; a transfer and an attended transfer's join only say what
-  would happen, and parking, recording and calls from the user's phone are off. The rest
-  of the panel stays real: a text sent from a conversation reaches the number, and
-  activities and calls logged by hand are saved. See
+- **Practice simulates the phone only.** It lasts for the page it was started in, runs
+  in the tab with the phone, and while it is on, calls to the user do not ring that
+  browser. Practice calls are never logged and reach nobody; a transfer and an attended
+  transfer's join only say what would happen, and parking, recording and calls from the
+  user's phone are off. The rest of the panel stays real: activities and calls logged by
+  hand are saved, while a reply in a conversation is not sent. See
   [Browser phone](browser-phone.md#practice-mode).
 - **The mini phone's own window needs Document Picture-in-Picture**, which
   Chromium-based browsers offer on an `https://` page; other browsers show the mini
@@ -152,6 +151,18 @@ does not settle.
   blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.
 - **The browser rings only in an open tab.** A user is rung in the browser only while an
   Odoo tab is open, the microphone is allowed and the phone shows **Ready**.
+- **One tab of a browser holds the phone.** It alone rings and has the audio; the user's
+  other tabs of that browser show its call, and answer, reject, mute, hold, switch lines
+  and hang up there, and resume or end a call in the hold queue. The keypad's tones,
+  transfer, consult, park, recording, the mini phone and the panel's tabs are in the tab
+  with the phone, and **Use this tab** moves the phone between calls only. Closing the
+  tab with the phone ends its call; another tab then takes the phone. In another tab,
+  the **Call** button dials through the tab with the phone only while it is ready, on no
+  call, not in practice and placing calls from the browser; otherwise it places its
+  callback. A browser without BroadcastChannel or Web Locks (offered on an `https://`
+  page) registers the phone in every tab. Several tabs have been tested as two panels in
+  one page with a stand-in for Web Locks, not in real browser tabs. See
+  [Browser phone](browser-phone.md#several-tabs).
 - **Desktop alerts need the browser's permission** and appear only for a call that
   starts ringing while the Odoo page is hidden. They name nobody.
 - **The panel's favourites and preferences are per browser.** Favourites (up to 50), the

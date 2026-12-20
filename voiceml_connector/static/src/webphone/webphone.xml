@@ -5,7 +5,7 @@
             <button class="btn btn-sm btn-light" t-on-click="toggle" title="Phone">
                 <i class="fa fa-phone" />
                 <i
-                    t-if="state.phase === 'incoming' or state.waiting"
+                    t-if="state.phase === 'incoming' or state.waiting or state.away.phase === 'incoming' or state.away.waiting"
                     class="fa fa-bell text-warning"
                 />
                 <i t-elif="state.held" class="fa fa-pause text-info" />
@@ -46,6 +46,146 @@
                     t-on-click="togglePractice"
                     title="Practice with a simulated phone"
                 >Practice</button>
+                </div>
+                <div t-elif="state.elsewhere" class="o_voiceml_elsewhere small">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span
+                            t-attf-class="o_voiceml_status_dot {{ state.away.status === 'registered' ? 'registered' : '' }}"
+                        />
+                        <span
+                            class="fw-bold flex-grow-1"
+                        >The phone is in another tab.</span>
+                    </div>
+                    <div
+                        t-if="state.away.practice"
+                        class="text-warning mb-2"
+                    >The tab with the phone is practising: calls to you do not ring in this browser.</div>
+                    <div
+                        t-if="state.away.held and !state.away.phase"
+                        class="d-flex align-items-center gap-2 mb-2"
+                    >
+                        <i class="fa fa-pause text-info" />
+                        <span class="flex-grow-1">On hold: <t
+                            t-esc="state.away.held.remote"
+                        /></span>
+                        <button
+                            class="btn btn-sm btn-primary"
+                            t-on-click="remote"
+                            data-command="resume"
+                            title="Resume the call on hold"
+                        >Resume</button>
+                        <button
+                            class="btn btn-sm btn-danger"
+                            t-on-click="remote"
+                            data-command="hangupHeld"
+                            title="End the call on hold"
+                        >End</button>
+                    </div>
+                    <t t-if="state.away.phase">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span
+                                class="fw-bold text-truncate flex-grow-1"
+                                t-esc="awayLabel"
+                            />
+                            <span
+                                t-if="state.away.phase === 'active'"
+                                class="text-muted"
+                                t-esc="awayElapsed"
+                            />
+                        </div>
+                        <div
+                            t-if="state.away.onHold"
+                            class="text-info mb-1"
+                        >On hold</div>
+                        <div
+                            t-if="state.away.otherLine"
+                            class="text-info mb-1"
+                        >On hold: <t t-esc="state.away.otherLine.label" /></div>
+                        <div t-if="state.away.waiting" class="mb-2">
+                            Also calling: <t t-esc="state.away.waiting.label" />
+                            <div class="btn-group btn-group-sm w-100 mt-1">
+                            <button
+                                class="btn btn-success"
+                                t-on-click="remote"
+                                data-command="holdAndAnswer"
+                                title="Hold this call and answer the other"
+                            >Hold and answer</button>
+                            <button
+                                class="btn btn-danger"
+                                t-on-click="remote"
+                                data-command="declineWaiting"
+                                title="Decline the other call"
+                            >Decline</button>
+                        </div>
+                        </div>
+                        <div
+                            t-if="state.away.phase === 'incoming'"
+                            class="btn-group w-100"
+                        >
+                            <button
+                                class="btn btn-success"
+                                t-on-click="remote"
+                                data-command="answer"
+                                title="Answer"
+                            >Answer</button>
+                            <button
+                                class="btn btn-danger"
+                                t-on-click="remote"
+                                data-command="reject"
+                                title="Reject"
+                            >Reject</button>
+                        </div>
+                        <div t-else="" class="btn-group btn-group-sm w-100">
+                            <button
+                                t-attf-class="btn btn-outline-secondary {{ state.away.muted ? 'active' : '' }}"
+                                t-on-click="remote"
+                                data-command="toggleMute"
+                                t-att-disabled="state.away.phase !== 'active'"
+                                title="Mute"
+                            >
+                                <i class="fa fa-microphone-slash" />
+                            </button>
+                            <button
+                                t-attf-class="btn btn-outline-secondary {{ state.away.onHold ? 'active' : '' }}"
+                                t-on-click="remote"
+                                data-command="toggleHold"
+                                t-att-disabled="!state.away.canControl"
+                                title="Hold"
+                            >
+                                <i class="fa fa-pause" />
+                            </button>
+                            <button
+                                t-if="state.away.otherLine"
+                                class="btn btn-outline-secondary"
+                                t-on-click="remote"
+                                data-command="switchLines"
+                                t-att-disabled="!state.away.canControl"
+                                title="Hold this call and go back to the other"
+                            >Switch</button>
+                            <button
+                                class="btn btn-danger"
+                                t-on-click="remote"
+                                data-command="hangup"
+                                title="Hang up"
+                            >
+                                <i class="fa fa-phone" />
+                            </button>
+                        </div>
+                        <div
+                            class="text-muted mt-1"
+                        >The audio, transfers and the keypad are in the other tab.</div>
+                    </t>
+                    <t t-else="">
+                        <div
+                            class="text-muted mb-2"
+                        >Calls ring and are answered there; a Call button here dials through it.</div>
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-outline-primary"
+                            t-on-click="takeOverPhone"
+                            title="Use this tab for the phone"
+                        >Use this tab</button>
+                    </t>
                 </div>
                 <t t-else="">
                     <div class="d-flex align-items-center gap-2 mb-2">

@@ -16,6 +16,7 @@ import {CallActivities} from "./activities.esm";
 import {NumberCard} from "./card.esm";
 import {RecentCalls} from "./recent.esm";
 import {PRACTICE_REGISTRATION, PRACTICE_TICKET} from "./practice.esm";
+import {PhoneTabs} from "./tabs.esm";
 import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
 import {user} from "@web/core/user";
@@ -183,6 +184,9 @@ export class Webphone extends Component {
             // The mini phone during a call, and its keypad
             mini: false,
             miniKeys: false,
+            // The phone is in another tab: the call as that tab shows it
+            elsewhere: false,
+            away: false,
             pending: false,
             open: false,
         });
@@ -194,6 +198,11 @@ export class Webphone extends Component {
         this.consultCall = null;
         this.device = null;
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
+            if (this.state.elsewhere) {
+                // The tab with the phone places the call, when it can
+                detail.handled = this.dialElsewhere(detail.number, detail.leadId);
+                return;
+            }
             if (this.state.status !== "registered" && !this.session) {
                 return;
             }
@@ -213,17 +222,43 @@ export class Webphone extends Component {
         this.onParkedChanged = () => this.refreshParked();
         this.onText = (payload) => this.onTextReceived(payload);
         useExternalListener(browser, "keydown", (ev) => this.onKeydown(ev));
+        // One tab holds the phone; the others show its call and control it
+        this.tabs = new PhoneTabs(`voiceml.phone:${user.userId}`, {
+            onLeader: () => this.becomePhone(),
+            onFollower: () => this.followPhone(),
+            onMessage: (message) => this.onTabMessage(message),
+        });
+        // The tab with the phone tells the others what its call is doing
+        useEffect(
+            () => this.tellTabs(),
+            () => [
+                this.state.elsewhere,
+                this.state.status,
+                this.state.phase,
+                this.state.remote,
+                this.state.callerName,
+                this.state.elapsed,
+                this.state.muted,
+                this.state.onHold,
+                this.state.otherLine,
+                this.state.waiting,
+                this.state.held,
+                this.state.practice,
+                this.state.callFrom,
+            ]
+        );
         onMounted(() => {
             this.bus.subscribe(HELD, this.onHeldChanged);
             this.bus.subscribe(PARKED, this.onParkedChanged);
             this.bus.subscribe(SMS, this.onText);
-            this.start();
+            this.tabs.start();
         });
         onWillUnmount(() => {
             this.bus.unsubscribe(HELD, this.onHeldChanged);
             this.bus.unsubscribe(PARKED, this.onParkedChanged);
             this.bus.unsubscribe(SMS, this.onText);
             this.closeMiniWindow();
+            this.tabs.stop();
             this.stop();
         });
     }
@@ -1315,6 +1350,150 @@ export class Webphone extends Component {
         if (this.state.unread > before) {
             this.notification.add(_t("New text."));
         }
+    }
+
+    // Tabs: one holds the phone, the others show its call and control it
+
+    /** This tab holds the phone now: it registers the device. */
+    becomePhone() {
+        this.state.elsewhere = false;
+        this.state.away = false;
+        this.start();
+    }
+
+    /** Another tab holds the phone: this one lets the device go and follows. */
+    followPhone() {
+        // A registration still under way is this tab's no longer
+        this.run = (this.run || 0) + 1;
+        this.releaseDevice();
+        // Practice was this tab's phone: it ends with it
+        this.state.practice = false;
+        this.state.elsewhere = true;
+        this.state.status = "elsewhere";
+        this.tabs.post({type: "hello"});
+        this.refreshUnread();
+    }
+
+    /** What the other tabs show of this tab's phone. */
+    tellTabs() {
+        if (!this.tabs?.leader || this.state.elsewhere) {
+            return;
+        }
+        const {status, phase, remote, callerName, elapsed, muted, onHold} = this.state;
+        // A plain copy: a message carries no reactive object
+        const copy = (value) => (value ? JSON.parse(JSON.stringify(value)) : false);
+        this.tabs.post({
+            type: "state",
+            state: {
+                status,
+                phase,
+                remote,
+                callerName,
+                elapsed,
+                muted,
+                onHold,
+                canControl: this.canControl,
+                practice: this.state.practice,
+                callsFromPhone: this.callsFromPhone,
+                otherLine: copy(this.state.otherLine),
+                waiting: copy(this.state.waiting),
+                held: copy(this.state.held),
+            },
+        });
+    }
+
+    onTabMessage(message) {
+        if (this.tabs.leader) {
+            if (message?.type === "hello") {
+                this.tellTabs();
+            } else if (message?.type === "command") {
+                this.runCommand(message);
+            }
+            return;
+        }
+        if (message?.type === "state") {
+            const ringing = message.state.phase === "incoming" || message.state.waiting;
+            const wasRinging =
+                this.state.away?.phase === "incoming" || this.state.away?.waiting;
+            this.state.away = message.state;
+            if (ringing && !wasRinging) {
+                // A call rings in the other tab: this one shows it too
+                this.state.open = true;
+            }
+        }
+    }
+
+    /** A command from another tab, for the call in this one. */
+    runCommand({name, args = {}}) {
+        const commands = {
+            answer: () => this.answer(),
+            reject: () => this.reject(),
+            hangup: () => this.hangup(),
+            toggleMute: () => this.toggleMute(),
+            toggleHold: () => this.toggleHold(),
+            switchLines: () => this.switchLines(),
+            holdAndAnswer: () => this.holdAndAnswer(),
+            declineWaiting: () => this.declineWaiting(),
+            resume: () => this.resume(),
+            hangupHeld: () => this.hangupHeld(),
+            dial: () => this.dialFromField(args.number, args.leadId || false),
+        };
+        commands[name]?.();
+    }
+
+    /**
+     * A Call button in this tab: the tab with the phone dials it, when it is
+     * ready, on no call, not practising and not placing calls from the
+     * user's phone; otherwise the button places its own callback.
+     */
+    async dialElsewhere(value, leadId) {
+        const away = this.state.away;
+        if (
+            away?.status !== "registered" ||
+            away.phase ||
+            away.practice ||
+            away.callsFromPhone
+        ) {
+            return false;
+        }
+        let number = false;
+        try {
+            number = await this.normalize(value);
+        } catch {
+            // The callback can still place the call.
+        }
+        if (!number) {
+            return false;
+        }
+        this.sendCommand("dial", {number, leadId});
+        return true;
+    }
+
+    sendCommand(name, args = {}) {
+        this.tabs.post({type: "command", name, args});
+    }
+
+    remote(ev) {
+        this.sendCommand(ev.currentTarget.dataset.command);
+    }
+
+    /** The phone moves to this tab, between calls. */
+    takeOverPhone() {
+        if (this.state.away?.phase) {
+            this.notification.add(_t("Finish the current call before switching."));
+            return;
+        }
+        this.tabs.takeOver();
+    }
+
+    get awayLabel() {
+        const away = this.state.away;
+        return (away && (away.callerName || away.remote)) || "";
+    }
+
+    get awayElapsed() {
+        const seconds = this.state.away?.elapsed || 0;
+        return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
     }
 
     // The mini phone: the call in a corner, or in a window above the others
