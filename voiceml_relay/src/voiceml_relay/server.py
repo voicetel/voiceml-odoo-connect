@@ -103,13 +103,15 @@ class Relay:
         return HTTPStatus.OK
 
     async def _ask(self, payload: dict[str, object]) -> bool:
+        # Only the literal boolean True means Odoo verified the signature: any
+        # other 200 body (an error envelope, a proxy's page) is a refusal.
         try:
-            return bool(await self.odoo.call("voiceml_relay_verify", payload))
+            return await self.odoo.call("voiceml_relay_verify", payload) is True
         except OdooError as exc:
             if exc.status or exc.timed_out:
                 raise
         # no answer, and not for want of time: asking once more is harmless
-        return bool(await self.odoo.call("voiceml_relay_verify", payload))
+        return await self.odoo.call("voiceml_relay_verify", payload) is True
 
     async def handle(self, connection: ServerConnection) -> None:
         request = connection.request
