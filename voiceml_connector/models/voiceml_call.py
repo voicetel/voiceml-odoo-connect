@@ -794,6 +794,115 @@ class VoiceMLCall(models.Model):
             return held._join(sdk, consult)
 
     @api.model
+    def _browser_conference(self, conference_id, active=True):
+        user = self._voiceml_phone_user()
+        return (
+            self.env["voiceml.phone.conference"]
+            .sudo()
+            ._for_user(self.env.company, user, conference_id, active=active)
+        )
+
+    @api.model
+    def action_browser_conference(self, call_sid):
+        """Move the current party into a room and return a host rejoin ticket."""
+        user = self._voiceml_phone_user()
+        company = self.env.company
+        Phone = self.env["voiceml.phone.call"].sudo()
+        with client.client(company) as sdk:
+            item = Phone._for_control(company, user, call_sid, sdk)
+            return (
+                self.env["voiceml.phone.conference"]
+                .sudo()
+                ._start(company, user, item, sdk)
+            )
+
+    @api.model
+    def action_browser_conference_state(self, conference_id):
+        conference = self._browser_conference(conference_id, active=False)
+        if conference.state == "done":
+            return conference._data()
+        with client.client(self.env.company) as sdk:
+            return conference._refresh(sdk)
+
+    @api.model
+    def action_browser_conference_invite(
+        self, conference_id, number=False, user_id=False
+    ):
+        user = self._voiceml_phone_user()
+        conference = self._browser_conference(conference_id)
+        colleague = self.env["res.users"]
+        destination = False
+        if user_id:
+            colleague = user._voiceml_transfer_target(user_id, self.env.company)
+        else:
+            destination = self._voiceml_destination(number)
+        with client.client(self.env.company) as sdk:
+            return conference._invite(sdk, destination, colleague)
+
+    @api.model
+    def action_browser_conference_remove(self, conference_id, participant_id):
+        conference = self._browser_conference(conference_id)
+        if not isinstance(participant_id, int) or isinstance(participant_id, bool):
+            raise UserError(self.env._("This participant is not in the conference."))
+        with client.client(self.env.company) as sdk:
+            return conference._remove(sdk, participant_id)
+
+    @api.model
+    def action_browser_conference_leave(self, conference_id):
+        conference = self._browser_conference(conference_id)
+        with client.client(self.env.company) as sdk:
+            conference._leave(sdk)
+        return True
+
+    @api.model
+    def _browser_conference_invitation(self, conference_id):
+        user = self._voiceml_phone_user()
+        Phone = self.env["voiceml.phone.call"].sudo()
+        call = Phone.search(
+            [
+                (
+                    "conference_id",
+                    "=",
+                    conference_id if isinstance(conference_id, int) else 0,
+                ),
+                ("company_id", "=", self.env.company.id),
+                ("user_id", "=", user.id),
+                ("conference_invite", "=", True),
+                ("state", "=", "ticket"),
+            ],
+            limit=1,
+        )
+        if not call or not call._fresh() or call.conference_id.state != "active":
+            if call:
+                call._end()
+                call.conference_id.participant_ids.filtered(
+                    lambda participant: participant.phone_call_id == call
+                ).write({"status": "completed"})
+                call.conference_id._notify()
+            raise UserError(self.env._("This conference invitation has expired."))
+        return call
+
+    @api.model
+    def action_browser_conference_accept(self, conference_id):
+        call = self._browser_conference_invitation(conference_id)
+        return {
+            "ticket": call.ticket,
+            "remote": call.conference_id.user_id.name,
+            "conference": call.conference_id._data(),
+        }
+
+    @api.model
+    def action_browser_conference_decline(self, conference_id):
+        call = self._browser_conference_invitation(conference_id)
+        conference = call.conference_id
+        call._end()
+        conference.participant_ids.filtered(
+            lambda participant: participant.phone_call_id == call
+        ).write({"status": "completed"})
+        conference._notify()
+        return True
+
+    @api.model
     def action_browser_park(self, call_sid, slot):
         """Park the other party of the browser leg ``call_sid`` in ``slot``."""
         user = self._voiceml_phone_user()

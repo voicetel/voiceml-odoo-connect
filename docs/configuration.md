@@ -300,10 +300,12 @@ The browser phone is a phone panel in the top-right of the web client. The brows
 the provider's own RTC SDK: the VoiceML RTC SDK, which the connector ships, on a VoiceML
 company, and Twilio's Voice JavaScript SDK, which the optional `voiceml_twilio_phone`
 add-on ships, on a Twilio company. Both SDKs have the same API and the same access
-token, so everything else (the panel, the token, the call tickets, logging, transfer and
-parking) is one implementation for both providers. Hold is the exception: the VoiceML
-RTC SDK holds a call in the call itself, and on Twilio Odoo moves the other party to a
-hold queue. How it works is described in [Browser phone](browser-phone.md).
+token, so everything else (the panel, the token, the call tickets, logging, transfer,
+conferencing and parking) is one implementation for both providers. Conferencing needs
+no additional setting: it uses the same caller ID, tickets and signed webhooks. Hold is
+the exception: the VoiceML RTC SDK holds a call in the call itself, and on Twilio Odoo
+moves the other party to a hold queue. How it works is described in
+[Browser phone](browser-phone.md).
 
 ### Settings
 

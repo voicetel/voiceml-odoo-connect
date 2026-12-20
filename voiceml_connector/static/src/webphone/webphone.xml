@@ -9,6 +9,7 @@
                     class="fa fa-bell text-warning"
                 />
                 <i t-elif="state.held" class="fa fa-pause text-info" />
+                <i t-if="state.conferenceInvite" class="fa fa-users text-info" />
                 <span
                     t-if="state.practice"
                     class="o_voiceml_practice_badge badge text-bg-warning ms-1"
@@ -98,6 +99,14 @@
                             class="text-info mb-1"
                         >On hold</div>
                         <div
+                            t-if="state.away.conference"
+                            class="o_voiceml_away_conference text-info mb-1"
+                        >
+                            <i class="fa fa-users me-1" />Conference<t
+                            t-if="state.away.conferenceHost"
+                        > (host)</t>
+                        </div>
+                        <div
                             t-if="state.away.otherLine"
                             class="text-info mb-1"
                         >On hold: <t t-esc="state.away.otherLine.label" /></div>
@@ -108,6 +117,7 @@
                                 class="btn btn-success"
                                 t-on-click="remote"
                                 data-command="holdAndAnswer"
+                                t-att-disabled="state.away.secondLineDisabled"
                                 title="Hold this call and answer the other"
                             >Hold and answer</button>
                             <button
@@ -300,6 +310,32 @@
                     </div>
 
                     <div
+                        t-if="state.conferenceInvite"
+                        class="o_voiceml_conference_invite alert alert-info small p-2 mb-2"
+                    >
+                        <div class="mb-2">
+                            <i class="fa fa-users me-1" />
+                            Conference invitation from <strong
+                            t-esc="conferenceInviteHost"
+                        />
+                        </div>
+                        <div class="btn-group btn-group-sm w-100">
+                            <button
+                                class="btn btn-success"
+                                t-on-click="acceptConference"
+                                t-att-disabled="!canAcceptConference"
+                                title="Accept conference invitation"
+                            >Accept</button>
+                            <button
+                                class="btn btn-danger"
+                                t-on-click="declineConference"
+                                t-att-disabled="state.conferencePending or state.practice"
+                                title="Decline conference invitation"
+                            >Decline</button>
+                        </div>
+                    </div>
+
+                    <div
                         t-if="state.phase"
                         class="o_voiceml_caller d-flex align-items-center gap-2 mb-2"
                     >
@@ -364,6 +400,154 @@
                         class="o_voiceml_tones small text-muted mb-2"
                     >Tones: <t t-esc="state.tones" /></div>
 
+                    <section
+                        t-if="state.conference"
+                        class="o_voiceml_conference border rounded p-2 mb-2 small"
+                    >
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="fa fa-users" />
+                            <span class="fw-bold flex-grow-1">Conference</span>
+                            <span
+                                class="text-muted text-truncate"
+                                t-esc="state.conference.name"
+                            />
+                        </div>
+                        <div
+                            t-if="!state.conferenceHost"
+                            class="o_voiceml_conference_guest text-muted mb-2"
+                        >Joined as a guest.</div>
+                        <div
+                            t-if="showConferenceDisconnected"
+                            class="o_voiceml_conference_disconnected text-warning mb-2"
+                        >The browser leg is disconnected. Refresh the room state or end the conference.</div>
+                        <ul class="list-unstyled mb-2">
+                            <li
+                                t-foreach="state.conference.participants"
+                                t-as="participant"
+                                t-key="participant.id"
+                                class="o_voiceml_conference_participant d-flex align-items-center gap-2 mb-1"
+                            >
+                                <span class="flex-grow-1 text-truncate">
+                                    <t
+                                        t-esc="participant.label or participant.number"
+                                    />
+                                    <span
+                                        class="badge text-bg-secondary ms-1"
+                                        t-esc="participant.status"
+                                    />
+                                    <span
+                                        t-if="participant.muted"
+                                        class="text-muted ms-1"
+                                    >Muted</span>
+                                    <span
+                                        t-if="participant.hold"
+                                        class="text-info ms-1"
+                                    >On hold</span>
+                                </span>
+                                <button
+                                    t-if="showParticipantRemove(participant)"
+                                    class="btn btn-sm btn-outline-danger"
+                                    t-on-click="removeConferenceParticipant"
+                                    t-att-data-participant-id="participant.id"
+                                    t-att-disabled="!canChangeParticipants"
+                                    title="Remove participant"
+                                >Remove</button>
+                            </li>
+                        </ul>
+                        <t t-if="state.conferenceHost">
+                            <form
+                                t-if="conferenceLegActive"
+                                class="input-group input-group-sm mb-1"
+                                t-on-submit.prevent="inviteConferenceNumber"
+                            >
+                                <input
+                                    class="form-control"
+                                    t-model="state.conferenceNumber"
+                                    placeholder="Number to invite"
+                                    aria-label="Number to invite"
+                                />
+                                <button
+                                    class="btn btn-outline-primary"
+                                    type="submit"
+                                    t-att-disabled="!canChangeParticipants"
+                                    title="Invite number"
+                                >Invite</button>
+                            </form>
+                            <button
+                                t-if="conferenceLegActive"
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary mb-1"
+                                t-on-click="toggleColleagues"
+                                t-att-disabled="!canChangeParticipants"
+                                t-att-aria-expanded="state.colleaguesOpen ? 'true' : 'false'"
+                                title="Invite a colleague"
+                            >
+                                <i class="fa fa-user-plus me-1" />Colleague
+                            </button>
+                            <section
+                                t-if="state.colleaguesOpen and conferenceLegActive"
+                                class="o_voiceml_conference_colleagues mb-1"
+                            >
+                                <form
+                                    class="input-group input-group-sm"
+                                    t-on-submit.prevent="searchColleagues"
+                                >
+                                    <input
+                                        type="search"
+                                        class="form-control"
+                                        placeholder="Colleague's name"
+                                        aria-label="Find a colleague"
+                                        t-model="state.colleagueQuery"
+                                    />
+                                    <button
+                                        class="btn btn-secondary"
+                                        type="submit"
+                                    >Search</button>
+                                </form>
+                                <ul class="list-unstyled mb-0 mt-1">
+                                    <li
+                                        t-foreach="state.colleagues"
+                                        t-as="colleague"
+                                        t-key="colleague.id"
+                                        class="d-flex justify-content-between align-items-center gap-2"
+                                    >
+                                        <span>
+                                            <t t-esc="colleague.name" />
+                                            <t
+                                                t-call="voiceml_connector.ColleagueStatus"
+                                            />
+                                        </span>
+                                        <button
+                                            class="btn btn-sm btn-outline-primary"
+                                            t-on-click="inviteConferenceColleague"
+                                            t-att-data-user-id="colleague.id"
+                                            t-att-disabled="!canInviteColleague(colleague)"
+                                            title="Invite to conference"
+                                        >Invite</button>
+                                    </li>
+                                    <li
+                                        t-if="!state.colleagues.length"
+                                        class="text-muted small"
+                                    >No colleague found.</li>
+                                </ul>
+                            </section>
+                            <div class="btn-group btn-group-sm w-100 mt-1">
+                                <button
+                                    class="btn btn-outline-secondary"
+                                    t-on-click="refreshConference"
+                                    t-att-disabled="!canControlConference"
+                                    title="Refresh conference"
+                                >Refresh</button>
+                                <button
+                                    class="btn btn-outline-danger"
+                                    t-on-click="leaveConference"
+                                    t-att-disabled="!canControlConference"
+                                    title="Leave conference"
+                                >Leave conference</button>
+                            </div>
+                        </t>
+                    </section>
+
                     <div
                         t-if="state.held"
                         class="o_voiceml_held alert alert-info small p-2 mb-2 d-flex align-items-center gap-2"
@@ -376,7 +560,7 @@
                             type="button"
                             class="btn btn-sm btn-primary"
                             t-on-click="resume"
-                            t-att-disabled="state.phase or state.pending"
+                            t-att-disabled="state.phase or state.pending or conferencing"
                             title="Resume the call on hold"
                         >Resume</button>
                         <button
@@ -408,7 +592,7 @@
                                 type="button"
                                 class="btn btn-sm btn-success"
                                 t-on-click="holdAndAnswer"
-                                t-att-disabled="state.pending"
+                                t-att-disabled="secondLineDisabled"
                                 title="Hold this call and answer the other"
                             >Hold and answer</button>
                             <button
@@ -433,7 +617,7 @@
                             type="button"
                             class="btn btn-sm btn-primary"
                             t-on-click="switchLines"
-                            t-att-disabled="state.pending or state.phase !== 'active'"
+                            t-att-disabled="switchLinesDisabled"
                             title="Hold this call and go back to the other"
                         >Switch</button>
                         <button
@@ -441,7 +625,7 @@
                             type="button"
                             class="btn btn-sm btn-primary"
                             t-on-click="resumeLine"
-                            t-att-disabled="state.pending"
+                            t-att-disabled="secondLineDisabled"
                             title="Take the call off hold"
                         >Resume</button>
                         <button
@@ -560,7 +744,7 @@
                                     class="btn btn-sm btn-success"
                                     t-on-click="pickUp"
                                     t-att-data-slot="slot.slot"
-                                    t-att-disabled="state.pending"
+                                    t-att-disabled="secondLineDisabled"
                                     t-attf-title="Pick up the call in slot {{ slot.slot }}"
                                 >Pick up</button>
                             </li>
@@ -971,7 +1155,7 @@
                         <button
                             t-elif="!state.phase"
                             class="btn btn-success"
-                            t-att-disabled="state.status !== 'registered'"
+                            t-att-disabled="dialDisabled"
                             t-on-click="dialEntry"
                             title="Dial"
                         >
@@ -995,6 +1179,15 @@
                             <i
                                 t-attf-class="fa {{ state.onHold ? 'fa-play' : 'fa-pause' }}"
                             />
+                        </button>
+                        <button
+                            t-if="showConferenceButton"
+                            class="o_voiceml_conference_start btn btn-outline-secondary"
+                            t-on-click="startConference"
+                            t-att-disabled="!canStartConference"
+                            title="Start a conference"
+                        >
+                            <i class="fa fa-users" />
                         </button>
                         <button
                             t-if="state.canHoldInCall and !state.otherLine and state.phase === 'active'"
@@ -1087,6 +1280,12 @@
                     />
                 </div>
                 <div t-if="state.onHold" class="small text-info mb-1">On hold</div>
+                <div
+                    t-if="state.conference"
+                    class="o_voiceml_mini_conference small text-info mb-1"
+                >
+                    <i class="fa fa-users me-1" />Conference
+                </div>
                 <div t-if="state.waiting" class="o_voiceml_mini_waiting small mb-1">
                     <i class="fa fa-bell text-warning me-1" />
                     Also calling: <t t-esc="state.waiting.label" />
@@ -1094,7 +1293,7 @@
                     <button
                         class="btn btn-success"
                         t-on-click="holdAndAnswer"
-                        t-att-disabled="state.pending"
+                        t-att-disabled="secondLineDisabled"
                         title="Hold this call and answer the other"
                     >Hold and answer</button>
                     <button

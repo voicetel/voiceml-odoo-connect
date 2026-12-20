@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.13.0.
+page describes the current version, 19.0.2.14.0.
 
 ## Status
 
@@ -18,10 +18,11 @@ does not settle.
   company's country, and colleagues by name; there are no internal extensions or feature
   codes. A user is reached through a number routed to them, a menu option, a ring group,
   an agent's transfer, or a colleague's call or transfer from the browser phone.
-- **No conferencing.** The browser phone offers mute, DTMF, hold and resume, a second
-  call with the first on hold, blind transfer to a phone number or to a colleague,
-  attended transfer, and call parking; a user's own phone does the rest. Conferencing is
-  on the roadmap.
+- **Conferences are bounded and host-controlled.** There are at most ten participants.
+  The host's departure ends the room; a guest's does not. A host who never confirms a
+  join is cleaned up after five minutes, and an ignored browser invitation expires after
+  two minutes. Participant controls and audio stay in the tab with the phone. See
+  [Conferencing](browser-phone.md#conferencing).
 - **No queues.** A call flow is a ring group, a spoken menu, an app, or an AI agent.
   Call parking is offered from the browser phone only; see
   [Browser phone](browser-phone.md#call-parking).
@@ -84,9 +85,10 @@ does not settle.
 - **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
   calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
   hold, resume, a second call during a call, blind transfer (to a number and to a
-  colleague), attended transfer, call parking, recording, texts in the panel and calls
-  placed from the user's phone on either provider, and several tabs sharing one phone,
-  are covered by automated tests only. _Unverified live._
+  colleague), attended transfer, call parking, conferencing, recording, texts in the
+  panel and calls placed from the user's phone on either provider, the mini phone's own
+  window and several tabs sharing one phone, are covered by automated tests only.
+  _Unverified live._
 - **Two calls at most in the panel.** The panel holds the call on screen and one other:
   a call waiting, or on VoiceML a call held beside it. A third call is ignored by the
   panel and rings the user's phone, and their browser phone in another browser.
@@ -105,6 +107,12 @@ does not settle.
   Twilio, a caller the transfer moves out of the hold queue makes Twilio request the
   queue's action URL; Twilio documents the request, not what it does with the answer for
   a redirected call. A blind transfer of a held call does the same. _Unverified live._
+- **Conferencing.** A room holds at most ten participants. The host's departure ends it;
+  a guest's does not. Participant controls and audio stay in the tab with the phone. A
+  host who never confirms a join is cleaned up after five minutes, and an ignored
+  browser invitation expires after two minutes. Provider callbacks and REST behavior are
+  covered by automated tests only. _Unverified live._ See
+  [Conferencing](browser-phone.md#conferencing).
 - **Call parking.** A company has at most 20 slots, six by default. Only the call on
   screen can be parked, and a call is picked up only while no call is on screen. A
   parked call waits three minutes, then rings the user who parked it as any call to
@@ -119,8 +127,9 @@ does not settle.
   opened from the card closes, not when a record opened in the main view is saved. See
   [Browser phone](browser-phone.md#number-card).
 - **A call logged by hand is a note** on the contact, or on a new contact named after
-  the number when none or several have it. It makes no call log entry, so it is not in
-  the recent calls, the card's history or **VoiceML › Calls**.
+  the number when none has it; a number several contacts share is refused. It makes no
+  call log entry, so it is not in the recent calls, the card's history or **VoiceML ›
+  Calls**.
 - **Call activities.** The **Activities** tab lists the user's own activities of a
   **Phonecall** type only, at most 50, and is not shown during a call. **Call** needs a
   phone number on the activity's record or its contact. A follow-up is a to-do for the

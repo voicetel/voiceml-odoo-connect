@@ -1498,6 +1498,74 @@ formatted, the button places its own click-to-call by callback.
 when it starts following. It reads no registration, so the pause sign of a call in the
 hold queue shows on its systray icon from the next change on.
 
+## Conferencing
+
+A normal active browser call can become a controlled conference, on VoiceML and on
+Twilio. The provider owns the room and its legs; Odoo keeps the host, the invitations
+and the participant labels. There are at most ten participants, including the host.
+
+### Starting and joining
+
+**Start a conference** is offered during an active call when there is no other line, no
+call in the hold queue and no call waiting, and outside practice. Odoo moves the other
+party into a private room with a REST call update. The room has a random name, no join
+or leave beep, silence while a participant waits (`waitUrl=""`), and
+`startConferenceOnEnter=true`. The first party's document carries the signed conference
+callback and `maxParticipants=10`.
+
+The old browser leg then ends. The host uses a new single-use ticket to join the same
+room, as Resume and pick-up use their tickets. The host's leg has
+`endConferenceOnExit=true`; a guest's leg has it false. Thus the host leaving ends the
+room for everybody, while a guest leaving does not. An explicit hang-up while the start
+request is still pending cancels the rejoin and ends a room the server already created;
+the expected disconnect caused by the redirect is not a cancellation.
+
+If the replacement browser leg cannot connect, the panel keeps the room snapshot and
+offers **Refresh conference** and **Leave conference**. Participant changes require the
+replacement leg. A room whose host never confirms a join is ended by a one-minute
+scheduled check after five minutes, so a failed rejoin does not leave the first party
+waiting forever. Established rooms are cleaned up by their provider events.
+
+### Participants and invitations
+
+The conference section lists each live participant's name or number, state, mute and
+hold. The host can **Remove** a non-host participant, **Refresh conference**, and
+**Leave conference**, which ends the room for everyone. Finished participants disappear
+from the live snapshot. Ordinary hold, transfer, parking, second-line and recording
+controls are not offered for a conference leg; the server refuses those call-control
+requests too.
+
+A number is formatted to E.164 before **Invite** sends it. A colleague is chosen from
+the same searchable list as transfer, with the same availability check. A number or a
+colleague's phone is called through the provider's Create Participant REST resource,
+with the company's caller ID, and is logged as an outbound call. The host may remove a
+participant who is still ringing as well as one who joined.
+
+A colleague with a browser phone receives an invitation instead of an unauthenticated
+client call to the TwiML App. The invitation carries only the conference id and host
+name, appears in the panel and in the registration, and expires with the two-minute
+ticket lifetime. **Accept** uses the single-use ticket to join as a guest; **Decline**,
+expiry, or removal ends the invitation and releases its place. Pending invitees receive
+no participant snapshot. Joined guests receive authorized state snapshots and see the
+participant list read-only; their ordinary **Hang up** leaves only their own leg.
+
+### Events, recording and tabs
+
+Signed `/voiceml/webhook/phone/conference/<id>` callbacks carry `ConferenceSid`,
+`FriendlyName`, `CallSid` and `ParticipantLabel`. Conference start/end and participant
+join/leave/mute/hold events update the room and its participants; call-status events
+update the corresponding call log. A host leave or conference end marks the room and all
+its browser rows done. A guest leave closes that guest's row without ending the room.
+Terminal provider statuses release capacity, and ignored invitations expire even when
+the invitee never opens the panel.
+
+When the company's recording policy requires it, the room is recorded from the start.
+`/voiceml/webhook/phone/conference-recording/<id>` stores the completed recording as the
+host call's **Recording After Transfer** and schedules its download. A following tab
+shows that the other tab is in a conference and can hang up there; participant controls,
+the keypad and the audio remain in the tab with the phone. The mini phone keeps its
+ordinary call controls, not the participant list.
+
 ## Recording
 
 A company chooses whether the browser phone records, in **Record Browser Calls** (see
@@ -1548,20 +1616,22 @@ User Calls) and **Recording After Transfer**.
 
 ## Webhooks
 
-| Route                                          | Provider's request                                                     | Odoo's answer                                                                                                                                                              |
-| ---------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /voiceml/webhook/phone/app`              | The TwiML App's Voice URL, when a browser leg calls                    | `<Dial …><Number …>` for a dial ticket, the colleague's `<Dial>` (as any call to them) for an internal one, `<Dial><Queue>` for a resume or pick-up ticket, or `<Hangup/>` |
-| `POST /voiceml/webhook/phone/status`           | Call progress events of the leg a browser call dialed                  | `204`, after the call is logged and updated                                                                                                                                |
-| `POST /voiceml/webhook/phone/dial`             | The `<Dial>` action of a browser leg                                   | An empty `<Response/>`: the browser leg ends                                                                                                                               |
-| `POST /voiceml/webhook/phone/hold/<id>`        | The hold queue's wait URL (hold on Twilio)                             | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` once the hold is over                                                                                         |
-| `POST /voiceml/webhook/phone/held/<id>`        | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                            |
-| `POST /voiceml/webhook/phone/park/<id>`        | A parking slot's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` after three minutes, for another leg, or for a call that has ended                                            |
-| `POST /voiceml/webhook/phone/unparked/<id>`    | A parking slot's action, when the party leaves it                      | After the timeout, the `<Dial>` of a call to the user who parked it (as any call to them); otherwise `<Hangup/>`                                                           |
-| `POST /voiceml/webhook/phone/transfer/<id>`    | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                                                            |
-| `POST /voiceml/webhook/phone/transferred/<id>` | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                              |
-| `POST /voiceml/webhook/phone/joined/<id>`      | The recording status callback of an attended transfer's room           | `204`. When the recording is completed, stores it as the caller's call's **Recording After Transfer** and schedules the download                                           |
-| `POST /voiceml/webhook/phone/recording/<id>`   | The recording status callback of a browser call's recording            | `204`. Only for a browser leg of this call: notes the recording and its status and duration, and schedules the download when it is completed                               |
-| `POST /voiceml/webhook/twilio/app`             | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                                   |
+| Route                                                   | Provider's request                                                     | Odoo's answer                                                                                                                                                              |
+| ------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /voiceml/webhook/phone/app`                       | The TwiML App's Voice URL, when a browser leg calls                    | `<Dial …><Number …>` for a dial ticket, the colleague's `<Dial>` (as any call to them) for an internal one, `<Dial><Queue>` for a resume or pick-up ticket, or `<Hangup/>` |
+| `POST /voiceml/webhook/phone/status`                    | Call progress events of the leg a browser call dialed                  | `204`, after the call is logged and updated                                                                                                                                |
+| `POST /voiceml/webhook/phone/dial`                      | The `<Dial>` action of a browser leg                                   | An empty `<Response/>`: the browser leg ends                                                                                                                               |
+| `POST /voiceml/webhook/phone/hold/<id>`                 | The hold queue's wait URL (hold on Twilio)                             | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` once the hold is over                                                                                         |
+| `POST /voiceml/webhook/phone/held/<id>`                 | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                            |
+| `POST /voiceml/webhook/phone/park/<id>`                 | A parking slot's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` after three minutes, for another leg, or for a call that has ended                                            |
+| `POST /voiceml/webhook/phone/unparked/<id>`             | A parking slot's action, when the party leaves it                      | After the timeout, the `<Dial>` of a call to the user who parked it (as any call to them); otherwise `<Hangup/>`                                                           |
+| `POST /voiceml/webhook/phone/transfer/<id>`             | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                                                            |
+| `POST /voiceml/webhook/phone/transferred/<id>`          | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                              |
+| `POST /voiceml/webhook/phone/joined/<id>`               | The recording status callback of an attended transfer's room           | `204`. When the recording is completed, stores it as the caller's call's **Recording After Transfer** and schedules the download                                           |
+| `POST /voiceml/webhook/phone/conference/<id>`           | Signed conference and participant events                               | `204` after reconciling the room, participant state and call log; a host leave or conference end finishes the room                                                         |
+| `POST /voiceml/webhook/phone/conference-recording/<id>` | The recording status callback of a conference room                     | `204`. On completion, stores the recording as the host call's **Recording After Transfer** and schedules the download                                                      |
+| `POST /voiceml/webhook/phone/recording/<id>`            | The recording status callback of a browser call's recording            | `204`. Only for a browser leg of this call: notes the recording and its status and duration, and schedules the download when it is completed                               |
+| `POST /voiceml/webhook/twilio/app`                      | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                                   |
 
 They follow [the common webhook rules](webhooks.md#common-behaviour): `POST` only, the
 signature checked first, an empty `403` on any doubt. Each request carries the company's
@@ -1608,21 +1678,36 @@ call.
   `voiceml_phone_parked` answer only VoiceML users, for the slots of the current
   company; any of them may pick up any parked call there. The slot list names a contact
   only to a user who may read it, and otherwise shows the number.
-  `voiceml_phone_threads`, `voiceml_phone_unread` and `voiceml_phone_thread` answer only
-  VoiceML users (`[]`, 0 and `False` otherwise), with the texts the user may read under
-  Odoo's access rules on messages, of the current company or of none.
-  `voiceml_phone_text` refuses anyone else ("Only VoiceML users can send texts."), and
-  posts the text, and creates a contact when it needs one, with the user's own rights.
-  `voiceml_phone_card` answers only VoiceML users (`False` otherwise), and reads the
-  contact, the calls, the texts and the related records with the user's own access
-  rights and record rules: it counts only records the user may read, and offers
-  **Create** only on a model the user may create. `voiceml_phone_log_call` refuses
-  anyone else ("Only VoiceML users can log calls."), and posts the note, and creates a
-  contact when it needs one, with the user's own rights. `voiceml_phone_activities`
-  answers only VoiceML users (`[]` otherwise), with their own call activities.
-  `voiceml_phone_activity_reschedule` and `voiceml_phone_activity_done` act only on an
-  activity assigned to the current user with a type of the **Phonecall** category, with
-  the user's own rights; the follow-up to-do is assigned to the user.
+  `action_browser_conference`, `action_browser_conference_state`,
+  `action_browser_conference_invite`, `action_browser_conference_remove` and
+  `action_browser_conference_leave` answer only the host in the current company.
+  `action_browser_conference_accept` and `action_browser_conference_decline` answer only
+  the invited user with a fresh, unused invitation. `voiceml_phone_threads`,
+  `voiceml_phone_unread` and `voiceml_phone_thread` answer only VoiceML users (`[]`, 0
+  and `False` otherwise), with the texts the user may read under Odoo's access rules on
+  messages, of the current company or of none. `voiceml_phone_text` refuses anyone else
+  ("Only VoiceML users can send texts."), and posts the text, and creates a contact when
+  it needs one, with the user's own rights. `voiceml_phone_card` answers only VoiceML
+  users (`False` otherwise), and reads the contact, the calls, the texts and the related
+  records with the user's own access rights and record rules: it counts only records the
+  user may read, and offers **Create** only on a model the user may create.
+  `voiceml_phone_log_call` refuses anyone else ("Only VoiceML users can log calls."),
+  and posts the note, and creates a contact when it needs one, with the user's own
+  rights. `voiceml_phone_activities` answers only VoiceML users (`[]` otherwise), with
+  their own call activities. `voiceml_phone_activity_reschedule` and
+  `voiceml_phone_activity_done` act only on an activity assigned to the current user
+  with a type of the **Phonecall** category, with the user's own rights; the follow-up
+  to-do is assigned to the user.
+- **Conferences** (`voiceml.phone.conference` and
+  `voiceml.phone.conference.participant`) are readable and writable by system
+  administrators only. The conference RPCs check the VoiceML group, company and host;
+  invitation acceptance checks the invitee, company, active room and fresh ticket.
+  Ordinary call-control RPCs refuse a leg already in a conference. Ticket redemption
+  locks its row before checking and consuming it. Conference callbacks require the
+  company signature and match the room name and, once known, provider SID.
+- **Conference notifications** (`voiceml_phone/conference`) go to the host and joined
+  guests with the authorized snapshot. A pending invitee receives only the conference id
+  and host name, never the participant list.
 - **Parking notifications** (`voiceml_phone/parked`) carry nothing: the panel reads the
   slots again.
 - **Text notifications** (`voiceml_phone/sms`) carry the sender's number only, and go to
@@ -1776,7 +1861,11 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **The mini phone's window takes no keyboard tones.** Keys pressed in it do not reach
   the Odoo page; its keypad sends tones. The mini phone shows the call on screen only,
   with mute, hold, tones and hang-up; everything else is in the panel.
-- **Conferencing and queues** are not offered yet.
+- **Conferences hold ten participants at most**, including the host. A host who never
+  confirms a join is cleaned up after five minutes; an ignored browser invitation
+  expires after two minutes. A guest leaves with **Hang up**, while **Leave conference**
+  is the host's end-for-everyone action. See [Conferencing](#conferencing).
+- **Queues** are not offered yet.
 
 ## Upgrading to 19.0.2.2.0
 
@@ -1888,16 +1977,24 @@ callback, the call's state shown in the second, mute and hang-up from it, **Use 
 tab** refused during a call, the first tab's practice shown in the second and its
 **Call** button not dialled through it, moving the phone between calls with the first
 tab's device released and its practice ended, and a call ringing in the first opening
-the second panel and answered from it). The rebuilt browser phone has not been verified
-against a live account yet, the mini phone's window has been tested with a stand-in
-only, not in a browser's own Picture-in-Picture window, and several tabs have been
-tested in one page only, not in real browser tabs.
+the second panel and answered from it). Conferencing is covered by the server
+regressions and by browser tests for starting and rejoining with a ticket, a late
+old-leg event, explicit hang-up cancellation, a failed rejoin keeping room-level
+controls, participant refresh and removal, number and colleague invites, leaving,
+registration invitations and second-line guards, guest snapshots and cleanup, and
+practice refusal. The rebuilt browser phone has not been verified against a live account
+yet, the mini phone's window has been tested with a stand-in only, not in a browser's
+own Picture-in-Picture window, and several tabs have been tested in one page only, not
+in real browser tabs.
 
 ## Sources
 
 - [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk), README and CHANGELOG
   of version 0.4.1: the `Device` and `Call` API, `call.hold()`, the access token, the
   signalling domain and `wss://<domain>:8443`, network and TURN, error codes.
+- Twilio: [The `<Conference>` noun](https://www.twilio.com/docs/voice/twiml/conference),
+  its status callback events and participant labels, and the
+  [Conference Participant resource](https://www.twilio.com/docs/voice/api/conference-participant-resource).
 - Twilio: [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript),
   [`Twilio.Device`](https://www.twilio.com/docs/voice/sdks/javascript/twiliodevice),
   [`Twilio.Call`](https://www.twilio.com/docs/voice/sdks/javascript/twiliocall) and

@@ -62,7 +62,13 @@ class VoiceMLPhone(http.Controller):
             item._log(env, sid, params)._voiceml_status(params)
         if STATUS_RANK[state] == 4:
             item.logged = True
-            item._end()
+            if item.conference_id and not item.conference_invite:
+                item.conference_id.participant_ids.filtered(
+                    lambda participant: participant.call_sid == sid
+                ).write({"status": "completed"})
+                item.conference_id._notify()
+            else:
+                item._end()
 
     @webhook("/voiceml/webhook/phone/dial")
     def dial(self, env, company, params):
@@ -99,7 +105,16 @@ class VoiceMLPhone(http.Controller):
                     }
                 )
                 item.logged = True
-            item._end()
+            if item.conference_id and not item.conference_invite:
+                # The host's endConferenceOnExit ends the room for everyone.
+                item.conference_id._finish()
+            else:
+                item._end()
+                if item.conference_id:
+                    item.conference_id.participant_ids.filtered(
+                        lambda participant: participant.phone_call_id == item
+                    ).write({"status": "completed"})
+                    item.conference_id._notify()
         return response()
 
     @webhook("/voiceml/webhook/phone/hold/<int:session_id>")
@@ -174,6 +189,35 @@ class VoiceMLPhone(http.Controller):
         if params.get("QueueResult") == "leave" and was_parked and parker:
             return VoiceMLWebhooks()._dial_user(env, company, parker)
         return hangup(env)
+
+    @webhook("/voiceml/webhook/phone/conference/<int:conference_id>")
+    def conference(self, env, company, params, conference_id):
+        """Conference and participant events, signed like every other webhook."""
+        conference = (
+            env["voiceml.phone.conference"]
+            .sudo()
+            ._for_webhook(company, conference_id, params)
+        )
+        if not conference:
+            return None
+        conference._event(params)
+        return response()
+
+    @webhook("/voiceml/webhook/phone/conference-recording/<int:conference_id>")
+    def conference_recording(self, env, company, params, conference_id):
+        """Keep the room recording with the host call's later audio."""
+        conference = (
+            env["voiceml.phone.conference"]
+            .sudo()
+            .search(
+                [("id", "=", conference_id), ("company_id", "=", company.id)], limit=1
+            )
+        )
+        host = conference and conference._host_call()
+        call = host and host._call_log()
+        if call and params.get("RecordingStatus") == "completed":
+            call._voiceml_store_audio("transfer_recording", params.get("RecordingSid"))
+        return None
 
     @webhook("/voiceml/webhook/phone/transfer/<int:session_id>")
     def transfer(self, env, company, params, session_id):

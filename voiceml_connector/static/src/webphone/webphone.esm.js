@@ -31,6 +31,7 @@ const SYSTRAY_KEY = "voiceml_connector.webphone";
 const HELD = "voiceml_phone/held";
 const PARKED = "voiceml_phone/parked";
 const SMS = "voiceml_phone/sms";
+const CONFERENCE = "voiceml_phone/conference";
 // Errors after which the device stays signed out until it gets a new token.
 const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31207]);
 // How long the dial field waits for more typing before it searches.
@@ -168,6 +169,13 @@ export class Webphone extends Component {
             // The other line, on hold in its call while this one is on screen
             otherLine: false,
             held: false,
+            // The room this browser hosts or has joined, and a pending invite
+            conference: false,
+            conferenceHost: false,
+            conferenceInvite: false,
+            conferencePending: false,
+            conferenceRefreshing: false,
+            conferenceNumber: "",
             // The company's parking slots, and who is parked in them
             parkSlots: 0,
             parked: [],
@@ -197,6 +205,9 @@ export class Webphone extends Component {
         // The call that consults the colleague or number a call goes to
         this.consultCall = null;
         this.device = null;
+        this.conferenceCall = null;
+        this.conferenceOperation = null;
+        this.conferenceRefresh = null;
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
             if (this.state.elsewhere) {
                 // The tab with the phone places the call, when it can
@@ -221,6 +232,7 @@ export class Webphone extends Component {
         this.onHeldChanged = () => this.refreshHeld();
         this.onParkedChanged = () => this.refreshParked();
         this.onText = (payload) => this.onTextReceived(payload);
+        this.onConferenceChanged = (payload) => this.onConferenceEvent(payload);
         useExternalListener(browser, "keydown", (ev) => this.onKeydown(ev));
         // One tab holds the phone; the others show its call and control it
         this.tabs = new PhoneTabs(`voiceml.phone:${user.userId}`, {
@@ -243,6 +255,9 @@ export class Webphone extends Component {
                 this.state.otherLine,
                 this.state.waiting,
                 this.state.held,
+                this.state.conference,
+                this.state.conferenceHost,
+                this.state.conferencePending,
                 this.state.practice,
                 this.state.callFrom,
             ]
@@ -251,12 +266,14 @@ export class Webphone extends Component {
             this.bus.subscribe(HELD, this.onHeldChanged);
             this.bus.subscribe(PARKED, this.onParkedChanged);
             this.bus.subscribe(SMS, this.onText);
+            this.bus.subscribe(CONFERENCE, this.onConferenceChanged);
             this.tabs.start();
         });
         onWillUnmount(() => {
             this.bus.unsubscribe(HELD, this.onHeldChanged);
             this.bus.unsubscribe(PARKED, this.onParkedChanged);
             this.bus.unsubscribe(SMS, this.onText);
+            this.bus.unsubscribe(CONFERENCE, this.onConferenceChanged);
             this.closeMiniWindow();
             this.tabs.stop();
             this.stop();
@@ -271,8 +288,114 @@ export class Webphone extends Component {
         return (
             this.state.phase === "active" &&
             Boolean(this.state.callSid) &&
-            !this.state.pending
+            !this.state.pending &&
+            !this.state.conferencePending &&
+            !this.state.conference
         );
+    }
+
+    /** A single active call can become a conference; practice cannot. */
+    get showConferenceButton() {
+        return (
+            this.state.phase === "active" &&
+            Boolean(this.state.callSid) &&
+            !this.state.conference &&
+            !this.state.otherLine &&
+            !this.state.held &&
+            !this.state.waiting
+        );
+    }
+
+    get canStartConference() {
+        return (
+            this.canControl &&
+            this.showConferenceButton &&
+            !this.state.practice &&
+            !this.conferenceOperation
+        );
+    }
+
+    /** Only the host may refresh, invite, remove, or end the whole room. */
+    get canControlConference() {
+        return Boolean(
+            this.state.conference &&
+                this.state.conferenceHost &&
+                this.state.conference.state === "active" &&
+                !this.state.practice &&
+                !this.state.conferencePending &&
+                !this.state.conferenceRefreshing
+        );
+    }
+
+    /** Participant changes require the host's browser leg, not just a room. */
+    get conferenceLegActive() {
+        return Boolean(
+            this.conferenceCall &&
+                this.session === this.conferenceCall &&
+                this.state.phase &&
+                this.state.phase !== "ending"
+        );
+    }
+
+    get canChangeParticipants() {
+        return this.canControlConference && this.conferenceLegActive;
+    }
+
+    get showConferenceDisconnected() {
+        return Boolean(
+            this.state.conference &&
+                this.state.conferenceHost &&
+                !this.conferenceLegActive &&
+                !this.state.conferencePending
+        );
+    }
+
+    showParticipantRemove(participant) {
+        return Boolean(
+            this.state.conferenceHost &&
+                !participant.is_host &&
+                this.conferenceLegActive
+        );
+    }
+
+    get hasAnotherLine() {
+        return Boolean(
+            this.session ||
+                this.dialing ||
+                this.other ||
+                this.state.otherLine ||
+                this.state.held ||
+                this.state.waiting
+        );
+    }
+
+    get canAcceptConference() {
+        return Boolean(
+            this.state.conferenceInvite &&
+                !this.state.conference &&
+                !this.state.elsewhere &&
+                !this.state.practice &&
+                this.state.status === "registered" &&
+                this.device &&
+                !this.hasAnotherLine &&
+                !this.state.pending &&
+                !this.state.conferencePending &&
+                !this.conferenceOperation
+        );
+    }
+
+    get conferenceInviteHost() {
+        const host = this.state.conferenceInvite?.host;
+        return (
+            (typeof host === "object" && (host?.name || host?.display_name)) ||
+            (typeof host === "string" && host) ||
+            _t("A colleague")
+        );
+    }
+
+    /** Whether ordinary call controls must stay out of a room operation. */
+    get conferencing() {
+        return Boolean(this.state.conference || this.state.conferencePending);
     }
 
     /** A call on screen, whatever its phase: the systray can hang it up. */
@@ -287,6 +410,10 @@ export class Webphone extends Component {
             this.state.status !== "registered" ||
             this.state.tab === "keypad"
         );
+    }
+
+    get dialDisabled() {
+        return this.state.status !== "registered" || this.conferencing;
     }
 
     get callerAvatar() {
@@ -332,7 +459,19 @@ export class Webphone extends Component {
     }
 
     get canTransfer() {
-        return this.canControl || Boolean(this.state.held && !this.state.phase);
+        return (
+            !this.state.conference &&
+            !this.state.conferencePending &&
+            (this.canControl || Boolean(this.state.held && !this.state.phase))
+        );
+    }
+
+    get secondLineDisabled() {
+        return this.state.pending || this.conferencing;
+    }
+
+    get switchLinesDisabled() {
+        return this.secondLineDisabled || this.state.phase !== "active";
     }
 
     /** A consultation takes the second line: it must be free. */
@@ -398,6 +537,7 @@ export class Webphone extends Component {
         this.state.dndUntil = registration.dnd_until || false;
         this.state.recordingPolicy = registration.recording || "off";
         this.state.held = registration.held || false;
+        this.state.conferenceInvite = registration.conference_invite || false;
         this.state.parkSlots = registration.park_slots || 0;
         this.state.ownPhone = Boolean(registration.own_phone);
         // The Parked tab's count, and the unread texts, show from the start
@@ -564,6 +704,13 @@ export class Webphone extends Component {
         if (this.session) {
             this.clearCall(this.session);
         }
+        // A registration or device change invalidates any room operation that
+        // was waiting for this device. Its continuation checks the operation.
+        this.conferenceOperation = null;
+        this.conferenceRefresh = null;
+        this.conferenceCall = null;
+        this.state.conferencePending = false;
+        this.state.conferenceRefreshing = false;
         // Destroying ends any call, releases the microphone and signs out.
         device?.destroy();
     }
@@ -579,6 +726,12 @@ export class Webphone extends Component {
 
     incoming(device, call) {
         if (this.stopped || device !== this.device) {
+            call.ignore();
+            return;
+        }
+        if (this.state.conference || this.state.conferencePending) {
+            // A room has no second line. Another call is left to other tabs
+            // and to the user's own phone rather than offered as a waiting leg.
             call.ignore();
             return;
         }
@@ -726,7 +879,11 @@ export class Webphone extends Component {
      * call, asking starts the recording of a call answered here.
      */
     async refreshRecording(call) {
-        if (this.state.recordingPolicy === "off" || !this.state.callSid) {
+        if (
+            this.state.recordingPolicy === "off" ||
+            !this.state.callSid ||
+            this.state.conference
+        ) {
             return;
         }
         try {
@@ -747,6 +904,7 @@ export class Webphone extends Component {
         return (
             this.state.phase === "active" &&
             Boolean(this.state.callSid) &&
+            !this.state.conference &&
             !this.state.recordingPending &&
             Boolean(this.state.recording?.can_record)
         );
@@ -788,7 +946,7 @@ export class Webphone extends Component {
         return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
     }
 
-    clearCall(call) {
+    clearCall(call, preserveConference = false) {
         if (!call) {
             return;
         }
@@ -804,8 +962,12 @@ export class Webphone extends Component {
             return;
         }
         if (this.session !== call) {
+            // In particular, the old leg of a conference can disconnect after
+            // its replacement joined. It must not clear that replacement.
             return;
         }
+        const conferenceCall = this.conferenceCall === call;
+        const conferenceHost = this.state.conferenceHost;
         clearTimeout(this.leaveTimer);
         clearInterval(this.timer);
         this.closeAlert();
@@ -818,6 +980,25 @@ export class Webphone extends Component {
         const wasMini = this.state.mini;
         this.closeMiniWindow();
         Object.assign(this.state, NO_CALL);
+        if (preserveConference) {
+            // Starting or accepting a room replaces this leg, not the room.
+            // Most importantly, no held or waiting line is restored here.
+            this.state.open = true;
+            return;
+        }
+        if (conferenceCall) {
+            this.conferenceCall = null;
+            if (conferenceHost) {
+                // The host's snapshot remains only for room-level Refresh and
+                // Leave until the server says done. With no conferenceCall,
+                // conferenceLegActive is false and participant controls hide.
+                this.state.conferenceNumber = "";
+                this.state.colleaguesOpen = false;
+            } else {
+                // A guest leaves only their own leg, so their room UI goes now.
+                this.clearConference();
+            }
+        }
         if (wasMini && (this.other || this.waiting || this.state.held)) {
             this.state.open = true;
         }
@@ -970,6 +1151,9 @@ export class Webphone extends Component {
 
     /** Hold the call on screen so that another can take it. True when it did. */
     async holdForSecondLine(current) {
+        if (this.state.conference || this.state.conferencePending) {
+            return false;
+        }
         this.state.pending = true;
         try {
             if (typeof current.hold === "function") {
@@ -1007,7 +1191,13 @@ export class Webphone extends Component {
     async switchLines() {
         const current = this.session;
         const other = this.other;
-        if (!current || !other || this.state.pending) {
+        if (
+            !current ||
+            !other ||
+            this.state.pending ||
+            this.state.conference ||
+            this.state.conferencePending
+        ) {
             return;
         }
         this.state.pending = true;
@@ -1039,7 +1229,13 @@ export class Webphone extends Component {
     /** VoiceML: no call on screen, so the other line comes back off hold. */
     async resumeLine() {
         const other = this.other;
-        if (!other || this.session || this.state.pending) {
+        if (
+            !other ||
+            this.session ||
+            this.state.pending ||
+            this.state.conference ||
+            this.state.conferencePending
+        ) {
             return;
         }
         this.state.pending = true;
@@ -1193,6 +1389,540 @@ export class Webphone extends Component {
             this.leave(call);
         } finally {
             this.state.pending = false;
+        }
+    }
+
+    // Conferences: a host room, and browser invitations to a colleague
+
+    beginConferenceOperation(kind) {
+        if (this.conferenceOperation || this.state.conferencePending) {
+            return null;
+        }
+        const operation = {kind};
+        this.conferenceOperation = operation;
+        this.state.conferencePending = true;
+        return operation;
+    }
+
+    finishConferenceOperation(operation) {
+        if (this.conferenceOperation !== operation) {
+            return false;
+        }
+        this.conferenceOperation = null;
+        this.state.conferencePending = false;
+        return true;
+    }
+
+    conferenceError(error, fallback) {
+        if (!this.stopped) {
+            this.notification.add(error?.data?.message || fallback, {
+                type: "warning",
+            });
+        }
+    }
+
+    refusePracticeConference() {
+        this.notification.add(_t("Practice: conferences are not available."));
+    }
+
+    clearConference() {
+        this.conferenceCall = null;
+        this.state.conference = false;
+        this.state.conferenceHost = false;
+        this.state.conferenceNumber = "";
+        this.state.colleaguesOpen = false;
+    }
+
+    /** Forget the room and end its current browser leg, if it has one. */
+    endConferenceLocally() {
+        const call = this.conferenceCall;
+        this.clearConference();
+        if (call && this.session === call) {
+            this.state.phase = "ending";
+            call.disconnect();
+            this.clearCall(call);
+        }
+    }
+
+    /** Apply a snapshot only while the same room is still on screen. */
+    applyConferenceSnapshot(snapshot) {
+        if (!snapshot || this.state.conference?.id !== snapshot.id) {
+            return false;
+        }
+        if (snapshot.state === "done") {
+            this.endConferenceLocally();
+        } else {
+            this.state.conference = snapshot;
+        }
+        return true;
+    }
+
+    /** Bus mail for the host's room, and for a colleague's pending invite. */
+    onConferenceEvent(payload) {
+        if (!payload?.id) {
+            return;
+        }
+        if (payload.kind === "invite") {
+            this.state.conferenceInvite = {
+                id: payload.id,
+                host: payload.host,
+            };
+            if (!this.state.elsewhere && !this.state.mini) {
+                this.state.open = true;
+            }
+            return;
+        }
+        if (payload.kind === "invite-end") {
+            if (this.state.conferenceInvite?.id === payload.id) {
+                this.state.conferenceInvite = false;
+            }
+            if (
+                this.state.conference?.id === payload.id &&
+                !this.state.conferenceHost
+            ) {
+                // A removed guest can receive this before the SDK disconnect.
+                this.endConferenceLocally();
+            }
+            return;
+        }
+        if (payload.kind === "state" && this.state.conference?.id === payload.id) {
+            if (payload.conference) {
+                // Newer servers authorize and send the whole snapshot. Guests
+                // apply it directly; only hosts may call the state RPC.
+                this.applyConferenceSnapshot(payload.conference);
+            } else if (payload.state === "done") {
+                // Legacy done notifications need no RPC for either role.
+                this.endConferenceLocally();
+            } else {
+                // Legacy active notifications refresh only where allowed;
+                // refreshConference itself refuses this host-only RPC for guests.
+                this.refreshConference();
+            }
+        }
+    }
+
+    /** Refresh the host's participant list from the provider through Odoo. */
+    async refreshConference() {
+        if (!this.canControlConference) {
+            return false;
+        }
+        const id = this.state.conference.id;
+        const refresh = {};
+        this.conferenceRefresh = refresh;
+        this.state.conferenceRefreshing = true;
+        try {
+            const snapshot = await this.orm.silent.call(
+                "voiceml.call",
+                "action_browser_conference_state",
+                [id]
+            );
+            if (
+                this.conferenceRefresh === refresh &&
+                this.state.conference?.id === id
+            ) {
+                return this.applyConferenceSnapshot(snapshot);
+            }
+        } catch (error) {
+            if (
+                this.conferenceRefresh === refresh &&
+                this.state.conference?.id === id
+            ) {
+                this.conferenceError(
+                    error,
+                    _t("The conference state could not be refreshed.")
+                );
+            }
+        } finally {
+            if (this.conferenceRefresh === refresh) {
+                this.conferenceRefresh = null;
+                this.state.conferenceRefreshing = false;
+            }
+        }
+        return false;
+    }
+
+    conferenceOperationCurrent(operation, device, inviteId = false) {
+        return Boolean(
+            !this.stopped &&
+                this.device === device &&
+                this.conferenceOperation === operation &&
+                (!inviteId || this.state.conferenceInvite?.id === inviteId)
+        );
+    }
+
+    conferenceReconnectFailed(current, authorized) {
+        return Boolean(current && authorized && !this.conferenceCall);
+    }
+
+    reconnectedConference(current) {
+        return Boolean(
+            current && this.conferenceCall && this.session === this.conferenceCall
+        );
+    }
+
+    async leaveCancelledConference(authorized, operation) {
+        try {
+            await this.orm.call("voiceml.call", "action_browser_conference_leave", [
+                authorized.conference.id,
+            ]);
+        } catch (error) {
+            this.conferenceError(
+                error,
+                _t("The conference could not be ended after hangup.")
+            );
+        } finally {
+            if (this.conferenceOperation === operation) {
+                this.clearConference();
+            }
+        }
+    }
+
+    /** Connect a ticket and retain its call only for the same live operation. */
+    async reconnectConference(device, authorized, operation) {
+        const joined = this.session
+            ? null
+            : await this.connect(device, authorized.ticket, authorized.remote);
+        if (this.conferenceOperation !== operation) {
+            if (joined && this.session === joined) {
+                joined.disconnect();
+                this.clearCall(joined);
+            }
+            return null;
+        }
+        if (operation.cancelled) {
+            if (joined && this.session === joined) {
+                joined.disconnect();
+                this.clearCall(joined);
+            }
+            await this.leaveCancelledConference(authorized, operation);
+            return null;
+        }
+        if (joined && this.session === joined) {
+            if (this.state.conference?.id === authorized.conference.id) {
+                this.conferenceCall = joined;
+            } else {
+                // The room ended while the provider was connecting the leg.
+                joined.disconnect();
+                this.clearCall(joined);
+            }
+        }
+        return this.conferenceCall;
+    }
+
+    rejectConferenceJoin(id) {
+        if (this.state.conference?.id === id) {
+            // Guests cannot refresh or control the host's room. Keep the
+            // still-pending invitation so the user can try again.
+            this.clearConference();
+        }
+        this.notification.add(
+            this.state.conferenceInvite?.id === id
+                ? _t(
+                      "The browser could not join the conference. The invitation is still available."
+                  )
+                : _t("The browser could not join the conference."),
+            {type: "warning"}
+        );
+    }
+
+    /** Start a room, drop only the old leg, and rejoin with its host ticket. */
+    async startConference() {
+        if (this.state.practice) {
+            this.refusePracticeConference();
+            return false;
+        }
+        if (!this.canStartConference) {
+            return false;
+        }
+        const call = this.session;
+        const device = this.device;
+        const operation = this.beginConferenceOperation("start");
+        if (!operation) {
+            return false;
+        }
+        operation.cancelled = false;
+        let authorized = null;
+        let current = false;
+        try {
+            authorized = await this.orm.call(
+                "voiceml.call",
+                "action_browser_conference",
+                [this.state.callSid]
+            );
+            if (!this.conferenceOperationCurrent(operation, device)) {
+                return false;
+            }
+            if (operation.cancelled) {
+                this.clearCall(call);
+                await this.leaveCancelledConference(authorized, operation);
+                return false;
+            }
+            // Set the room before clearing the old leg: its disconnect can be
+            // synchronous, and must not erase the snapshot or restore a line.
+            this.state.conference = authorized.conference;
+            this.state.conferenceHost = true;
+            this.state.parkOpen = false;
+            this.state.colleaguesOpen = false;
+            this.clearCall(call, true);
+            // The local leg is detached first. Even a synchronous disconnect
+            // event now fails the session identity check in clearCall and
+            // cannot erase the preserved room or its replacement.
+            call.disconnect();
+            await this.reconnectConference(device, authorized, operation);
+        } catch (error) {
+            if (!authorized && this.conferenceOperation === operation) {
+                this.conferenceError(error, _t("The conference could not be started."));
+            }
+        } finally {
+            current = this.finishConferenceOperation(operation);
+        }
+        if (
+            this.conferenceReconnectFailed(current, authorized) &&
+            this.state.conference?.id === authorized.conference.id
+        ) {
+            this.notification.add(
+                _t(
+                    "The browser could not rejoin the conference. Its state is kept here; refresh it or leave the conference."
+                ),
+                {type: "warning"}
+            );
+            await this.refreshConference();
+            return false;
+        }
+        return this.reconnectedConference(current);
+    }
+
+    /** Run one host change and apply its returned participant snapshot. */
+    async changeConference(kind, method, args, errorMessage) {
+        if (!this.canChangeParticipants) {
+            return false;
+        }
+        const operation = this.beginConferenceOperation(kind);
+        if (!operation) {
+            return false;
+        }
+        const id = this.state.conference.id;
+        try {
+            const snapshot = await this.orm.call("voiceml.call", method, args);
+            if (
+                this.conferenceOperation !== operation ||
+                this.state.conference?.id !== id
+            ) {
+                return false;
+            }
+            return this.applyConferenceSnapshot(snapshot);
+        } catch (error) {
+            if (this.conferenceOperation === operation) {
+                this.conferenceError(error, errorMessage);
+            }
+            return false;
+        } finally {
+            this.finishConferenceOperation(operation);
+        }
+    }
+
+    /** Invite a PSTN number, normalized by Odoo to E.164 first. */
+    async inviteConferenceNumber() {
+        if (!this.canChangeParticipants) {
+            return false;
+        }
+        const operation = this.beginConferenceOperation("invite-number");
+        if (!operation) {
+            return false;
+        }
+        const id = this.state.conference.id;
+        try {
+            const number = await this.normalize(this.state.conferenceNumber);
+            if (!number) {
+                this.notification.add(_t("Enter the number to invite."));
+                return false;
+            }
+            const snapshot = await this.orm.call(
+                "voiceml.call",
+                "action_browser_conference_invite",
+                [id, number, false]
+            );
+            if (
+                this.conferenceOperation !== operation ||
+                this.state.conference?.id !== id
+            ) {
+                return false;
+            }
+            const applied = this.applyConferenceSnapshot(snapshot);
+            if (applied && this.state.conference?.id === id) {
+                this.state.conferenceNumber = "";
+            }
+            return applied;
+        } catch (error) {
+            if (this.conferenceOperation === operation) {
+                this.conferenceError(
+                    error,
+                    _t("The number could not be invited to the conference.")
+                );
+            }
+            return false;
+        } finally {
+            this.finishConferenceOperation(operation);
+        }
+    }
+
+    /** Invite a colleague from the same searchable list used for transfers. */
+    async inviteConferenceColleague(ev) {
+        const userId = Number(ev.currentTarget.dataset.userId);
+        const colleague = this.state.colleagues.find(
+            (candidate) => candidate.id === userId
+        );
+        if (colleague && !this.canInviteColleague(colleague)) {
+            return false;
+        }
+        const invited = await this.changeConference(
+            "invite-colleague",
+            "action_browser_conference_invite",
+            [this.state.conference?.id, false, userId],
+            _t("The colleague could not be invited to the conference.")
+        );
+        if (invited) {
+            this.state.colleaguesOpen = false;
+        }
+        return invited;
+    }
+
+    async removeConferenceParticipant(ev) {
+        const participantId = Number(ev.currentTarget.dataset.participantId);
+        if (!participantId) {
+            return false;
+        }
+        return this.changeConference(
+            "remove",
+            "action_browser_conference_remove",
+            [this.state.conference?.id, participantId],
+            _t("The participant could not be removed from the conference.")
+        );
+    }
+
+    /** End the room for everybody, including legs which have not joined. */
+    async leaveConference() {
+        if (!this.canControlConference) {
+            return false;
+        }
+        const operation = this.beginConferenceOperation("leave");
+        if (!operation) {
+            return false;
+        }
+        const id = this.state.conference.id;
+        try {
+            await this.orm.call("voiceml.call", "action_browser_conference_leave", [
+                id,
+            ]);
+            if (
+                this.conferenceOperation === operation &&
+                this.state.conference?.id === id
+            ) {
+                this.endConferenceLocally();
+                return true;
+            }
+        } catch (error) {
+            if (this.conferenceOperation === operation) {
+                this.conferenceError(error, _t("The conference could not be ended."));
+            }
+        } finally {
+            this.finishConferenceOperation(operation);
+        }
+        return false;
+    }
+
+    /** Accept a colleague invitation and join as a guest, never as host. */
+    async acceptConference() {
+        if (this.state.practice) {
+            this.refusePracticeConference();
+            return false;
+        }
+        const invite = this.state.conferenceInvite;
+        if (!invite) {
+            return false;
+        }
+        if (!this.canAcceptConference) {
+            if (this.hasAnotherLine) {
+                this.notification.add(
+                    _t("Finish the current call before joining the conference.")
+                );
+            }
+            return false;
+        }
+        const device = this.device;
+        const id = invite.id;
+        const operation = this.beginConferenceOperation("accept");
+        if (!operation) {
+            return false;
+        }
+        let authorized = null;
+        let current = false;
+        try {
+            authorized = await this.orm.call(
+                "voiceml.call",
+                "action_browser_conference_accept",
+                [id]
+            );
+            if (!this.conferenceOperationCurrent(operation, device, id)) {
+                return false;
+            }
+            this.state.conference = authorized.conference;
+            this.state.conferenceHost = false;
+            const joined = await this.reconnectConference(
+                device,
+                authorized,
+                operation
+            );
+            if (joined && this.state.conferenceInvite?.id === id) {
+                this.state.conferenceInvite = false;
+            }
+        } catch (error) {
+            if (!authorized && this.conferenceOperation === operation) {
+                this.conferenceError(
+                    error,
+                    _t("The conference invitation could not be accepted.")
+                );
+            }
+        } finally {
+            current = this.finishConferenceOperation(operation);
+        }
+        if (this.conferenceReconnectFailed(current, authorized)) {
+            this.rejectConferenceJoin(id);
+            return false;
+        }
+        return this.reconnectedConference(current);
+    }
+
+    async declineConference() {
+        if (this.state.practice) {
+            this.refusePracticeConference();
+            return false;
+        }
+        const invite = this.state.conferenceInvite;
+        if (!invite || this.conferenceOperation || this.state.conferencePending) {
+            return false;
+        }
+        const id = invite.id;
+        const operation = this.beginConferenceOperation("decline");
+        if (!operation) {
+            return false;
+        }
+        try {
+            await this.orm.call("voiceml.call", "action_browser_conference_decline", [
+                id,
+            ]);
+            if (this.state.conferenceInvite?.id === id) {
+                this.state.conferenceInvite = false;
+            }
+            return true;
+        } catch (error) {
+            this.conferenceError(
+                error,
+                _t("The conference invitation could not be declined.")
+            );
+            return false;
+        } finally {
+            this.finishConferenceOperation(operation);
         }
     }
 
@@ -1366,6 +2096,7 @@ export class Webphone extends Component {
         // A registration still under way is this tab's no longer
         this.run = (this.run || 0) + 1;
         this.releaseDevice();
+        this.clearConference();
         // Practice was this tab's phone: it ends with it
         this.state.practice = false;
         this.state.elsewhere = true;
@@ -1393,11 +2124,15 @@ export class Webphone extends Component {
                 muted,
                 onHold,
                 canControl: this.canControl,
+                secondLineDisabled: this.secondLineDisabled,
                 practice: this.state.practice,
                 callsFromPhone: this.callsFromPhone,
                 otherLine: copy(this.state.otherLine),
                 waiting: copy(this.state.waiting),
                 held: copy(this.state.held),
+                conference: copy(this.state.conference),
+                conferenceHost: this.state.conferenceHost,
+                conferencePending: this.state.conferencePending,
             },
         });
     }
@@ -1452,6 +2187,8 @@ export class Webphone extends Component {
             away?.status !== "registered" ||
             away.phase ||
             away.practice ||
+            away.conference ||
+            away.conferencePending ||
             away.callsFromPhone
         ) {
             return false;
@@ -1479,7 +2216,11 @@ export class Webphone extends Component {
 
     /** The phone moves to this tab, between calls. */
     takeOverPhone() {
-        if (this.state.away?.phase) {
+        if (
+            this.state.away?.phase ||
+            this.state.away?.conference ||
+            this.state.away?.conferencePending
+        ) {
             this.notification.add(_t("Finish the current call before switching."));
             return;
         }
@@ -1665,7 +2406,14 @@ export class Webphone extends Component {
     async pickUp(ev) {
         const slot = Number(ev.currentTarget.dataset.slot);
         const device = this.device;
-        if (this.session || this.dialing || this.state.pending || !device) {
+        if (
+            this.session ||
+            this.dialing ||
+            this.state.pending ||
+            this.state.conference ||
+            this.state.conferencePending ||
+            !device
+        ) {
             return;
         }
         this.dialing = true;
@@ -1887,6 +2635,10 @@ export class Webphone extends Component {
         return ["available", "busy"].includes(colleague?.status);
     }
 
+    canInviteColleague(colleague) {
+        return this.canChangeParticipants && this.canRing(colleague);
+    }
+
     pickMatch(ev) {
         const number = ev.currentTarget.dataset.number;
         this.state.matches = [];
@@ -2012,7 +2764,13 @@ export class Webphone extends Component {
 
     /** Practice: the panel's phone is swapped for a simulated one, and back. */
     togglePractice() {
-        if (this.session || this.other || this.state.held) {
+        if (
+            this.session ||
+            this.other ||
+            this.state.held ||
+            this.state.conference ||
+            this.state.conferencePending
+        ) {
             this.notification.add(_t("Finish the current call before switching."));
             return;
         }
@@ -2160,6 +2918,9 @@ export class Webphone extends Component {
     }
 
     async dialFromField(value, leadId = false) {
+        if (this.state.conference || this.state.conferencePending) {
+            return false;
+        }
         let number = false;
         try {
             number = await this.normalize(value);
@@ -2199,6 +2960,12 @@ export class Webphone extends Component {
     async dial(value, leadId = false, userId = false) {
         if (this.session || this.dialing) {
             this.notification.add(_t("Finish the current call before dialing again."));
+            return;
+        }
+        if (this.state.conference || this.state.conferencePending) {
+            this.notification.add(
+                _t("Leave the conference before dialing another call.")
+            );
             return;
         }
         const device = this.device;
@@ -2259,7 +3026,7 @@ export class Webphone extends Component {
      */
     async connect(device, ticket, remote, {colleagueId = false} = {}) {
         if (this.stopped || this.device !== device) {
-            return;
+            return null;
         }
         let call = null;
         try {
@@ -2272,11 +3039,11 @@ export class Webphone extends Component {
                     type: "warning",
                 });
             }
-            return;
+            return null;
         }
         if (this.stopped || this.device !== device || this.session) {
             call.disconnect();
-            return;
+            return null;
         }
         this.track(call, "outgoing", remote);
         if (colleagueId) {
@@ -2285,6 +3052,7 @@ export class Webphone extends Component {
         } else {
             this.identifyCaller(call);
         }
+        return call;
     }
 
     answer() {
@@ -2303,6 +3071,12 @@ export class Webphone extends Component {
     }
 
     hangup() {
+        const operation = this.conferenceOperation;
+        if (operation?.kind === "start") {
+            // Only this explicit user action cancels a start. The old leg's
+            // redirect disconnect goes through clearCall and leaves it false.
+            operation.cancelled = true;
+        }
         const call = this.session;
         if (!call || this.state.phase === "ending") {
             return;
@@ -2376,7 +3150,14 @@ export class Webphone extends Component {
     async resume() {
         const held = this.state.held;
         const device = this.device;
-        if (!held || this.session || this.dialing || !device) {
+        if (
+            !held ||
+            this.session ||
+            this.dialing ||
+            this.state.conference ||
+            this.state.conferencePending ||
+            !device
+        ) {
             return;
         }
         this.dialing = true;

@@ -70,7 +70,8 @@ voiceml_connector/
 │   ├── main.py                the webhook decorator and the voice, recording,
 │   │                          transcription, caller-ID, audio, SMS, menu and AMD routes
 │   └── phone.py               the browser phone's routes: app, status, dial, hold, held,
-│                              park, unparked, transfer, transferred, joined, recording
+│                              park, unparked, conference, conference-recording, transfer,
+│                              transferred, joined, recording
 ├── models/
 │   ├── res_company.py         settings, signature check, sync, balance
 │   ├── res_config_settings.py the Settings screen
@@ -86,6 +87,8 @@ voiceml_connector/
 │   ├── voiceml_app.py         call-flow apps
 │   ├── voiceml_caller_id.py   caller IDs and verification
 │   ├── voiceml_call.py        the call log, recordings, prices, click-to-call
+│   ├── voiceml_conference.py  controlled rooms, invites, participant state and cleanup
+│   ├── voiceml_conference_participant.py  a room leg and its provider correlation label
 │   ├── voiceml_phone.py       the browser phone: settings, access token, registration,
 │   │                          tickets, the hold queue, resume and transfer, who
 │   │                          transferred a call, parking slots, voiceml.phone.call

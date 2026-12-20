@@ -28,4 +28,13 @@
         <field name="interval_number">5</field>
         <field name="interval_type">minutes</field>
     </record>
+    <record id="cron_conference_cleanup" model="ir.cron">
+        <field
+            name="name"
+        >VoiceML: end browser conferences whose host did not join</field>
+        <field name="model_id" ref="model_voiceml_phone_conference" />
+        <field name="code">model._cron_conference_cleanup()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+    </record>
 </odoo>

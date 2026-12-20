@@ -3,7 +3,8 @@ Twilio's TwiML and REST API contract. Calls to your numbers ring the right user 
 their own phone, run a call flow (a spoken menu, a ring group, or an app), or reach
 an AI voice agent. A browser phone in the web client, running the provider's own RTC
 SDK, places calls, rings for calls to the user, holds them, transfers them to a number
-or to a colleague, parks them for a colleague to pick up, and shows the user's
+or to a colleague, runs controlled conferences with invitations and participant state,
+parks them for a colleague to pick up, and shows the user's
 texts as conversations by number, with replies sent from the panel, a number card
 with the contact's recent calls, texts and records, and the user's call activities. Calls, recordings, voicemail,
 transcripts and SMS are logged on the contact, and stored recordings of ordinary

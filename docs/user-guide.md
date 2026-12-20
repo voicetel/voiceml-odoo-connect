@@ -191,7 +191,8 @@ you set or clear your **VoiceML Phone**, reload the page for the dialer to see i
   once you save it, the dialer shows the name. On a call with a colleague, the dialer
   shows their name and photo with "Colleague".
 - **Mute**, **Hold**, **Hang up**, **Transfer**, **Transfer to a colleague** and
-  [**Consult first, then transfer**](#consulting-before-a-transfer), **Park** (the car
+  [**Consult first, then transfer**](#consulting-before-a-transfer), **Start a
+  conference** (the people icon; see [Conferencing](#conferencing)), **Park** (the car
   icon; see [Parking a call](#parking-a-call)), **Messages** (two speech bubbles; see
   [Texting from the browser phone](#texting-from-the-browser-phone)), **Shrink to a mini
   phone** (the compress icon; see [The mini phone](#the-mini-phone)), and on VoiceML
@@ -418,6 +419,40 @@ colleague you consulted and transferred the call to in their browser can then ho
 transfer it themselves; their dialer still shows you as the caller.
 
 The call on hold and the consultation must be in the same Odoo tab.
+
+### Conferencing
+
+During a normal call, with no second line, held call or call waiting, press **Start a
+conference** (the people icon). The other person is moved into a private room and your
+browser rejoins it with a new ticket. Your old browser leg ends; this is expected. If
+you hang up while the start is still being set up, the rejoin is cancelled and a room
+already created is ended.
+
+The conference section lists the participants and their state. As host, you can:
+
+- **Invite** a number typed in the field, formatted to E.164, or choose **Colleague**,
+  search and press **Invite** next to an available colleague. A phone number or a
+  colleague's phone is called with your company's caller ID. A colleague with a browser
+  phone receives an invitation instead, valid for two minutes.
+- **Remove** next to a participant other than yourself, **Refresh conference** to read
+  the participant list again, and **Leave conference** to end the room for everyone.
+  There are at most ten participants, including you. Finished participants disappear
+  from the list.
+
+A colleague who is invited sees **Conference invitation from _name_**, with **Accept**
+and **Decline**. Accept joins as a guest; Decline, expiry or removal clears the
+invitation. A guest sees the participants read-only and leaves with **Hang up**, which
+does not end the room for the others. The host's **Leave conference** or hang-up ends it
+for everyone. If your rejoin fails, the panel keeps the room and offers **Refresh
+conference** and **Leave conference**; participant changes need the replacement call. A
+room whose host never joins is cleaned up after five minutes.
+
+Conferencing works on VoiceML and Twilio. Ordinary hold, transfer, parking, second-line
+and recording controls are not available for a conference leg. The audio, keypad and
+participant controls stay in the tab with the phone; another tab shows the conference
+and can hang up there. When recording is required by company policy, the room recording
+is kept as the host call's **Recording After Transfer**. See
+[Browser phone](browser-phone.md#conferencing) for the provider and security details.
 
 ### Parking a call
 

@@ -16,4 +16,6 @@ from . import voiceml_sms_read
 from . import res_company
 from . import res_config_settings
 from . import res_users
+from . import voiceml_conference_participant
+from . import voiceml_conference
 from . import voiceml_phone
