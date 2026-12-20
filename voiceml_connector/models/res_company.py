@@ -26,6 +26,7 @@ HOSTNAME = re.compile(
 )
 # the browser phone's access token: its lifetime, and what signs it
 TOKEN_TTL = 3600
+MMS_MEDIA_TTL = 3600
 SIGNING_KEY_SID = re.compile(r"^SK[0-9a-fA-F]{32}$")
 APP_SID = re.compile(r"^AP[0-9a-fA-F]{32}$")
 APP_PATH = "/voiceml/webhook/phone/app"
@@ -199,6 +200,43 @@ class ResCompany(models.Model):
             return False
         return validate_request(key, url, params, signature)
 
+    def _voiceml_mms_token(self, sms_uuid, attachment_id, expires):
+        key = self.sudo().voiceml_api_key
+        if not key:
+            return ""
+        payload = f"mms:{self.id}:{sms_uuid}:{int(attachment_id)}:{int(expires)}"
+        return hmac.new(key.encode(), payload.encode(), "sha256").hexdigest()
+
+    def _voiceml_mms_media_url(self, sms_uuid, attachment_id, ttl=MMS_MEDIA_TTL):
+        """A signed, expiring public URL the provider can fetch for one file."""
+        self.ensure_one()
+        expires = int(time.time()) + ttl
+        base = self._voiceml_signed_url(
+            f"/voiceml/media/{self.id}/{sms_uuid}/{attachment_id}"
+        )
+        token = self._voiceml_mms_token(sms_uuid, attachment_id, expires)
+        if not (base and token):
+            return None
+        return f"{base}?expires={expires}&token={token}"
+
+    def _voiceml_mms_token_valid(self, sms_uuid, attachment_id, expires, token):
+        self.ensure_one()
+        if not (
+            isinstance(sms_uuid, str)
+            and sms_uuid
+            and isinstance(token, str)
+            and len(token) == 64
+        ):
+            return False
+        try:
+            expires = int(expires)
+        except (TypeError, ValueError):
+            return False
+        if expires < int(time.time()):
+            return False
+        expected = self._voiceml_mms_token(sms_uuid, attachment_id, expires)
+        return bool(expected and hmac.compare_digest(expected, token))
+
     def _voiceml_technical_env(self, xmlid):
         self.ensure_one()
         user = self.env.ref(f"voiceml_connector.{xmlid}")
@@ -304,9 +342,13 @@ class ResCompany(models.Model):
         by_sid = {n.sid: n for n in local - gone}
         added = 0
         for sid, item in remote.items():
+            caps = item.capabilities
             values = {
                 "phone": item.phone_number,
                 "friendly_name": (item.friendly_name or "")[:64],
+                "voiceml_sms_capable": bool(caps and caps.sms),
+                "voiceml_mms_capable": bool(caps and caps.mms),
+                "voiceml_capabilities_synced": caps is not None,
             }
             number = by_sid.get(sid)
             if not number:

@@ -28,14 +28,15 @@ for calls to the user, holds them, transfers them to a number or to a
 colleague, runs controlled conferences with invitations and participant
 state, routes inbound calls to company queues for agent pickup, parks
 them for a colleague to pick up, and shows the user's texts as
-conversations by number, with replies sent from the panel and received
-images and supported files as access-checked attachments, a number card
-with the contact's recent calls, texts and records, and the user's call
-activities. Calls, recordings, voicemail, transcripts and SMS are logged
-on the contact, and stored recordings of ordinary calls can be
-transcribed and summarised through a model API. The optional
-``voiceml_crm`` add-on links calls to CRM leads and opportunities. The
-same module also works against Twilio when the provider is switched.
+conversations by number, with replies and picture messages sent from the
+panel and received images and supported files as access-checked
+attachments, a number card with the contact's recent calls, texts and
+records, and the user's call activities. Calls, recordings, voicemail,
+transcripts and SMS are logged on the contact, and stored recordings of
+ordinary calls can be transcribed and summarised through a model API.
+The optional ``voiceml_crm`` add-on links calls to CRM leads and
+opportunities. The same module also works against Twilio when the
+provider is switched.
 
 **Table of contents**
 
@@ -238,8 +239,10 @@ Usage
   **Messages** button shows the conversations beside it. Received images
   and supported files appear as attachments, images inline and other
   formats as downloads, when both the file and its record are readable.
-  Users see only the texts on records they may read, and each user has
-  their own unread counts.
+  The paperclip button attaches up to ten supported pictures or files
+  totaling 5 MB to a reply, including a picture-only message, when the
+  sending number supports MMS. Users see only the texts on records they
+  may read, and each user has their own unread counts.
 - **Number card**: the address-card icon on the caller card, a recent
   call, a contact found from the dial field or an open conversation
   shows the number's contact, its latest twelve calls and texts, and the
@@ -315,11 +318,14 @@ Usage
   transfer, end call, press keys, switch language) and transfers the
   caller to a handoff target on request. Outbound agent calls need
   recorded, unrevoked AI-call consent on the contact.
-- **SMS**: send from the composer with the company's VoiceML number;
-  inbound SMS lands on the conversation that last messaged that number,
-  or on the number's configured record, or on the matched partner.
-  Delivery receipts update the SMS state. Texts to and from a number
-  also show in the browser phone's conversation with that number.
+- **SMS and picture messages**: send text from the composer with the
+  company's VoiceML number, or attach up to ten supported files totaling
+  5 MB from an MMS-capable sender; inbound SMS lands on the conversation
+  that last messaged that number, or on the number's configured record,
+  or on the matched partner, with supported inbound media downloaded as
+  access-checked attachments. Delivery receipts update the SMS state.
+  Texts and pictures to and from a number also show in the browser
+  phone's conversation with that number.
 - **Calls and recordings**: every call is logged on the contact with its
   recording, voicemail, transcript, summary and price; a missed call
   notifies the user. Calls from the browser phone are logged from the
@@ -344,9 +350,8 @@ Known issues / Roadmap
   attended transfer to a number and to a colleague, conferencing with
   invites and participant cleanup, inbound queues with agent pickup,
   call parking, and texts in and out in the panel.
-- Outbound picture messages and live two-provider verification of
-  pictures in both directions; inbound media attachments are in this
-  version.
+- Live two-provider verification of picture messages in both directions;
+  inbound and outbound media attachments are in this version.
 - A settings button to mint the relay API key (today it is a documented
   provisioning command).
 

@@ -545,9 +545,13 @@ company.
 
 Texts you send from a record's **Send SMS** join the conversation with that number too.
 Pictures and supported files you receive appear as attachments: images inline and other
-formats as download links, when you may read both the file and its record. The dialer
-still sends text only. Texts from before your company's update to this version are not
-in the conversations; they stay in the chatter of their records.
+formats as download links, when you may read both the file and its record. To send
+pictures, press the paperclip beside the reply box and choose up to ten supported files
+totaling 5 MB; remove one with its cross before sending. A picture message can be sent
+with no text. It appears in the conversation at once and is delivered when the SMS queue
+sends it, provided the sending number supports picture messages. Practice mode uploads
+nothing. Texts from before your company's update to this version are not in the
+conversations; they stay in the chatter of their records.
 
 ### The number card
 
@@ -784,6 +788,11 @@ through VoiceML:
   message. The field is shown only when your company sends through VoiceML.
 - If the number chosen in **Send From** cannot send for the company, the message fails
   with a reason saying so. It is never sent from another number instead.
+- **Attachments** in the composer attaches up to ten supported pictures or files
+  totaling 5 MB, as in the browser phone. The chosen sending number must support picture
+  messages (MMS); if it does not, the message fails with that reason and is not sent as
+  text-only. Picture messages are queued so their files can be served to the provider
+  before delivery. Text-only SMS is unchanged.
 - The message's status in the chatter follows the delivery receipts: sent, delivered, or
   failed with a reason.
 

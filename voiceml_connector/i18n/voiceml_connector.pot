@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 17:24+0000\n"
-"PO-Revision-Date: 2026-12-20 17:24+0000\n"
+"POT-Creation-Date: 2026-12-20 18:12+0000\n"
+"PO-Revision-Date: 2026-12-20 18:12+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -146,6 +146,26 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
 msgid "A person must update a contact with a login."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+#: code:addons/voiceml_connector/models/sms.py:0
+msgid "A picture message can carry at most %s files."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "A picture message can carry at most 10 files."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+#: code:addons/voiceml_connector/models/sms.py:0
+msgid "A picture message can carry at most 5 MB of media."
 msgstr ""
 
 #. module: voiceml_connector
@@ -1617,6 +1637,25 @@ msgid "America/Yellowknife"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+#: code:addons/voiceml_connector/models/sms.py:0
+msgid "An attached file is empty."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+msgid "An attached file is invalid."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/sms.py:0
+msgid "An attached file no longer exists."
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__analysis_attempts
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_recording_analysis_mixin__analysis_attempts
 msgid "Analysis Attempts"
@@ -2362,6 +2401,36 @@ msgid "Atlantic/Stanley"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Attach pictures or files"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_ir_attachment
+msgid "Attachment"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_composer__voiceml_attachment_ids
+msgid "Attachments"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/sms.py:0
+msgid "Attachments must be uploaded files."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
+#: code:addons/voiceml_connector/tools/sms_api.py:0
+#: code:addons/voiceml_connector/wizards/sms_composer.py:0
+msgid "Attachments require VoiceML SMS for this company."
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call_recording__attachment_id
 msgid "Audio"
 msgstr ""
@@ -2713,6 +2782,16 @@ msgid ""
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__voiceml_mms_capable
+msgid "Can Send Picture Messages"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__voiceml_sms_capable
+msgid "Can Send SMS"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/card.xml:0
 msgid "Cancel"
@@ -2778,6 +2857,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/res_partner.py:0
 msgid "Choose an active agent of the current company."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/sms.py:0
+msgid "Choose files from the message's company."
 msgstr ""
 
 #. module: voiceml_connector
@@ -2976,6 +3061,18 @@ msgid "Could not reach the provider; check the API host."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Could not read that file."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Could not send the text."
+msgstr ""
+
+#. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_call_view_form
 msgid "Create Record"
 msgstr ""
@@ -3149,6 +3246,7 @@ msgid "Direction"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_ir_attachment__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_mail_message__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_mail_notification__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__display_name
@@ -4165,6 +4263,7 @@ msgid "Hour, 0-24. Equal opening and closing hours close the whole day."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_ir_attachment__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_mail_message__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_mail_notification__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__id
@@ -4887,6 +4986,13 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/sms.py:0
+#: code:addons/voiceml_connector/tools/sms_api.py:0
+msgid "Odoo's base URL must use https and the API key must be set."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
 #: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "Odoo's base URL must use https for VoiceML."
@@ -5540,6 +5646,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "Practice: conferences are not available."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Practice: files are not uploaded."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7112,7 +7224,20 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/res_users.py:0
+#: code:addons/voiceml_connector/models/sms.py:0
+msgid "This file type cannot be sent as a picture message."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_users.py:0
 msgid "This is not one of your call activities."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/sms_api.py:0
+msgid "This number cannot send picture messages."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7482,6 +7607,11 @@ msgid "VoiceML Caller ID"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_sms__voiceml_company_id
+msgid "VoiceML Company"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model,name:voiceml_connector.model_voiceml_holiday
 msgid "VoiceML Holiday"
 msgstr ""
@@ -7489,6 +7619,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model,name:voiceml_connector.model_voiceml_queue
 msgid "VoiceML Inbound Queue"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_sms__voiceml_attachment_ids
+msgid "VoiceML Media"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7529,6 +7664,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_sms_tracker__voiceml_sid
 msgid "VoiceML SID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_ir_attachment__voiceml_sms_uuid
+msgid "VoiceML SMS UUID"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7621,6 +7761,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__voicemail_tries
 msgid "Voicemail Tries"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__voiceml_capabilities_synced
+msgid "Voiceml Capabilities Synced"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7734,6 +7879,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_conference.py:0
 msgid "You cannot control this conference."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/sms.py:0
+msgid "You may not attach this file."
 msgstr ""
 
 #. module: voiceml_connector

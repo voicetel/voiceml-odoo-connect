@@ -35,6 +35,9 @@ class VoiceMLNumber(models.Model):
     phone = fields.Char("Number", required=True, readonly=True)
     sid = fields.Char("SID", required=True, readonly=True, index=True)
     friendly_name = fields.Char(readonly=True)
+    voiceml_sms_capable = fields.Boolean("Can Send SMS", readonly=True)
+    voiceml_mms_capable = fields.Boolean("Can Send Picture Messages", readonly=True)
+    voiceml_capabilities_synced = fields.Boolean(readonly=True, copy=False)
     company_id = fields.Many2one(
         "res.company", required=True, default=lambda s: s.env.company
     )
@@ -214,6 +217,24 @@ class VoiceMLNumber(models.Model):
                         sms_method="POST",
                         **urls,
                     )
+
+    def _voiceml_can_mms(self, sdk):
+        """Whether this sender can carry picture messages, cached when synced."""
+        self.ensure_one()
+        if not self.voiceml_capabilities_synced and self.sid:
+            remote = sdk.incoming_phone_numbers.get(self.sid)
+            caps = remote.capabilities
+            if caps is not None:
+                self.sudo().write(
+                    {
+                        "voiceml_sms_capable": bool(caps.sms),
+                        "voiceml_mms_capable": bool(caps.mms),
+                        "voiceml_capabilities_synced": True,
+                    }
+                )
+                return bool(caps.mms)
+            return False
+        return bool(self.voiceml_mms_capable)
 
     def _voiceml_media(self, company, message_sid, params):
         """Return validated media items and links for items not stored."""

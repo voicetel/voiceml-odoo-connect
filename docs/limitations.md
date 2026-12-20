@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.16.0.
+page describes the current version, 19.0.2.17.0.
 
 ## Status
 
@@ -232,7 +232,12 @@ does not settle.
 
 ## SMS
 
-- **Text only** when sending, from the composer and from the browser phone.
+- **Outbound pictures are bounded and capability-checked.** A picture message (MMS)
+  carries at most ten supported files totaling 5 MB and needs a sending number whose
+  provider capabilities report MMS. Composer and panel MMS are queued so attachments and
+  signed provider media URLs are committed before sending; text-only SMS keeps its usual
+  immediate or queued flow. Sending pictures to a provider without MMS is refused
+  without falling back to text-only.
 - **One record per message** when a number has an Inbound SMS target: until someone
   replies by SMS from the created record, each further message from the same sender
   creates another record.
