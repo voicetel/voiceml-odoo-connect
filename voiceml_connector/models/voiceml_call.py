@@ -713,6 +713,7 @@ class VoiceMLCall(models.Model):
                 # every call answered in the browser is recorded, from now
                 item._start_recording(sdk, call_sid, automatic=True)
                 state = item._recording_state()
+            Phone._link_queue_after_control(item)
             return state
 
     @api.model
@@ -726,6 +727,7 @@ class VoiceMLCall(models.Model):
                 item._start_recording(sdk, call_sid)
             else:
                 item._stop_recording(sdk, call_sid)
+            Phone._link_queue_after_control(item)
             return item._recording_state()
 
     @api.model
@@ -735,7 +737,9 @@ class VoiceMLCall(models.Model):
         Phone = self.env["voiceml.phone.call"].sudo()
         with client.client(self.env.company) as sdk:
             item = Phone._for_control(self.env.company, user, call_sid, sdk)
-            return item._hold(sdk)
+            result = item._hold(sdk)
+            Phone._link_queue_after_control(item)
+            return result
 
     @api.model
     def action_browser_resume(self, session_id):
@@ -769,6 +773,7 @@ class VoiceMLCall(models.Model):
                 else Phone._for_control(company, user, call_sid, sdk)
             )
             item._transfer(sdk, destination, colleague)
+            Phone._link_queue_after_control(item)
         return True
 
     @api.model
@@ -791,7 +796,10 @@ class VoiceMLCall(models.Model):
             )
             if held == consult:
                 raise UserError(self.env._("Choose the call to transfer to."))
-            return held._join(sdk, consult)
+            result = held._join(sdk, consult)
+            Phone._link_queue_after_control(held)
+            Phone._link_queue_after_control(consult)
+            return result
 
     @api.model
     def _browser_conference(self, conference_id, active=True):
@@ -810,11 +818,13 @@ class VoiceMLCall(models.Model):
         Phone = self.env["voiceml.phone.call"].sudo()
         with client.client(company) as sdk:
             item = Phone._for_control(company, user, call_sid, sdk)
-            return (
+            result = (
                 self.env["voiceml.phone.conference"]
                 .sudo()
                 ._start(company, user, item, sdk)
             )
+            Phone._link_queue_after_control(item)
+            return result
 
     @api.model
     def action_browser_conference_state(self, conference_id):
@@ -903,13 +913,49 @@ class VoiceMLCall(models.Model):
         return True
 
     @api.model
+    def action_browser_queue_pick_up(self, entry_id):
+        """Claim a waiting queue call for the current agent."""
+        user = self._voiceml_phone_user()
+        company = self.env.company
+        if not company._voiceml_phone_ready():
+            raise UserError(self.env._("The browser phone is not set up."))
+        entry = self.env["voiceml.queue.call"].sudo()._for_update(company, entry_id)
+        if not entry:
+            raise UserError(self.env._("This call is no longer waiting."))
+        return entry.queue_id._pickup(entry, user)
+
+    @api.model
+    def action_browser_queue_dequeue(self, entry_id):
+        """Perform the provider dequeue after the pickup claim has committed."""
+        user = self._voiceml_phone_user()
+        company = self.env.company
+        if not company._voiceml_phone_ready():
+            raise UserError(self.env._("The browser phone is not set up."))
+        entry = (
+            self.env["voiceml.queue.call"]
+            .sudo()
+            .search(
+                [
+                    ("id", "=", entry_id if isinstance(entry_id, int) else 0),
+                    ("company_id", "=", company.id),
+                ],
+                limit=1,
+            )
+        )
+        if not entry:
+            raise UserError(self.env._("This call is no longer waiting."))
+        return entry.queue_id._dequeue(entry, user)
+
+    @api.model
     def action_browser_park(self, call_sid, slot):
         """Park the other party of the browser leg ``call_sid`` in ``slot``."""
         user = self._voiceml_phone_user()
         Phone = self.env["voiceml.phone.call"].sudo()
         with client.client(self.env.company) as sdk:
             item = Phone._for_control(self.env.company, user, call_sid, sdk)
-            return item._park(sdk, slot)
+            result = item._park(sdk, slot)
+            Phone._link_queue_after_control(item)
+            return result
 
     @api.model
     def action_browser_pick_up(self, slot):
@@ -924,9 +970,11 @@ class VoiceMLCall(models.Model):
     def action_browser_hangup_held(self, session_id):
         """End the call on hold."""
         user = self._voiceml_phone_user()
-        item = self.env["voiceml.phone.call"].sudo()._held(user, session_id)
+        Phone = self.env["voiceml.phone.call"].sudo()
+        item = Phone._held(user, session_id)
         with client.client(self.env.company) as sdk:
             item._hangup(sdk)
+            Phone._link_queue_after_control(item)
         return True
 
     @api.model

@@ -5,7 +5,8 @@
   call using each tool, a transfer, consent-gated outbound calls, and a
   tampered-callback rejection.
 - Live verification of the rebuilt browser phone on both providers: registration,
-  calls from and to the browser, calls to a colleague, Do Not Disturb, hold, resume, a second call during a call, blind and attended transfer to a number and to a colleague, conferencing with invites and participant cleanup, call parking, and texts in and out in the panel.
-- Inbound call queues with agent pickup for the browser phone.
+  calls from and to the browser, calls to a colleague, Do Not Disturb, hold, resume, a second call during a call, blind and attended transfer to a number and to a colleague, conferencing with invites and participant cleanup, inbound queues with agent pickup, call parking, and texts in and out in the panel.
+- Picture messages in and out of Odoo conversations and the browser phone panel, with
+  live two-provider verification.
 - A settings button to mint the relay API key (today it is a documented provisioning
   command).

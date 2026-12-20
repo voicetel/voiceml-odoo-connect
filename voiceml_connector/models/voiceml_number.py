@@ -19,7 +19,7 @@ NUM_MEDIA = re.compile(r"[0-9]{1,2}")  # ASCII only: str.isdigit() accepts "²"
 MAX_MEDIA = 10
 # the provider documents at most ten simultaneous <Number> nouns in one <Dial>
 MAX_RING_GROUP = 10
-DESTINATIONS = ("user_id", "app_id", "agent_id", "menu_id")
+DESTINATIONS = ("user_id", "app_id", "agent_id", "menu_id", "queue_id")
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 HOUR_FIELDS = tuple(f"{end}_{day}" for day in WEEKDAYS for end in ("open", "close"))
 
@@ -42,6 +42,7 @@ class VoiceMLNumber(models.Model):
     app_id = fields.Many2one("voiceml.app", check_company=True)
     agent_id = fields.Many2one("voiceml.agent", check_company=True)
     menu_id = fields.Many2one("voiceml.menu", check_company=True)
+    queue_id = fields.Many2one("voiceml.queue", check_company=True)
     record_calls = fields.Boolean(
         "Record User Calls",
         help="Record calls routed to a user, from when the user answers.",

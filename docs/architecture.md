@@ -70,7 +70,8 @@ voiceml_connector/
 │   ├── main.py                the webhook decorator and the voice, recording,
 │   │                          transcription, caller-ID, audio, SMS, menu and AMD routes
 │   └── phone.py               the browser phone's routes: app, status, dial, hold, held,
-│                              park, unparked, conference, conference-recording, transfer,
+│                              park, unparked, queue wait/left/agent/answered/agent-left/
+│                              fallback, conference, conference-recording, transfer,
 │                              transferred, joined, recording
 ├── models/
 │   ├── res_company.py         settings, signature check, sync, balance
@@ -87,6 +88,8 @@ voiceml_connector/
 │   ├── voiceml_app.py         call-flow apps
 │   ├── voiceml_caller_id.py   caller IDs and verification
 │   ├── voiceml_call.py        the call log, recordings, prices, click-to-call
+│   ├── voiceml_queue.py       company queues, provider capacity, fallback and pickup
+│   ├── voiceml_queue_call.py  waiting callers, agent links and timeout dequeue
 │   ├── voiceml_conference.py  controlled rooms, invites, participant state and cleanup
 │   ├── voiceml_conference_participant.py  a room leg and its provider correlation label
 │   ├── voiceml_phone.py       the browser phone: settings, access token, registration,
@@ -145,7 +148,8 @@ they all behave the same way:
    matching `^[A-Za-z][A-Za-z0-9]{0,40}$`, values cut at 1,600 characters
    (`TranscriptionText` at 20,000).
 7. A handler returning bytes answers `text/xml`; returning nothing answers `204`. An
-   error the handler does not catch becomes Odoo's `500`.
+   error the handler does not catch becomes Odoo's `500`. Queue lock contention answers
+   `503` so the provider retries rather than acting on a stale row.
 
 ### The REST client
 

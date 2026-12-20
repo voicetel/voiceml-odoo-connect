@@ -121,8 +121,10 @@ you." The sliders icon opens the
 
 When there is no call, the dialer has five tabs: **Keypad**, **Recent**, **Favorites**,
 [**Messages**](#texting-from-the-browser-phone) and [**Activities**](#call-activities),
-and a sixth, **Parked**, when your company uses [call parking](#parking-a-call). A red
-badge on **Messages**, and on the phone icon, counts the texts you have not read.
+plus **Parked** when your company uses [call parking](#parking-a-call) and **Queues**
+when you are an agent of an [inbound queue](#inbound-queues). A red badge on
+**Messages**, and on the phone icon, counts the texts you have not read. **Queues** also
+has a badge counting its waiting callers.
 
 ### Calling
 
@@ -453,6 +455,37 @@ participant controls stay in the tab with the phone; another tab shows the confe
 and can hang up there. When recording is required by company policy, the room recording
 is kept as the host call's **Recording After Transfer**. See
 [Browser phone](browser-phone.md#conferencing) for the provider and security details.
+
+### Inbound queues
+
+If you are an agent of a company queue, the **Queues** tab lists its waiting callers,
+their position and wait time, with a badge counting them. Press **Pick up** next to a
+caller. Odoo dequeues that exact caller and rings your browser with a **Client** call;
+you answer it as any incoming call. This is not a shared-queue dial, so picking the
+second waiter cannot connect you to the first. There is no pickup ticket to reuse.
+
+The entry shows **Ringing _agent_** while your browser is called. The first agent to
+pick up wins; another agent is refused. Retrying your own pickup uses the separate
+dequeue request, and a retry after a lost response is recognized only when Odoo has the
+agent document. A failed request leaves the entry for retry. The provider's Dial timeout
+owns the ringing result, and a late wait message does not tear down the call being
+established.
+
+When you answer, the call is assigned to you and appears in your recent calls. Hold,
+transfer, recording and the other usual controls work as they do for any browser call.
+Hold, park and conference redirects preserve those sessions. Ending your call finishes
+the queue entry. Queue changes refresh the tab automatically. Practice mode cannot pick
+up a real queue call, and the audio and Queues tab stay in the tab with the phone.
+
+Callers wait with "Please hold." and, when available, their position. Hanging up marks
+the call abandoned. At the queue timeout, or when the queue is full, inactive, or has no
+reachable agent, the call takes its fallback: the optional fallback user, with the
+called number's schedule, screening, Do Not Disturb and voicemail, or a goodbye when no
+fallback user is set. A scheduled check also redirects waiting callers whose timeout
+message was lost and removes callers whose provider leg has ended. Initial requests and
+fallback retries replay the same TwiML without duplicating side effects. See
+[Browser phone](browser-phone.md#inbound-queues) for administration and security
+details.
 
 ### Parking a call
 

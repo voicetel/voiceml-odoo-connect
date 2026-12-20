@@ -32,3 +32,7 @@ access_call_recording_webhook,call recording webhook,model_voiceml_call_recordin
 access_sms_read_system,read sms conversation,model_voiceml_sms_read,base.group_system,1,1,1,1
 access_phone_conference_system,browser phone conference,model_voiceml_phone_conference,base.group_system,1,1,1,1
 access_phone_conference_participant_system,browser phone conference participant,model_voiceml_phone_conference_participant,base.group_system,1,1,1,1
+access_queue_user,queue user,model_voiceml_queue,group_voiceml_user,1,0,0,0
+access_queue_admin,queue admin,model_voiceml_queue,group_voiceml_admin,1,1,1,1
+access_queue_call_admin,queue call admin,model_voiceml_queue_call,group_voiceml_admin,1,1,1,1
+access_queue_call_webhook,queue call webhook,model_voiceml_queue_call,group_voiceml_webhook,1,1,1,0

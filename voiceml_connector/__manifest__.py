@@ -1,7 +1,7 @@
 {
     "name": "VoiceML Connector",
     "summary": "Calls, a browser phone, SMS and AI voice agents on VoiceTel VoiceML",
-    "version": "19.0.2.14.0",
+    "version": "19.0.2.15.0",
     "category": "Productivity",
     "website": "https://github.com/voicetel/voiceml-odoo-connect",
     "author": "VoiceTel Communications",
@@ -19,6 +19,7 @@
         "data/voiceml_cron.xml",
         "views/res_config_settings_views.xml",
         "views/voiceml_views.xml",
+        "views/voiceml_queue_views.xml",
         "views/voiceml_agent_views.xml",
         "views/voiceml_menu_views.xml",
         "views/res_users_views.xml",

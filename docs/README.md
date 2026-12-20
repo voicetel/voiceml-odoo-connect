@@ -109,7 +109,7 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
 
 - **No SIP management.** SIP domains, credentials, extensions, desk-phone provisioning,
   SIP trunking and BYOC are not managed here; the browser phone needs none of them.
-- **No inbound queues**, and no WhatsApp, RCS or fax.
+- **Bounded inbound queues** with agent pickup, and no WhatsApp, RCS or fax.
 
 See [Known limitations](limitations.md) for the full list.
 

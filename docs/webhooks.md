@@ -8,17 +8,18 @@ Parameter names are the ones Twilio documents for the corresponding request.
 All routes under `/voiceml/webhook/` share these rules (see
 [Architecture](architecture.md#the-webhook-decorator)):
 
-| Rule           | Detail                                                                                                                                                         |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Method         | `POST` only, `application/x-www-form-urlencoded`. Another method is answered `405` by Odoo.                                                                    |
-| Authentication | `X-Twilio-Signature`, checked before anything else                                                                                                             |
-| Company        | Found from `AccountSid`                                                                                                                                        |
-| Signed URL     | `<company base URL><path>[?<query string>]`; the base URL must be `https://`                                                                                   |
-| On any failure | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL.                                                     |
-| Success        | `200` with `Content-Type: text/xml` when the route returns TwiML, otherwise `204`                                                                              |
-| Handler error  | An error a handler does not catch is answered `500` by Odoo, with the traceback in the server log                                                              |
-| Parameters     | At most 100 fields; names must match `^[A-Za-z][A-Za-z0-9]{0,40}$`; values are cut at 1,600 characters, except `TranscriptionText`, which is kept up to 20,000 |
-| Runs as        | The webhook technical user, limited to the company                                                                                                             |
+| Rule            | Detail                                                                                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Method          | `POST` only, `application/x-www-form-urlencoded`. Another method is answered `405` by Odoo.                                                                    |
+| Authentication  | `X-Twilio-Signature`, checked before anything else                                                                                                             |
+| Company         | Found from `AccountSid`                                                                                                                                        |
+| Signed URL      | `<company base URL><path>[?<query string>]`; the base URL must be `https://`                                                                                   |
+| On any failure  | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL.                                                     |
+| Success         | `200` with `Content-Type: text/xml` when the route returns TwiML, otherwise `204`                                                                              |
+| Handler error   | An error a handler does not catch is answered `500` by Odoo, with the traceback in the server log                                                              |
+| Lock contention | A queue row or agent row that cannot be locked and re-read is answered `503`, so the provider retries instead of acting on stale state                         |
+| Parameters      | At most 100 fields; names must match `^[A-Za-z][A-Za-z0-9]{0,40}$`; values are cut at 1,600 characters, except `TranscriptionText`, which is kept up to 20,000 |
+| Runs as         | The webhook technical user, limited to the company                                                                                                             |
 
 ## Routes at a glance
 
@@ -39,6 +40,12 @@ All routes under `/voiceml/webhook/` share these rules (see
 | `POST /voiceml/webhook/phone/transferred/<id>`          | `<Dial>` action of a transfer to a number                              |
 | `POST /voiceml/webhook/phone/joined/<id>`               | Recording callback of an attended transfer's room                      |
 | `POST /voiceml/webhook/phone/conference/<id>`           | Conference and participant events                                      |
+| `POST /voiceml/webhook/queue/wait/<id>`                 | Wait URL of an inbound queue entry                                     |
+| `POST /voiceml/webhook/queue/left/<id>`                 | Action when a caller leaves an inbound queue                           |
+| `POST /voiceml/webhook/queue/fallback/<id>`             | Signed fallback destination used by the timeout cron                   |
+| `POST /voiceml/webhook/queue/agent/<id>`                | Document that rings the selected agent for a dequeued caller           |
+| `POST /voiceml/webhook/queue/answered/<id>`             | Answered callback that links the agent row and call log                |
+| `POST /voiceml/webhook/queue/agent-left/<id>`           | Dial action of the selected agent's Client leg                         |
 | `POST /voiceml/webhook/phone/conference-recording/<id>` | Recording callback of a conference room                                |
 | `POST /voiceml/webhook/phone/recording/<id>`            | Recording callback of a browser call's recordings                      |
 | `POST /voiceml/webhook/twilio/app`                      | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 |
@@ -261,7 +268,7 @@ Answers `204`.
 
 ### Browser phone routes
 
-Thirteen routes carry the calls of the browser phone, on both providers:
+Nineteen routes carry the calls of the browser phone, on both providers:
 
 | Route                                                   | Reads                                                                                               | Answer                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -277,6 +284,12 @@ Thirteen routes carry the calls of the browser phone, on both providers:
 | `POST /voiceml/webhook/phone/joined/<id>`               | `RecordingSid`, `RecordingStatus`                                                                   | `204`. On `completed`, for a browser call of the company with a call log entry: stores `RecordingSid` as that call's **Recording After Transfer** (once) and schedules the download. Otherwise ignored                                                                                                              |
 | `POST /voiceml/webhook/phone/conference/<id>`           | `ConferenceSid`, `FriendlyName`, `StatusCallbackEvent`, `CallSid`, `ParticipantLabel`, `CallStatus` | `204`. Reconciles the provider SID and participant state, updates the call log, and finishes the room on host leave or conference end; other rooms and companies are ignored                                                                                                                                        |
 | `POST /voiceml/webhook/phone/conference-recording/<id>` | `RecordingSid`, `RecordingStatus`                                                                   | `204`. On `completed`, stores the room recording as the host call's **Recording After Transfer** and schedules the download                                                                                                                                                                                         |
+| `POST /voiceml/webhook/queue/wait/<id>`                 | `CallSid`, `QueueTime`                                                                              | `<Say>Please hold.</Say><Pause length="20"/>`, with position when available; `<Leave/>` when a waiting caller times out or for another leg; ringing/active polls hold for the provider Dial result                                                                                                                  |
+| `POST /voiceml/webhook/queue/left/<id>`                 | `CallSid`, `QueueResult`, `CallStatus`                                                              | Updates the entry and call log; timeout/error takes the fallback, hangup marks abandon, and a bridged call finishes with the agent                                                                                                                                                                                  |
+| `POST /voiceml/webhook/queue/fallback/<id>`             | `CallSid`                                                                                           | Returns the stored fallback document, or creates it once for a timed-out entry; retries replay the exact TwiML without new side effects, including after another callback made the entry terminal                                                                                                                   |
+| `POST /voiceml/webhook/queue/agent/<id>`                | `CallSid`                                                                                           | Returns `<Dial><Client>` for the selected agent and this exact caller, with the remaining wait as timeout; replay uses the stored document                                                                                                                                                                          |
+| `POST /voiceml/webhook/queue/answered/<id>`             | `CallSid`, `ParentCallSid`                                                                          | Links the answered agent row and assigns the call log through the normal inbound-control check, even with recording off; a late duplicate for a terminal entry is acknowledged without changing it                                                                                                                  |
+| `POST /voiceml/webhook/queue/agent-left/<id>`           | `CallSid`, `DialCallStatus`, `DialBridged`, `DialCallDuration`                                      | Handles answer and final status separately from QueueResult; no-answer takes fallback and hold/park/conference redirects are preserved                                                                                                                                                                              |
 | `POST /voiceml/webhook/phone/recording/<id>`            | `CallSid`, `RecordingSid`, `RecordingStatus`, `RecordingDuration`                                   | `204`. Only for a leg of this browser call (its browser leg or first browser leg) with a call log entry: notes the recording (a recording Odoo did not start is the company's, made by the `<Dial>` under **Always**), writes its status and duration, and on `completed` schedules the download. Otherwise ignored |
 
 The ticket is single-use, lives two minutes, and is accepted only from
@@ -308,7 +321,15 @@ phone's own recordings, started from the panel or by the company's **Always** po
 `voiceml_twilio_phone` add-on, `/voiceml/webhook/twilio/app` answers like
 `/voiceml/webhook/phone/app`, for a TwiML App still routed to its address before
 19.0.2.0.0. They follow the common rules above and are described in
-[Browser phone](browser-phone.md#webhooks).
+[Browser phone](browser-phone.md#webhooks). Inbound queues add signed wait, leave and
+fallback routes: `/voiceml/webhook/queue/wait/<id>` reports position and timeout,
+`/voiceml/webhook/queue/left/<id>` handles abandon, bridge, control redirects and
+fallback outcomes, `/voiceml/webhook/queue/agent/<id>` rings the selected agent for the
+exact dequeued caller, `/voiceml/webhook/queue/answered/<id>` links the answered agent
+and call log, `/voiceml/webhook/queue/agent-left/<id>` handles the Dial action shape,
+and `/voiceml/webhook/queue/fallback/<id>` is the destination used by the timeout cron.
+Initial and fallback retries replay stored TwiML. See
+[Inbound queues](browser-phone.md#inbound-queues).
 
 ## Messaging routes
 

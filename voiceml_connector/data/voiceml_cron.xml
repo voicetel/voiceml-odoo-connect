@@ -37,4 +37,11 @@
         <field name="interval_number">1</field>
         <field name="interval_type">minutes</field>
     </record>
+    <record id="cron_queue_cleanup" model="ir.cron">
+        <field name="name">VoiceML: redirect queue callers whose wait timed out</field>
+        <field name="model_id" ref="model_voiceml_queue_call" />
+        <field name="code">model._cron_queue_cleanup()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+    </record>
 </odoo>

@@ -30,6 +30,7 @@ const LEAVE_GRACE = 5000;
 const SYSTRAY_KEY = "voiceml_connector.webphone";
 const HELD = "voiceml_phone/held";
 const PARKED = "voiceml_phone/parked";
+const QUEUE = "voiceml_phone/queue";
 const SMS = "voiceml_phone/sms";
 const CONFERENCE = "voiceml_phone/conference";
 // Errors after which the device stays signed out until it gets a new token.
@@ -179,6 +180,8 @@ export class Webphone extends Component {
             // The company's parking slots, and who is parked in them
             parkSlots: 0,
             parked: [],
+            // Inbound queues of which this user is an agent
+            queues: [],
             parkOpen: false,
             // Texts: unread in all conversations, the list, the one open
             unread: 0,
@@ -231,6 +234,7 @@ export class Webphone extends Component {
         );
         this.onHeldChanged = () => this.refreshHeld();
         this.onParkedChanged = () => this.refreshParked();
+        this.onQueueChanged = () => this.refreshQueues();
         this.onText = (payload) => this.onTextReceived(payload);
         this.onConferenceChanged = (payload) => this.onConferenceEvent(payload);
         useExternalListener(browser, "keydown", (ev) => this.onKeydown(ev));
@@ -265,6 +269,7 @@ export class Webphone extends Component {
         onMounted(() => {
             this.bus.subscribe(HELD, this.onHeldChanged);
             this.bus.subscribe(PARKED, this.onParkedChanged);
+            this.bus.subscribe(QUEUE, this.onQueueChanged);
             this.bus.subscribe(SMS, this.onText);
             this.bus.subscribe(CONFERENCE, this.onConferenceChanged);
             this.tabs.start();
@@ -272,6 +277,7 @@ export class Webphone extends Component {
         onWillUnmount(() => {
             this.bus.unsubscribe(HELD, this.onHeldChanged);
             this.bus.unsubscribe(PARKED, this.onParkedChanged);
+            this.bus.unsubscribe(QUEUE, this.onQueueChanged);
             this.bus.unsubscribe(SMS, this.onText);
             this.bus.unsubscribe(CONFERENCE, this.onConferenceChanged);
             this.closeMiniWindow();
@@ -490,6 +496,42 @@ export class Webphone extends Component {
     }
 
     /** The slots show on their tab, or during a call once Park is pressed. */
+    get showQueues() {
+        return (
+            !this.state.phase &&
+            this.state.status === "registered" &&
+            this.state.tab === "queues" &&
+            Boolean(this.state.queues.length)
+        );
+    }
+
+    get queueWaitingCount() {
+        return this.state.queues.reduce(
+            (total, queue) => total + queue.waiting.length,
+            0
+        );
+    }
+
+    canPickUpQueue(entry) {
+        const retry = entry.state === "ringing" && entry.agent_id === user.userId;
+        return Boolean(
+            (entry.state === "waiting" || retry) &&
+                !this.session &&
+                !this.dialing &&
+                !this.state.pending &&
+                !this.conferencing &&
+                !this.state.practice &&
+                this.state.status === "registered" &&
+                this.device
+        );
+    }
+
+    queuePickupLabel(entry) {
+        return entry.state === "ringing" && entry.agent_id === user.userId
+            ? "Retry"
+            : "Pick up";
+    }
+
     get showParking() {
         if (!this.state.parkSlots || this.state.status !== "registered") {
             return false;
@@ -540,8 +582,10 @@ export class Webphone extends Component {
         this.state.conferenceInvite = registration.conference_invite || false;
         this.state.parkSlots = registration.park_slots || 0;
         this.state.ownPhone = Boolean(registration.own_phone);
-        // The Parked tab's count, and the unread texts, show from the start
+        this.state.queues = registration.queues || [];
+        // The Parked tab's count, queues, and unread texts show from the start
         this.refreshParked();
+        this.refreshQueues();
         this.refreshUnread();
     }
 
@@ -2351,6 +2395,63 @@ export class Webphone extends Component {
         return this.dial(number, model === "crm.lead" ? resId : false);
     }
 
+    // Inbound queues: waiting callers and agent pickup
+
+    async refreshQueues() {
+        try {
+            const queues = await this.orm.silent.call(
+                "res.users",
+                "voiceml_phone_queues",
+                []
+            );
+            if (!this.stopped) {
+                this.state.queues = queues || [];
+                if (this.state.tab === "queues" && !this.state.queues.length) {
+                    this.state.tab = "keypad";
+                }
+            }
+        } catch {
+            // The next notification, or opening the tab, reads them again.
+        }
+    }
+
+    async pickUpQueue(ev) {
+        const entryId = Number(ev.currentTarget.dataset.entryId);
+        const entry = this.state.queues
+            .flatMap((queue) => queue.waiting)
+            .find((candidate) => candidate.id === entryId);
+        if (!entry) {
+            return false;
+        }
+        if (this.state.practice) {
+            this.notification.add(_t("Practice: queue calls are real."));
+            return false;
+        }
+        if (!this.canPickUpQueue(entry)) {
+            return false;
+        }
+        this.dialing = true;
+        try {
+            if (entry.state === "waiting") {
+                await this.orm.call("voiceml.call", "action_browser_queue_pick_up", [
+                    entryId,
+                ]);
+            }
+            const picked = await this.orm.call(
+                "voiceml.call",
+                "action_browser_queue_dequeue",
+                [entryId]
+            );
+            await this.refreshQueues();
+            return ["ringing", "active"].includes(picked.state);
+        } catch (error) {
+            await this.refreshQueues();
+            throw error;
+        } finally {
+            this.dialing = false;
+        }
+    }
+
     // Parking: a call put in a company slot, for anyone to pick up
 
     async refreshParked() {
@@ -2552,6 +2653,8 @@ export class Webphone extends Component {
         this.state.tab = ev.currentTarget.dataset.tab;
         if (this.state.tab === "favorites") {
             this.loadFavoriteColleagues();
+        } else if (this.state.tab === "queues") {
+            this.refreshQueues();
         } else if (this.state.tab === "parked") {
             this.refreshParked();
         } else if (this.state.tab === "messages") {

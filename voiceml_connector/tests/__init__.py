@@ -16,3 +16,4 @@ from . import test_sms
 from . import test_js
 from . import test_menus
 from . import test_phone
+from . import test_queue

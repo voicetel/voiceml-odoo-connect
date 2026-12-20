@@ -26,11 +26,12 @@ ring group, or an app), or reach an AI voice agent. A browser phone in
 the web client, running the provider's own RTC SDK, places calls, rings
 for calls to the user, holds them, transfers them to a number or to a
 colleague, runs controlled conferences with invitations and participant
-state, parks them for a colleague to pick up, and shows the user's texts
-as conversations by number, with replies sent from the panel, a number
-card with the contact's recent calls, texts and records, and the user's
-call activities. Calls, recordings, voicemail, transcripts and SMS are
-logged on the contact, and stored recordings of ordinary calls can be
+state, routes inbound calls to company queues for agent pickup, parks
+them for a colleague to pick up, and shows the user's texts as
+conversations by number, with replies sent from the panel, a number card
+with the contact's recent calls, texts and records, and the user's call
+activities. Calls, recordings, voicemail, transcripts and SMS are logged
+on the contact, and stored recordings of ordinary calls can be
 transcribed and summarised through a model API. The optional
 ``voiceml_crm`` add-on links calls to CRM leads and opportunities. The
 same module also works against Twilio when the provider is switched.
@@ -190,18 +191,21 @@ Usage
   consultation, to a phone number or to a colleague. Start a conference
   to invite numbers or colleagues, see and remove participants, and end
   the room; browser invitations expire after two minutes, and a host who
-  never joins is cleaned up after five minutes. A second call during a
-  call can be declined, or answered with the first on hold; on VoiceML
-  the two calls can be switched between, and a call held to dial
-  another. A colleague is rung like any call to them; the call records
-  who transferred it and to whom. **Park** puts a call in one of the
-  company's parking slots (Settings › VoiceML › Browser Phone › Call
-  Parking, six by default), and any VoiceML user of the company picks it
-  up from the **Parked** tab; a parked call nobody picks up within three
-  minutes rings the user who parked it. Colleagues can also be called by
-  name; the call is logged as an **Internal** call that both users see.
-  With **Ring Browser Phone**, calls to the user ring it together with
-  their own phone.
+  never joins is cleaned up after five minutes. An inbound queue lets
+  agents pick up waiting callers from the **Queues** tab by
+  call-specific dequeue to the agent's browser; full, timeout and
+  abandoned calls take the fallback. A second call during a call can be
+  declined, or answered with the first on hold; on VoiceML the two calls
+  can be switched between, and a call held to dial another. A colleague
+  is rung like any call to them; the call records who transferred it and
+  to whom. **Park** puts a call in one of the company's parking slots
+  (Settings › VoiceML › Browser Phone › Call Parking, six by default),
+  and any VoiceML user of the company picks it up from the **Parked**
+  tab; a parked call nobody picks up within three minutes rings the user
+  who parked it. Colleagues can also be called by name; the call is
+  logged as an **Internal** call that both users see. With **Ring
+  Browser Phone**, calls to the user ring it together with their own
+  phone.
 - **Recording from the browser phone**: under the company's **Record
   Browser Calls**, nothing is recorded (**Off**, the default), a
   **Record** button starts and stops a recording (**User's Choice**;
@@ -335,9 +339,10 @@ Known issues / Roadmap
   registration, calls from and to the browser, calls to a colleague, Do
   Not Disturb, hold, resume, a second call during a call, blind and
   attended transfer to a number and to a colleague, conferencing with
-  invites and participant cleanup, call parking, and texts in and out in
-  the panel.
-- Inbound call queues with agent pickup for the browser phone.
+  invites and participant cleanup, inbound queues with agent pickup,
+  call parking, and texts in and out in the panel.
+- Picture messages in and out of Odoo conversations and the browser
+  phone panel, with live two-provider verification.
 - A settings button to mint the relay API key (today it is a documented
   provisioning command).
 

@@ -7,7 +7,7 @@ from xml.etree import ElementTree as ET
 import voiceml
 
 from odoo import Command, http
-from odoo.exceptions import UserError
+from odoo.exceptions import LockError, UserError
 from odoo.http import request
 from odoo.tools.safe_eval import safe_eval
 
@@ -78,7 +78,12 @@ def webhook(path):
                 return request.make_response("", status=403)
             env = company._voiceml_technical_env("user_voiceml_webhook")
             args = {key: kwargs[key] for key in path_args}
-            result = handler(self, env, env.company, _params(), **args)
+            try:
+                result = handler(self, env, env.company, _params(), **args)
+            except LockError:
+                # SKIP LOCKED contention is retryable; never make a terminal
+                # decision from a row whose committed state could not be read.
+                return request.make_response("", status=503)
             if isinstance(result, bytes):
                 return request.make_response(result, [("Content-Type", "text/xml")])
             return request.make_response("", status=204)
@@ -121,7 +126,15 @@ class VoiceMLWebhooks(http.Controller):
     def number(self, env, company, params):
         number = env["voiceml.number"].search_fetch(
             [("phone", "=", params.get("To", "")), ("company_id", "=", company.id)],
-            ["phone", "user_id", "app_id", "agent_id", "menu_id", "call_record"],
+            [
+                "phone",
+                "user_id",
+                "app_id",
+                "agent_id",
+                "menu_id",
+                "queue_id",
+                "call_record",
+            ],
             limit=1,
         )
         sid = params.get("CallSid", "")
@@ -135,6 +148,11 @@ class VoiceMLWebhooks(http.Controller):
                 call._voiceml_link_record(number, sudo=True)
             return call
 
+        if number.queue_id:
+            call = log()
+            return number.queue_id.sudo()._enqueue(
+                env, company, params, call, number=number
+            )
         if number.user_id:
             user = number.user_id
             log(user_id=user.id)

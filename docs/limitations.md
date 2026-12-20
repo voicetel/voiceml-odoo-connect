@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.14.0.
+page describes the current version, 19.0.2.15.0.
 
 ## Status
 
@@ -23,9 +23,12 @@ does not settle.
   join is cleaned up after five minutes, and an ignored browser invitation expires after
   two minutes. Participant controls and audio stay in the tab with the phone. See
   [Conferencing](browser-phone.md#conferencing).
-- **No queues.** A call flow is a ring group, a spoken menu, an app, or an AI agent.
-  Call parking is offered from the browser phone only; see
-  [Browser phone](browser-phone.md#call-parking).
+- **Inbound queues are bounded.** A queue holds 1 to 5000 callers and waits 5 to 600
+  seconds. Full queues, inactive queues and queues with no reachable agent take the
+  optional fallback user or a goodbye. Pickup uses call-specific REST dequeue to the
+  selected agent's browser; the first agent wins and the provider's Dial timeout owns
+  the ringing result. See [Inbound queues](browser-phone.md#inbound-queues). Call
+  parking remains separate; see [Browser phone](browser-phone.md#call-parking).
 - **A ring group has at most ten members**, the number of simultaneous `<Number>` nouns
   the provider documents for one `<Dial>`.
 - **Holidays do not recur.** A number's schedule is seven open/close pairs in one
@@ -85,10 +88,10 @@ does not settle.
 - **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
   calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
   hold, resume, a second call during a call, blind transfer (to a number and to a
-  colleague), attended transfer, call parking, conferencing, recording, texts in the
-  panel and calls placed from the user's phone on either provider, the mini phone's own
-  window and several tabs sharing one phone, are covered by automated tests only.
-  _Unverified live._
+  colleague), attended transfer, call parking, conferencing, inbound queues, recording,
+  texts in the panel and calls placed from the user's phone on either provider, the mini
+  phone's own window and several tabs sharing one phone, are covered by automated tests
+  only. _Unverified live._
 - **Two calls at most in the panel.** The panel holds the call on screen and one other:
   a call waiting, or on VoiceML a call held beside it. A third call is ignored by the
   panel and rings the user's phone, and their browser phone in another browser.
