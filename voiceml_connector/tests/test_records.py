@@ -447,8 +447,8 @@ class TestRecords(VoiceMLCase):
         Users = self.env["res.users"].with_user(self.user)
         self.assertEqual(Users.voiceml_dial_number("(802) 988-6911"), "+18029886911")
         self.assertEqual(Users.voiceml_dial_number("+18029886911"), "+18029886911")
-        self.assertEqual(Users.voiceml_dial_number(" 101 "), "101")
-        for garbage in ("", "call me", "1234567", "12ab", None, 101):
+        # the browser phone has no extensions: a short number is not dialed
+        for garbage in ("", "call me", "1234567", "12ab", None, 101, " 101 "):
             self.assertIs(Users.voiceml_dial_number(garbage), False)
         outsider = new_test_user(self.env, "vml_outsider", groups="base.group_user")
         self.assertIs(

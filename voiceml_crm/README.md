@@ -13,11 +13,12 @@ separate provider setup. Users need access to both CRM and VoiceML.
 - Use **Create CRM Lead** on an unlinked call to create one under your normal CRM
   permissions. A linked call's status and duration appear in the lead's chatter.
 
-Outbound browser calls to an international phone number on the VoiceML provider are
-added to history after VoiceML confirms the final result. Dialing a phone field on a
-lead takes precedence over automatic matching, provided the lead still matches that
-number and is accessible. Extension calls and direct SIP calls on other providers are
-not imported; **Call via Callback** offers record-linked calling on both providers.
+Calls placed from the browser phone are added to history when the provider reports them,
+on both providers, and their status follows the call to its end. Dialing a phone field
+on a lead from the browser phone links the call to that lead, ahead of automatic
+matching, provided the lead has that number and is accessible when the call is placed.
+The outcome is written to the lead once. **Call via Callback** offers record-linked
+calling without the browser phone.
 
 To process saved human-call recordings, enable **Transcribe and Summarize Recorded
 Calls** in the company's VoiceML settings. Set a speech model and configure a model API

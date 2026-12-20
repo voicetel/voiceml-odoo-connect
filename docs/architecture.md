@@ -7,7 +7,8 @@ flowchart LR
     caller([Caller]) <--> provider[VoiceML or Twilio]
     provider -- "signed webhooks (HTTPS)" --> odoo[Odoo + voiceml_connector]
     odoo -- "REST API (voiceml SDK)" --> provider
-    browser([Browser phone]) <-- "SIP over WebSocket (WSS)" --> provider
+    browser([Browser phone]) <-- "provider's RTC SDK (WSS + WebRTC audio)" --> provider
+    browser -- "access token, tickets, transfer, hold on Twilio (RPC)" --> odoo
     provider <-- "ConversationRelay (WSS)" --> relay[voiceml_relay]
     relay -- "JSON-2 API, bearer key" --> odoo
     relay -- "chat completions (HTTPS)" --> llm[Language model]
@@ -15,15 +16,14 @@ flowchart LR
     odoo --- db[(PostgreSQL)]
 ```
 
-| Component                | Role                                                                                                                     | State it keeps                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| `voiceml_connector`      | Configuration, call routing webhooks, call log, recordings, SMS, the browser phone, agent definitions, the agent's tools | Everything, in the Odoo database                          |
-| `voiceml_crm`            | Optional add-on (needs `crm`): links calls to leads and opportunities                                                    | Nothing of its own; it adds computed fields to `crm.lead` |
-| `voiceml_relay`          | The WebSocket endpoint for AI agent calls; talks to the language model                                                   | Nothing beyond the sessions it is running                 |
-| `voiceml_twilio_phone`   | Optional add-on: the browser phone on a Twilio company, on the Voice JavaScript SDK, and calls placed from the browser   | Dial tickets, until the provider reports the call         |
-| `voiceml_twilio_inbound` | Optional add-on: calls to a user ring the user's browser on Twilio                                                       | Nothing                                                   |
-| Provider                 | Telephony, SIP registration, speech-to-text and text-to-speech                                                           | Numbers, recordings, call records                         |
-| Language model           | Any OpenAI-compatible `/chat/completions` endpoint; recorded-call analysis also needs `/audio/transcriptions`            | None                                                      |
+| Component              | Role                                                                                                                     | State it keeps                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `voiceml_connector`    | Configuration, call routing webhooks, call log, recordings, SMS, the browser phone, agent definitions, the agent's tools | Everything, in the Odoo database                          |
+| `voiceml_crm`          | Optional add-on (needs `crm`): links calls to leads and opportunities                                                    | Nothing of its own; it adds computed fields to `crm.lead` |
+| `voiceml_relay`        | The WebSocket endpoint for AI agent calls; talks to the language model                                                   | Nothing beyond the sessions it is running                 |
+| `voiceml_twilio_phone` | Optional add-on: Twilio's Voice JavaScript SDK for the browser phone on a Twilio company                                 | Nothing                                                   |
+| Provider               | Telephony, the browser phone's signalling and media, speech-to-text and text-to-speech                                   | Numbers, recordings, call records                         |
+| Language model         | Any OpenAI-compatible `/chat/completions` endpoint; recorded-call analysis also needs `/audio/transcriptions`            | None                                                      |
 
 ## Design rules
 
@@ -32,11 +32,11 @@ These rules explain most of the code's shape.
 1. **One contract.** The code uses only what Twilio documents: TwiML verbs and
    attributes, REST parameters, webhook parameters, ConversationRelay messages. A
    difference between providers is a value in the
-   [provider profile](provider-profiles.md), not a branch in the call paths. The one
-   exception is the browser phone: its SIP transport logs a call on the VoiceML provider
-   only, and on Twilio two optional add-ons carry it on Twilio's Voice JavaScript SDK
-   and log the call from Twilio's own events. See
-   [Twilio browser phone](twilio-browser-phone.md).
+   [provider profile](provider-profiles.md), not a branch in the call paths. The browser
+   phone follows the same rule: the browser runs the provider's own RTC SDK, the VoiceML
+   RTC SDK or Twilio's Voice JavaScript SDK, which share the `Device`/`Call` API and the
+   access-token format, so the panel, the token, the tickets and the server code are one
+   implementation, and only the SDK file differs. See [Browser phone](browser-phone.md).
 2. **Signature first.** Every webhook checks `X-Twilio-Signature` before it reads
    anything else, and answers an empty 403 on any doubt. No setting turns this off. The
    relay does the same for the WebSocket handshake, by asking Odoo.
@@ -46,10 +46,10 @@ These rules explain most of the code's shape.
 4. **Secrets stay put.** The account's API key never leaves Odoo. The language model key
    is handed to the relay only for a live session, and is sent to the model API by the
    recorded-call analysis job. The relay's Odoo key lives only in the relay's
-   environment. An extension's SIP password is sent only to the browser of the user who
-   owns the extension. With the Twilio add-ons, the signing key never leaves Odoo
-   either: it signs five-minute access tokens, and a dial ticket names a call without
-   carrying anything the browser could reuse.
+   environment. The browser phone's signing key never leaves Odoo either: it signs
+   one-hour access tokens for one user, and a single-use dial ticket names a call
+   without carrying anything the browser could reuse. The browser never receives a
+   password or call data.
 5. **Least privilege.** Webhooks run as a technical user that holds one group and is
    scoped to one company. The relay authenticates as a second technical user that has no
    model access at all and can only call four guarded methods.
@@ -66,25 +66,29 @@ These rules explain most of the code's shape.
 
 ```
 voiceml_connector/
-├── controllers/main.py        every HTTP route: the webhook decorator, voice,
-│                              recording, transcription, caller-ID, audio, SMS, menu,
-│                              SIP and AMD routes
+├── controllers/
+│   ├── main.py                the webhook decorator and the voice, recording,
+│   │                          transcription, caller-ID, audio, SMS, menu and AMD routes
+│   └── phone.py               the browser phone's routes: app, status, dial, hold, held,
+│                              transfer, transferred
 ├── models/
 │   ├── res_company.py         settings, signature check, sync, balance
 │   ├── res_config_settings.py the Settings screen
 │   ├── res_users.py           per-user phone, ring timeout, screening, greeting,
-│   │                          the browser phone's registration and number format
+│   │                          the browser phone's number format, the colleagues
+│   │                          a call can be transferred to
 │   ├── res_partner.py         AI-call consent, outbound agent calls
 │   ├── voiceml_number.py      numbers, routing, business hours, inbound SMS
 │   ├── voiceml_holiday.py     a date on which a number's weekday schedule does not apply
 │   ├── voiceml_app.py         call-flow apps
 │   ├── voiceml_caller_id.py   caller IDs and verification
 │   ├── voiceml_call.py        the call log, recordings, prices, click-to-call
-│   ├── voiceml_browser_call.py  browser calls waiting for the provider's record
+│   ├── voiceml_phone.py       the browser phone: settings, access token, registration,
+│   │                          tickets, the hold queue, resume and transfer, who
+│   │                          transferred a call, voiceml.phone.call
 │   ├── voiceml_recording_analysis.py  transcripts and summaries of recorded calls
 │   ├── voiceml_agent.py       agents, tool definitions, <Connect> markup
 │   ├── voiceml_menu.py        spoken menus and their options
-│   ├── voiceml_sip.py         SIP domains, credential lists, credentials
 │   ├── voiceml_relay.py       the four methods the relay may call, and the tools
 │   ├── voiceml_target_mixin.py  "create a record of this model with these defaults"
 │   └── sms.py                 SMS provider hook, tracker, receipt reconciliation
@@ -100,15 +104,16 @@ voiceml_connector/
 ├── security/                  groups, access rights, record rules
 ├── views/                     settings, menus, forms, lists
 ├── static/src/phone_field/    the Call button on phone fields
-├── static/src/webphone/       the sip.js browser phone
-└── static/lib/sip.js/         vendored sip.js (MIT)
+├── static/src/webphone/       the browser phone panel and the SDK loader
+└── static/lib/voiceml-rtc/    the VoiceML RTC SDK 0.4.1 browser bundle, unmodified
+                               (MIT with Commons Clause; sip.js 0.21.2 inside, MIT)
 ```
 
-Two optional add-ons extend the connector without changing any of its files.
-`voiceml_twilio_phone` adds settings on the company, the dial-ticket model and three
-webhooks, and patches the phone panel; `voiceml_twilio_inbound` adds a per-user setting
-and overrides `_dial_user` of the webhook controller. They are described in
-[Twilio browser phone](twilio-browser-phone.md).
+The VoiceML RTC SDK is loaded on demand when the phone registers, not in the asset
+bundle. The optional add-on `voiceml_twilio_phone` holds Twilio's Voice JavaScript SDK
+2.19.1, its loader, and one legacy route, `/voiceml/webhook/twilio/app`, which answers
+TwiML Apps that still point at the address used before 19.0.2.0.0. It has no models or
+settings of its own. See [Browser phone](browser-phone.md).
 
 ### The webhook decorator
 
@@ -141,13 +146,12 @@ reachable as `__cause__`. Tests replace the module-level `HTTP_CLIENT` with an
 
 ### Scheduled jobs
 
-| Job                                              | Interval                                                   | What it does                                                                                                                                                                                                                    |
-| ------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VoiceML: download recordings and voicemail       | Hourly, and at once after a recording callback             | Downloads the pending recordings and voicemail of up to 20 calls into attachments. When a full batch stored something, the next batch starts at once.                                                                           |
-| VoiceML: read call prices                        | Every 5 minutes                                            | For companies with **Fetch Call Prices** on: reads the price of up to 50 completed calls each, fewest polls first. A call is polled at most 12 times; one that ended more than seven days ago is given up.                      |
-| VoiceML: confirm browser calls                   | Every 2 minutes, and at once when a browser call is queued | Looks up to 50 queued browser calls up at the provider and logs the ones that have ended. A call the provider does not know is asked for again after 2, 4, 8 … up to 60 minutes, and dropped after two days.                    |
-| VoiceML: ask for missing SMS delivery receipts   | Every 10 minutes                                           | Asks the provider for the status of up to 50 sent messages that are still waiting for a receipt and are between 2 minutes and 2 days old. Each message is asked for at most once an hour.                                       |
-| VoiceML: transcribe and summarize recorded calls | Every 5 minutes                                            | For companies with **Transcribe and Summarize Recorded Calls** on: processes 2 recorded calls per run; when both slots were used, the next run starts at once. See [Configuration](configuration.md#10-recorded-call-analysis). |
+| Job                                              | Interval                                       | What it does                                                                                                                                                                                                                    |
+| ------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VoiceML: download recordings and voicemail       | Hourly, and at once after a recording callback | Downloads the pending recordings, recordings after a transfer and voicemail of up to 20 calls into attachments. When a full batch stored something, the next batch starts at once.                                              |
+| VoiceML: read call prices                        | Every 5 minutes                                | For companies with **Fetch Call Prices** on: reads the price of up to 50 completed calls each, fewest polls first. A call is polled at most 12 times; one that ended more than seven days ago is given up.                      |
+| VoiceML: ask for missing SMS delivery receipts   | Every 10 minutes                               | Asks the provider for the status of up to 50 sent messages that are still waiting for a receipt and are between 2 minutes and 2 days old. Each message is asked for at most once an hour.                                       |
+| VoiceML: transcribe and summarize recorded calls | Every 5 minutes                                | For companies with **Transcribe and Summarize Recorded Calls** on: processes 2 recorded calls per run; when both slots were used, the next run starts at once. See [Configuration](configuration.md#10-recorded-call-analysis). |
 
 ## Inside `voiceml_crm`
 
@@ -214,8 +218,10 @@ sequenceDiagram
 
 - One provider account (Account SID) belongs to exactly one company; the constraint is
   database-wide.
-- Numbers, apps, caller IDs, agents, calls, menus and SIP records carry `company_id` and
-  a multi-company record rule.
+- Numbers, apps, caller IDs, agents, calls, menus and browser phone calls carry
+  `company_id` and a multi-company record rule.
+- A browser phone identity names the database, the company and the user, so two
+  databases on one account never ring each other's users.
 - A webhook finds its company from `AccountSid` and can only see that company's records.
 - The relay URL embeds the company id (`/ws/<company_id>`), and Odoo checks that the
   signed URL is exactly that company's configured relay URL.

@@ -48,14 +48,22 @@ MAX_RECORDING_BYTES = 50 * 1024 * 1024
 MAX_AUDIO_TRIES = 5
 # a price that has not arrived after this many polls is given up on
 MAX_PRICE_TRIES = 12
-# how the browser phone names a call: a SIP Call-ID made of plain token characters
-BROWSER_CALL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._~+@-]{4,127}")
 DURATION = re.compile(r"[0-9]{1,6}")
 # per kind of audio: the fields that say it was given up on, and how often it failed
 AUDIO_STATE = {
     "recording": ("audio_skipped", "audio_tries"),
     "voicemail": ("voicemail_skipped", "voicemail_tries"),
+    # what was recorded after a browser phone user transferred the call
+    "transfer_recording": (
+        "transfer_recording_skipped",
+        "transfer_recording_tries",
+    ),
 }
+
+
+def _validated_in(caller_id, company):
+    """A caller ID only this company may present."""
+    return caller_id.state == "validated" and caller_id.company_id == company
 
 
 class VoiceMLCall(models.Model):
@@ -103,8 +111,20 @@ class VoiceMLCall(models.Model):
         readonly=True, help="Download failed or too large."
     )
     voicemail_tries = fields.Integer(readonly=True, default=0)
+    transfer_recording_sid = fields.Char(readonly=True)
+    transfer_recording_id = fields.Many2one(
+        "ir.attachment", "Recording After Transfer", readonly=True
+    )
+    transfer_recording_skipped = fields.Boolean(
+        readonly=True, help="Download failed or too large."
+    )
+    transfer_recording_tries = fields.Integer(readonly=True, default=0)
     agent_id = fields.Many2one("voiceml.agent", readonly=True, index="btree_not_null")
-    handoff_target_id = fields.Many2one("res.users", readonly=True)
+    # the user an agent or a browser phone user handed the call to: they may
+    # see it, and its voicemail is theirs
+    handoff_target_id = fields.Many2one("res.users", "Transferred To", readonly=True)
+    transferred_by_id = fields.Many2one("res.users", readonly=True)
+    transfer_number = fields.Char("Transferred To Number", readonly=True)
     agent_outcome = fields.Selection([(o, o) for o in OUTCOMES], readonly=True)
     transcript = fields.Text(readonly=True)
     summary = fields.Text(readonly=True)
@@ -293,8 +313,9 @@ class VoiceMLCall(models.Model):
     def _voiceml_voicemail_targets(self):
         """Who to tell about a voicemail: the call's user, or its ring group."""
         self.ensure_one()
+        # a transferred call's voicemail is left for the user it went to
         if self.user_id or self.handoff_target_id:
-            return self.user_id or self.handoff_target_id
+            return self.handoff_target_id or self.user_id
         return self.sudo().ring_user_ids
 
     @api.model
@@ -330,13 +351,20 @@ class VoiceMLCall(models.Model):
                 ("recording_sid", "!=", False),
                 ("recording_id", "=", False),
                 ("audio_skipped", "=", False),
+                "|",
                 "&",
                 "&",
                 ("voicemail_sid", "!=", False),
                 ("voicemail_id", "=", False),
                 ("voicemail_skipped", "=", False),
+                "&",
+                "&",
+                ("transfer_recording_sid", "!=", False),
+                ("transfer_recording_id", "=", False),
+                ("transfer_recording_skipped", "=", False),
             ],
-            order="audio_tries NULLS FIRST, voicemail_tries NULLS FIRST, id desc",
+            order="audio_tries NULLS FIRST, voicemail_tries NULLS FIRST, "
+            "transfer_recording_tries NULLS FIRST, id desc",
             limit=limit,
         )
         maximum = self._voiceml_max_recording_bytes()
@@ -502,37 +530,115 @@ class VoiceMLCall(models.Model):
     def action_click_to_call(self, number):
         return self._voiceml_click_to_call(number)
 
+    # the browser phone
+
     @api.model
     def _voiceml_browser_origin(self, number, lead_id, user):
         """Optional business record related to an outgoing browser call."""
         return None
 
     @api.model
-    def action_track_browser_call(self, call_id, number, lead_id=False):
-        company = self.env.company
+    def _voiceml_phone_user(self):
         user = self.env.user
         if not user.has_group("voiceml_connector.group_voiceml_user"):
-            raise AccessError(self.env._("Only VoiceML users can track browser calls."))
-        if (
-            company.sudo().voiceml_provider != "voiceml"
-            or not isinstance(call_id, str)
-            or not BROWSER_CALL_ID.fullmatch(call_id)
-            or not isinstance(number, str)
-            or not E164.fullmatch(number)
-        ):
+            raise AccessError(self.env._("Only VoiceML users can place calls."))
+        return user
+
+    @api.model
+    def _voiceml_destination(self, number):
+        number = number.strip()[:64] if isinstance(number, str) else ""
+        destination = number and self._phone_format(number=number)
+        if not destination or not E164.match(destination):
+            raise UserError(self.env._("%s is not a valid phone number.", number))
+        return destination
+
+    @api.model
+    def action_browser_call(self, number, lead_id=False):
+        """Authorize one browser call. The browser gets a ticket, nothing else.
+
+        The provider sends the ticket back when the browser calls, so the
+        destination is read from Odoo, never from the browser's request.
+        """
+        user = self._voiceml_phone_user()
+        company = self.env.company
+        if not company._voiceml_phone_ready():
             return False
-        credential = user._voiceml_webphone_credential()
-        if not credential:
-            return False
-        record = self._voiceml_browser_origin(number, lead_id, user)
-        self.env["voiceml.browser.call"].sudo()._enqueue(
-            company,
-            user,
-            call_id,
-            credential,
-            number,
-            record.id if record else False,
+        destination = self._voiceml_destination(number)
+        caller_id = user.sudo().voiceml_caller_id_id
+        if not _validated_in(caller_id, company):
+            # the preference is the user's own to write, so it is not trusted
+            caller_id = (
+                self.env["voiceml.caller.id"]
+                .sudo()
+                .search(
+                    [("company_id", "=", company.id), ("is_default", "=", True)],
+                    limit=1,
+                )
+            )
+        if not _validated_in(caller_id, company):
+            raise UserError(
+                self.env._(
+                    "Sync a number, choose a caller ID and use an https base URL first."
+                )
+            )
+        record = self._voiceml_browser_origin(destination, lead_id, user)
+        ticket = (
+            self.env["voiceml.phone.call"]
+            .sudo()
+            ._issue(company, user, destination, caller_id, record)
         )
+        return {"ticket": ticket, "to": destination}
+
+    @api.model
+    def action_browser_hold(self, call_sid):
+        """Put the other party of the browser leg ``call_sid`` on hold."""
+        user = self._voiceml_phone_user()
+        Phone = self.env["voiceml.phone.call"].sudo()
+        with client.client(self.env.company) as sdk:
+            item = Phone._for_control(self.env.company, user, call_sid, sdk)
+            return item._hold(sdk)
+
+    @api.model
+    def action_browser_resume(self, session_id):
+        """A ticket that brings the held party back to this browser."""
+        user = self._voiceml_phone_user()
+        item = self.env["voiceml.phone.call"].sudo()._held(user, session_id)
+        return {"ticket": item._reissue()}
+
+    @api.model
+    def action_browser_transfer(
+        self, number, call_sid=False, session_id=False, user_id=False
+    ):
+        """Send the other party, live or on hold, on; the browser leaves.
+
+        To a colleague (``user_id``), who is rung like any call to them, or
+        to a phone ``number``.
+        """
+        user = self._voiceml_phone_user()
+        company = self.env.company
+        colleague = self.env["res.users"]
+        destination = False
+        if user_id:
+            colleague = user._voiceml_transfer_target(user_id, company)
+        else:
+            destination = self._voiceml_destination(number)
+        Phone = self.env["voiceml.phone.call"].sudo()
+        with client.client(company) as sdk:
+            item = (
+                Phone._held(user, session_id)
+                if session_id
+                else Phone._for_control(company, user, call_sid, sdk)
+            )
+            item._transfer(sdk, destination, colleague)
+        return True
+
+    @api.model
+    def action_browser_hangup_held(self, session_id):
+        """End the call on hold."""
+        user = self._voiceml_phone_user()
+        item = self.env["voiceml.phone.call"].sudo()._held(user, session_id)
+        with client.client(self.env.company) as sdk:
+            item._hangup(sdk)
         return True
 
     @api.model

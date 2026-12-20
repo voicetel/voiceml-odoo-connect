@@ -10,8 +10,8 @@ Start with the symptom. Each entry gives the likely causes in the order worth ch
 | Odoo's server log                            | Warnings from `odoo.addons.voiceml_connector`, and tracebacks |
 | The relay's standard error                   | One JSON line per warning or error                            |
 | **VoiceML › Calls**                          | Whether a call was logged, its status and its agent outcome   |
-| **Settings › Technical › Scheduled Actions** | When the five VoiceML jobs last ran                           |
-| The browser's developer console              | SIP registration and WebSocket errors of the browser phone    |
+| **Settings › Technical › Scheduled Actions** | When the four VoiceML jobs last ran                           |
+| The browser's developer console              | Registration and connection errors of the browser phone's SDK |
 
 ## Webhooks
 
@@ -72,8 +72,9 @@ if the number is missing.
 
 ### The user's phone does not ring
 
-1. Check **VoiceML Phone** for forwarding. For browser calls, check **Ring VoiceML
-   Browser** in the number's company and confirm the user's extension shows **Ready**.
+1. Check **VoiceML Phone** for forwarding. For browser calls, check **Ring Browser
+   Phone** in the number's company and that the user's phone shows **Ready**; see
+   [Incoming calls do not ring the browser](#incoming-calls-do-not-ring-the-browser).
 2. The number is in a form the provider will not dial; it must be E.164.
 3. The provider refuses the destination (geographic permissions, an unverified number on
    a trial account). Check the provider's console.
@@ -120,40 +121,123 @@ placed from the browser.
 
 ## The browser phone
 
-This section is about the SIP browser phone. On a company whose provider is Twilio the
-phone is the one the two optional add-ons provide; see
-[Twilio browser phone](twilio-browser-phone.md) and the two entries at the end of this
-section.
+The browser phone works the same way on both providers; on a Twilio company it needs the
+optional `voiceml_twilio_phone` add-on. How it works is described in
+[Browser phone](browser-phone.md), and its settings in
+[Configuration](configuration.md#7-the-browser-phone).
 
 ### There is no phone icon
 
-The icon appears only when the user has an extension with a domain and a stored
-password, in the company they are working in. An administrator opens **VoiceML ›
-Configuration › Extensions**, sets the **Extension User** and the **Domain**, and
-presses **Rotate Password**. The user then reloads the page.
+The icon appears only when all of this holds in the company the user is working in:
 
-Odoo never learns a password that was set at the provider, so an extension that was only
-synced has none until it is rotated. An extension that was moved to another user also
-loses its stored password.
+1. **Settings › VoiceML › Browser Phone** has **Browser Phone** switched on, a **Signing
+   Key SID**, a **Signing Key Secret** and a **TwiML App SID**, and the company has its
+   Account SID.
+2. Odoo's base URL is `https://`.
+3. The user is an internal user with the VoiceML / User group.
 
-### The phone stays "Offline"
+The phone's registration is read once per page: the user reloads the page after a
+change.
 
-The phone cannot reach the provider or cannot register. It tries again by itself, after
-2 seconds at first and twice as long each time, up to 60 seconds.
+### The panel says "The browser phone is not set up."
 
-1. The browser must reach the SIP domain over secure WebSocket on TCP port 8443
-   (VoiceML) or 443 (Twilio). The port is the provider profile's `sip_wss_port`.
-2. SIP registration must be enabled on the provider's domain.
-3. The browser's developer console shows the WebSocket and registration errors.
+On a Twilio company, `voiceml_twilio_phone` is not installed, and the connector has no
+Twilio SDK of its own. Install **VoiceML Twilio Browser Phone**. Until then **Call**
+places a click-to-call by callback. The message also appears when the browser phone was
+switched off, or its settings were cleared, while the page was open.
 
 ### The phone shows "Sign-in refused"
 
-The message is "The phone server refused your extension's password. Ask an administrator
-to check the extension, then retry." The provider answered the registration with 401
-or 403. The phone has already fetched the current password from Odoo once and tried
-again, so the stored password really is wrong for that extension and domain. Press
-**Rotate Password** on the extension, check its **Domain**, then press **Retry** in the
-phone.
+The message is "The phone server refused this browser's sign-in. Ask an administrator to
+check the browser phone settings, then retry." The provider refused the access token,
+with one of the errors 20101, 31201, 31202, 31203 or 31207. Check, in order:
+
+1. **Signing Key SID** and **Signing Key Secret** are one signing key of the company's
+   own account: not a key of another account, and not the account's API key or Auth
+   Token. A secret that does not belong to the SID fails the token's signature.
+2. The **TwiML App SID** is an application of the same account.
+3. The company's **VoiceML Account SID** is the account the key belongs to.
+
+Then press **Retry** in the phone: it fetches a new token. An expired token (error
+20104, for example after the computer slept) is not this case; the phone renews it by
+itself.
+
+### The phone stays "Offline"
+
+The phone lost its connection to the provider. A notice says "The phone went offline. It
+reconnects by itself.", and the SDK does: the phone shows **Offline** until it is
+registered again. If it stays offline:
+
+1. On VoiceML, the browser must reach the VoiceML edge over secure WebSocket on TCP
+   port 8443. On Twilio, it must reach the endpoints listed in Twilio's network
+   connectivity documentation.
+2. The browser's developer console shows the SDK's connection errors.
+
+### Calls from the browser hang up at once
+
+The provider asked the TwiML App's Voice URL what to do, and either it did not reach
+this Odoo or Odoo answered with a hang-up.
+
+1. **The TwiML App is not routed to Odoo.** Press **Route Browser Calls to Odoo**. The
+   app's Voice URL must be `<base URL>/voiceml/webhook/phone/app`, requested with
+   `POST`. The provider's console shows the request and Odoo's answer; a `403` there is
+   the signature problem described under [Webhooks](#every-webhook-answers-403).
+2. **The ticket was refused.** Odoo's log then has "Browser call _Call SID_ refused". A
+   ticket is used once and lives two minutes, and the call must come from
+   `client:<identity>` of the user it was issued to. Placing the call again issues a new
+   ticket.
+3. **The caller ID.** A user needs a validated **Outgoing Caller ID** of the company, or
+   the company needs a default caller ID. Without one the call is refused before it
+   starts, with "Sync a number, choose a caller ID and use an https base URL first."
+   Check too that the provider accepts that caller ID for the destination.
+
+"The phone could not complete the call." means the SDK reported an error on the call.
+
+### Incoming calls do not ring the browser
+
+1. **Ring Browser Phone** is set per company: check it on the user's **VoiceML** tab
+   with the number's company selected.
+2. The user is an active internal user with the VoiceML / User group, and the company's
+   browser phone is set up.
+3. The user has an Odoo tab open, and the phone shows **Ready**.
+4. The browser is allowed to use the microphone.
+5. A tab that is already on a call, or dialing, ignores a new call, so the user's other
+   tabs and their phone keep ringing.
+6. Everything under [The user's phone does not ring](#the-users-phone-does-not-ring)
+   applies as well: business hours, screening and the ring timeout.
+
+### Hold and transfer
+
+| Message                                         | Cause                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| This call cannot be controlled from here.       | On an incoming call Odoo checks the browser leg with the provider: it must be in the company's account, ring this user's client identity, be in progress and have a parent call. It did not, and Odoo's log has "Browser leg _Call SID_ refused for call control". A user controls only their own calls.         |
+| The call is not connected yet.                  | Odoo does not know the other party's leg yet. Wait until the call is answered, then try again.                                                                                                                                                                                                                   |
+| This call has ended.                            | The call finished before the request reached Odoo                                                                                                                                                                                                                                                                |
+| The other party did not accept the hold change. | On VoiceML, where the call is held in the call: the platform refused the hold or the resume. The call stays as it was, held or not; press **Hold** again to retry.                                                                                                                                               |
+| You already have a call on hold.                | On Twilio: one call can be in the hold queue per user and company. Resume or end it first.                                                                                                                                                                                                                       |
+| This call is no longer on hold.                 | On Twilio: the held party hung up, another tab resumed the call, or the hold lasted 15 minutes and the party left it: a caller is offered the user's voicemail, a party Odoo called hears a goodbye                                                                                                              |
+| Enter the number to transfer to.                | The entry is empty or is not a phone number                                                                                                                                                                                                                                                                      |
+| This colleague cannot take a call right now.    | The colleague picked for a transfer can no longer be rung in the current company: they are archived, no longer a VoiceML user or a member of the company, or have neither a VoiceML Phone nor **Ring Browser Phone** (with the company's browser phone set up). Nothing was transferred; pick another colleague. |
+| Could not load colleagues.                      | The colleague search failed, for example because the connection to Odoo was lost. Search again.                                                                                                                                                                                                                  |
+
+"The call was transferred." means the other party was sent on to the number or the
+colleague, and your leg has ended.
+
+"No colleague can take a call." in the colleague list means that no active VoiceML user
+of the current company other than you, matching the name searched for, has a VoiceML
+Phone or **Ring Browser Phone**. The list shows at most 15 names: type part of a name to
+find someone further down.
+
+A transferred party who hears "The person you were transferred to is not available." was
+sent to a number that was busy, did not answer, failed, or answered without the call
+being bridged. A caller who called in is then offered the voicemail of the user who
+transferred them; a person who was called from the browser phone hears "Goodbye." and
+the call ends. A colleague who does not answer a transfer is handled like any missed
+call to them: their voicemail and a missed-call notice.
+
+On VoiceML a hold is done in the call, without Odoo's server: the first three messages
+can then come only from a transfer. On VoiceML the panel cannot place a second call
+while a call is held; resume or end the held call first.
 
 ### The Call button rings my phone instead of dialling from the browser
 
@@ -162,49 +246,28 @@ Otherwise the button falls back to the callback. Check that the phone shows **Re
 and that the field holds a phone number: the server puts it in E.164 form from the
 company's country, and a value it cannot format is not dialled from the browser.
 
-### "Enter a phone number or extension."
+### "Enter a phone number." or "… is not a valid phone number."
 
-The entry is neither a number the server can put in E.164 form, nor an extension of up
-to six digits, nor a keypad entry with `*` or `#`.
+The panel dials phone numbers only, in a form the server can put in E.164 from the
+company's country. Extensions and feature codes are not dialled.
 
-### A transfer does nothing
+### There is no audio
 
-"The transfer was refused." means the other side or the provider refused the blind
-transfer; you are still on the call. "The call was transferred." means it was accepted
-and your leg has ended.
+The call connects but nothing is heard, in one or both directions.
+
+1. The browser may use the microphone, and the right input and output devices are
+   selected.
+2. On VoiceML, audio flows over UDP between the browser and the platform's media
+   servers, and VoiceML hosts no TURN relay. A network that blocks outbound UDP has no
+   audio: allow it. On Twilio, see Twilio's network connectivity documentation.
 
 ### A browser call is missing from the call log
 
-Browser calls are logged only when all of this holds:
-
-1. The company's provider is VoiceML. On Twilio browser calls are not logged.
-2. The destination was a `+`E.164 number. Calls to extensions are not logged.
-3. The provider has confirmed the call and it has ended. The job "VoiceML: confirm
-   browser calls" runs every two minutes; a call the provider does not know yet is asked
-   for again after 2, 4, 8 … up to 60 minutes, for up to two days.
-
-If the log has "Browser call … did not match its provider record", the provider's record
-had another account, direction, destination or origin, and the call was dropped.
-
-### "Too many of your browser calls are waiting to be confirmed. Try again in a few minutes."
-
-The user has 20 calls waiting for the provider. The call itself was placed; only its log
-entry was not queued. If calls stay waiting, check that the confirm job is active and
-that the account's credentials still work.
-
-### On Twilio, the phone shows "No phone extension" or stays "Offline"
-
-The panel registers with Twilio only when **Settings › VoiceML › Account** has **Twilio
-Browser Transport** switched on, an API key SID and secret, and a TwiML App SID. Without
-them the panel is unconfigured and **Call** places a click-to-call by callback.
-**Offline** means Twilio refused the registration or cannot be reached: check the API
-key pair and the application SID, then reload.
-
-### On Twilio, every call from the browser ends at once
-
-**Route Browser Calls to Odoo** was not pressed, so the TwiML App's Voice URL does not
-point at this Odoo. Check too that you have a validated **Outgoing Caller ID** of the
-company, or that the company has a default one.
+The leg to the destination is logged when the provider reports it, through the call
+progress events sent to `/voiceml/webhook/phone/status`; nothing is logged before. Check
+the provider's console for requests to that route and to `/voiceml/webhook/phone/dial`.
+A `403` there is the signature problem described under
+[Webhooks](#every-webhook-answers-403).
 
 ## Recordings and voicemail
 
@@ -214,12 +277,16 @@ company, or that the company has a default one.
    voicemail" is active and has run.
 2. If the call shows **Listen**, the download failed five times, the provider no longer
    has the file, or the file was larger than `voiceml_connector.max_recording_bytes`.
-   Odoo's log has a warning naming the Recording SID and the reason. A recording and a
-   voicemail of the same call are counted separately; **Listen** plays the one that is
-   missing.
+   Odoo's log has a warning naming the Recording SID and the reason. A recording, a
+   voicemail and a recording after a transfer of the same call are counted separately;
+   **Listen** plays the first one that is missing.
 3. If neither the attachment nor **Listen** is shown, the recording callback never
-   arrived; check the provider's console for `/voiceml/webhook/recording` or
+   arrived; check the provider's console for `/voiceml/webhook/recording` (with
+   `?part=transfer` for the part after a browser phone transfer) or
    `/voiceml/webhook/voicemail`.
+4. A **Recording After Transfer** exists only for an inbound call to a number routed to
+   a user with **Record User Calls** on, transferred from the browser phone. A call
+   placed from the browser phone is not recorded.
 
 ### "This recording is gone from the provider."
 
@@ -354,9 +421,9 @@ the agent's handoff targets.
 ### Transfers do not happen
 
 The agent ended the call with a goodbye instead. The target must be a handoff target of
-that agent, belong to the company and have a VoiceML Phone; otherwise Odoo treats the
-request as a hang-up. An agent that was archived during the call also ends with the
-goodbye.
+that agent, belong to the company and have a VoiceML Phone or **Ring Browser Phone** (in
+a company whose browser phone is set up); otherwise Odoo treats the request as a
+hang-up. An agent that was archived during the call also ends with the goodbye.
 
 ### No transcript or summary
 

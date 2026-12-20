@@ -1,24 +1,28 @@
-import {Component, onMounted, onWillUnmount, useRef, useState} from "@odoo/owl";
-import {codecModifier, getSIP, makeTarget, makeUserAgent, sendDtmf} from "./sip.esm";
+import {Component, onMounted, onWillUnmount, useState} from "@odoo/owl";
 import {useBus, useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
 import {browser} from "@web/core/browser/browser";
+import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
 import {user} from "@web/core/user";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "*", "#"];
-const MEDIA = {
-    sessionDescriptionHandlerModifiers: [codecModifier],
-    sessionDescriptionHandlerOptions: {constraints: {audio: true, video: false}},
-};
 const RETRY_MIN = 2000;
 const RETRY_MAX = 60000;
+// How long the provider has to end a browser leg whose other party left it
+// (put on hold or transferred) before the phone hangs it up itself.
+const LEAVE_GRACE = 5000;
 const SYSTRAY_KEY = "voiceml_connector.webphone";
+const HELD = "voiceml_phone/held";
+// Errors after which the device stays signed out until it gets a new token.
+const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31207]);
 
-function isConfigured(config) {
-    return Boolean(config && config.domain && config.username && config.password);
-}
-
+/**
+ * The browser phone in the systray. It runs the provider's RTC SDK: Odoo
+ * signs a short-lived access token, authorizes each call with a single-use
+ * ticket, and holds or transfers the other party through the provider's
+ * REST API. Media and signalling are the SDK's alone.
+ */
 export class Webphone extends Component {
     static template = "voiceml_connector.Webphone";
     static props = ["*"];
@@ -27,25 +31,31 @@ export class Webphone extends Component {
         this.orm = useService("orm");
         this.notification = useService("notification");
         this.phone = useService("voiceml_webphone");
-        this.audio = useRef("audio");
+        this.bus = useService("bus_service");
         this.state = useState({
             status: "loading",
             error: "",
             phase: null,
             remote: "",
             callerName: "",
+            callSid: "",
             entry: "",
             directoryOpen: false,
             query: "",
             contacts: [],
             favorites: [],
+            colleaguesOpen: false,
+            colleagueQuery: "",
+            colleagues: [],
             muted: false,
+            // The call on screen is on hold in the call itself (the SDK's hold)
+            onHold: false,
             held: false,
-            holdPending: false,
+            pending: false,
             open: false,
         });
-        this.retryDelay = RETRY_MIN;
         this.session = null;
+        this.device = null;
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
             if (this.state.status !== "registered" && !this.session) {
                 return;
@@ -53,12 +63,31 @@ export class Webphone extends Component {
             // The click is handled only when the number can be dialed here.
             detail.handled = this.dialFromField(detail.number, detail.leadId);
         });
-        onMounted(() => this.start());
-        onWillUnmount(() => this.stop());
+        this.onHeldChanged = () => this.refreshHeld();
+        onMounted(() => {
+            this.bus.subscribe(HELD, this.onHeldChanged);
+            this.start();
+        });
+        onWillUnmount(() => {
+            this.bus.unsubscribe(HELD, this.onHeldChanged);
+            this.stop();
+        });
     }
 
     get keys() {
         return KEYS;
+    }
+
+    get canControl() {
+        return (
+            this.state.phase === "active" &&
+            Boolean(this.state.callSid) &&
+            !this.state.pending
+        );
+    }
+
+    get canTransfer() {
+        return this.canControl || Boolean(this.state.held && !this.state.phase);
     }
 
     toggle() {
@@ -68,105 +97,101 @@ export class Webphone extends Component {
         }
     }
 
+    // Registration
+
     async start({refresh = false} = {}) {
         const run = (this.run = (this.run || 0) + 1);
         const current = () => !this.stopped && this.run === run;
         try {
             this.state.status = "loading";
-            const config = await (refresh
-                ? this.phone.refreshConfig()
-                : this.phone.getConfig());
+            const registration = refresh
+                ? await this.phone.refresh()
+                : await this.phone.getRegistration();
             if (!current()) {
                 return;
             }
-            if (!isConfigured(config)) {
+            const load = registration?.token && phoneSDKs.get(registration.sdk, null);
+            if (!load) {
                 this.state.status = "unconfigured";
                 return;
             }
-            this.config = config;
-            this.loadFavorites();
-            const {Registerer, RegistererState} = getSIP();
-            const agent = makeUserAgent(config);
-            const live = () => current() && this.agent === agent;
-            this.agent = agent;
-            this.registerer = new Registerer(agent);
-            this.registerer.stateChange.addListener((state) => {
-                if (!live()) {
-                    return;
-                }
-                if (state === RegistererState.Registered) {
-                    this.markRegistered();
-                } else if (state === RegistererState.Unregistered) {
-                    this.retryRegistration();
+            this.sdk = registration.sdk;
+            this.loadFavorites(registration.favorites_from);
+            this.state.held = registration.held || false;
+            this.state.status = "registering";
+            const {Device} = await load();
+            if (!current()) {
+                return;
+            }
+            const device = new Device(registration.token, {
+                logLevel: "error",
+                closeProtection: true,
+            });
+            this.device = device;
+            const live = () => current() && this.device === device;
+            device.on("registered", () => {
+                if (live()) {
+                    this.state.error = "";
+                    this.state.status = "registered";
                 }
             });
-            agent.delegate = {
-                onConnect: () => live() && this.register(),
-                onDisconnect: () => live() && this.retryRegistration(),
-                onInvite: (invitation) => this.incoming(invitation),
-            };
-            this.state.status = "registering";
-            await agent.start();
+            device.on("unregistered", () => live() && this.setOffline());
+            device.on("error", (error) => live() && this.onDeviceError(error));
+            device.on("tokenWillExpire", () => live() && this.refreshToken(device));
+            device.on("incoming", (call) => this.incoming(device, call));
+            await device.register();
         } catch {
             if (current()) {
-                this.retryRegistration();
+                this.setOffline();
             }
         }
     }
 
-    async register() {
-        if (this.stopped || this.state.error) {
-            return;
+    setOffline() {
+        if (this.state.status === "registered") {
+            this.notification.add(
+                _t("The phone went offline. It reconnects by itself."),
+                {
+                    type: "warning",
+                }
+            );
         }
-        const agent = this.agent;
-        const live = () => !this.stopped && this.agent === agent;
-        this.state.status = "registering";
-        try {
-            await this.registerer.register({
-                requestDelegate: {
-                    onAccept: () => live() && this.markRegistered(),
-                    onReject: (response) =>
-                        live() && this.registrationRejected(response),
-                },
-            });
-        } catch {
-            if (live()) {
-                this.retryRegistration();
-            }
-        }
+        this.state.status = "failed";
     }
 
-    markRegistered() {
-        if (!this.stopped && this.agent.isConnected()) {
-            this.clearRetry();
-            this.retryDelay = RETRY_MIN;
-            this.credentialsRefreshed = false;
-            this.state.error = "";
-            this.state.status = "registered";
-        }
-    }
-
-    registrationRejected(response) {
-        const code = response?.message?.statusCode;
-        if ((code !== 401 && code !== 403) || this.session) {
-            // Not a credentials problem, or a call is up: try again later.
-            this.retryRegistration();
+    onDeviceError(error) {
+        if (error?.code === 20104) {
+            // Expired, for example while the computer slept: sign in again.
+            this.refreshToken(this.device);
             return;
         }
-        this.clearRetry();
-        this.releaseAgent();
-        if (this.credentialsRefreshed) {
-            // The server refused the current credentials as well: retrying on a
-            // timer would only repeat the failure in every tab.
+        if (SIGN_IN_REFUSED.has(error?.code)) {
             this.state.status = "failed";
             this.state.error = _t(
-                "The phone server refused your extension's password. Ask an administrator to check the extension, then retry."
+                "The phone server refused this browser's sign-in. Ask an administrator to check the browser phone settings, then retry."
             );
             return;
         }
-        // The password may have been rotated since this page was loaded.
-        this.credentialsRefreshed = true;
-        this.start({refresh: true});
+        this.setOffline();
+    }
+
+    async refreshToken(device) {
+        try {
+            const registration = await this.phone.refresh();
+            if (this.stopped || this.device !== device) {
+                return;
+            }
+            if (!registration?.token) {
+                this.releaseDevice();
+                this.state.status = "unconfigured";
+                return;
+            }
+            device.updateToken(registration.token);
+        } catch {
+            if (!this.stopped && this.device === device) {
+                this.setOffline();
+            }
+        }
     }
 
     retry() {
@@ -174,81 +199,39 @@ export class Webphone extends Component {
             return;
         }
         this.state.error = "";
-        this.credentialsRefreshed = false;
-        this.retryDelay = RETRY_MIN;
-        this.clearRetry();
-        this.releaseAgent();
+        this.releaseDevice();
         this.start({refresh: true});
     }
 
-    clearRetry() {
-        clearTimeout(this.retryTimer);
-        this.retryTimer = null;
-    }
-
-    retryRegistration() {
-        if (this.stopped || this.state.error) {
-            return;
-        }
-        this.state.status = "failed";
-        if (this.retryTimer) {
-            return;
-        }
-        this.retryTimer = setTimeout(async () => {
-            this.retryTimer = null;
-            const agent = this.agent;
-            if (!agent) {
-                await this.start();
-                return;
-            }
-            if (agent.isConnected()) {
-                await this.register();
-                return;
-            }
-            try {
-                this.state.status = "registering";
-                await agent.reconnect();
-            } catch {
-                if (this.agent === agent) {
-                    this.retryRegistration();
-                }
-            }
-        }, this.retryDelay);
-        this.retryDelay = Math.min(RETRY_MAX, this.retryDelay * 2);
-    }
-
-    releaseAgent() {
-        const agent = this.agent;
-        this.agent = null;
-        this.registerer = null;
+    releaseDevice() {
+        const device = this.device;
+        this.device = null;
         if (this.session) {
             this.clearCall(this.session);
         }
-        // Stopping unregisters, ends any call (which releases the microphone)
-        // and closes the transport.
-        agent?.stop().catch(() => {
-            // The transport may already be disconnected.
-        });
+        // Destroying ends any call, releases the microphone and signs out.
+        device?.destroy();
     }
 
     stop() {
         this.stopped = true;
-        this.clearRetry();
-        this.releaseAgent();
+        clearTimeout(this.leaveTimer);
+        this.releaseDevice();
     }
 
-    incoming(invitation) {
-        if (this.session || this.stopped) {
-            invitation.reject({statusCode: 486}).catch(() => {
-                // The caller may have already canceled.
-            });
+    // Calls
+
+    incoming(device, call) {
+        if (this.stopped || device !== this.device || this.session || this.dialing) {
+            // Leave other tabs, and the user's own phone, ringing.
+            call.ignore();
             return;
         }
-        this.track(invitation, "incoming", invitation.remoteIdentity?.uri?.user || "");
-        this.identifyCaller(invitation);
+        this.track(call, "incoming", call.parameters?.From || "");
+        this.identifyCaller(call);
     }
 
-    async identifyCaller(invitation) {
+    async identifyCaller(call) {
         if (!/^\+\d+$/.test(this.state.remote)) {
             return;
         }
@@ -259,7 +242,7 @@ export class Webphone extends Component {
                 ["display_name"],
                 {limit: 1}
             );
-            if (this.session === invitation) {
+            if (this.session === call) {
                 this.state.callerName = contact?.display_name || "";
             }
         } catch {
@@ -267,22 +250,126 @@ export class Webphone extends Component {
         }
     }
 
-    get favoritesKey() {
-        return `voiceml.phone.favorites:${this.config.domain}:${this.config.username}`;
+    track(call, phase, remote) {
+        this.session = call;
+        Object.assign(this.state, {
+            phase,
+            remote,
+            open: true,
+            callSid: call.parameters?.CallSid || "",
+        });
+        call.on("accept", () => {
+            if (this.session === call) {
+                this.state.callSid = call.parameters?.CallSid || "";
+                if (this.state.phase !== "ending") {
+                    this.state.phase = "active";
+                }
+            }
+        });
+        // An outgoing call's leg is named once the provider answers it.
+        call.on("ringing", () => {
+            if (this.session === call && call.parameters?.CallSid) {
+                this.state.callSid = call.parameters.CallSid;
+            }
+        });
+        call.on("disconnect", () => this.clearCall(call));
+        call.on("cancel", () => this.clearCall(call));
+        call.on("reject", () => this.clearCall(call));
+        call.on("error", () => {
+            if (this.session === call && this.state.phase !== "ending") {
+                this.notification.add(_t("The phone could not complete the call."), {
+                    type: "warning",
+                });
+            }
+            this.clearCall(call);
+        });
     }
 
-    loadFavorites() {
-        try {
-            const favorites = JSON.parse(
-                browser.localStorage.getItem(this.favoritesKey)
-            );
-            if (Array.isArray(favorites)) {
-                this.state.favorites = favorites.filter(
-                    (number) => typeof number === "string"
-                );
+    clearCall(call) {
+        if (!call || this.session !== call) {
+            return;
+        }
+        clearTimeout(this.leaveTimer);
+        this.session = null;
+        Object.assign(this.state, {
+            phase: null,
+            remote: "",
+            callerName: "",
+            callSid: "",
+            muted: false,
+            onHold: false,
+        });
+    }
+
+    /**
+     * The other party has left this browser leg: the provider ends it, and
+     * the phone hangs up itself should the provider be slow.
+     */
+    leave(call) {
+        if (this.session !== call) {
+            return;
+        }
+        this.state.phase = "ending";
+        clearTimeout(this.leaveTimer);
+        this.leaveTimer = setTimeout(() => {
+            if (this.session === call) {
+                call.disconnect();
+                this.clearCall(call);
             }
+        }, LEAVE_GRACE);
+    }
+
+    // The keypad, the directory and favorites
+
+    get favoritesKey() {
+        return `voiceml.phone.favorites:${this.sdk}:${user.userId}`;
+    }
+
+    readFavorites(key) {
+        try {
+            const favorites = JSON.parse(browser.localStorage.getItem(key));
+            return Array.isArray(favorites)
+                ? favorites.filter((number) => typeof number === "string")
+                : [];
         } catch {
             // The phone can still work with an empty list.
+            return [];
+        }
+    }
+
+    saveFavorites() {
+        try {
+            browser.localStorage.setItem(
+                this.favoritesKey,
+                JSON.stringify(this.state.favorites)
+            );
+        } catch {
+            // Favorites remain available for this page when storage is disabled.
+        }
+    }
+
+    /**
+     * The favorites of this browser, and once, those the SIP phone of an
+     * earlier version kept under its own key (`legacyKey`).
+     */
+    loadFavorites(legacyKey) {
+        this.state.favorites = this.readFavorites(this.favoritesKey);
+        if (!legacyKey || legacyKey === this.favoritesKey) {
+            return;
+        }
+        const legacy = this.readFavorites(legacyKey);
+        if (legacy.length) {
+            this.state.favorites = [
+                ...new Set([...this.state.favorites, ...legacy]),
+            ].slice(-50);
+            this.saveFavorites();
+        }
+        // Odoo keeps naming the old key: each of the user's browsers moves its
+        // own copy once, and forgets it.
+        try {
+            browser.localStorage.removeItem(legacyKey);
+        } catch {
+            // Moved again next time, which changes nothing.
         }
     }
 
@@ -292,14 +379,7 @@ export class Webphone extends Component {
         this.state.favorites = favorites.includes(number)
             ? favorites.filter((favorite) => favorite !== number)
             : [...favorites, number].slice(-50);
-        try {
-            browser.localStorage.setItem(
-                this.favoritesKey,
-                JSON.stringify(this.state.favorites)
-            );
-        } catch {
-            // Favorites remain available for this page when storage is disabled.
-        }
+        this.saveFavorites();
     }
 
     toggleDirectory() {
@@ -343,7 +423,7 @@ export class Webphone extends Component {
     press(ev) {
         const digit = ev.currentTarget.dataset.digit;
         if (this.state.phase === "active") {
-            this.runCallCommand(this.session, () => sendDtmf(this.session, digit));
+            this.session.sendDigits(digit);
         } else if (!this.session) {
             this.state.entry += digit;
         }
@@ -353,50 +433,31 @@ export class Webphone extends Component {
         this.state.entry = this.state.entry.slice(0, -1);
     }
 
-    clean(value) {
-        return String(value || "")
-            .trim()
-            .replace(/[\s().-]/g, "");
-    }
-
-    target(value) {
-        const number = this.clean(value);
-        return /^\+?[\d*#]+$/.test(number)
-            ? makeTarget(number, this.config.domain)
-            : null;
-    }
-
     /**
-     * Ask the server for the number to dial: E.164 for a phone number, the
-     * digits for an internal extension, false when it is neither.
+     * Ask the server for the number to dial, in E.164 form, or false.
      *
      * @param {String} value
      * @returns {Promise<String|Boolean>}
      */
     async normalize(value) {
-        const number = this.clean(value);
-        if (!number) {
+        if (!String(value || "").trim()) {
             return false;
         }
-        if (/^[\d*#]*[*#][\d*#]*$/.test(number)) {
-            // Feature codes are dialed as typed.
-            return number;
-        }
-        try {
-            const dialable = await this.orm.silent.call(
-                "res.users",
-                "voiceml_dial_number",
-                [String(value || "")]
-            );
-            return typeof dialable === "string" && dialable ? dialable : false;
-        } catch {
-            // A server without the method: dial what was entered.
-            return number;
-        }
+        const dialable = await this.orm.silent.call(
+            "res.users",
+            "voiceml_dial_number",
+            [String(value)]
+        );
+        return typeof dialable === "string" && dialable ? dialable : false;
     }
 
     async dialFromField(value, leadId = false) {
-        const number = await this.normalize(value);
+        let number = false;
+        try {
+            number = await this.normalize(value);
+        } catch {
+            // The callback can still place the call.
+        }
         if (number === false || this.stopped) {
             return false;
         }
@@ -422,252 +483,287 @@ export class Webphone extends Component {
         }
     }
 
-    dial(value, leadId = false) {
-        if (this.session) {
+    async dial(value, leadId = false) {
+        if (this.session || this.dialing) {
             this.notification.add(_t("Finish the current call before dialing again."));
             return;
         }
-        if (this.state.status !== "registered") {
+        const device = this.device;
+        if (this.state.status !== "registered" || !device) {
             return;
         }
-        const target = this.target(value);
-        if (!target) {
-            this.notification.add(_t("Enter a phone number or extension."));
+        if (!value) {
+            this.notification.add(_t("Enter a phone number."));
             return;
         }
-        const {Inviter} = getSIP();
-        const session = new Inviter(this.agent, target, MEDIA);
-        this.track(session, "outgoing", target.user);
-        this.state.entry = "";
-        this.runCallCommand(
-            session,
-            async () => {
-                await session.invite();
-                // Only a call that was really sent is queued for logging.
-                this.trackBrowserCall(session, target.user, leadId);
-            },
-            {clearOnFailure: true}
-        );
+        this.dialing = true;
+        try {
+            // Odoo checks the number, the record and the caller ID, and answers
+            // with a ticket; a refusal shows its own message.
+            const authorized = await this.orm.call(
+                "voiceml.call",
+                "action_browser_call",
+                [String(value).trim(), leadId || false]
+            );
+            if (!authorized) {
+                this.notification.add(_t("The browser phone is not set up."), {
+                    type: "warning",
+                });
+                return;
+            }
+            await this.connect(device, authorized.ticket, authorized.to);
+            this.state.entry = "";
+        } finally {
+            this.dialing = false;
+        }
     }
 
-    trackBrowserCall(session, number, leadId) {
-        if (!session.request?.callId || !/^\+[1-9]\d{1,14}$/.test(number)) {
+    async connect(device, ticket, remote) {
+        if (this.stopped || this.device !== device) {
             return;
         }
-        this.orm
-            .call("voiceml.call", "action_track_browser_call", [
-                session.request.callId,
-                number,
-                leadId || false,
-            ])
-            .catch(() => {
-                this.notification.add(
-                    _t("The browser call could not be queued for logging."),
-                    {type: "warning"}
-                );
-            });
+        let call = null;
+        try {
+            call = await device.connect({params: {To: remote, Ticket: ticket}});
+        } catch {
+            if (!this.stopped) {
+                this.notification.add(_t("The phone could not complete the call."), {
+                    type: "warning",
+                });
+            }
+            return;
+        }
+        if (this.stopped || this.device !== device || this.session) {
+            call.disconnect();
+            return;
+        }
+        this.track(call, "outgoing", remote);
     }
 
     answer() {
-        const session = this.session;
         if (this.state.phase === "incoming") {
-            this.state.phase = "connecting";
-            this.runCallCommand(session, () => session.accept(MEDIA), {
-                clearOnFailure: true,
-            });
+            this.state.phase = "answering";
+            this.session.accept();
         }
     }
 
     reject() {
         if (this.state.phase === "incoming") {
-            const session = this.session;
-            this.state.phase = "ending";
-            this.runCallCommand(session, () => session.reject(), {
-                clearOnFailure: true,
-            });
+            const call = this.session;
+            call.reject();
+            this.clearCall(call);
         }
     }
 
     hangup() {
-        const session = this.session;
-        if (!session || this.state.phase === "ending") {
+        const call = this.session;
+        if (!call || this.state.phase === "ending") {
             return;
         }
-        const {SessionState, Inviter} = getSIP();
+        if (this.state.phase === "incoming") {
+            this.reject();
+            return;
+        }
         this.state.phase = "ending";
-        this.runCallCommand(
-            session,
-            () => {
-                if (session.state === SessionState.Established) {
-                    return session.bye();
-                }
-                if (session instanceof Inviter) {
-                    return session.cancel();
-                }
-                return session.dispose();
-            },
-            {clearOnFailure: true}
-        );
+        call.disconnect();
     }
 
     toggleMute() {
-        const handler = this.session.sessionDescriptionHandler;
+        if (this.state.phase !== "active") {
+            return;
+        }
         this.state.muted = !this.state.muted;
-        handler.enableSenderTracks(!this.state.muted && !this.state.held);
+        this.session.mute(this.state.muted);
     }
 
+    // Hold and transfer: the other party's leg is moved by Odoo
+
+    /**
+     * Hold the call on screen. An SDK that can hold a call (the VoiceML RTC
+     * SDK, from 0.4.1) holds it in the call: the platform plays its hold music
+     * and the same call resumes. Otherwise Odoo moves the other party to a
+     * hold queue through the REST API, and Resume brings them back on a new
+     * browser call.
+     */
     async toggleHold() {
-        if (this.state.holdPending) {
+        if (!this.canControl) {
             return;
         }
-        const session = this.session;
-        const hold = !this.state.held;
-        this.state.holdPending = true;
-        const finish = (accepted) => {
-            if (session !== this.session) {
-                return;
-            }
-            this.state.holdPending = false;
-            if (accepted) {
-                this.state.held = hold;
-                session.sessionDescriptionHandler.enableSenderTracks(
-                    !hold && !this.state.muted
-                );
-            } else {
-                this.notification.add(
-                    _t("The other party did not accept the hold change.")
-                );
-            }
-        };
-        try {
-            await session.invite({
-                sessionDescriptionHandlerOptions: {
-                    ...MEDIA.sessionDescriptionHandlerOptions,
-                    hold,
-                },
-                sessionDescriptionHandlerModifiers:
-                    MEDIA.sessionDescriptionHandlerModifiers,
-                requestDelegate: {
-                    onAccept: () => finish(true),
-                    onReject: () => finish(false),
-                },
-            });
-        } catch {
-            finish(false);
-        }
-    }
-
-    async transfer() {
-        const session = this.session;
-        if (!session || this.transferring) {
+        const call = this.session;
+        if (typeof call.hold === "function") {
+            await this.holdInCall(call);
             return;
         }
-        this.transferring = true;
-        let target = null;
+        this.state.pending = true;
         try {
-            target = this.target((await this.normalize(this.state.entry)) || "");
+            const held = await this.orm.call("voiceml.call", "action_browser_hold", [
+                this.state.callSid,
+            ]);
+            this.state.held = held;
+            this.leave(call);
         } finally {
-            this.transferring = false;
+            this.state.pending = false;
         }
-        if (session !== this.session || this.state.phase !== "active") {
-            return;
-        }
-        if (!target) {
-            this.notification.add(_t("Enter the number or extension to transfer to."));
-            return;
-        }
-        this.state.entry = "";
-        this.runCallCommand(session, () =>
-            session.refer(target, {
-                requestDelegate: {
-                    onAccept: () => {
-                        if (this.session === session) {
-                            // The other party now calls the target: leave.
-                            this.notification.add(_t("The call was transferred."));
-                            this.hangup();
-                        }
-                    },
-                    onReject: () =>
-                        this.notification.add(_t("The transfer was refused."), {
-                            type: "warning",
-                        }),
-                },
-            })
-        );
     }
 
-    async runCallCommand(session, command, {clearOnFailure = false} = {}) {
+    async holdInCall(call) {
+        const hold = !this.state.onHold;
+        this.state.pending = true;
         try {
-            await command();
-        } catch {
-            if (this.session === session) {
-                this.notification.add(
-                    _t("The phone could not complete the call action."),
-                    {
-                        type: "warning",
-                    }
-                );
-                if (clearOnFailure) {
-                    await session.dispose().catch(() => {
-                        // Clear the phone even if the transport cannot send a final request.
-                    });
-                    this.clearCall(session);
-                }
+            await call.hold(hold);
+            if (this.session === call) {
+                this.state.onHold = hold;
             }
+        } catch {
+            if (this.session === call) {
+                this.notification.add(
+                    _t("The other party did not accept the hold change."),
+                    {type: "warning"}
+                );
+            }
+        } finally {
+            this.state.pending = false;
         }
     }
 
-    track(session, phase, remote) {
-        const {SessionState} = getSIP();
-        this.session = session;
-        Object.assign(this.state, {phase, remote, open: true});
-        session.stateChange.addListener((state) => {
-            if (this.session !== session) {
-                return;
-            }
-            if (state === SessionState.Established) {
-                if (this.state.phase === "ending") {
-                    this.runCallCommand(session, () => session.bye());
-                    return;
-                }
-                this.state.phase = "active";
-                const audio = this.audio.el;
-                audio.srcObject = session.sessionDescriptionHandler.remoteMediaStream;
-                audio.play().catch(() => {
-                    if (this.session === session) {
-                        audio.controls = true;
-                    }
-                });
-            } else if (state === SessionState.Terminated) {
-                this.clearCall(session);
-            }
-        });
-    }
-
-    clearCall(session) {
-        if (this.session !== session) {
+    async resume() {
+        const held = this.state.held;
+        const device = this.device;
+        if (!held || this.session || this.dialing || !device) {
             return;
         }
-        this.session = null;
-        Object.assign(this.state, {
-            phase: null,
-            remote: "",
-            callerName: "",
-            muted: false,
-            held: false,
-            holdPending: false,
-        });
-        const audio = this.audio.el;
-        if (audio) {
-            audio.pause();
-            audio.srcObject = null;
-            audio.controls = false;
+        this.dialing = true;
+        try {
+            const {ticket} = await this.orm.call(
+                "voiceml.call",
+                "action_browser_resume",
+                [held.id]
+            );
+            this.state.held = false;
+            await this.connect(device, ticket, held.remote);
+        } catch (error) {
+            this.refreshHeld();
+            throw error;
+        } finally {
+            this.dialing = false;
+        }
+    }
+
+    async hangupHeld() {
+        const held = this.state.held;
+        if (!held || this.state.pending) {
+            return;
+        }
+        this.state.pending = true;
+        try {
+            await this.orm.call("voiceml.call", "action_browser_hangup_held", [
+                held.id,
+            ]);
+            this.state.held = false;
+        } catch (error) {
+            this.refreshHeld();
+            throw error;
+        } finally {
+            this.state.pending = false;
+        }
+    }
+
+    /** Transfer to the number typed in the panel. */
+    async transfer() {
+        if (!this.canTransfer || this.state.pending) {
+            return;
+        }
+        this.state.pending = true;
+        let number = false;
+        try {
+            number = await this.normalize(this.state.entry);
+        } finally {
+            this.state.pending = false;
+        }
+        if (!number) {
+            this.notification.add(_t("Enter the number to transfer to."));
+            return;
+        }
+        await this.transferTo({number});
+        this.state.entry = "";
+    }
+
+    /** Transfer to a colleague picked in the list. */
+    async transferToColleague(ev) {
+        await this.transferTo({userId: Number(ev.currentTarget.dataset.userId)});
+    }
+
+    /**
+     * Send the other party, live or on hold, to a phone number or to a
+     * colleague, who is rung like any call to them. The browser leg ends.
+     */
+    async transferTo({number = false, userId = false}) {
+        if (!this.canTransfer || this.state.pending) {
+            return;
+        }
+        const call = this.session;
+        const held = call ? false : this.state.held;
+        this.state.pending = true;
+        try {
+            await this.orm.call("voiceml.call", "action_browser_transfer", [
+                number,
+                held ? false : this.state.callSid,
+                held ? held.id : false,
+                userId,
+            ]);
+            this.state.colleaguesOpen = false;
+            this.notification.add(_t("The call was transferred."));
+            if (held) {
+                this.state.held = false;
+            } else {
+                this.leave(call);
+            }
+        } finally {
+            this.state.pending = false;
+        }
+    }
+
+    toggleColleagues() {
+        this.state.colleaguesOpen = !this.state.colleaguesOpen;
+        if (this.state.colleaguesOpen) {
+            this.searchColleagues();
+        }
+    }
+
+    async searchColleagues() {
+        const query = this.state.colleagueQuery.trim();
+        try {
+            const colleagues = await this.orm.call(
+                "res.users",
+                "voiceml_phone_colleagues",
+                [query]
+            );
+            if (!this.stopped && query === this.state.colleagueQuery.trim()) {
+                this.state.colleagues = colleagues;
+            }
+        } catch {
+            this.notification.add(_t("Could not load colleagues."), {type: "warning"});
+        }
+    }
+
+    async refreshHeld() {
+        try {
+            const held = await this.orm.silent.call(
+                "res.users",
+                "voiceml_phone_held",
+                []
+            );
+            if (!this.stopped) {
+                this.state.held = held || false;
+            }
+        } catch {
+            // The next change, or the next page, shows it.
         }
     }
 }
 
 /**
- * Loads the user's phone configuration once per page and shows the phone in
+ * Loads the user's phone registration once per page and shows the phone in
  * the systray only to users who have one.
  */
 export const webphoneService = {
@@ -684,13 +780,17 @@ export const webphoneService = {
             return new Promise((resolve) => {
                 const attempt = async () => {
                     if (current !== generation) {
-                        // A newer request owns the configuration.
+                        // A newer request owns the registration.
                         resolve(pending);
                         return;
                     }
                     try {
                         resolve(
-                            await orm.silent.call("res.users", "voiceml_webphone", [])
+                            await orm.silent.call(
+                                "res.users",
+                                "voiceml_phone_registration",
+                                []
+                            )
                         );
                     } catch {
                         timer = setTimeout(attempt, delay);
@@ -701,7 +801,7 @@ export const webphoneService = {
             });
         }
 
-        function getConfig() {
+        function getRegistration() {
             if (!pending) {
                 // Portal and public users never have a phone: ask nothing.
                 pending =
@@ -710,13 +810,13 @@ export const webphoneService = {
             return pending;
         }
 
-        function refreshConfig() {
+        function refresh() {
             pending = null;
-            return getConfig();
+            return getRegistration();
         }
 
-        getConfig().then((config) => {
-            if (isConfigured(config)) {
+        getRegistration().then((registration) => {
+            if (registration?.token) {
                 registry
                     .category("systray")
                     .add(
@@ -727,7 +827,7 @@ export const webphoneService = {
             }
         });
 
-        return {getConfig, refreshConfig};
+        return {getRegistration, refresh};
     },
 };
 

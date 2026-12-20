@@ -6,10 +6,10 @@ providers differ today, the difference is a value in one file, not a branch in t
 paths.
 
 The provider names themselves do appear outside that file, in three places: the **Voice
-Provider** selection in the settings, the schema that checks the file, and the logging
-of browser calls, which is done on the VoiceML provider only. Outside the connector and
-the relay, two optional add-ons exist for one provider only: the
-[Twilio browser phone](twilio-browser-phone.md).
+Provider** selection in the settings, the schema that checks the file, and the choice of
+the RTC SDK the [browser phone](browser-phone.md) loads. Outside the connector and the
+relay, one optional add-on exists for one provider only: `voiceml_twilio_phone`, which
+carries Twilio's Voice JavaScript SDK.
 
 ## The file
 
@@ -19,7 +19,6 @@ the relay, two optional add-ons exist for one provider only: the
 {
   "voiceml": {
     "api_host": "voiceml.voicetel.com",
-    "sip_wss_port": 8443,
     "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
     "provider_attributes": "account",
     "send_digits": false,
@@ -27,7 +26,6 @@ the relay, two optional add-ons exist for one provider only: the
   },
   "twilio": {
     "api_host": "api.twilio.com",
-    "sip_wss_port": 443,
     "relay_attributes": "*",
     "provider_attributes": "per_call",
     "send_digits": true,
@@ -37,7 +35,7 @@ the relay, two optional add-ons exist for one provider only: the
 ```
 
 It is checked against `provider_profiles.schema.json` when the module is loaded. The
-schema requires both profiles and all six keys in each, and allows no others. If the
+schema requires both profiles and all five keys in each, and allows no others. If the
 file is missing or invalid, every operation that needs a profile fails with "The VoiceML
 provider profile is invalid, calls are blocked", naming the problem. Nothing guesses a
 default.
@@ -47,7 +45,6 @@ default.
 | Key                   | Values                             | Effect                                                                                                                                                                                                                                          |
 | --------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api_host`            | A bare hostname                    | The default **API Host** when the provider is selected                                                                                                                                                                                          |
-| `sip_wss_port`        | An integer, 1 to 65535             | The port the browser phone's secure WebSocket connects to on the SIP domain. With 443 the address is `wss://<domain>`; with any other port, `wss://<domain>:<port>`.                                                                            |
 | `relay_attributes`    | `"*"` or a list of attribute names | An allow-list of `<ConversationRelay>` attributes. `"*"`: every attribute the agent sets is sent, and the agent form shows **Interruptible** and **Speech Timeout**. A list: only the named attributes are sent, and the two fields are hidden. |
 | `provider_attributes` | `"account"` or `"per_call"`        | `per_call`: the agent form shows **TTS Provider** and **Transcription Provider**, and the markup carries `ttsProvider` and `transcriptionProvider` (if `relay_attributes` allows them). `account`: the account's own speech providers apply.    |
 | `send_digits`         | boolean                            | Whether the `press_keys` tool exists and the relay may send `sendDigits`                                                                                                                                                                        |
@@ -62,19 +59,24 @@ because its list names them; removing one from the list would stop it being sent
 | Behaviour                                        | VoiceML profile        | Twilio profile   |
 | ------------------------------------------------ | ---------------------- | ---------------- |
 | Default API host                                 | `voiceml.voicetel.com` | `api.twilio.com` |
-| Browser phone's WebSocket port                   | 8443                   | 443              |
 | `interruptible`, `speechTimeout` on the agent    | Hidden, not sent       | Shown, sent      |
 | `ttsProvider`, `transcriptionProvider` per agent | Hidden, not sent       | Shown, sent      |
 | `press_keys` tool                                | Not available          | Available        |
 | `switch_language` tool                           | Not available          | Available        |
 
-Two differences are not in the file. Calls placed from the SIP browser phone are added
-to the call log on the VoiceML provider only. And the SIP browser phone cannot register
-on Twilio: there, the optional `voiceml_twilio_phone` and `voiceml_twilio_inbound`
-add-ons put the same phone panel on Twilio's Voice JavaScript SDK.
+One difference is not in the file: the RTC SDK the browser phone runs is chosen by the
+provider name, not by a profile key. Under `voiceml` it is the VoiceML RTC SDK, which
+the connector ships; under `twilio` it is Twilio's Voice JavaScript SDK, which the
+optional `voiceml_twilio_phone` add-on ships. A Twilio company without the add-on has no
+browser phone. Both SDKs have the same `Device` and `Call` API and accept the same
+access token, so only one other thing about the browser phone depends on the provider:
+hold. The VoiceML RTC SDK holds a call in the call itself (`call.hold()`); with Twilio's
+SDK, which has no hold, Odoo moves the other party to a hold queue. The panel chooses by
+the SDK, not by a profile key.
 
 Everything else is identical: the routes, the markup, the REST calls, the signature
-check, SMS, recordings, recorded-call analysis, the relay protocol.
+check, SMS, recordings, recorded-call analysis, the relay protocol, and the browser
+phone's token, call tickets, call log and transfer.
 
 ## How the profile reaches the relay
 
@@ -88,12 +90,14 @@ true. The tools behind them are also absent from the list the model is offered.
    Only a system administrator can change the provider or the API host.
 2. Enter that provider's Account SID and key. On Twilio the key is the Auth Token,
    because webhooks are signed with it.
-3. Press **Sync Account**. Numbers, apps, caller IDs and SIP records from the new
-   account replace the old ones.
+3. Press **Sync Account**. Numbers, apps and caller IDs from the new account replace the
+   old ones.
 4. Route the numbers again and review each agent: an agent with `press_keys` or
    `switch_language` enabled cannot be saved while the profile does not allow that tool.
-5. Map the new account's extensions to users, press **Rotate Password** on each, and
-   press **Route Calls** on each SIP domain.
+5. For the browser phone, enter a signing key and a TwiML App of the new account under
+   **Settings › VoiceML › Browser Phone** and press **Route Browser Calls to Odoo**; see
+   [Configuration](configuration.md#7-the-browser-phone). On Twilio, install
+   `voiceml_twilio_phone` as well.
 
 The `voiceml` SDK speaks to both providers: the same REST paths, HTTP Basic
 authentication with the Account SID and key, and the same signature scheme.

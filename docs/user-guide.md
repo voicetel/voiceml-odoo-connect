@@ -23,10 +23,11 @@ When someone calls a company number routed to you, your **VoiceML Phone** rings 
 Your administrator can also enable ringing in Odoo. See
 [The browser phone](#the-browser-phone).
 
-If the number belongs to a ring group you are a member of, your phone rings together
-with the other members', and the first to answer takes the call. If the number answers
-only within business hours, a caller outside them hears the closed message or reaches
-your voicemail, as your administrator chose.
+If the number belongs to a ring group you are a member of, your phone, and your browser
+phone when **Ring Browser Phone** is set for you, ring together with the other members',
+and the first to answer takes the call. If the number answers only within business
+hours, a caller outside them hears the closed message or reaches your voicemail, as your
+administrator chose.
 
 ### Call screening
 
@@ -79,85 +80,111 @@ If you see an error instead:
 
 ## The browser phone
 
-If an administrator gave you an extension, a phone icon appears in the top-right corner
-of the web client. Without an extension there is no icon. Click it to open the dialer.
-You need a browser that allows microphone access.
+When an administrator has set up the browser phone for your company, a phone icon
+appears in the top-right corner of the web client. Without it there is no icon. Click it
+to open the dialer. You need a browser that allows microphone access.
 
 The line at the top shows the phone's state:
 
-| State           | Meaning                                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Ready           | Registered; you can make and receive calls                                                                                   |
-| Offline         | Not connected. The phone tries again by itself: after 2 seconds at first, then twice as long each time, up to once a minute. |
-| Sign-in refused | The phone server refused your extension's password; see below                                                                |
+| State           | Meaning                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| Ready           | Registered; you can make and receive calls                                                    |
+| Connecting…     | The phone is signing in                                                                       |
+| Offline         | Not connected. The phone reconnects by itself and shows **Ready** again once it is registered |
+| Sign-in refused | The phone server refused this browser's sign-in; see below                                    |
 
 ### Calling
 
 - Type a number, or press the keypad, and press the dial button. You can type a number
   the way you would write it: Odoo puts it in international form before it is dialled,
-  using your company's country.
-- A short extension (up to six digits) is dialled as typed, and so is anything you enter
-  with `*` or `#`.
-- **Contacts and favourites** opens a search box. Type at least two characters of a name
+  using your company's country. The phone dials phone numbers only, not extensions.
+- **Contacts and favorites** opens a search box. Type at least two characters of a name
   or number, press **Search**, and click a contact to call it. The star next to a
   contact adds its number to your favourites, which are listed below the search. Up to
   50 favourites are kept, in this browser only.
-- During a call: **Mute**, **Hold or resume**, the keypad (sends tones), **Hang up** and
-  **Transfer**.
+- During a call: **Mute**, **Hold**, the keypad (sends tones), **Hang up**, **Transfer**
+  and **Transfer to a colleague**.
 - An incoming call opens the dialer and shows the caller's name when the number belongs
-  to a contact. Press **Answer** or **Reject**. While you are on a call, a second
-  incoming call gets a busy signal.
+  to a contact. Press **Answer** or **Reject**. While you are on a call, a new incoming
+  call is left to ring in your other tabs and on your **VoiceML Phone**.
+- If you close a tab during a call, the browser asks you first.
+
+### Hold
+
+Press **Hold** during a call. What follows depends on your company's provider.
+
+**On VoiceML** the call stays on your screen. The other person may hear hold music, and
+the **Hold** button shows as pressed, with a play icon. Press it again to resume the
+same call. While the call is on hold you cannot place another call; hang up or resume
+first. If the hold cannot be changed, the dialer shows "The other party did not accept
+the hold change." and the call stays as it was.
+
+**On Twilio** the other person hears "Please hold." and the dialer shows "On hold:
+_number_" with **Resume** and **End**. Your own line is free: you can place another call
+meanwhile. You can have one call on hold at a time.
+
+- **Resume** brings the call back to this browser. It is available when you are not on
+  another call.
+- **End** ends the call on hold.
+- The call on hold is shown in every Odoo tab you have open, and again after you reload
+  the page.
+- After 15 minutes on hold the call leaves the queue: a caller can leave you a
+  voicemail; a person you called hears "The call has ended. Goodbye."
 
 ### Transferring
 
-Type the number or extension in the number field during a call and press **Transfer**.
-This is a blind transfer: you do not speak to the other person first.
+You can transfer during a call (also one on hold on VoiceML), or, on Twilio, the call on
+hold when you are not on another call. This is a blind transfer: you do not speak to the
+other person first. You see "The call was transferred." and your part of the call ends.
 
-- When the transfer is accepted you see "The call was transferred." and your part of the
-  call ends.
-- When it is refused you see "The transfer was refused." and you stay on the call.
+- **To a number.** Type a phone number in the number field and press **Transfer**. On a
+  call you placed, the other person is called from your caller ID; a caller you transfer
+  shows their own number. If nobody takes the call, the other person hears "The person
+  you were transferred to is not available." A caller can then leave you a voicemail; a
+  person you called hears "Goodbye."
+- **To a colleague.** Press **Transfer to a colleague** (the icon with several people),
+  type part of a name and press **Search**, then press **Transfer** next to the
+  colleague. The list shows up to 15 colleagues of your company who can take calls
+  (VoiceML users with a VoiceML Phone or a browser phone). Your colleague is rung as for
+  any call to them, with their screening, and their voicemail answers if they do not
+  pick up. They see the caller's number, or, on a call you placed, your company's
+  number, as for any call to the public network. "This colleague cannot take a call
+  right now." means they can no longer be rung; pick someone else.
+
+The call record shows who transferred it and to whom, in its **Transfer** section, and a
+note "Call transferred by _you_ to _colleague or number_." is added to the contact's
+chatter. A colleague you transfer a call to can open it in their call list. If the call
+was being recorded, the part after the transfer is recorded too, as **Recording After
+Transfer**.
 
 ### Which calls ring the browser phone
 
-Calls to your extension (`sip:<extension>@<domain>`) ring the browser. With **Ring
-VoiceML Browser** enabled for your company, calls routed to you also ring it, alongside
-your **VoiceML Phone** if set. Keep an Odoo tab open with the phone showing **Ready**.
-If screening is on, answer and press **1** on the keypad.
-
-This changes on a company whose provider is Twilio. There the browser phone is not a SIP
-extension: with the two Twilio add-ons installed, the phone panel registers with Twilio
-and shows **Ready**. If an administrator selected **Ring Twilio Browser** on your user,
-a call to a number routed to you rings your browser and your **VoiceML Phone** at the
-same time; without a phone number, the browser alone. **Answer**, **Reject** and **Hang
-up** work as described above; hold and transfer are not offered. See
-[Twilio browser phone](twilio-browser-phone.md).
+If an administrator selected **Ring Browser Phone** on your user, calls routed to you (a
+number routed to you, a menu option, a ring group you belong to, an AI agent's transfer,
+a colleague's transfer) ring the browser, together with your **VoiceML Phone** if set;
+the first to answer takes the call. Without a VoiceML Phone the browser alone rings.
+Keep an Odoo tab open with the phone showing **Ready**. If screening is on, answer and
+press **1** on the keypad.
 
 ### Which browser calls are logged
 
-A call you make from the browser phone appears in **VoiceML › Calls** when all of this
-is true: your company uses the VoiceML provider, the number is in international form
-(`+…`), and the provider has confirmed the call. The entry appears after the call has
-ended, usually within a few minutes. Calls to extensions are not logged.
-
-On a Twilio company, with the `voiceml_twilio_phone` add-on, a call you place from the
-browser is logged from Twilio's own call events while the call is running, with its
-status and duration. On a lead or opportunity, the outcome is written to that record.
-
-If you see "Too many of your browser calls are waiting to be confirmed. Try again in a
-few minutes.", 20 of your calls are still waiting for the provider. The call itself went
-through; only its log entry was not queued.
+A call you place from the browser phone appears in **VoiceML › Calls** as soon as the
+provider reports it, with its status and duration, which follow the call to its end. On
+a lead or opportunity, the outcome is written to that record. Calls to you are logged
+like any other call to you.
 
 ### If the phone shows "Sign-in refused"
 
-The message reads "The phone server refused your extension's password. Ask an
-administrator to check the extension, then retry." The phone has already fetched your
-current password once and tried again. Ask an administrator to check the extension (and
-to press **Rotate Password** if needed), then press **Retry**.
+The message reads "The phone server refused this browser's sign-in. Ask an administrator
+to check the browser phone settings, then retry." Ask an administrator to check the
+company's **Browser Phone** settings (the signing key and the TwiML App), then press
+**Retry**.
 
 ## See your calls
 
 **VoiceML › Calls** lists the calls you made or received, calls that rang a ring group
-you belong to, and calls an AI agent transferred to you. Administrators see everyone's.
+you belong to, and calls an AI agent or a colleague transferred to you. Administrators
+see everyone's.
 
 | Column    | Meaning                                                                                 |
 | --------- | --------------------------------------------------------------------------------------- |
@@ -170,7 +197,8 @@ you belong to, and calls an AI agent transferred to you. Administrators see ever
 | Duration  | Seconds                                                                                 |
 | Price     | Shown when the company fetches call prices                                              |
 
-Open a call to see its recording and voicemail, and the linked business record.
+Open a call to see its recording and voicemail, the recording after a transfer, who
+transferred it and to whom, and the linked business record.
 
 - **Create Record** makes a record of the number's target model for this call. On an
   inbound call it is named "Call from _caller_"; on a call you placed, "Call to _the
@@ -178,11 +206,11 @@ Open a call to see its recording and voicemail, and the linked business record.
   call that is already linked, the button opens the linked record instead of making a
   second one.
 - **Open Record** opens the linked record.
-- **Listen** is shown when a recording or a voicemail could not be stored in Odoo (it
-  failed to download, or it is larger than the limit). It plays whichever of the two is
-  missing, directly from the provider, for as long as the provider keeps it. "This
-  recording is gone from the provider." means it no longer exists; "This recording is
-  too large to play here." means it is over the size limit.
+- **Listen** is shown when a recording, a voicemail or a recording after a transfer
+  could not be stored in Odoo (it failed to download, or it is larger than the limit).
+  It plays the first of them that is missing, directly from the provider, for as long as
+  the provider keeps it. "This recording is gone from the provider." means it no longer
+  exists; "This recording is too large to play here." means it is over the size limit.
 
 When a call with a known contact ends, a one-line note is added to that contact's
 chatter, for example "Inbound call completed, 42 s (Jane Doe)."
@@ -224,7 +252,8 @@ With the **VoiceML CRM** add-on installed, and if you have both CRM and VoiceML 
   number_" and links it. On a call linked to something else you see "This call is
   already linked to a record."
 - Clicking **Call** on a lead's phone field with the browser phone links that call to
-  the lead, provided the lead still has that number when the provider confirms the call.
+  the lead, provided the lead has that number and you may read it when you place the
+  call.
 
 ## Send a text message
 
@@ -293,6 +322,6 @@ section shows the outcome, a transcript and a short summary.
 ## When an agent transfers a caller to you
 
 If you are one of an agent's handoff targets, the agent can transfer a caller to your
-VoiceML Phone. It rings like any other call, with screening if you have it on, and falls
-back to your voicemail if you do not answer. The call then also appears in your call
-list.
+VoiceML Phone. It rings like any other call, also in your browser phone if **Ring
+Browser Phone** is selected for you, with screening if you have it on, and falls back to
+your voicemail if you do not answer. The call then also appears in your call list.

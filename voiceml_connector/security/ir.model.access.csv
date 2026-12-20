@@ -25,10 +25,4 @@ access_menu_webhook,menu webhook,model_voiceml_menu,group_voiceml_webhook,1,0,0,
 access_menu_option_user,menu option user,model_voiceml_menu_option,group_voiceml_user,1,0,0,0
 access_menu_option_admin,menu option admin,model_voiceml_menu_option,group_voiceml_admin,1,1,1,1
 access_menu_option_webhook,menu option webhook,model_voiceml_menu_option,group_voiceml_webhook,1,0,0,0
-access_sip_domain_admin,sip domain admin,model_voiceml_sip_domain,group_voiceml_admin,1,1,1,1
-access_sip_domain_webhook,sip domain webhook,model_voiceml_sip_domain,group_voiceml_webhook,1,0,0,0
-access_sip_list_admin,sip list admin,model_voiceml_sip_credential_list,group_voiceml_admin,1,1,1,1
-access_sip_credential_admin,sip credential admin,model_voiceml_sip_credential,group_voiceml_admin,1,1,1,1
-access_sip_list_webhook,sip list webhook,model_voiceml_sip_credential_list,group_voiceml_webhook,1,0,0,0
-access_sip_credential_webhook,sip credential webhook,model_voiceml_sip_credential,group_voiceml_webhook,1,0,0,0
-access_browser_call_system,browser call reconciliation,model_voiceml_browser_call,base.group_system,1,1,1,1
+access_phone_call_system,browser phone call,model_voiceml_phone_call,base.group_system,1,1,1,1

@@ -1,6 +1,3 @@
-from datetime import timedelta, timezone
-from email.utils import format_datetime
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
@@ -174,65 +171,29 @@ class TestVoiceMLCrm(VoiceMLCase):
         with self.assertRaises(AccessError):
             another.with_user(self.user).action_voiceml_create_lead()
 
-    def test_browser_calls_wait_for_provider_and_keep_exact_lead(self):
-        self.company.voiceml_provider = "voiceml"
-        domain = self.env["voiceml.sip.domain"].create(
-            {"sid": sid("SD", 1), "domain_name": "sip.example.com"}
-        )
-        credentials = self.env["voiceml.sip.credential.list"].create(
-            {"sid": sid("CL", 1), "friendly_name": "+18029886911"}
-        )
-        self.env["voiceml.sip.credential"].create(
+    def test_browser_calls_keep_the_exact_lead(self):
+        self.company.write(
             {
-                "sid": sid("CR", 1),
-                "domain_id": domain.id,
-                "credential_list_id": credentials.id,
-                "username": "101",
-                "password": "password",
-                "user_id": self.user.id,
+                "voiceml_phone_enabled": True,
+                "voiceml_signing_key_sid": "SK" + "2" * 32,
+                "voiceml_signing_key_secret": "test-signing-secret",
+                "voiceml_phone_app_sid": "AP" + "3" * 32,
             }
         )
-        self.lead.copy()
+        self.lead.copy()  # another lead with the same number
         calls = self.Call.with_user(self.user)
-        for _attempt in range(2):
-            self.assertTrue(
-                calls.action_track_browser_call("sip-id", CALLER, self.lead.id)
-            )
-        queue = self.env["voiceml.browser.call"]
-        self.assertEqual(queue.search_count([]), 1)
-        item = queue.search([])
-        search = [("sid", "=", item.sid)]
-        with self.mock_api(lambda request: json_response({"code": 20404}, 404)):
-            queue._cron_reconcile()
-        self.assertFalse(calls.search(search))
-        self.assertTrue(item.exists())
-        item.next_check = item.create_date
-        created = item.create_date.replace(tzinfo=timezone.utc)
-        self.assertFalse(
-            item._matches_origin(
-                SimpleNamespace(
-                    from_="+18029886911",
-                    date_created=format_datetime(created - timedelta(minutes=3)),
-                )
-            )
+        self.assertTrue(calls.action_browser_call(CALLER, self.lead.id))
+        row = self.env["voiceml.phone.call"].sudo().search([])
+        self.assertEqual(
+            (row.record_model_id.model, row.record_res_id), ("crm.lead", self.lead.id)
         )
-        remote = {
-            "sid": item.sid,
-            "account_sid": self.company.voiceml_account_sid,
-            "direction": "outbound-dial",
-            "from": "+18029886911",
-            "date_created": format_datetime(created),
-            "to": CALLER,
-            "status": "completed",
-            "duration": "42",
-        }
-        with self.mock_api(lambda request: json_response(remote)):
-            queue._cron_reconcile()
-            queue._cron_reconcile()
-        self.assertFalse(item.exists())
-        call = calls.search(search)
+        call = row._log(self.env, sid("CA", 7), {"From": LINE, "To": CALLER})
         self.assertEqual(call.record_res_id, self.lead.id)
-        self.assertEqual((call.status, call.duration), ("completed", 42))
+        # a lead the call was not placed to is not its record
+        self.assertTrue(calls.action_browser_call(AGENT_PHONE, self.lead.id))
+        self.assertFalse(
+            self.env["voiceml.phone.call"].sudo().search([], limit=1).record_model_id
+        )
 
     def test_recorded_call_analysis_retries_summary_and_respects_call_access(self):
         self.company.write(

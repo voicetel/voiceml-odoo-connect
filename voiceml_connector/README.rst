@@ -22,11 +22,12 @@ VoiceML Connector
 Connects Odoo to VoiceTel VoiceML, a voice and messaging platform that
 follows Twilio's TwiML and REST API contract. Calls to your numbers ring
 the right user on their own phone, run a call flow (a spoken menu, a
-ring group, or an app), or reach an AI voice agent. A user with an
-extension also gets a browser phone, which makes calls and rings for SIP
-calls to that extension. Calls, recordings, voicemail, transcripts and
-SMS are logged on the contact, and stored recordings of ordinary calls
-can be transcribed and summarised through a model API. The optional
+ring group, or an app), or reach an AI voice agent. A browser phone in
+the web client, running the provider's own RTC SDK, places calls, rings
+for calls to the user, and holds them and transfers them to a number or
+to a colleague. Calls, recordings, voicemail, transcripts and SMS are
+logged on the contact, and stored recordings of ordinary calls can be
+transcribed and summarised through a model API. The optional
 ``voiceml_crm`` add-on links calls to CRM leads and opportunities. The
 same module also works against Twilio when the provider is switched.
 
@@ -39,8 +40,8 @@ Installation
 ============
 
 1. Install the module in an Odoo 19.0 Community instance with the Python
-   packages ``voiceml``, ``phonenumbers`` and ``httpx`` available
-   (``sip.js`` is vendored). See ``requirements.txt``. The module
+   packages ``voiceml``, ``phonenumbers`` and ``httpx`` available (the
+   VoiceML RTC SDK is bundled). See ``requirements.txt``. The module
    depends on the standard modules ``base``, ``mail``,
    ``phone_validation``, ``rpc``, ``sms`` and ``web``.
 2. Optionally install ``voiceml_crm`` as well, to link calls to CRM
@@ -55,14 +56,20 @@ Installation
    alongside it: the module coexists with it and passes non-VoiceML
    companies through untouched.
 
-The browser phone needs no extra installation. It registers over
-WebSocket against the user's SIP domain, which must have SIP
-registration enabled on the provider, and the browser must allow
-microphone access.
+The browser phone needs no extra installation on VoiceML: the connector
+ships the VoiceML RTC SDK 0.4.1. On a Twilio company, install the
+optional ``voiceml_twilio_phone`` add-on, which ships Twilio's Voice
+JavaScript SDK. The browser must allow microphone access.
 
 When upgrading an existing database to 19.0.1.1.0, update with
 ``-u voiceml_connector,voiceml_crm``: a migration updates the record
 rule that lets ring-group members see the calls that rang them.
+
+When upgrading to 19.0.2.0.0, update with
+``-u voiceml_connector,voiceml_crm,voiceml_twilio_phone`` (the modules
+installed). The SIP extensions and their passwords are dropped and
+``voiceml_twilio_inbound`` is retired; a VoiceML company then sets up
+the browser phone with a signing key and a TwiML App.
 
 Configuration
 =============
@@ -115,11 +122,8 @@ accepted:
      print(key)
 
 Use **Sync Account** to register the apps on the account and to mirror
-its numbers, caller IDs, SIP domains, credential lists and credentials,
-and **Get Balance** to refresh the cached balance. A SIP record with an
-invalid domain or username is skipped and counted in the result; a
-failure of the SIP part is reported and leaves the SIP records
-unchanged.
+its numbers and caller IDs, and **Get Balance** to refresh the cached
+balance.
 
 Numbers
 -------
@@ -129,21 +133,26 @@ ten members), a spoken menu, an app or an AI agent — and can **Record
 User Calls**, apply **Business Hours** to calls for its user, **Create a
 Record From Calls**, and answer inbound SMS into a configured record.
 
-SIP and the browser phone
--------------------------
+Browser phone
+-------------
 
-- **SIP Domains**, **Credential Lists** and **Extensions** come from
-  **Sync Account** only; they cannot be created by hand, and only
-  VoiceML administrators can open them.
-- An extension is a credential: map one to an **Extension User** and a
-  **Domain**, then press **Rotate Password** so the browser phone can
-  register. Giving the extension to another user clears the stored
-  password until it is rotated again.
-- A domain's **Route Calls** action points its SIP calls at Odoo, which
-  rings the mapped user's extension. Renaming a domain does not change
-  its routing.
-- **Rotate Password** and **Route Calls** need the VoiceML Administrator
-  group.
+Under *Settings › VoiceML › Browser Phone* (system administrators, both
+providers):
+
+- **Browser Phone**: on or off.
+- **Signing Key SID** and **Signing Key Secret**: a signing key (API
+  key) of the company's account, used only to sign the users'
+  short-lived access tokens. The secret is readable by system
+  administrators only.
+- **TwiML App SID** and **Route Browser Calls to Odoo**: the button
+  points the app's Voice URL at this Odoo's
+  ``/voiceml/webhook/phone/app``, and creates the app when the field is
+  empty.
+- On a Twilio company, install ``voiceml_twilio_phone`` as well.
+
+**Ring Browser Phone** on a user (VoiceML administrators, per company)
+makes calls to that user ring their browser too. See
+``docs/browser-phone.md``.
 
 Usage
 =====
@@ -153,12 +162,14 @@ Usage
   group (several users at once), a spoken menu, an app (markup / Python
   / method call flow), or an AI agent. A number with no destination
   answers with a polite message.
-- **Browser phone**: map a user to a VoiceML SIP credential (their
-  extension); a phone icon in the web client registers over WebSocket
-  and dials, answers, mutes, holds and resumes, sends DTMF and
-  transfers, with a contact search and favourites. SIP calls to
-  ``sip:<extension>@<domain>`` ring it; calls to a number routed to the
-  user ring their own phone instead.
+- **Browser phone**: a phone icon in the web client registers with the
+  provider's RTC SDK and dials phone numbers, answers, mutes, sends
+  DTMF, holds and resumes (in the call on VoiceML, through a hold queue
+  on Twilio), and makes blind transfers to a phone number or to a
+  colleague, with a contact search and favourites. A colleague is rung
+  like any call to them; the call records who transferred it and to
+  whom. With **Ring Browser Phone**, calls to the user ring it together
+  with their own phone.
 - **Business hours**: answer calls to a user only inside a weekly
   schedule and its holidays; outside it, play a message or go to
   voicemail.
@@ -190,10 +201,8 @@ Usage
   Delivery receipts update the SMS state.
 - **Calls and recordings**: every call is logged on the contact with its
   recording, voicemail, transcript, summary and price; a missed call
-  notifies the user. Calls from the browser phone are logged on the
-  VoiceML provider, for international-format numbers, once the provider
-  confirms them; on Twilio, the optional ``voiceml_twilio_phone`` add-on
-  logs them from Twilio's call events.
+  notifies the user. Calls from the browser phone are logged from the
+  provider's call events, on both providers.
 - **CRM**: with the ``voiceml_crm`` add-on, leads and opportunities show
   their calls and the latest recorded-call summary, and offer **Call via
   Callback**.
@@ -208,6 +217,11 @@ Known issues / Roadmap
   SMS both ways with receipts, the price cron, an inbound agent call
   using each tool, a transfer, consent-gated outbound calls, and a
   tampered-callback rejection.
+- Live verification of the rebuilt browser phone on both providers:
+  registration, calls from and to the browser, hold, resume and blind
+  transfer to a number and to a colleague.
+- Attended transfer, conferencing, inbound call queues with agent
+  pickup, and call parking for the browser phone.
 - A settings button to mint the relay API key (today it is a documented
   provisioning command).
 

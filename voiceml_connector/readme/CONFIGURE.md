@@ -36,11 +36,8 @@ Two things must be true before any webhook or relay handshake is accepted:
   print(key)
   ```
 
-Use **Sync Account** to register the apps on the account and to mirror its numbers,
-caller IDs, SIP domains, credential lists and credentials, and **Get Balance** to
-refresh the cached balance. A SIP record with an invalid domain or username is skipped
-and counted in the result; a failure of the SIP part is reported and leaves the SIP
-records unchanged.
+Use **Sync Account** to register the apps on the account and to mirror its numbers and
+caller IDs, and **Get Balance** to refresh the cached balance.
 
 ## Numbers
 
@@ -49,13 +46,18 @@ spoken menu, an app or an AI agent — and can **Record User Calls**, apply **Bu
 Hours** to calls for its user, **Create a Record From Calls**, and answer inbound SMS
 into a configured record.
 
-## SIP and the browser phone
+## Browser phone
 
-- **SIP Domains**, **Credential Lists** and **Extensions** come from **Sync Account**
-  only; they cannot be created by hand, and only VoiceML administrators can open them.
-- An extension is a credential: map one to an **Extension User** and a **Domain**, then
-  press **Rotate Password** so the browser phone can register. Giving the extension to
-  another user clears the stored password until it is rotated again.
-- A domain's **Route Calls** action points its SIP calls at Odoo, which rings the mapped
-  user's extension. Renaming a domain does not change its routing.
-- **Rotate Password** and **Route Calls** need the VoiceML Administrator group.
+Under *Settings › VoiceML › Browser Phone* (system administrators, both providers):
+
+- **Browser Phone**: on or off.
+- **Signing Key SID** and **Signing Key Secret**: a signing key (API key) of the
+  company's account, used only to sign the users' short-lived access tokens. The secret
+  is readable by system administrators only.
+- **TwiML App SID** and **Route Browser Calls to Odoo**: the button points the app's
+  Voice URL at this Odoo's `/voiceml/webhook/phone/app`, and creates the app when the
+  field is empty.
+- On a Twilio company, install `voiceml_twilio_phone` as well.
+
+**Ring Browser Phone** on a user (VoiceML administrators, per company) makes calls to
+that user ring their browser too. See `docs/browser-phone.md`.
