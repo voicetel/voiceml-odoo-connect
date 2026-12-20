@@ -214,7 +214,11 @@ The panel names the SDK's error when it can:
 4. The browser is allowed to use the microphone.
 5. A tab that is already on a call, or dialing, ignores a new call, so the user's other
    tabs and their phone keep ringing.
-6. Everything under [The user's phone does not ring](#the-users-phone-does-not-ring)
+6. **Do Not Disturb** is not on: the minus-circle button in the panel's header is not
+   red, the panel does not show "Do not disturb: nothing rings you.", and **Do Not
+   Disturb Until** in the user's preferences is empty or past. While it is on, calls to
+   the user go to their voicemail and nothing rings.
+7. Everything under [The user's phone does not ring](#the-users-phone-does-not-ring)
    applies as well: business hours, screening and the ring timeout.
 
 ### The panel opens but no ringtone plays
@@ -242,9 +246,37 @@ and the selected device.
 
 The search starts with a letter, or with three digits, after a short pause in typing. It
 lists contacts that have a phone number and that the user may read, at most eight: type
-more of the name or the number to narrow it. Colleagues are not searched; use **Transfer
-to a colleague** during a call. "Could not load contacts." means the search failed, for
-example because the connection to Odoo was lost.
+more of the name or the number to narrow it. "Could not load contacts." means the search
+failed, for example because the connection to Odoo was lost.
+
+### A colleague is not found, or cannot be called
+
+Colleagues are found by name only, not by number, and are listed above the contacts, at
+most 15: type more of the name to narrow it. Only active internal users of the current
+company with the VoiceML / User group are listed. The status beside a name says whether
+they can be called; with Do not disturb or No phone, their button is disabled:
+
+| Status         | Cause                                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Do not disturb | Their **Do Not Disturb Until** is in the future. They can be called again once it passes or they turn it off               |
+| No phone       | They have neither a **VoiceML Phone** nor **Ring Browser Phone** in this company (with the company's browser phone set up) |
+| On a call      | They can still be called; the call rings their other tabs and their phone as any call to them would                        |
+
+"On a call" is read from the call log: a call of theirs **In Progress**, logged within
+the last four hours. A call whose last event went missing keeps showing them on a call
+until then.
+
+"This colleague cannot take a call right now." after picking a colleague means Odoo
+checked again and the colleague can no longer be rung: archived, no longer a VoiceML
+user or a member of the company, no phone, or Do Not Disturb. Nothing was called.
+
+### A call to a colleague stays "In Progress" or "Queued"
+
+The call log takes an internal call's final status from its `<Dial>` action and from the
+TwiML App's status callback. Press **Route Browser Calls to Odoo**: since 19.0.2.2.0 it
+also sets the app's status callback to `<base URL>/voiceml/webhook/call-status`
+(`POST`). The provider's console shows the app's status callback and the requests made
+to it.
 
 ### A call shows a number instead of the contact's name
 
@@ -254,25 +286,27 @@ calls show the contact of the call log entry, which is matched by its own rule.
 
 ### Hold and transfer
 
-| Message                                         | Cause                                                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| This call cannot be controlled from here.       | On an incoming call Odoo checks the browser leg with the provider: it must be in the company's account, ring this user's client identity, be in progress and have a parent call. It did not, and Odoo's log has "Browser leg _Call SID_ refused for call control". A user controls only their own calls.         |
-| The call is not connected yet.                  | Odoo does not know the other party's leg yet. Wait until the call is answered, then try again.                                                                                                                                                                                                                   |
-| This call has ended.                            | The call finished before the request reached Odoo                                                                                                                                                                                                                                                                |
-| The other party did not accept the hold change. | On VoiceML, where the call is held in the call: the platform refused the hold or the resume. The call stays as it was, held or not; press **Hold** again to retry.                                                                                                                                               |
-| You already have a call on hold.                | On Twilio: one call can be in the hold queue per user and company. Resume or end it first.                                                                                                                                                                                                                       |
-| This call is no longer on hold.                 | On Twilio: the held party hung up, another tab resumed the call, or the hold lasted 15 minutes and the party left it: a caller is offered the user's voicemail, a party Odoo called hears a goodbye                                                                                                              |
-| Enter the number to transfer to.                | The entry is empty or is not a phone number                                                                                                                                                                                                                                                                      |
-| This colleague cannot take a call right now.    | The colleague picked for a transfer can no longer be rung in the current company: they are archived, no longer a VoiceML user or a member of the company, or have neither a VoiceML Phone nor **Ring Browser Phone** (with the company's browser phone set up). Nothing was transferred; pick another colleague. |
-| Could not load colleagues.                      | The colleague search failed, for example because the connection to Odoo was lost. Search again.                                                                                                                                                                                                                  |
+| Message                                         | Cause                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| This call cannot be controlled from here.       | On an incoming call Odoo checks the browser leg with the provider: it must be in the company's account, ring this user's client identity, be in progress and have a parent call. It did not, and Odoo's log has "Browser leg _Call SID_ refused for call control". A user controls only their own calls.                                 |
+| The call is not connected yet.                  | Odoo does not know the other party's leg yet. Wait until the call is answered, then try again.                                                                                                                                                                                                                                           |
+| This call has ended.                            | The call finished before the request reached Odoo                                                                                                                                                                                                                                                                                        |
+| The other party did not accept the hold change. | On VoiceML, where the call is held in the call: the platform refused the hold or the resume. The call stays as it was, held or not; press **Hold** again to retry.                                                                                                                                                                       |
+| You already have a call on hold.                | On Twilio: one call can be in the hold queue per user and company. Resume or end it first.                                                                                                                                                                                                                                               |
+| This call is no longer on hold.                 | On Twilio: the held party hung up, another tab resumed the call, or the hold lasted 15 minutes and the party left it: a caller is offered the user's voicemail, a party Odoo called hears a goodbye                                                                                                                                      |
+| Enter the number to transfer to.                | The entry is empty or is not a phone number                                                                                                                                                                                                                                                                                              |
+| This colleague cannot take a call right now.    | The colleague picked for a transfer can no longer be rung in the current company: they are archived, no longer a VoiceML user or a member of the company, have neither a VoiceML Phone nor **Ring Browser Phone** (with the company's browser phone set up), or have Do Not Disturb on. Nothing was transferred; pick another colleague. |
+| Could not load colleagues.                      | The colleague search failed, for example because the connection to Odoo was lost. Search again.                                                                                                                                                                                                                                          |
 
 "The call was transferred." means the other party was sent on to the number or the
 colleague, and your leg has ended.
 
-"No colleague can take a call." in the colleague list means that no active VoiceML user
-of the current company other than you, matching the name searched for, has a VoiceML
-Phone or **Ring Browser Phone**. The list shows at most 15 names: type part of a name to
-find someone further down.
+"No colleague found." in the colleague list means that no active VoiceML user of the
+current company other than you matches the name searched for. The list shows at most 15
+names with their status, and a colleague who cannot take a call (Do not disturb, no
+phone) cannot be chosen: type part of a name to find someone further down. The dial
+field's search shows the same colleagues with their status; see
+[A colleague is not found, or cannot be called](#a-colleague-is-not-found-or-cannot-be-called).
 
 A transferred party who hears "The person you were transferred to is not available." was
 sent to a number that was busy, did not answer, failed, or answered without the call

@@ -71,6 +71,11 @@ installed). The SIP extensions and their passwords are dropped and
 ``voiceml_twilio_inbound`` is retired; a VoiceML company then sets up
 the browser phone with a signing key and a TwiML App.
 
+When upgrading to 19.0.2.2.0, update with ``-u voiceml_connector``: a
+migration updates the record rule so that the colleague an internal call
+rang can see it. Then press **Route Browser Calls to Odoo** again, so
+that calls between colleagues get their final status.
+
 Configuration
 =============
 
@@ -146,13 +151,16 @@ providers):
   administrators only.
 - **TwiML App SID** and **Route Browser Calls to Odoo**: the button
   points the app's Voice URL at this Odoo's
-  ``/voiceml/webhook/phone/app``, and creates the app when the field is
-  empty.
+  ``/voiceml/webhook/phone/app`` and its status callback at
+  ``/voiceml/webhook/call-status``, and creates the app when the field
+  is empty. Press it again after upgrading to 19.0.2.2.0, so that calls
+  between colleagues get their final status.
 - On a Twilio company, install ``voiceml_twilio_phone`` as well.
 
 **Ring Browser Phone** on a user (VoiceML administrators, per company)
-makes calls to that user ring their browser too. See
-``docs/browser-phone.md``.
+makes calls to that user ring their browser too. **Do Not Disturb
+Until** on a user (or in their own preferences) stops anything ringing
+them until that time. See ``docs/browser-phone.md``.
 
 Usage
 =====
@@ -167,14 +175,22 @@ Usage
   DTMF, holds and resumes (in the call on VoiceML, through a hold queue
   on Twilio), and makes blind transfers to a phone number or to a
   colleague. A colleague is rung like any call to them; the call records
-  who transferred it and to whom. With **Ring Browser Phone**, calls to
-  the user ring it together with their own phone.
-- **The phone panel**: the dial field searches contacts by name or
-  number; tabs list the user's recent calls, with what became of each,
-  and their favourites. A caller card names the contact, or offers to
-  create one; keyboard digits send tones; the systray shows a call's
-  duration and a **Hang up** button. The ringer can be muted, and
-  desktop alerts can announce a call to a hidden page.
+  who transferred it and to whom. Colleagues can also be called by name;
+  the call is logged as an **Internal** call that both users see. With
+  **Ring Browser Phone**, calls to the user ring it together with their
+  own phone.
+- **Do Not Disturb**: a panel button (for an hour) or **Do Not Disturb
+  Until** in the user's preferences. Until then nothing rings the user:
+  calls go to their voicemail, and ring groups, transfers, agent
+  handoffs and colleagues' calls pass them by.
+- **The phone panel**: the dial field searches colleagues by name, with
+  their status (on a call, Do Not Disturb, no phone, online or away),
+  and contacts by name or number; tabs list the user's recent calls,
+  with what became of each, and their favourites, numbers and
+  colleagues. A caller card names the contact or the colleague, or
+  offers to create a contact; keyboard digits send tones; the systray
+  shows a call's duration and a **Hang up** button. The ringer can be
+  muted, and desktop alerts can announce a call to a hidden page.
 - **Business hours**: answer calls to a user only inside a weekly
   schedule and its holidays; outside it, play a message or go to
   voicemail.
@@ -223,8 +239,9 @@ Known issues / Roadmap
   using each tool, a transfer, consent-gated outbound calls, and a
   tampered-callback rejection.
 - Live verification of the rebuilt browser phone on both providers:
-  registration, calls from and to the browser, hold, resume and blind
-  transfer to a number and to a colleague.
+  registration, calls from and to the browser, calls to a colleague, Do
+  Not Disturb, hold, resume and blind transfer to a number and to a
+  colleague.
 - Attended transfer, conferencing, inbound call queues with agent
   pickup, and call parking for the browser phone.
 - A settings button to mint the relay API key (today it is a documented

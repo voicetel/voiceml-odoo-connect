@@ -16,6 +16,7 @@
                         <field name="voiceml_ring_browser" />
                         <field name="voiceml_ring_timeout" />
                         <field name="voiceml_screen" />
+                        <field name="voiceml_dnd_until" />
                         <field name="voiceml_caller_id_id" />
                         <field name="voiceml_greeting" />
                     </group>
@@ -38,6 +39,7 @@
                         <field name="voiceml_phone" widget="phone" />
                         <field name="voiceml_ring_timeout" />
                         <field name="voiceml_screen" />
+                        <field name="voiceml_dnd_until" />
                         <field name="voiceml_caller_id_id" />
                         <field name="voiceml_greeting" />
                     </group>

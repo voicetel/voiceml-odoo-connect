@@ -55,9 +55,12 @@ Under *Settings › VoiceML › Browser Phone* (system administrators, both prov
   company's account, used only to sign the users' short-lived access tokens. The secret
   is readable by system administrators only.
 - **TwiML App SID** and **Route Browser Calls to Odoo**: the button points the app's
-  Voice URL at this Odoo's `/voiceml/webhook/phone/app`, and creates the app when the
-  field is empty.
+  Voice URL at this Odoo's `/voiceml/webhook/phone/app` and its status callback at
+  `/voiceml/webhook/call-status`, and creates the app when the field is empty. Press it
+  again after upgrading to 19.0.2.2.0, so that calls between colleagues get their final
+  status.
 - On a Twilio company, install `voiceml_twilio_phone` as well.
 
 **Ring Browser Phone** on a user (VoiceML administrators, per company) makes calls to
-that user ring their browser too. See `docs/browser-phone.md`.
+that user ring their browser too. **Do Not Disturb Until** on a user (or in their own
+preferences) stops anything ringing them until that time. See `docs/browser-phone.md`.

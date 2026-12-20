@@ -1,4 +1,6 @@
 import hashlib
+import re
+from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -9,6 +11,11 @@ from .voiceml_number import E164
 MAX_COLLEAGUES = 15
 # calls the panel's recent list shows at most
 MAX_RECENT = 100
+# a call still in progress after this long is not taken to be one any more
+CALL_WINDOW = timedelta(hours=4)
+# how long the panel's Do Not Disturb lasts, in minutes, at most a day
+MAX_DND = 24 * 60
+IDENTITY = re.compile(r"^(?:client:)?odoo_([0-9a-f]{16})_([0-9]{1,9})_([0-9]{1,9})$")
 
 USER_FIELDS = [
     "voiceml_phone",
@@ -16,6 +23,7 @@ USER_FIELDS = [
     "voiceml_caller_id_id",
     "voiceml_greeting",
     "voiceml_screen",
+    "voiceml_dnd_until",
 ]
 
 
@@ -41,6 +49,12 @@ class ResUsers(models.Model):
         domain="[('state', '=', 'validated'), ('company_id', 'in', company_ids)]",
     )
     voiceml_greeting = fields.Text("Voicemail Greeting")
+    voiceml_dnd_until = fields.Datetime(
+        "Do Not Disturb Until",
+        copy=False,
+        help="Until then nothing rings you: calls to you go to your voicemail; "
+        "ring groups, transfers, agent handoffs and colleagues' calls pass you by.",
+    )
     voiceml_screen = fields.Boolean(
         "Screen Calls",
         default=True,
@@ -127,6 +141,8 @@ class ResUsers(models.Model):
         legacy = user.sudo().voiceml_phone_favorites_from
         if legacy:
             answer["favorites_from"] = legacy
+        if user._voiceml_dnd():
+            answer["dnd_until"] = fields.Datetime.to_string(user.voiceml_dnd_until)
         return answer
 
     @api.model
@@ -150,10 +166,20 @@ class ResUsers(models.Model):
         ).hexdigest()[:16]
         return f"odoo_{namespace}_{company.id}_{user.id}"
 
+    def _voiceml_dnd(self):
+        """Whether the user asked not to be disturbed, right now."""
+        self.ensure_one()
+        return bool(
+            self.voiceml_dnd_until and self.voiceml_dnd_until > fields.Datetime.now()
+        )
+
     def _voiceml_reachable(self, company):
         """Whether a call can ring this user in ``company``: phone or browser."""
         self.ensure_one()
-        return bool(self.voiceml_phone or self._voiceml_browser_client(company))
+        return bool(
+            not self._voiceml_dnd()
+            and (self.voiceml_phone or self._voiceml_browser_client(company))
+        )
 
     def _voiceml_browser_client(self, company):
         """The identity to ring for calls to this user, or False."""
@@ -167,13 +193,19 @@ class ResUsers(models.Model):
             .with_context(allowed_company_ids=[company.id])
             .has_group("voiceml_connector.group_voiceml_user")
             and company._voiceml_phone_ready()
+            and not self._voiceml_dnd()
         ):
             return self._voiceml_phone_identity(company)
         return False
 
     @api.model
-    def voiceml_phone_colleagues(self, query=""):
-        """Colleagues the current user can transfer a call to, by name."""
+    def voiceml_phone_colleagues(self, query="", ids=None):
+        """Colleagues for the panel: by name, or the ``ids`` of its favourites.
+
+        Each comes with a status: ``available`` and ``busy`` (on a call) can
+        be called or sent a call; ``dnd`` and ``unreachable`` (no phone and no
+        browser phone) cannot. ``presence`` is Odoo's, a label only.
+        """
         user = self.env.user
         if not user.has_group("voiceml_connector.group_voiceml_user"):
             return []
@@ -189,15 +221,79 @@ class ResUsers(models.Model):
                 self.env.ref("voiceml_connector.group_voiceml_user").id,
             ),
         ]
-        if query:
+        if ids is not None:
+            ids = (
+                [i for i in ids if isinstance(i, int)][:100]
+                if isinstance(ids, list)
+                else []
+            )
+            domain.append(("id", "in", ids))
+        elif query:
             domain.append(("name", "ilike", query))
-        colleagues = self.sudo().search(domain, order="name, id", limit=100)
+        colleagues = self.sudo().search(domain, order="name, id", limit=MAX_COLLEAGUES)
+        busy = colleagues._voiceml_on_a_call(company)
         return [
-            {"id": colleague.id, "name": colleague.name}
-            for colleague in colleagues.filtered(
-                lambda colleague: colleague._voiceml_reachable(company)
-            )[:MAX_COLLEAGUES]
+            {
+                "id": colleague.id,
+                "name": colleague.name,
+                "status": "dnd"
+                if colleague._voiceml_dnd()
+                else "unreachable"
+                if not colleague._voiceml_reachable(company)
+                else "busy"
+                if colleague in busy
+                else "available",
+                "presence": colleague.im_status if "im_status" in colleague else "",
+            }
+            for colleague in colleagues
         ]
+
+    def _voiceml_on_a_call(self, company):
+        """Those of these users with a call in progress, as the log knows it."""
+        calls = (
+            self.env["voiceml.call"]
+            .sudo()
+            .search_fetch(
+                [
+                    ("company_id", "=", company.id),
+                    ("status", "=", "in-progress"),
+                    ("create_date", ">", fields.Datetime.now() - CALL_WINDOW),
+                    "|",
+                    ("user_id", "in", self.ids),
+                    ("peer_user_id", "in", self.ids),
+                ],
+                ["user_id", "peer_user_id"],
+            )
+        )
+        return (calls.user_id | calls.peer_user_id) & self
+
+    @api.model
+    def voiceml_phone_identify(self, identity):
+        """The colleague behind a browser identity (client:odoo_...), or False."""
+        user = self.env.user
+        match = IDENTITY.fullmatch(identity) if isinstance(identity, str) else None
+        if not match or not user.has_group("voiceml_connector.group_voiceml_user"):
+            return False
+        company = self.env.company
+        own = user._voiceml_phone_identity(company)
+        if match.group(1) != own.split("_")[1] or int(match.group(2)) != company.id:
+            return False  # another database or another company
+        colleague = self.sudo().browse(int(match.group(3))).exists()
+        if not colleague or colleague.share or company not in colleague.company_ids:
+            return False
+        return {"id": colleague.id, "name": colleague.name}
+
+    @api.model
+    def voiceml_phone_dnd(self, minutes=False):
+        """Do Not Disturb for ``minutes`` from now (at most a day), or off."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return False
+        until = False
+        if isinstance(minutes, int) and 0 < minutes <= MAX_DND:
+            until = fields.Datetime.now() + timedelta(minutes=minutes)
+        user.sudo().voiceml_dnd_until = until
+        return fields.Datetime.to_string(until) if until else False
 
     def _voiceml_transfer_target(self, user_id, company):
         """The colleague ``user_id`` a call may be transferred to, or an error."""
@@ -235,11 +331,13 @@ class ResUsers(models.Model):
                 # the calls the user may read as a VoiceML user (rule_call_own)
                 "|",
                 "|",
+                "|",
                 ("user_id", "=", user.id),
                 ("handoff_target_id", "=", user.id),
+                ("peer_user_id", "=", user.id),
                 ("ring_user_ids", "in", user.ids),
             ],
             order="create_date desc, id desc",
             limit=limit,
         )
-        return [call._voiceml_recent_line() for call in calls]
+        return [call._voiceml_recent_line(user) for call in calls]

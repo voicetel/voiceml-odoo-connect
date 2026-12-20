@@ -164,17 +164,30 @@ class VoiceMLWebhooks(http.Controller):
         return hangup(env, env._("Sorry, this number cannot take calls right now."))
 
     def _dial_user(
-        self, env, company, user, record=False, number=None, recording="recording"
+        self,
+        env,
+        company,
+        user,
+        record=False,
+        number=None,
+        recording="recording",
+        caller_id=None,
+        events=None,
     ):
         """Ring ``user``: browser phone and phone, screening, voicemail.
 
         ``recording`` names the audio a recorded call keeps: ``recording``, or
-        ``transfer_recording`` for the part after a transfer.
+        ``transfer_recording`` for the part after a transfer. ``caller_id``
+        is what the user's phone is shown, for a call that has no number of
+        its own (an internal call from a browser). ``events`` receives the
+        legs' progress, which such a call has no other source of.
         """
         user = user.sudo()  # the webhook user has no access to res.users
         # the schedule first: a closed number plays its message to everyone
         if number and not number._voiceml_open():
             return self._voiceml_closed(env, company, user, number)
+        if user._voiceml_dnd():  # nothing rings a user who asked for quiet
+            return self._voicemail(env, company, user)
         phone = user.voiceml_phone
         identity = user._voiceml_browser_client(company.sudo())
         if not (phone or identity):
@@ -186,15 +199,22 @@ class VoiceMLWebhooks(http.Controller):
             "timeout": user.voiceml_ring_timeout,
             "action": company._voiceml_signed_url(f"/voiceml/webhook/dial/{user.id}"),
         }
+        if caller_id:
+            dial["callerId"] = caller_id
         if record:
             dial["record"] = "record-from-answer"
             dial["recordingStatusCallback"] = recording_callback(company, recording)
         # the browser and the phone ring together; the first to answer takes it
         legs = []
+        progress = (
+            {"statusCallback": events, "statusCallbackEvent": "answered"}
+            if events
+            else {}
+        )
         if identity:
-            legs.append(E("Client", identity, url=screen or None))
+            legs.append(E("Client", identity, url=screen or None, **progress))
         if phone:
-            legs.append(E("Number", phone, url=screen or None))
+            legs.append(E("Number", phone, url=screen or None, **progress))
         return response(E("Dial", *legs, **dial))
 
     def _voiceml_closed(self, env, company, user, number):
@@ -299,7 +319,12 @@ class VoiceMLWebhooks(http.Controller):
             call = _call(env, params.get("ParentCallSid"))
             # the other party: who called, or on a call Odoo placed, who was
             # called (a transferred one)
-            other = call.to_number if call.direction == "outbound" else call.from_number
+            # who called, or on a call Odoo placed, who was called
+            other = (
+                call.to_number
+                if call.direction == "outbound"
+                else call._voiceml_caller_label()
+            )
             caller = call.partner_id.name or other or env._("an unknown number")
             prompt = env._("Call from %s. Press 1 to accept.", caller)
             gather = E(
@@ -320,6 +345,15 @@ class VoiceMLWebhooks(http.Controller):
 
     @webhook("/voiceml/webhook/dial/<int:user_id>")
     def dial(self, env, company, params, user_id):
+        call = _call(env, params.get("CallSid"))
+        if call.direction == "internal" and params.get("DialCallStatus") in STATUS_RANK:
+            # an internal call has no leg events of its own: the dial tells it
+            call._voiceml_status(
+                {
+                    "CallStatus": params["DialCallStatus"],
+                    "CallDuration": params.get("DialCallDuration", ""),
+                }
+            )
         # an answered leg that declined screening is "completed" but never bridged
         missed = params.get("DialCallStatus") in ("no-answer", "busy", "failed")
         if missed or params.get("DialBridged") == "false":
