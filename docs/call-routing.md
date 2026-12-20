@@ -265,6 +265,13 @@ placed from the browser; see
 callback: one outbound call to the **user's own phone**, from a company number, with
 inline markup.
 
+A user with a **VoiceML Phone** can also choose, in the browser phone's panel, to place
+their calls from that phone; see
+[Calls from your phone](browser-phone.md#calls-from-your-phone). The browser phone then
+does not take the **Call** button's number, so the button places this callback, and the
+panel places the numbers dialled in it the same way
+(`voiceml.call.action_click_to_call`).
+
 ```mermaid
 sequenceDiagram
     participant U as User
@@ -321,8 +328,9 @@ sequenceDiagram
    number is returned in E.164 form, formatted from the company's country; anything else
    is refused. The panel dials phone numbers, and colleagues by name; see
    [To a colleague](#to-a-colleague).
-2. If the request came from the **Call** button and the number was refused, or the phone
-   is not ready, the button falls back to the callback above.
+2. If the request came from the **Call** button and the number was refused, the phone is
+   not ready, or the user places their calls from their own phone, the button falls back
+   to the callback above.
 3. `voiceml.call.action_browser_call` checks the user, the caller ID and the record the
    call was placed from, and answers with a ticket that lives two minutes.
 4. The provider asks `/voiceml/webhook/phone/app`. Odoo answers from the ticket alone

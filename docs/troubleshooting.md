@@ -117,7 +117,8 @@ only the final status is requested for them.
 See the table in the [User guide](user-guide.md#by-callback). If the user's phone rings
 but the destination never does, the user did not press 1, or the caller ID is not valid
 for the account. A user with a registered browser phone is not called back: the call is
-placed from the browser.
+placed from the browser, unless the user chose to place their calls from their phone in
+the panel.
 
 ## The browser phone
 
@@ -524,10 +525,31 @@ The other control messages are those of [Hold and transfer](#hold-and-transfer).
 
 ### The Call button rings my phone instead of dialling from the browser
 
-The browser phone takes the call only when it is registered and can dial the number.
-Otherwise the button falls back to the callback. Check that the phone shows **Ready**,
-and that the field holds a phone number: the server puts it in E.164 form from the
-company's country, and a value it cannot format is not dialled from the browser.
+The browser phone takes the call only when it is registered and can dial the number, and
+the user places their calls from the browser. Otherwise the button falls back to the
+callback. Check that the phone shows **Ready**, that the panel does not say "Your calls
+are placed from your phone: it rings first, then the number." (press the mobile icon in
+its header to call from the browser again; see
+[Calls from your phone](browser-phone.md#calls-from-your-phone)), and that the field
+holds a phone number: the server puts it in E.164 form from the company's country, and a
+value it cannot format is not dialled from the browser.
+
+### There is no laptop or mobile icon in the panel's header
+
+**Place calls from your phone** is shown only to a user with a **VoiceML Phone** in
+their preferences. Set it in **My Preferences › VoiceML**, then reload the page or press
+**Reconnect** in the audio view: the panel reads it when the phone signs in. Without the
+button, calls go from the browser, whatever was chosen in this browser before.
+
+### A call placed from the panel does not show in it
+
+The user places their calls from their own phone: the panel says "Your calls are placed
+from your phone: it rings first, then the number." Such a call is a click-to-call by
+callback: the user's phone rings first, then the number, and the panel shows no call, no
+caller card and no in-call buttons. The call is in **Recent** and in **VoiceML › Calls**
+as a click-to-call. To call from the browser again, press the mobile icon in the panel's
+header. If the phone does not ring, see
+[Click-to-call does nothing or shows an error](#click-to-call-does-nothing-or-shows-an-error).
 
 ### "Enter a phone number." or "… is not a valid phone number."
 

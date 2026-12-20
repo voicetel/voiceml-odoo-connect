@@ -73,8 +73,12 @@ class TestPhoneRegistration(VoiceMLCase):
     def test_token_uses_current_user_and_company(self):
         result = self.registration()
         self.assertEqual(
-            set(result), {"sdk", "token", "held", "recording", "park_slots"}
+            set(result),
+            {"sdk", "token", "held", "recording", "park_slots", "own_phone"},
         )
+        self.assertFalse(result["own_phone"])
+        self.phone_user.voiceml_phone = "+12165285911"
+        self.assertTrue(self.registration()["own_phone"])
         self.assertEqual(result["recording"], "off")
         self.assertEqual((result["sdk"], result["held"]), (PROVIDER, False))
         header, payload, signature = result["token"].split(".")
