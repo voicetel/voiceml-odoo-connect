@@ -102,7 +102,7 @@ when it is installed and when a company is created.
 
 | Secret                    | Stored                                   | Readable by            | Leaves Odoo                                                                                                                                |
 | ------------------------- | ---------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Provider API key          | `res.company.voiceml_api_key`            | System administrators  | Only as HTTP Basic authentication to the API host                                                                                          |
+| Provider API key          | `res.company.voiceml_api_key`            | System administrators  | Only as HTTP Basic authentication to the API host; also HMAC-signs one-hour public MMS media tokens and never leaves Odoo for that purpose |
 | Language model key        | `res.company.voiceml_llm_key`            | System administrators  | To the relay, in `voiceml_relay_start`, for a live session; and as a bearer header to the LLM base URL from the recorded-call analysis job |
 | Browser phone signing key | `res.company.voiceml_signing_key_secret` | System administrators  | Never: it signs the one-hour access tokens of the browser phone                                                                            |
 | Relay's Odoo API key      | The relay's environment                  | Whoever runs the relay | Only as a bearer header to Odoo                                                                                                            |
@@ -291,6 +291,7 @@ the LLM base URL decides where recordings go, only a system administrator can ch
 | `HandoffData`                  | Parsed as JSON and checked against a closed schema                                                                                                                                            |
 | SMS body                       | Converted to escaped HTML; never interpreted as markup                                                                                                                                        |
 | Media URLs                     | At most ten totaling 5 MB; fetched only from the configured provider host and exact current account/message/media path; same-resource redirects only; bounded streaming; passive formats only |
+| Outbound MMS attachments       | At most ten supported passive files totaling 5 MB, readable by the sender in the same company; queued; provider fetches HMAC-signed one-hour URLs bound to the exact file                     |
 | Numbers from the browser phone | Formatted and checked by the server; the number dialled is the ticket's, and a call is logged only when the provider reports it                                                               |
 | Browser call ticket            | 32 random characters, single-use, two minutes. The TwiML App request is answered from the ticket and must come from the client identity of its user                                           |
 | Model API answers              | A transcript or summary must be non-empty text; cut at 100,000 and 8,000 characters                                                                                                           |
@@ -301,7 +302,7 @@ the LLM base URL decides where recordings go, only a system administrator can ch
 | Tool arguments                 | JSON-Schema checked in the relay and again in Odoo                                                                                                                                            |
 | TwiML output                   | Built with `xml.etree`; characters XML 1.0 cannot carry are removed                                                                                                                           |
 
-### Inbound media and attachments
+### Message media and attachments
 
 - Media is downloaded before any contact or target record is created. A temporary
   failure answers `503`, so a retry cannot commit an orphan contact or move the eventual
@@ -316,6 +317,26 @@ the LLM base URL decides where recordings go, only a system administrator can ch
 - Attachments belong to the conversation's target record. The panel lists one only when
   both the attachment and its linked target record are readable by the current user, and
   serves it through Odoo's access-checked image/content routes, not the provider URL.
+- Outbound MMS attachments are checked for read access as the sender, each target
+  message's company, uploaded binary type, passive MIME allow-list, at most ten files
+  and at most 5 MB total. Panel uploads arrive as bounded base64 payloads and go through
+  the same checks; active types such as HTML and SVG are refused before storage. A
+  queued SMS keeps its originating company, including when composed for another allowed
+  company's record, and an MMS is never sent through the non-VoiceML text-only API.
+- Validated MMS files are copied into immutable snapshots bound to the SMS uuid, so
+  later edits to the sender's upload do not change what the provider fetches. The queued
+  SMS is sent only after the attachment rows commit. The provider gets one HMAC-SHA256
+  URL per file, bound to the company, SMS uuid, exact snapshot and one-hour expiry; the
+  public route rechecks the uuid link, passive MIME type and 5 MB limit, streams through
+  Odoo's attachment stream with `nosniff`, and answers `404` for malformed, mismatched,
+  altered or expired requests. Snapshots survive SMS record cleanup for the token
+  lifetime.
+- The provider number's MMS capability is checked before the create-message request; an
+  incapable sender fails without falling back to text-only. Message copies on chatter
+  records inherit the target record's access rules.
+- SMS trackers store their company at creation. An early callback may bind the provider
+  SID before the create response; once a notification is delivered (`sent`), later
+  repeated or backwards error/status callbacks are ignored rather than downgrading it.
 
 ## The relay's surface in Odoo
 

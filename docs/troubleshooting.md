@@ -875,6 +875,17 @@ links by design. A `503` means a temporary download failure happened before any 
 or target was created; the provider can retry. If an attachment is missing for one user,
 check read access to both the attachment and its target record.
 
+### A picture message is not sent
+
+- **This number cannot send picture messages.** Its provider capabilities report MMS
+  false. Sync numbers in Settings or choose an MMS-capable sender.
+- **A file is refused when composing.** Check the passive type, read access as the
+  sender, the company, at most ten files and 5 MB total.
+- **The message waits in Odoo's SMS queue.** MMS is queued so attachments commit before
+  the provider fetches them; check Odoo's SMS scheduler and that the base URL is `https`
+  and the API key is set. A signed media URL that expires after one hour or is altered
+  answers `404` to the provider.
+
 ## AI agents
 
 ### The caller hears the greeting, then the call drops

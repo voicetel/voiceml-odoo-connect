@@ -1615,13 +1615,27 @@ function mockTexts({threads = [], messages = []} = {}) {
         return {number: args[0], name: "Caller Co", partner_id: 1, messages};
     });
     onRpc("res.users", "voiceml_phone_text", ({args}) => {
-        expect.step(`text:${args.join(":")}`);
+        const attachments = (args[2] || []).map((file, index) => {
+            const image = file.mimetype.startsWith("image/");
+            return {
+                id: 100 + index,
+                name: file.name,
+                mimetype: file.mimetype,
+                image,
+                url: image
+                    ? `/web/image/${100 + index}`
+                    : `/web/content/${100 + index}`,
+            };
+        });
+        const suffix = attachments.length ? `:+${attachments.length}` : "";
+        expect.step(`text:${args[0]}:${args[1]}${suffix}`);
         messages.push({
             id: messages.length + 1,
             body: args[1],
             date: "2026-12-20 10:00:00",
             inbound: false,
             author: "Me",
+            attachments,
         });
         return {number: args[0], name: "Caller Co", partner_id: 1, messages};
     });
@@ -1695,6 +1709,30 @@ test("the Messages tab lists conversations, opens one, and sends a reply", async
         `text:${CALLER}:On my way`,
         `thread:${CALLER}`,
     ]);
+});
+
+test("a picture attached to a panel text is sent and shown in the thread", async () => {
+    unreadTexts.count = 0;
+    mockPhone();
+    mockTexts();
+    const phone = await mountRegistered();
+    await contains(`${MENU} input`).edit("+1 216 528 5911", {confirm: false});
+    await contains(`${MENU} button[title='Text this number']`).click();
+    await waitFor(`${MESSAGES} textarea`);
+    const file = new File([new Uint8Array([137, 80, 78, 71])], "pixel.png", {
+        type: "image/png",
+    });
+    await phone.attachFiles({target: {files: [file], value: ""}});
+    await waitFor(`${MESSAGES} .o_voiceml_pending_attachments`);
+    expect(`${MESSAGES} .o_voiceml_pending_attachments`).toHaveText("pixel.png");
+    expect(phone.state.attachments).toHaveLength(1);
+    await contains(SEND).click();
+    await waitFor(`${MESSAGES} .o_voiceml_thread .o_voiceml_attachment`);
+    expect(`${MESSAGES} .o_voiceml_attachment img`).toHaveCount(1);
+    expect(`${MESSAGES} .o_voiceml_attachment img`).toHaveAttribute("alt", "pixel.png");
+    expect(phone.state.attachments).toHaveLength(0);
+    expect(phone.state.thread.messages[0].attachments[0].url).toBe("/web/image/100");
+    expect.verifySteps([`thread:${CALLER}`, `text:${CALLER}::+1`]);
 });
 
 test("a number typed in the dial field is texted, and a new text is announced", async () => {

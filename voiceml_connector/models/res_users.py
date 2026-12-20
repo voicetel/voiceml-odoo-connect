@@ -1,3 +1,5 @@
+import base64
+import binascii
 import hashlib
 import re
 from datetime import timedelta
@@ -8,6 +10,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import html2plaintext
 
+from ..tools import media as media_tools
 from .voiceml_number import E164
 
 # colleagues the panel lists for one search
@@ -377,33 +380,108 @@ class ResUsers(models.Model):
             ],
         }
 
+    def _voiceml_panel_media(self, attachments, user, company):
+        """Create user-owned attachments from validated base64 panel payloads."""
+        if not attachments:
+            return self.env["ir.attachment"]
+        if (
+            not isinstance(attachments, list)
+            or len(attachments) > media_tools.MAX_MEDIA_COUNT
+        ):
+            raise UserError(
+                self.env._(
+                    "A picture message can carry at most %s files.",
+                    media_tools.MAX_MEDIA_COUNT,
+                )
+            )
+        existing = self.env["ir.attachment"]
+        vals = []
+        for item in attachments:
+            if isinstance(item, int) and not isinstance(item, bool):
+                existing |= self.env["ir.attachment"].browse(item)
+                continue
+            if not isinstance(item, dict):
+                raise UserError(self.env._("An attached file is invalid."))
+            name = str(item.get("name") or "").strip()[:128] or "attachment"
+            declared = item.get("mimetype")
+            mimetype = media_tools.resolved_mimetype(name, declared)
+            if not mimetype:
+                raise UserError(
+                    self.env._("This file type cannot be sent as a picture message.")
+                )
+            data = item.get("data")
+            if not isinstance(data, str) or len(data) > 6_700_000:
+                raise UserError(
+                    self.env._("A picture message can carry at most 5 MB of media.")
+                )
+            try:
+                content = base64.b64decode(data, validate=True)
+            except (binascii.Error, ValueError) as exc:
+                raise UserError(self.env._("An attached file is invalid.")) from exc
+            if not content:
+                raise UserError(self.env._("An attached file is empty."))
+            vals.append(
+                {
+                    "name": name,
+                    "datas": base64.b64encode(content),
+                    "mimetype": mimetype,
+                    "type": "binary",
+                    "company_id": company.id,
+                }
+            )
+        created = (
+            self.env["ir.attachment"].create(vals)
+            if vals
+            else self.env["ir.attachment"]
+        )
+        return existing | created
+
     @api.model
-    def voiceml_phone_text(self, number, body):
-        """Text ``number`` from the panel, in its conversation."""
+    def voiceml_phone_text(self, number, body, attachments=None):
+        """Text or send pictures to ``number`` from the panel."""
         user = self.env.user
         if not user.has_group("voiceml_connector.group_voiceml_user"):
             raise UserError(self.env._("Only VoiceML users can send texts."))
+        company = self.env.company
         number = self.env["voiceml.call"]._voiceml_destination(number)
         body = body.strip() if isinstance(body, str) else ""
-        if not body:
+        if attachments and not company.sudo().voiceml_sms:
+            raise UserError(
+                self.env._("Attachments require VoiceML SMS for this company.")
+            )
+        media = self._voiceml_panel_media(attachments, user, company)
+        if media:
+            media = self.env["sms.sms"]._voiceml_checked_media(media, user, company)
+        if not body and not media:
             raise UserError(self.env._("Write the text first."))
         if len(body) > MAX_SMS_BODY:
             raise UserError(
                 self.env._("A text has at most %s characters.", MAX_SMS_BODY)
             )
         target = self._voiceml_sms_target(number)
-        message = target._message_sms(
+        context = (
+            {
+                "voiceml_attachment_ids": media.ids,
+                "voiceml_defer_mms": True,
+                "voiceml_company_id": company.id,
+            }
+            if media
+            else {}
+        )
+        message = target.with_context(**context)._message_sms(
             body,
             subtype_id=self.env["ir.model.data"]._xmlid_to_res_id("mail.mt_comment"),
             partner_ids=[],
             sms_numbers=[number],
         )
+        if media:
+            self.env["sms.sms"]._voiceml_link_message_attachments(
+                message, media, user, company
+            )
         # its notification is made just before the commit: the conversation
         # takes it now
         message.sudo().voiceml_sms_number = number
-        self.env["voiceml.sms.read"].sudo()._mark(
-            user, self.env.company, number, message.id
-        )
+        self.env["voiceml.sms.read"].sudo()._mark(user, company, number, message.id)
         return self.voiceml_phone_thread(number)
 
     @api.model

@@ -51,10 +51,45 @@ a default VoiceML number and use an https base URL."
 
 Failed messages stay in Odoo's SMS queue with their reason and can be resent.
 
+### Picture messages (MMS)
+
+- **Composing.** Odoo's SMS composer has an **Attachments** picker when **Send SMS via
+  VoiceML** is on; the browser phone's conversation has a paperclip button for pictures
+  and files. Panel files arrive as validated base64 payloads, never as client file
+  paths. Both paths accept at most ten non-empty passive files (JPEG, PNG, GIF, WebP,
+  PDF, plain text, MP3, Ogg, WAV, MP4 or WebM) totaling 5 MB, must be readable by the
+  user, and must belong to the message's company. Active formats such as HTML and SVG
+  are refused.
+- **Queued delivery.** An MMS is stored as outgoing `sms.sms` rows with immutable
+  snapshots of its attachments and its originating company (the target message's record
+  company, or the target record's company for a message-less mass send, otherwise the
+  composer's company). It waits for Odoo's SMS queue/cron instead of being sent inside
+  the composing transaction. This commits the attachment rows and signed media URLs
+  before the provider fetches them; later edits to the sender's original upload do not
+  affect the queued file. The composer's and panel's message logs are updated
+  immediately; the provider request happens when the queue sends.
+- **Sender capability.** Each synced number stores the provider's SMS and MMS
+  capabilities. If a number has not been synced since the capability field existed, the
+  first MMS send asks the provider and caches the answer. A sender without MMS fails
+  with "This number cannot send picture messages."; it is never silently sent as
+  text-only.
+- **Provider media URLs.** The provider receives one signed
+  `/voiceml/media/<company_id>/<sms_uuid>/<attachment_id>?expires=…&token=…` URL per
+  file. The HMAC-SHA256 token is bound to the company, SMS uuid, exact immutable
+  snapshot and expiry (one hour). The public route rechecks the snapshot's SMS uuid,
+  passive MIME type and 5 MB limit, streams it through Odoo's attachment stream with
+  safe headers, and keeps serving it if the SMS row is cleaned up during that hour.
+  Tampered, altered or expired URLs answer `404`.
+- **Text-only SMS** has no attachment context or `MediaUrl` parameter and keeps the
+  existing immediate/queued behavior.
+
 ## Delivery receipts
 
-The provider posts each status change to the message's callback URL. The callback is
-applied only when the uuid, the company and the Message SID all match.
+The provider posts each status change to the message's callback URL. The tracker is
+bound to the uuid and company when Odoo queues the message, so an early callback can
+bind the provider Message SID before the create response returns. A callback is ignored
+when the SID belongs to another message, and repeat or backwards status callbacks do not
+duplicate the message or downgrade a delivered notification.
 
 | Provider status                   | Odoo state       |
 | --------------------------------- | ---------------- |
@@ -81,8 +116,8 @@ The provider's error message is kept as the failure reason.
 
 ### Receipts that were missed
 
-A receipt can reach Odoo before the transaction that sent the message is committed. The
-message's SID is not stored yet at that moment, so the receipt matches nothing and is
+A receipt can reach Odoo before the transaction that queues the message is committed;
+the tracker is still invisible to the webhook, so the receipt matches nothing and is
 lost. A scheduled job, **VoiceML: ask for missing SMS delivery receipts**, recovers
 these:
 
@@ -177,8 +212,8 @@ and technical fields are refused when you save.
 
 ## Limits
 
-- Text only when sending, from the composer and from the browser phone; no outbound
-  media.
+- Picture messages carry at most ten supported files totaling 5 MB and require an
+  MMS-capable sending number; MMS is queued before delivery. Text-only SMS is unchanged.
 - One request per recipient, sent one after another.
 - See [Known limitations](limitations.md#sms) for threading and record-creation
   behaviour worth knowing before you rely on it.

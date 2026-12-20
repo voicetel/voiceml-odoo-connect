@@ -44,8 +44,10 @@
   the dial field, a recent call or the caller card; during a call the **Messages**
   button shows the conversations beside it. Received images and supported files appear
   as attachments, images inline and other formats as downloads, when both the file and
-  its record are readable. Users see only the texts on records they may read, and each
-  user has their own unread counts.
+  its record are readable. The paperclip button attaches up to ten supported pictures or
+  files totaling 5 MB to a reply, including a picture-only message, when the sending
+  number supports MMS. Users see only the texts on records they may read, and each user
+  has their own unread counts.
 - **Number card**: the address-card icon on the caller card, a recent call, a contact
   found from the dial field or an open conversation shows the number's contact, its
   latest twelve calls and texts, and the contact's leads, sales orders, purchase orders,
@@ -107,10 +109,13 @@
   tools (find/update contact, create record, schedule callback, log note, transfer, end
   call, press keys, switch language) and transfers the caller to a handoff target on
   request. Outbound agent calls need recorded, unrevoked AI-call consent on the contact.
-- **SMS**: send from the composer with the company's VoiceML number; inbound SMS lands
-  on the conversation that last messaged that number, or on the number's configured
-  record, or on the matched partner. Delivery receipts update the SMS state. Texts to
-  and from a number also show in the browser phone's conversation with that number.
+- **SMS and picture messages**: send text from the composer with the company's VoiceML
+  number, or attach up to ten supported files totaling 5 MB from an MMS-capable sender;
+  inbound SMS lands on the conversation that last messaged that number, or on the
+  number's configured record, or on the matched partner, with supported inbound media
+  downloaded as access-checked attachments. Delivery receipts update the SMS state.
+  Texts and pictures to and from a number also show in the browser phone's conversation
+  with that number.
 - **Calls and recordings**: every call is logged on the contact with its recording,
   voicemail, transcript, summary and price; a missed call notifies the user. Calls from
   the browser phone are logged from the provider's call events, on both providers.

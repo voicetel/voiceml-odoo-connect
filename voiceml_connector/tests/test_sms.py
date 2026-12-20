@@ -12,13 +12,22 @@ from odoo.tools.misc import file_path
 
 from odoo.addons.sms.tools.sms_api import SmsApi
 
-from .common import ACCOUNT_SID, API_KEY, PROVIDER, VoiceMLHttpCase, json_response, sid
+from .common import (
+    ACCOUNT_SID,
+    API_KEY,
+    BASE_URL,
+    PROVIDER,
+    VoiceMLHttpCase,
+    json_response,
+    sid,
+)
 
 CUSTOMER = "+15005550100"
 LINE = "+15005550006"
 
 
 def message_response(form, number=1):
+    media = form.get_list("MediaUrl") if hasattr(form, "get_list") else []
     return json_response(
         {
             "sid": sid("SM", number),
@@ -26,10 +35,10 @@ def message_response(form, number=1):
             "api_version": "2010-04-01",
             "to": form["To"],
             "from": form["From"],
-            "body": form["Body"],
+            "body": form.get("Body") or "",
             "status": "queued",
             "num_segments": "1",
-            "num_media": "0",
+            "num_media": str(len(media)),
             "direction": "outbound-api",
             "date_created": "Fri, 11 Dec 2026 11:00:00 +0000",
             "date_updated": "Fri, 11 Dec 2026 11:00:00 +0000",
@@ -49,6 +58,13 @@ class TestSms(VoiceMLHttpCase):
         Number = cls.env["voiceml.number"].with_context(voiceml_sync=True)
         cls.line = Number.create({"phone": LINE, "sid": sid("PN", 1)})
         cls.other_line = Number.create({"phone": "+15005550007", "sid": sid("PN", 2)})
+        (cls.line | cls.other_line).write(
+            {
+                "voiceml_sms_capable": True,
+                "voiceml_mms_capable": True,
+                "voiceml_capabilities_synced": True,
+            }
+        )
         cls.company.write({"voiceml_sms": True, "voiceml_sms_number_id": cls.line.id})
         cls.partner = cls.env["res.partner"].create(
             {"name": "Customer", "phone": CUSTOMER}
@@ -77,6 +93,39 @@ class TestSms(VoiceMLHttpCase):
             ],
             order="id desc",
             limit=1,
+        )
+
+    def attachment(
+        self, name="photo.jpg", content=b"image", mimetype="image/jpeg", **values
+    ):
+        data = {
+            "name": name,
+            "datas": base64.b64encode(content),
+            "mimetype": mimetype,
+            "res_model": "res.partner",
+            "res_id": self.partner.id,
+        }
+        data.update(values)
+        return self.env["ir.attachment"].create(data)
+
+    def mms_composer(self, attachments, body="Look", sender=None):
+        return (
+            self.env["sms.composer"]
+            .with_context(active_model="res.partner", active_id=self.partner.id)
+            .create(
+                {
+                    "body": body,
+                    "voiceml_number_id": (sender or self.other_line).id,
+                    "voiceml_attachment_ids": [(6, 0, attachments.ids)],
+                }
+            )
+        )
+
+    def latest_sms(self):
+        return (
+            self.env["sms.sms"]
+            .sudo()
+            .search([("uuid", "!=", False)], order="id desc", limit=1)
         )
 
     def test_send(self):
@@ -613,6 +662,448 @@ class TestSms(VoiceMLHttpCase):
         linked = self.env["res.partner"].search([("parent_id", "=", self.partner.id)])
         self.assertEqual(linked.name, f"SMS from {CUSTOMER}")
         self.assertTrue(self.env["mail.notification"]._fields["sms_number"].index)
+
+    def test_composer_mms_queues_and_provider_fetches_signed_media(self):
+        attachment = self.attachment()
+        composer = self.mms_composer(attachment)
+        with self.mock_api(lambda request: self.fail("MMS sent before commit")):
+            composer.action_send_sms()
+        sms = self.latest_sms()
+        self.assertEqual(sms.state, "outgoing")
+        snapshot = sms.voiceml_attachment_ids
+        self.assertEqual(len(snapshot), 1)
+        self.assertNotEqual(snapshot, attachment)
+        self.assertEqual(snapshot.name, "photo.jpg")
+        self.assertEqual(snapshot.raw, b"image")
+        self.assertEqual(snapshot.res_model, "sms.sms")
+        self.assertEqual(snapshot.res_id, sms.id)
+        self.assertEqual(snapshot.voiceml_sms_uuid, sms.uuid)
+        self.assertEqual(sms.voiceml_number_id, self.other_line)
+        self.assertEqual(sms.voiceml_company_id, self.company)
+        copy = sms.mail_message_id.attachment_ids
+        self.assertEqual(len(copy), 1)
+        self.assertEqual(copy.name, "photo.jpg")
+        self.assertEqual(copy.raw, b"image")
+        self.assertEqual(copy.mimetype, "image/jpeg")
+        self.assertEqual(
+            (copy.res_model, copy.res_id), ("res.partner", self.partner.id)
+        )
+
+        requests = []
+
+        def handler(request):
+            query = httpx.QueryParams(request.content.decode())
+            requests.append(query)
+            return message_response(query, 1)
+
+        # The queued snapshot, not the sender's mutable upload, is delivered.
+        attachment.write(
+            {
+                "datas": base64.b64encode(b"changed"),
+                "mimetype": "text/plain",
+            }
+        )
+        with self.mock_api(handler):
+            sms.send()
+        self.assertEqual(len(requests), 1)
+        form = requests[0]
+        self.assertEqual(form["To"], CUSTOMER)
+        self.assertEqual(form["From"], "+15005550007")
+        self.assertEqual(form["Body"], "Look")
+        media = form.get_list("MediaUrl")
+        self.assertEqual(len(media), 1)
+        url = media[0]
+        self.assertIn(
+            f"/voiceml/media/{self.company.id}/{sms.uuid}/{snapshot.id}",
+            url,
+        )
+        path = url.replace(BASE_URL, "")
+        fetched = self.url_open(path)
+        self.assertEqual(fetched.status_code, 200)
+        self.assertEqual(fetched.content, b"image")
+        self.assertEqual(fetched.headers["Content-Type"], "image/jpeg")
+        self.assertEqual(fetched.headers["X-Content-Type-Options"], "nosniff")
+        with patch("odoo.addons.voiceml_connector.tools.media.MAX_MEDIA_BYTES", 3):
+            self.assertEqual(self.url_open(path).status_code, 404)
+        snapshot.write({"mimetype": "text/html"})
+        self.assertEqual(self.url_open(path).status_code, 404)
+        snapshot.write({"mimetype": "image/jpeg"})
+        bad = url[:-1] + ("0" if not url.endswith("0") else "1")
+        self.assertEqual(self.url_open(bad.replace(BASE_URL, "")).status_code, 404)
+        expired = self.company._voiceml_mms_media_url(sms.uuid, snapshot.id, ttl=-1)
+        self.assertEqual(self.url_open(expired.replace(BASE_URL, "")).status_code, 404)
+        callback = form["StatusCallback"]
+        self.assertTrue(callback.startswith(f"{BASE_URL}/voiceml/webhook/sms-status/"))
+        uuid = callback.rsplit("/", 1)[1]
+        self.post(
+            f"/voiceml/webhook/sms-status/{uuid}",
+            {"MessageSid": sid("SM", 1), "MessageStatus": "delivered"},
+        )
+        self.assertEqual(self.notification().notification_status, "sent")
+        opened = self.env["res.users"].voiceml_phone_thread(CUSTOMER)
+        self.assertTrue(opened["messages"][-1]["attachments"][0]["image"])
+        # The immutable snapshot and its SMS UUID stay servable after cleanup.
+        sms.unlink()
+        fetched = self.url_open(path)
+        self.assertEqual(fetched.status_code, 200)
+        self.assertEqual(fetched.content, b"image")
+
+    def test_composer_mms_validation_and_sender_capability(self):
+        bad = self.attachment("page.html", b"<b>x</b>", "text/html")
+        with self.assertRaisesRegex(UserError, "file type"):
+            self.mms_composer(bad).action_send_sms()
+        self.assertFalse(self.latest_sms())
+
+        photo = self.attachment(content=b"1234")
+        with patch("odoo.addons.voiceml_connector.tools.media.MAX_MEDIA_BYTES", 3):
+            with self.assertRaisesRegex(UserError, "5 MB"):
+                self.mms_composer(photo).action_send_sms()
+        self.assertFalse(self.latest_sms())
+
+        many = self.env["ir.attachment"]
+        for index in range(11):
+            many |= self.attachment(f"p{index}.png", b"x", "image/png")
+        with self.assertRaisesRegex(UserError, "at most 10"):
+            self.mms_composer(many).action_send_sms()
+
+        user = new_test_user(
+            self.env,
+            "vml_mms_user",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        call = self.env["voiceml.call"].create(
+            {
+                "sid": sid("CA", 998),
+                "company_id": self.company.id,
+                "direction": "inbound",
+                "user_id": self.env.user.id,
+            }
+        )
+        foreign = self.attachment(res_model="voiceml.call", res_id=call.id)
+        with self.assertRaisesRegex(UserError, "may not attach"):
+            self.env["sms.sms"]._voiceml_checked_media(foreign, user, self.company)
+        far = self.env["res.company"].create({"name": "MMS Far"})
+        foreign_company = self.attachment(company_id=far.id)
+        with self.assertRaisesRegex(UserError, "message's company"):
+            self.env["sms.sms"]._voiceml_checked_media(
+                foreign_company, self.env.user, self.company
+            )
+
+        good = self.attachment(content=b"image")
+        self.other_line.voiceml_mms_capable = False
+        self.mms_composer(good).action_send_sms()
+        sms = self.latest_sms()
+        with self.mock_api(
+            lambda request: self.fail("incapable sender contacted")
+        ) as requests:
+            sms.send()
+        self.assertFalse(requests)
+        notification = self.notification()
+        self.assertEqual(notification.notification_status, "exception")
+        self.assertIn("cannot send picture messages", notification.failure_reason)
+
+        self.other_line.write(
+            {
+                "voiceml_mms_capable": False,
+                "voiceml_capabilities_synced": False,
+            }
+        )
+        self.mms_composer(good).action_send_sms()
+        sms = self.latest_sms()
+        methods = []
+
+        def handler(request):
+            methods.append((request.method, request.url.path))
+            if request.method == "GET" and "/IncomingPhoneNumbers/" in request.url.path:
+                return json_response(
+                    {
+                        "sid": self.other_line.sid,
+                        "account_sid": ACCOUNT_SID,
+                        "phone_number": self.other_line.phone,
+                        "capabilities": {
+                            "voice": True,
+                            "sms": True,
+                            "mms": True,
+                        },
+                    }
+                )
+            return message_response(httpx.QueryParams(request.content.decode()), 2)
+
+        with self.mock_api(handler):
+            sms.send()
+        self.assertIn("GET", [method for method, _path in methods])
+        self.assertIn("POST", [method for method, _path in methods])
+        self.assertTrue(self.other_line.voiceml_capabilities_synced)
+        self.assertTrue(self.other_line.voiceml_mms_capable)
+
+    def test_deferred_mms_retains_company_and_never_falls_back(self):
+        attachment = self.attachment()
+        composer = self.env["sms.composer"].create(
+            {
+                "composition_mode": "numbers",
+                "numbers": CUSTOMER,
+                "body": "Numbers",
+                "voiceml_number_id": self.other_line.id,
+                "voiceml_attachment_ids": [(6, 0, attachment.ids)],
+            }
+        )
+        with self.mock_api(lambda request: self.fail("MMS sent before commit")):
+            composer.action_send_sms()
+        sms = self.latest_sms()
+        self.assertEqual(sms.voiceml_company_id, self.company)
+        self.assertFalse(sms.mail_message_id)
+        far = self.env["res.company"].create(
+            {
+                "name": "Cron Other",
+                "voiceml_provider": PROVIDER,
+                "voiceml_account_sid": "AC" + "e" * 32,
+                "voiceml_api_key": "far-key",
+            }
+        )
+        far_number = (
+            self.env["voiceml.number"]
+            .with_context(voiceml_sync=True)
+            .create(
+                {
+                    "phone": "+15005550009",
+                    "sid": sid("PN", 9),
+                    "company_id": far.id,
+                }
+            )
+        )
+        far_number.write(
+            {
+                "voiceml_sms_capable": True,
+                "voiceml_mms_capable": True,
+                "voiceml_capabilities_synced": True,
+            }
+        )
+        far.write({"voiceml_sms": True, "voiceml_sms_number_id": far_number.id})
+        sent = []
+
+        def handler(request):
+            sent.append(request)
+            return message_response(httpx.QueryParams(request.content.decode()), 1)
+
+        with self.mock_api(handler):
+            sms.with_company(far).send()
+        self.assertEqual(len(sent), 1)
+        form = httpx.QueryParams(sent[0].content.decode())
+        self.assertEqual(form["From"], self.other_line.phone)
+        expected = base64.b64encode(f"{ACCOUNT_SID}:{API_KEY}".encode()).decode()
+        self.assertEqual(sent[0].headers["Authorization"], f"Basic {expected}")
+
+        far_partner = self.env["res.partner"].create(
+            {
+                "name": "Far Contact",
+                "phone": "+15005550199",
+                "company_id": far.id,
+            }
+        )
+        far_attachment = (
+            self.env["ir.attachment"]
+            .sudo()
+            .create(
+                {
+                    "name": "far.jpg",
+                    "datas": base64.b64encode(b"far-image"),
+                    "mimetype": "image/jpeg",
+                    "res_model": "res.partner",
+                    "res_id": far_partner.id,
+                    "company_id": far.id,
+                }
+            )
+        )
+        far_composer = (
+            self.env["sms.composer"]
+            .with_context(
+                active_model="res.partner",
+                active_id=far_partner.id,
+                allowed_company_ids=[self.company.id, far.id],
+            )
+            .create(
+                {
+                    "body": "From far",
+                    "voiceml_attachment_ids": [(6, 0, far_attachment.ids)],
+                }
+            )
+        )
+        with self.mock_api(lambda request: self.fail("MMS sent before commit")):
+            far_composer.action_send_sms()
+        far_sms = self.latest_sms()
+        self.assertEqual(far_sms.voiceml_company_id, far)
+        self.assertEqual(far_sms.mail_message_id.record_company_id, far)
+        self.assertEqual(far_sms.voiceml_attachment_ids.company_id, far)
+        sent.clear()
+        with self.mock_api(handler):
+            far_sms.with_company(self.company).send()
+        self.assertEqual(len(sent), 1)
+        far_form = httpx.QueryParams(sent[0].content.decode())
+        self.assertEqual(far_form["From"], far_number.phone)
+        far_expected = base64.b64encode(f"AC{'e' * 32}:far-key".encode()).decode()
+        self.assertEqual(sent[0].headers["Authorization"], f"Basic {far_expected}")
+
+        mass_composer = (
+            self.env["sms.composer"]
+            .with_context(
+                active_model="res.partner",
+                active_ids=[far_partner.id],
+                allowed_company_ids=[self.company.id, far.id],
+            )
+            .create(
+                {
+                    "composition_mode": "mass",
+                    "res_model": "res.partner",
+                    "res_ids": str([far_partner.id]),
+                    "mass_keep_log": False,
+                    "body": "Mass far",
+                    "voiceml_attachment_ids": [(6, 0, far_attachment.ids)],
+                }
+            )
+        )
+        with self.mock_api(lambda request: self.fail("mass MMS sent immediately")):
+            mass_composer.action_send_sms()
+        mass_sms = self.latest_sms()
+        self.assertEqual(mass_sms.voiceml_company_id, far)
+        self.assertFalse(mass_sms.mail_message_id)
+        self.assertEqual(mass_sms.voiceml_attachment_ids.company_id, far)
+        sent.clear()
+        with self.mock_api(handler):
+            mass_sms.with_company(self.company).send()
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(
+            httpx.QueryParams(sent[0].content.decode())["From"], far_number.phone
+        )
+
+        self.company.voiceml_sms = False
+        env = self.env(
+            context={
+                "allowed_company_ids": [self.company.id],
+                "voiceml_company_id": self.company.id,
+                "voiceml_attachment_ids": attachment.ids,
+            }
+        )
+        blocked = (
+            env["sms.sms"]
+            .sudo()
+            .create({"body": "Blocked", "number": CUSTOMER, "state": "outgoing"})
+        )
+        with self.mock_api(
+            lambda request: self.fail("MMS fell back to another provider")
+        ) as requests:
+            blocked.send()
+        self.assertFalse(requests)
+        self.assertEqual(blocked.state, "error")
+
+    def test_early_and_repeated_receipts_do_not_duplicate_mms(self):
+        attachment = self.attachment()
+        self.mms_composer(attachment).action_send_sms()
+        sms = self.latest_sms()
+        requests = []
+
+        def handler(request):
+            query = httpx.QueryParams(request.content.decode())
+            requests.append(query)
+            uuid = query["StatusCallback"].rsplit("/", 1)[1]
+            response = self.post(
+                f"/voiceml/webhook/sms-status/{uuid}",
+                {"MessageSid": sid("SM", 1), "MessageStatus": "delivered"},
+            )
+            self.assertEqual(response.status_code, 204)
+            return message_response(query, 1)
+
+        with self.mock_api(handler):
+            sms.send()
+        self.assertEqual(len(requests), 1)
+        notification = self.notification()
+        self.assertEqual(notification.notification_status, "sent")
+        callback = requests[0]["StatusCallback"].replace(BASE_URL, "")
+        message_count = self.env["mail.message"].search_count(
+            [("model", "=", "res.partner"), ("res_id", "=", self.partner.id)]
+        )
+        sms_count = self.env["sms.sms"].sudo().search_count([])
+        for status, error in (
+            ("delivered", None),
+            ("delivered", None),
+            ("sent", None),
+            ("failed", ""),
+            ("failed", "30003"),
+            ("undelivered", ""),
+            ("queued", None),
+        ):
+            params = {"MessageSid": sid("SM", 1), "MessageStatus": status}
+            if error is not None:
+                params["ErrorCode"] = error
+            self.post(callback, params)
+        notification.invalidate_recordset()
+        self.assertEqual(notification.notification_status, "sent")
+        self.assertEqual(
+            self.env["mail.message"].search_count(
+                [("model", "=", "res.partner"), ("res_id", "=", self.partner.id)]
+            ),
+            message_count,
+        )
+        self.assertEqual(self.env["sms.sms"].sudo().search_count([]), sms_count)
+
+    def test_panel_mms_payload_queues_and_validates(self):
+        user = self.texter()
+        Users = self.env["res.users"].with_user(user)
+        data = base64.b64encode(b"panel-image").decode()
+        with self.mock_api(lambda request: self.fail("panel MMS sent before commit")):
+            opened = Users.voiceml_phone_text(
+                CUSTOMER,
+                "",
+                [{"name": "panel.jpg", "mimetype": "image/jpeg", "data": data}],
+            )
+        line = opened["messages"][-1]
+        self.assertEqual(line["body"], "")
+        self.assertEqual(len(line["attachments"]), 1)
+        self.assertTrue(line["attachments"][0]["image"])
+        self.assertTrue(line["attachments"][0]["url"].startswith("/web/image/"))
+        sms = self.latest_sms()
+        self.assertEqual(sms.state, "outgoing")
+        self.assertEqual(sms.voiceml_attachment_ids.mapped("raw"), [b"panel-image"])
+
+        forms = []
+
+        def handler(request):
+            query = httpx.QueryParams(request.content.decode())
+            forms.append(query)
+            return message_response(query, 1)
+
+        with self.mock_api(handler):
+            sms.send()
+        self.assertEqual(len(forms[0].get_list("MediaUrl")), 1)
+
+        sent = []
+        with self.mock_api(
+            lambda request: sent.append(
+                dict(httpx.QueryParams(request.content.decode()))
+            )
+            or message_response(sent[-1], 2)
+        ):
+            Users.voiceml_phone_text(CUSTOMER, "Plain")
+        self.assertEqual(len(sent), 1)
+        self.assertNotIn("MediaUrl", sent[0])
+
+        for payload, error in (
+            (
+                [{"name": "x.html", "mimetype": "text/html", "data": data}],
+                "file type",
+            ),
+            (
+                [{"name": "x.jpg", "mimetype": "image/jpeg", "data": "@@@"}],
+                "invalid",
+            ),
+            (
+                [{"name": "x.jpg", "mimetype": "image/jpeg", "data": ""}],
+                "empty",
+            ),
+        ):
+            with self.assertRaisesRegex(UserError, error):
+                Users.voiceml_phone_text(CUSTOMER, "Hi", payload)
+        with self.assertRaisesRegex(UserError, "Write the text"):
+            Users.voiceml_phone_text(CUSTOMER, "  ")
 
     # the browser phone's conversations
 
