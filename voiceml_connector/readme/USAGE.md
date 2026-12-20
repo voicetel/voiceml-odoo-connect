@@ -8,7 +8,10 @@
   attended transfers after a consultation, to a phone number or to a colleague. A
   second call during a call can be declined, or answered with the first on hold; on
   VoiceML the two calls can be switched between, and a call held to dial another. A colleague is rung like any call to them; the call records
-  who transferred it and to whom. Colleagues can also be called by name; the call is
+  who transferred it and to whom. **Park** puts a call in one of the company's parking
+  slots (Settings › VoiceML › Browser Phone › Call Parking, six by default), and any
+  VoiceML user of the company picks it up from the **Parked** tab; a parked call nobody
+  picks up within three minutes rings the user who parked it. Colleagues can also be called by name; the call is
   logged as an **Internal** call that both users see. With **Ring Browser Phone**, calls
   to the user ring it together with their own phone.
 - **Recording from the browser phone**: under the company's **Record Browser Calls**,

@@ -300,10 +300,10 @@ The browser phone is a phone panel in the top-right of the web client. The brows
 the provider's own RTC SDK: the VoiceML RTC SDK, which the connector ships, on a VoiceML
 company, and Twilio's Voice JavaScript SDK, which the optional `voiceml_twilio_phone`
 add-on ships, on a Twilio company. Both SDKs have the same API and the same access
-token, so everything else (the panel, the token, the call tickets, logging and transfer)
-is one implementation for both providers. Hold is the exception: the VoiceML RTC SDK
-holds a call in the call itself, and on Twilio Odoo moves the other party to a hold
-queue. How it works is described in [Browser phone](browser-phone.md).
+token, so everything else (the panel, the token, the call tickets, logging, transfer and
+parking) is one implementation for both providers. Hold is the exception: the VoiceML
+RTC SDK holds a call in the call itself, and on Twilio Odoo moves the other party to a
+hold queue. How it works is described in [Browser phone](browser-phone.md).
 
 ### Settings
 
@@ -361,6 +361,21 @@ they are separate from the number's **Record User Calls**. A call already record
 its number's **Record User Calls** shows as recorded by the company, and its user cannot
 start a second recording or stop it. Users reload the page after a change. See
 [Recording](browser-phone.md#recording).
+
+### Call parking
+
+**Settings › VoiceML › Browser Phone › Call Parking**, per company, for system
+administrators:
+
+| Field         | Meaning                                                                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parking Slots | The slots any browser phone user of the company can park a call in, for another to pick it up. 6 by default, at most 20 ("A company has between 0 and 20 parking slots."). 0 turns parking off |
+
+A parked call nobody picks up within three minutes rings the user who parked it, as any
+call to them. Each slot is a queue on the account named after the database and the
+company, so companies and databases sharing an account do not share slots. Nothing is
+pushed to the provider. Users reload the page after a change. See
+[Call parking](browser-phone.md#call-parking).
 
 ### Calls to a user
 
@@ -422,6 +437,11 @@ and phone keep ringing.
   recorded after the transfer. An attended transfer (**Consult**, then **Transfer**)
   joins the two other parties in a conference of two, through the same API. Nothing
   needs to be configured for either. Mute and the keypad are the SDK's.
+- **Parking.** During a call the panel parks the other party in one of the company's
+  [parking slots](#call-parking), and any VoiceML user of the company picks it up from
+  the **Parked** tab. Odoo moves the other party into the slot's queue through the REST
+  API, on both providers, and a pick-up brings it to the taker's browser with a
+  single-use ticket; the first to pick up wins.
 - **Call log.** The leg to the destination of a call from the browser is logged as an
   outbound call when the provider reports it, on both providers, and its status follows
   the provider's events. On a CRM lead the outcome is written to that lead once.

@@ -2,8 +2,8 @@ Connects Odoo to VoiceTel VoiceML, a voice and messaging platform that follows
 Twilio's TwiML and REST API contract. Calls to your numbers ring the right user on
 their own phone, run a call flow (a spoken menu, a ring group, or an app), or reach
 an AI voice agent. A browser phone in the web client, running the provider's own RTC
-SDK, places calls, rings for calls to the user, and holds them and transfers them to a
-number or to a colleague. Calls, recordings, voicemail,
+SDK, places calls, rings for calls to the user, holds them, transfers them to a number
+or to a colleague, and parks them for a colleague to pick up. Calls, recordings, voicemail,
 transcripts and SMS are logged on the contact, and stored recordings of ordinary
 calls can be transcribed and summarised through a model API. The optional
 `voiceml_crm` add-on links calls to CRM leads and opportunities. The same module

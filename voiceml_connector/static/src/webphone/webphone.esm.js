@@ -23,6 +23,7 @@ const RETRY_MAX = 60000;
 const LEAVE_GRACE = 5000;
 const SYSTRAY_KEY = "voiceml_connector.webphone";
 const HELD = "voiceml_phone/held";
+const PARKED = "voiceml_phone/parked";
 // Errors after which the device stays signed out until it gets a new token.
 const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31207]);
 // How long the dial field waits for more typing before it searches.
@@ -62,6 +63,7 @@ const NO_CALL = {
     canHoldInCall: false,
     recording: false,
     recordingPending: false,
+    parkOpen: false,
 };
 // How long the panel's Do Not Disturb lasts, in minutes.
 const DND_MINUTES = 60;
@@ -150,6 +152,10 @@ export class Webphone extends Component {
             // The other line, on hold in its call while this one is on screen
             otherLine: false,
             held: false,
+            // The company's parking slots, and who is parked in them
+            parkSlots: 0,
+            parked: [],
+            parkOpen: false,
             pending: false,
             open: false,
         });
@@ -168,13 +174,16 @@ export class Webphone extends Component {
             detail.handled = this.dialFromField(detail.number, detail.leadId);
         });
         this.onHeldChanged = () => this.refreshHeld();
+        this.onParkedChanged = () => this.refreshParked();
         useExternalListener(browser, "keydown", (ev) => this.onKeydown(ev));
         onMounted(() => {
             this.bus.subscribe(HELD, this.onHeldChanged);
+            this.bus.subscribe(PARKED, this.onParkedChanged);
             this.start();
         });
         onWillUnmount(() => {
             this.bus.unsubscribe(HELD, this.onHeldChanged);
+            this.bus.unsubscribe(PARKED, this.onParkedChanged);
             this.stop();
         });
     }
@@ -266,6 +275,18 @@ export class Webphone extends Component {
         return this.canControl && Boolean(this.state.otherLine || this.state.held);
     }
 
+    /** The slots show on their tab, or during a call once Park is pressed. */
+    get showParking() {
+        if (!this.state.parkSlots || this.state.status !== "registered") {
+            return false;
+        }
+        return this.state.phase ? this.state.parkOpen : this.state.tab === "parked";
+    }
+
+    get parkedCount() {
+        return this.state.parked.filter((slot) => slot.remote).length;
+    }
+
     toggle() {
         this.state.open = !this.state.open;
         if (this.state.open && this.state.error) {
@@ -297,6 +318,9 @@ export class Webphone extends Component {
             this.state.dndUntil = registration.dnd_until || false;
             this.state.recordingPolicy = registration.recording || "off";
             this.state.held = registration.held || false;
+            this.state.parkSlots = registration.park_slots || 0;
+            // The Parked tab's count shows from the start
+            this.refreshParked();
             this.state.status = "registering";
             const {Device} = await load();
             if (!current()) {
@@ -1037,6 +1061,80 @@ export class Webphone extends Component {
         }
     }
 
+    // Parking: a call put in a company slot, for anyone to pick up
+
+    async refreshParked() {
+        if (!this.state.parkSlots) {
+            return;
+        }
+        try {
+            const parked = await this.orm.silent.call(
+                "res.users",
+                "voiceml_phone_parked",
+                []
+            );
+            if (!this.stopped) {
+                this.state.parked = parked || [];
+            }
+        } catch {
+            // The next change, or the next page, shows it.
+        }
+    }
+
+    toggleParking() {
+        this.state.parkOpen = !this.state.parkOpen;
+        if (this.state.parkOpen) {
+            this.refreshParked();
+        }
+    }
+
+    /** Park the other party of the call on screen; the browser leaves the call. */
+    async park(ev) {
+        const call = this.session;
+        const slot = Number(ev.currentTarget.dataset.slot);
+        if (!this.canControl) {
+            return;
+        }
+        this.state.pending = true;
+        try {
+            await this.orm.call("voiceml.call", "action_browser_park", [
+                this.state.callSid,
+                slot,
+            ]);
+            this.state.parkOpen = false;
+            this.notification.add(_t("The call is parked in slot %s.", slot));
+            this.leave(call);
+        } catch (error) {
+            this.refreshParked();
+            throw error;
+        } finally {
+            this.state.pending = false;
+        }
+    }
+
+    /** Take the call parked in a slot, on a new browser call. */
+    async pickUp(ev) {
+        const slot = Number(ev.currentTarget.dataset.slot);
+        const device = this.device;
+        if (this.session || this.dialing || this.state.pending || !device) {
+            return;
+        }
+        this.dialing = true;
+        try {
+            const {ticket, remote} = await this.orm.call(
+                "voiceml.call",
+                "action_browser_pick_up",
+                [slot]
+            );
+            await this.connect(device, ticket, remote);
+        } catch (error) {
+            this.refreshParked();
+            throw error;
+        } finally {
+            this.dialing = false;
+        }
+    }
+
     // The keypad, the directory and favorites
 
     get favoritesKey() {
@@ -1157,6 +1255,8 @@ export class Webphone extends Component {
         this.state.tab = ev.currentTarget.dataset.tab;
         if (this.state.tab === "favorites") {
             this.loadFavoriteColleagues();
+        } else if (this.state.tab === "parked") {
+            this.refreshParked();
         }
     }
 

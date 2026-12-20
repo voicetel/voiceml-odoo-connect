@@ -18,6 +18,8 @@ from .voiceml_number import E164, PHONE_SID
 
 _logger = logging.getLogger(__name__)
 
+MAX_PARK_SLOTS = 20
+
 ACCOUNT_SID = re.compile(r"^AC[0-9A-Za-z]{32}$")
 HOSTNAME = re.compile(
     r"^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
@@ -101,6 +103,12 @@ class ResCompany(models.Model):
     )
     voiceml_phone_app_sid = fields.Char(
         "TwiML App SID", groups="base.group_system", copy=False
+    )
+    voiceml_park_slots = fields.Integer(
+        "Parking Slots",
+        default=6,
+        help="Slots any browser phone user of the company can park a call in, "
+        "for another to pick it up. 0 turns parking off.",
     )
     voiceml_browser_recording = fields.Selection(
         [("off", "Off"), ("choice", "User's Choice"), ("always", "Always")],
@@ -341,6 +349,17 @@ class ResCompany(models.Model):
             "tag": "display_notification",
             "params": {"message": message, "sticky": sticky, "type": "info"},
         }
+
+    @api.constrains("voiceml_park_slots")
+    def _check_voiceml_park_slots(self):
+        for company in self:
+            if not 0 <= company.voiceml_park_slots <= MAX_PARK_SLOTS:
+                raise ValidationError(
+                    self.env._(
+                        "A company has between 0 and %s parking slots.",
+                        MAX_PARK_SLOTS,
+                    )
+                )
 
     @api.constrains("voiceml_signing_key_sid", "voiceml_phone_app_sid")
     def _check_voiceml_phone(self):

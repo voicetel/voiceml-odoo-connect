@@ -118,6 +118,13 @@
                                 <label for="voiceml_recording_beep" />
                             </div>
                         </setting>
+                        <setting
+                            company_dependent="1"
+                            string="Call Parking"
+                            help="Slots any browser phone user of the company can park a call in, for another to pick it up. A parked call nobody picks up within three minutes rings the user who parked it. 0 turns parking off."
+                        >
+                            <field name="voiceml_park_slots" />
+                        </setting>
                     </block>
                     <block title="Voicemail" name="voiceml_voicemail">
                         <setting

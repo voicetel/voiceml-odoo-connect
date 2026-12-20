@@ -112,7 +112,8 @@ while it is on, the dialer shows "Do not disturb: nothing rings you." The slider
 opens the [audio devices and phone checks](#audio-devices-and-phone-checks).
 
 When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
-**Favorites**.
+**Favorites**, and a fourth, **Parked**, when your company uses
+[call parking](#parking-a-call).
 
 ### Calling
 
@@ -155,7 +156,8 @@ When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
   once you save it, the dialer shows the name. On a call with a colleague, the dialer
   shows their name and photo with "Colleague".
 - **Mute**, **Hold**, **Hang up**, **Transfer**, **Transfer to a colleague** and
-  [**Consult first, then transfer**](#consulting-before-a-transfer), and on VoiceML
+  [**Consult first, then transfer**](#consulting-before-a-transfer), **Park** (the car
+  icon; see [Parking a call](#parking-a-call)), and on VoiceML
   [**Hold and dial**](#a-second-call).
 - **Record**, when your company lets you choose (its **Record Browser Calls** is
   **User's Choice**). The button is enabled once the call is connected. Press it to
@@ -353,15 +355,45 @@ transfer it themselves; their dialer still shows you as the caller.
 
 The call on hold and the consultation must be in the same Odoo tab.
 
+### Parking a call
+
+Park a call to let any colleague of your company who uses the browser phone pick it up
+in their own dialer. Your company has a number of parking slots, six unless an
+administrator changed it; with none, there is no **Park** button and no **Parked** tab.
+It works the same on VoiceML and Twilio.
+
+1. **Park.** During a call, press **Park** (the car icon). The slots are listed: "Free",
+   or who is parked there and by whom. Press **Park** next to a free slot. The other
+   person hears "Please hold.", your part of the call ends, and you see "The call is
+   parked in slot _N_." Tell your colleague the slot. "Slot _N_ is taken." means someone
+   used it first; pick another. Only the call you are on can be parked, not a call on
+   hold beside it.
+2. **Pick up.** When you are not on a call, open the **Parked** tab. A badge on the tab
+   counts the parked calls. Each parked call shows the contact's name (or the number,
+   when you may not see the contact) and who parked it. Press **Pick up**: the call
+   comes to your browser, and it is yours from then on. You can hold, transfer or park
+   it again, and the call record shows you as its user. Anyone can pick up a parked
+   call, you too. "Someone else is picking up this call." means a colleague was first.
+   "Nobody is parked in this slot." means the call has left the slot.
+
+The **Parked** tab follows every change at once, in every Odoo tab of every colleague.
+The contact's chatter gets "Call parked by _you_ in slot _N_." and, when a colleague
+picks it up, "Parked call picked up by _colleague_."
+
+**When nobody picks it up.** After three minutes the call leaves the slot and rings the
+person who parked it, as any call to them: your phone and browser phone, with your
+screening, and your voicemail when you do not answer, or at once while Do Not Disturb is
+on. If the other person hangs up while parked, the slot is free again.
+
 ### Which calls ring the browser phone
 
 If an administrator selected **Ring Browser Phone** on your user, calls routed to you (a
 number routed to you, a menu option, a ring group you belong to, an AI agent's transfer,
-a colleague's transfer or call) ring the browser, together with your **VoiceML Phone**
-if set; the first to answer takes the call. Without a VoiceML Phone the browser alone
-rings. Keep an Odoo tab open with the phone showing **Ready**. If screening is on,
-answer and press **1** on the keypad. While [Do Not Disturb](#do-not-disturb) is on,
-nothing rings.
+a colleague's transfer or call, a call you parked that nobody picked up) ring the
+browser, together with your **VoiceML Phone** if set; the first to answer takes the
+call. Without a VoiceML Phone the browser alone rings. Keep an Odoo tab open with the
+phone showing **Ready**. If screening is on, answer and press **1** on the keypad. While
+[Do Not Disturb](#do-not-disturb) is on, nothing rings.
 
 ### Which browser calls are logged
 

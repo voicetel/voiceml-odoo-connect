@@ -510,6 +510,56 @@ sequenceDiagram
 
 The panel's side is described in [Browser phone](browser-phone.md#attended-transfer).
 
+### Call parking
+
+The same on both providers. During a connected call the user parks the other party in
+one of the company's slots (six by default, **Call Parking** in the settings), and any
+VoiceML user of the company picks it up from their own browser phone. Odoo moves **the
+other party's leg** with a REST call update into the slot's queue,
+`odoo_<database hash>_<company id>_park_<slot>`, and the browser leg ends. A pick-up is
+a new call from the taker's browser that dials that queue, as a resume from the hold
+queue does.
+
+```mermaid
+sequenceDiagram
+    participant A as Browser of the user who parks
+    participant T as Browser of the taker
+    participant O as Odoo
+    participant P as Provider
+    participant R as Other party
+    A->>O: action_browser_park(browser leg, slot 2)
+    O->>P: POST /Calls/other leg, Twiml=Enqueue park_2
+    P-->>A: the browser leg ends
+    loop about every 20 seconds
+        P->>O: POST /voiceml/webhook/phone/park/5
+        O-->>P: Say "Please hold.", Pause 20
+    end
+    T->>O: action_browser_pick_up(2)
+    O-->>T: pick-up ticket
+    T->>P: device.connect(Ticket)
+    P->>O: POST /voiceml/webhook/phone/app
+    O-->>P: Dial, Queue park_2
+    P-->>R: bridged to the taker's browser
+```
+
+- **One call per slot.** A slot that holds a call refuses another ("Slot _N_ is
+  taken."), also when two users park at the same moment.
+- **The first to pick up wins.** While another user's pick-up ticket may still be used
+  (two minutes), a pick-up is refused: "Someone else is picking up this call."
+- **The taker's call.** Once bridged, the call is the taker's: the call log entry's user
+  becomes the taker, and the taker's panel holds, transfers or parks it again. The
+  contact's chatter gets "Call parked by _user_ in slot _N_." and, when someone other
+  than that user picks it up, "Parked call picked up by _user_."
+- **Too long.** After three minutes the wait URL answers `<Leave/>`, and the slot's
+  action, `/voiceml/webhook/phone/unparked/<id>`, answers the same document as a call to
+  the user who parked it (see [To a user](#to-a-user)): their browser phone and VoiceML
+  Phone, screening, ring timeout and voicemail, or their voicemail at once under Do Not
+  Disturb.
+- **Hang-up.** A party who hangs up while parked frees the slot, through the slot's
+  action or `/voiceml/webhook/call-status`.
+
+The panel's side is described in [Browser phone](browser-phone.md#call-parking).
+
 ## Outbound agent call
 
 A user presses **AI Call** on a contact, or code calls

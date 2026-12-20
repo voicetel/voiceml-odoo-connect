@@ -1517,3 +1517,81 @@ test("a consultation that cannot be placed brings the caller back", async () => 
         "first hold:false",
     ]);
 });
+
+// Parking
+
+const PARKING = `${MENU} .o_voiceml_parking`;
+
+test("a call is parked in a free slot, and the browser leaves it", async () => {
+    mockPhone({park_slots: 2});
+    let parked = [
+        {slot: 1, remote: CALLER, name: "Caller Co", parked_by: "Ada"},
+        {slot: 2, remote: false},
+    ];
+    onRpc("res.users", "voiceml_phone_parked", () => parked);
+    onRpc("voiceml.call", "action_browser_park", ({args}) => {
+        expect.step(`park:${args.join(",")}`);
+        return {slot: args[1], remote: DESTINATION};
+    });
+    const phone = await mountRegistered();
+    mockNotifications(phone);
+    await activeCall(phone);
+    expect(PARKING).toHaveCount(0);
+    await contains(`${MENU} button[title='Park']`).click();
+    await waitFor(`${PARKING} li:contains(Caller Co)`);
+    // An occupied slot cannot take the call, and is not picked up during one
+    expect(`${MENU} button[title='Park the call in slot 1']`).toHaveCount(0);
+    expect(`${MENU} button[title='Pick up the call in slot 1']`).toHaveCount(0);
+    await contains(`${MENU} button[title='Park the call in slot 2']`).click();
+    await until(gone(PARKING));
+    expect(phone.state.phase).toBe("ending");
+    parked = [];
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `park:${LEG},2`,
+        "notify:info",
+    ]);
+});
+
+test("a parked call is picked up from the Parked tab, which follows the server", async () => {
+    mockPhone({park_slots: 2});
+    let parked = [
+        {slot: 1, remote: false},
+        {slot: 2, remote: CALLER, name: "", parked_by: "Ada"},
+    ];
+    onRpc("res.users", "voiceml_phone_parked", () => parked);
+    onRpc("voiceml.call", "action_browser_pick_up", ({args}) => {
+        expect.step(`pick up:${args[0]}`);
+        return {ticket: RESUME, remote: CALLER};
+    });
+    const phone = await mountRegistered();
+    // The count shows before the tab is opened
+    await waitFor(`${MENU} button[data-tab='parked'] .badge:contains(1)`);
+    await contains(`${MENU} button[data-tab='parked']`).click();
+    await waitFor(`${PARKING} li:contains(${CALLER})`);
+    expect(`${MENU} button[title='Park the call in slot 1']`).toHaveCount(0);
+    await contains(`${MENU} button[title='Pick up the call in slot 2']`).click();
+    await waitFor(REMOTE);
+    expect(phone.state.remote).toBe(CALLER);
+    phone.session.disconnect();
+    phone.session.emit("disconnect");
+    await until(gone(REMOTE));
+    // Another user parked a call: the bus says so, the tab shows it
+    parked = [
+        {slot: 1, remote: DESTINATION, name: "Called Co", parked_by: "Bea"},
+        {slot: 2, remote: false},
+    ];
+    phone.onParkedChanged();
+    await waitFor(`${PARKING} li:contains(Called Co)`);
+    expect.verifySteps(["pick up:2", `connect:${RESUME}`, "disconnect"]);
+});
+
+test("without parking slots the panel has no Parked tab and no Park button", async () => {
+    mockPhone({park_slots: 0});
+    const phone = await mountRegistered();
+    expect(`${MENU} button[data-tab='parked']`).toHaveCount(0);
+    await activeCall(phone);
+    expect(`${MENU} button[title='Park']`).toHaveCount(0);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});

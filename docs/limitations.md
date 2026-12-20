@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.6.0.
+page describes the current version, 19.0.2.7.0.
 
 ## Status
 
@@ -19,10 +19,12 @@ does not settle.
   codes. A user is reached through a number routed to them, a menu option, a ring group,
   an agent's transfer, or a colleague's call or transfer from the browser phone.
 - **No conferencing.** The browser phone offers mute, DTMF, hold and resume, a second
-  call with the first on hold, blind transfer to a phone number or to a colleague, and
-  attended transfer; a user's own phone does the rest. Conferencing is on the roadmap.
-- **No queues or call parking.** A call flow is a ring group, a spoken menu, an app, or
-  an AI agent.
+  call with the first on hold, blind transfer to a phone number or to a colleague,
+  attended transfer, and call parking; a user's own phone does the rest. Conferencing is
+  on the roadmap.
+- **No queues.** A call flow is a ring group, a spoken menu, an app, or an AI agent.
+  Call parking is offered from the browser phone only; see
+  [Browser phone](browser-phone.md#call-parking).
 - **A ring group has at most ten members**, the number of simultaneous `<Number>` nouns
   the provider documents for one `<Dial>`.
 - **Holidays do not recur.** A number's schedule is seven open/close pairs in one
@@ -59,8 +61,8 @@ does not settle.
   the answer to Odoo, a moment after the provider's answer, and not at all while Odoo is
   unreachable from the panel.
 - **A browser recording ends with the browser leg**: at hang-up, at a transfer, and on
-  Twilio when the call goes to the hold queue. A call resumed from the hold queue is a
-  new leg.
+  Twilio when the call goes to the hold queue, and when the call is parked. A call
+  resumed from the hold queue or picked up from a parking slot is a new leg.
 - **Browser recordings are not analysed** by recorded-call analysis, and **Listen** does
   not play them: their audio is available only as their attachment, once downloaded.
 - **Recorded-call analysis is narrow.** Only stored recordings of ordinary calls are
@@ -80,8 +82,8 @@ does not settle.
 - **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
   calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
   hold, resume, a second call during a call, blind transfer (to a number and to a
-  colleague), attended transfer and recording on either provider are covered by
-  automated tests only. _Unverified live._
+  colleague), attended transfer, call parking and recording on either provider are
+  covered by automated tests only. _Unverified live._
 - **Two calls at most in a tab.** The panel holds the call on screen and one other: a
   call waiting, or on VoiceML a call held beside it. A third call is ignored by the tab
   and rings the user's other tabs and their phone. The panel does not open by itself for
@@ -101,6 +103,12 @@ does not settle.
   Twilio, a caller the transfer moves out of the hold queue makes Twilio request the
   queue's action URL; Twilio documents the request, not what it does with the answer for
   a redirected call. A blind transfer of a held call does the same. _Unverified live._
+- **Call parking.** A company has at most 20 slots, six by default. Only the call on
+  screen can be parked, and a call is picked up only while no call is on screen. A
+  parked call waits three minutes, then rings the user who parked it as any call to
+  them, and is not recorded while it waits. The first user to pick it up wins; another
+  is refused for as long as that user's ticket may be used (two minutes). A slot whose
+  party the provider never reports leaving is freed two minutes after the timeout.
 - **The browser needs outbound UDP on VoiceML.** VoiceML hosts no TURN relay, so the
   audio goes straight to the platform's media servers, and a browser on a network that
   blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.

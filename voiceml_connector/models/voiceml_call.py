@@ -786,6 +786,24 @@ class VoiceMLCall(models.Model):
             return held._join(sdk, consult)
 
     @api.model
+    def action_browser_park(self, call_sid, slot):
+        """Park the other party of the browser leg ``call_sid`` in ``slot``."""
+        user = self._voiceml_phone_user()
+        Phone = self.env["voiceml.phone.call"].sudo()
+        with client.client(self.env.company) as sdk:
+            item = Phone._for_control(self.env.company, user, call_sid, sdk)
+            return item._park(sdk, slot)
+
+    @api.model
+    def action_browser_pick_up(self, slot):
+        """A ticket that brings the call parked in ``slot`` to this browser."""
+        user = self._voiceml_phone_user()
+        company = self.env.company
+        if not company._voiceml_phone_ready():
+            raise UserError(self.env._("The browser phone is not set up."))
+        return self.env["voiceml.phone.call"].sudo()._pick_up(company, user, slot)
+
+    @api.model
     def action_browser_hangup_held(self, session_id):
         """End the call on hold."""
         user = self._voiceml_phone_user()

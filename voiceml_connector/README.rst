@@ -24,12 +24,13 @@ follows Twilio's TwiML and REST API contract. Calls to your numbers ring
 the right user on their own phone, run a call flow (a spoken menu, a
 ring group, or an app), or reach an AI voice agent. A browser phone in
 the web client, running the provider's own RTC SDK, places calls, rings
-for calls to the user, and holds them and transfers them to a number or
-to a colleague. Calls, recordings, voicemail, transcripts and SMS are
-logged on the contact, and stored recordings of ordinary calls can be
-transcribed and summarised through a model API. The optional
-``voiceml_crm`` add-on links calls to CRM leads and opportunities. The
-same module also works against Twilio when the provider is switched.
+for calls to the user, holds them, transfers them to a number or to a
+colleague, and parks them for a colleague to pick up. Calls, recordings,
+voicemail, transcripts and SMS are logged on the contact, and stored
+recordings of ordinary calls can be transcribed and summarised through a
+model API. The optional ``voiceml_crm`` add-on links calls to CRM leads
+and opportunities. The same module also works against Twilio when the
+provider is switched.
 
 **Table of contents**
 
@@ -162,6 +163,9 @@ providers):
   Starts** plays a short tone to both parties where the provider can
   (VoiceML; not Twilio). Check the law where you and your callers are
   before you record.
+- **Call Parking**: the number of parking slots of the company, 6 by
+  default, at most 20; 0 turns parking off. A parked call nobody picks
+  up within three minutes rings the user who parked it.
 
 **Ring Browser Phone** on a user (VoiceML administrators, per company)
 makes calls to that user ring their browser too. **Do Not Disturb
@@ -184,10 +188,14 @@ Usage
   during a call can be declined, or answered with the first on hold; on
   VoiceML the two calls can be switched between, and a call held to dial
   another. A colleague is rung like any call to them; the call records
-  who transferred it and to whom. Colleagues can also be called by name;
-  the call is logged as an **Internal** call that both users see. With
-  **Ring Browser Phone**, calls to the user ring it together with their
-  own phone.
+  who transferred it and to whom. **Park** puts a call in one of the
+  company's parking slots (Settings › VoiceML › Browser Phone › Call
+  Parking, six by default), and any VoiceML user of the company picks it
+  up from the **Parked** tab; a parked call nobody picks up within three
+  minutes rings the user who parked it. Colleagues can also be called by
+  name; the call is logged as an **Internal** call that both users see.
+  With **Ring Browser Phone**, calls to the user ring it together with
+  their own phone.
 - **Recording from the browser phone**: under the company's **Record
   Browser Calls**, nothing is recorded (**Off**, the default), a
   **Record** button starts and stops a recording (**User's Choice**;
@@ -259,10 +267,10 @@ Known issues / Roadmap
   tampered-callback rejection.
 - Live verification of the rebuilt browser phone on both providers:
   registration, calls from and to the browser, calls to a colleague, Do
-  Not Disturb, hold, resume, a second call during a call, and blind and
-  attended transfer to a number and to a colleague.
-- Conferencing, inbound call queues with agent pickup, and call parking
-  for the browser phone.
+  Not Disturb, hold, resume, a second call during a call, blind and
+  attended transfer to a number and to a colleague, and call parking.
+- Conferencing and inbound call queues with agent pickup for the browser
+  phone.
 - A settings button to mint the relay API key (today it is a documented
   provisioning command).
 
