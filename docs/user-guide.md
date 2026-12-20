@@ -70,7 +70,8 @@ and anywhere else. What it does depends on whether you have a browser phone:
 - **Your browser phone is registered** (it shows **Ready**): the number is dialled from
   the browser, and you talk through your headset. If the phone cannot dial what is in
   the field, the callback below is used instead.
-- **Otherwise**: Odoo calls you back on your own phone.
+- **You chose to [place calls from your phone](#calls-from-your-phone)** in the browser
+  phone, or **you have no browser phone**: Odoo calls you back on your own phone.
 
 ### By callback
 
@@ -105,7 +106,9 @@ The line at the top shows the phone's state:
 | Sign-in refused | The phone server refused this browser's sign-in; see below                                    |
 
 The bell next to the state mutes the ringer: incoming calls still open the dialer, but
-the browser plays no ringtone. The screen icon turns on
+the browser plays no ringtone. When you have a **VoiceML Phone**, the laptop icon next
+to it chooses where your calls are placed; see
+[Calls from your phone](#calls-from-your-phone). The screen icon turns on
 [desktop alerts](#desktop-alerts). Both are remembered for you in this browser. The
 minus-circle icon turns on [Do Not Disturb](#do-not-disturb) for an hour, or off again;
 while it is on, the dialer shows "Do not disturb: nothing rings you." The sliders icon
@@ -147,6 +150,31 @@ badge on **Messages**, and on the phone icon, counts the texts you have not read
   status. Click one to call it, or its star to remove it. Up to 50 favourites are kept,
   in this browser only.
 - If you close a tab during a call, the browser asks you first.
+
+### Calls from your phone
+
+When you have a **VoiceML Phone** in your preferences, you can have the dialer place
+your calls from that phone instead of the browser, for example when you have no headset.
+It works the same on VoiceML and Twilio.
+
+- **Turn it on** with the laptop icon at the top of the dialer ("Place calls from your
+  phone"). The icon becomes a mobile phone, and the dialer says "Your calls are placed
+  from your phone: it rings first, then the number." Press it again to call from the
+  browser. Your choice is remembered for you in this browser.
+- **Calling** works as above: type or pick a number, or call from **Recent**,
+  **Favorites**, the number card, a conversation or an activity. Your phone rings first,
+  as with the [callback](#by-callback): answer it (and press **1** when you screen your
+  calls), then the number is dialled, showing your caller ID. The dialer shows no call,
+  and its in-call buttons (mute, hold, transfer, park, record) do not apply: the call is
+  on your phone.
+- **The Call button** next to phone numbers in Odoo rings your phone first as well.
+- **A colleague** is still called from the browser.
+- **A call from a lead's activity** is not logged on that lead directly, as it is from
+  the browser. With VoiceML CRM it is linked automatically when its number matches one
+  lead; see [Calls on leads and opportunities](#calls-on-leads-and-opportunities).
+
+Without a **VoiceML Phone** there is no laptop icon and calls go from the browser. After
+you set or clear your **VoiceML Phone**, reload the page for the dialer to see it.
 
 ### During a call
 
@@ -462,8 +490,8 @@ Twilio, and is not shown during a call.
   many there are. An activity shows its summary (or "Call"), its record and its date;
   click it to open the record.
 - **Call** (the phone button) calls the record's number, or its contact's. It is greyed
-  out when there is none. Calling from a lead's activity logs the call on the lead, as
-  the lead's own **Call** button does.
+  out when there is none. Calling from a lead's activity in the browser logs the call on
+  the lead, as the lead's own **Call** button does.
 - **Reschedule** (the calendar) moves the activity to another date: pick it and press
   **Save**.
 - **Mark as done** (the check mark): write what came of the call, tick **Add the call's

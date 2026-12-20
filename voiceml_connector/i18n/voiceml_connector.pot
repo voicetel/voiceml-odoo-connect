@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 12:41+0000\n"
-"PO-Revision-Date: 2026-12-20 12:41+0000\n"
+"POT-Creation-Date: 2026-12-20 13:01+0000\n"
+"PO-Revision-Date: 2026-12-20 13:01+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -5119,6 +5119,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Place calls from your phone"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/card.xml:0
 msgid "Plan a follow-up to-do for tomorrow"
 msgstr ""
@@ -6988,6 +6994,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_phone.py:0
 msgid "You already have a call on hold."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid ""
+"Your calls are placed from your phone: it rings first, then the number."
 msgstr ""
 
 #. module: voiceml_connector

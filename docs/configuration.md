@@ -84,14 +84,14 @@ verifying a caller ID outside Odoo.
 Each user sets these under **My Preferences › VoiceML**; administrators can set them on
 the user form.
 
-| Field                | Default | Meaning                                                                                                                                                                                                                                    |
-| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| VoiceML Phone        | empty   | The user's own phone in E.164 form (`+15551234567`). Calls to a number routed to the user ring this phone. The callback form of click-to-call rings it first.                                                                              |
-| Ring Timeout         | 20      | Seconds to ring before voicemail. 5 to 600.                                                                                                                                                                                                |
-| Screen Calls         | on      | The user hears who is calling and presses 1 to accept. Stops a mobile's own voicemail from taking the call.                                                                                                                                |
-| Do Not Disturb Until | empty   | Until then nothing rings the user: calls to them go to their voicemail, and ring groups, transfers, agent handoffs and colleagues' calls pass them by. A time in the past is not in force. The browser phone's button sets it for an hour. |
-| Outgoing Caller ID   | empty   | The validated caller ID shown to people the user calls. Empty uses the company default.                                                                                                                                                    |
-| Voicemail Greeting   | empty   | Text spoken to a caller who reaches the user's voicemail (the first 500 characters). Empty uses "Please leave a message after the tone."                                                                                                   |
+| Field                | Default | Meaning                                                                                                                                                                                                                                                                                                     |
+| -------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VoiceML Phone        | empty   | The user's own phone in E.164 form (`+15551234567`). Calls to a number routed to the user ring this phone. The callback form of click-to-call rings it first. With it set, the browser phone offers to place the user's calls from it; see [Calls from your phone](browser-phone.md#calls-from-your-phone). |
+| Ring Timeout         | 20      | Seconds to ring before voicemail. 5 to 600.                                                                                                                                                                                                                                                                 |
+| Screen Calls         | on      | The user hears who is calling and presses 1 to accept. Stops a mobile's own voicemail from taking the call.                                                                                                                                                                                                 |
+| Do Not Disturb Until | empty   | Until then nothing rings the user: calls to them go to their voicemail, and ring groups, transfers, agent handoffs and colleagues' calls pass them by. A time in the past is not in force. The browser phone's button sets it for an hour.                                                                  |
+| Outgoing Caller ID   | empty   | The validated caller ID shown to people the user calls. Empty uses the company default.                                                                                                                                                                                                                     |
+| Voicemail Greeting   | empty   | Text spoken to a caller who reaches the user's voicemail (the first 500 characters). Empty uses "Please leave a message after the tone."                                                                                                                                                                    |
 
 A user can choose only a validated caller ID of one of their own companies; anything
 else is refused with "Choose a validated caller ID of one of your companies."
@@ -418,8 +418,9 @@ and phone keep ringing.
   two minutes. The provider brings the ticket back to the TwiML App's Voice URL, and
   Odoo dials the number and caller ID the ticket names, not what the browser sent.
 - **The Call button.** With a registered phone, **Call** on a phone field dials from the
-  browser. A field value the phone cannot dial, or a phone that is not ready, falls back
-  to the callback described in [Click-to-call](call-routing.md#click-to-call).
+  browser. A field value the phone cannot dial, a phone that is not ready, or a user who
+  chose to [place calls from their phone](browser-phone.md#calls-from-your-phone) falls
+  back to the callback described in [Click-to-call](call-routing.md#click-to-call).
 - **Hold.** On a VoiceML company the SDK holds the call in the call: the same call stays
   up, the other party may hear the platform's hold music, and the user cannot place
   another call until it is resumed. On a Twilio company Odoo moves the other party to

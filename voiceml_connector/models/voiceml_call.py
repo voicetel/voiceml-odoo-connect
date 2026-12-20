@@ -610,8 +610,16 @@ class VoiceMLCall(models.Model):
         self.write({"price": amount, "price_unit": unit, "price_done": True})
 
     @api.model
-    def action_click_to_call(self, number):
-        return self._voiceml_click_to_call(number)
+    def action_click_to_call(self, number, lead_id=False):
+        """Ring the user's phone, then ``number``; from a lead, the lead's call."""
+        record = None
+        if lead_id:
+            destination = isinstance(number, str) and self._phone_format(number=number)
+            if destination and E164.match(destination):
+                record = self._voiceml_browser_origin(
+                    destination, lead_id, self.env.user
+                )
+        return self._voiceml_click_to_call(number, record=record)
 
     # the browser phone
 

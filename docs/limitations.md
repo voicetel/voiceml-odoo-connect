@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.9.0.
+page describes the current version, 19.0.2.10.0.
 
 ## Status
 
@@ -84,8 +84,9 @@ does not settle.
 - **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
   calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
   hold, resume, a second call during a call, blind transfer (to a number and to a
-  colleague), attended transfer, call parking, recording and texts in the panel on
-  either provider are covered by automated tests only. _Unverified live._
+  colleague), attended transfer, call parking, recording, texts in the panel and calls
+  placed from the user's phone on either provider are covered by automated tests only.
+  _Unverified live._
 - **Two calls at most in a tab.** The panel holds the call on screen and one other: a
   call waiting, or on VoiceML a call held beside it. A third call is ignored by the tab
   and rings the user's other tabs and their phone. The panel does not open by itself for
@@ -125,6 +126,13 @@ does not settle.
   **Phonecall** type only, at most 50, and is not shown during a call. **Call** needs a
   phone number on the activity's record or its contact. A follow-up is a to-do for the
   next day, for the user. See [Browser phone](browser-phone.md#call-activities).
+- **Calls from the user's phone are click-to-calls.** A user with a **VoiceML Phone**
+  may have the panel place their calls to numbers from that phone, by callback. Such a
+  call is not on the panel's screen, so hold, transfer, consult, park, recording and
+  tones do not apply. Colleagues, and a second line beside a call on hold, are still
+  called from the browser. The choice is kept per browser, and the panel learns of a
+  **VoiceML Phone** set or cleared only when the phone signs in again. See
+  [Browser phone](browser-phone.md#calls-from-your-phone).
 - **The browser needs outbound UDP on VoiceML.** VoiceML hosts no TURN relay, so the
   audio goes straight to the platform's media servers, and a browser on a network that
   blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.
