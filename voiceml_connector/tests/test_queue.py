@@ -1,0 +1,755 @@
+from datetime import timedelta
+from xml.etree import ElementTree as ET
+
+import httpx
+
+from odoo.exceptions import UserError, ValidationError
+from odoo.http import request as http_request
+from odoo.tests import new_test_user, tagged
+
+from .common import ACCOUNT_SID, BASE_URL, VoiceMLHttpCase, json_response, sid
+
+CALLER = "+18029886911"
+LINE = "+15005550006"
+OTHER = "+12165280911"
+SECOND_LINE = "+15005550007"
+QU = sid("QU", 1)
+SETTINGS = {
+    "voiceml_phone_enabled": True,
+    "voiceml_signing_key_sid": "SK" + "2" * 32,
+    "voiceml_signing_key_secret": "test-signing-secret",
+    "voiceml_phone_app_sid": "AP" + "3" * 32,
+}
+
+
+def tags(response):
+    return [verb.tag for verb in ET.fromstring(response.text)]
+
+
+def form(request):
+    return dict(httpx.QueryParams(request.content.decode())) if request.content else {}
+
+
+class QueueApi:
+    """Provider queues, members and call status, all mutable for race tests."""
+
+    def __init__(self):
+        self.remote = None
+        self.members = []
+        self.requests = []
+        self.call_details = {}
+        self.missing = set()
+        self.missing_members = set()
+        self.on_member = []
+        self.on_call_get = None
+
+    def handler(self, request):
+        self.requests.append(request)
+        path = request.url.path
+        if path.endswith("/Queues.json"):
+            if request.method == "GET":
+                return json_response(
+                    {
+                        "queues": [self.remote] if self.remote else [],
+                        "next_page_uri": None,
+                    }
+                )
+            body = form(request)
+            self.remote = {
+                "sid": QU,
+                "friendly_name": body["FriendlyName"],
+                "current_size": 0,
+                "max_size": int(body.get("MaxSize", 1000)),
+                "average_wait_time": 0,
+            }
+            return json_response(self.remote)
+        if path.endswith(f"/Queues/{QU}.json"):
+            if request.method == "POST":
+                body = form(request)
+                if "MaxSize" in body:
+                    self.remote["max_size"] = int(body["MaxSize"])
+            return json_response(self.remote)
+        if "/Members/" in path and request.method == "POST":
+            call_sid = path.rsplit("/", 1)[-1].removesuffix(".json")
+            for callback in self.on_member:
+                return callback(request, call_sid)
+            if call_sid in self.missing_members:
+                return json_response({"message": "not found", "code": 20404}, 404)
+            return json_response(
+                {"call_sid": call_sid, "queue_sid": QU, "wait_time": 0, "position": 1}
+            )
+        if path.endswith("/Members.json"):
+            return json_response({"queue_members": self.members, "next_page_uri": None})
+        if "/Calls/" in path:
+            call_sid = path.rsplit("/", 1)[-1].removesuffix(".json")
+            if request.method == "GET" and self.on_call_get:
+                self.on_call_get(call_sid)
+            if call_sid in self.missing:
+                return json_response({"message": "not found", "code": 20404}, 404)
+            detail = self.call_details.setdefault(
+                call_sid, {"sid": call_sid, "status": "in-progress"}
+            )
+            if request.method == "POST":
+                body = form(request)
+                if "Status" in body:
+                    detail["status"] = body["Status"]
+            return json_response(detail)
+        return json_response({"message": "not found", "code": 20404}, 404)
+
+
+@tagged("post_install", "-at_install")
+class TestQueues(VoiceMLHttpCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.company.write(SETTINGS)
+        cls.user = new_test_user(
+            cls.env,
+            "vml_queue_agent",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            voiceml_phone=OTHER,
+        )
+        cls.other_agent = new_test_user(
+            cls.env,
+            "vml_queue_agent_two",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        cls.user.voiceml_ring_browser = True
+        cls.other_agent.voiceml_ring_browser = True
+        cls.caller_id = cls.env["voiceml.caller.id"].create(
+            {"phone": CALLER, "kind": "external"}
+        )
+        cls.caller_id.write({"state": "validated", "is_default": True})
+        cls.Queue = cls.env["voiceml.queue"].sudo()
+        cls.Entry = cls.env["voiceml.queue.call"].sudo()
+        cls.Phone = cls.env["voiceml.phone.call"].sudo()
+        cls.Call = cls.env["voiceml.call"]
+
+    def identity(self, user=None):
+        return (user or self.user)._voiceml_phone_identity(self.company)
+
+    def queue(self, **values):
+        values.setdefault("name", f"Support {self.Queue.search_count([]) + 1}")
+        return self.Queue.create(
+            {
+                "company_id": self.company.id,
+                "agent_ids": [(6, 0, (self.user | self.other_agent).ids)],
+                **values,
+            }
+        )
+
+    def number(self, queue, phone=LINE):
+        number = self.env["voiceml.number"].search(
+            [("phone", "=", phone), ("queue_id", "=", queue.id)], limit=1
+        )
+        if number:
+            return number
+        count = self.env["voiceml.number"].search_count([])
+        return (
+            self.env["voiceml.number"]
+            .with_context(voiceml_sync=True)
+            .create(
+                {"phone": phone, "sid": sid("PN", 70 + count), "queue_id": queue.id}
+            )
+        )
+
+    def inbound(self, api, call_sid, queue, caller=CALLER, to=LINE):
+        number = self.number(queue, to)
+        with self.mock_api(api.handler):
+            response = self.post(
+                "/voiceml/webhook/number",
+                {"CallSid": call_sid, "From": caller, "To": number.phone},
+            )
+        self.assertEqual(response.status_code, 200)
+        return response, self.Entry.search([("call_sid", "=", call_sid)])
+
+    def pickup(self, api, entry, user=None):
+        with self.mock_api(api.handler):
+            agent = user or self.user
+            self.Call.with_user(agent).action_browser_queue_pick_up(entry.id)
+            return self.Call.with_user(agent).action_browser_queue_dequeue(entry.id)
+
+    def answer_pickup(self, api, entry, browser_sid):
+        """Simulate the provider's answered callback with recording off."""
+        api.call_details[browser_sid] = {
+            "sid": browser_sid,
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity(entry.agent_id)}",
+            "status": "in-progress",
+            "parent_call_sid": entry.call_sid,
+        }
+        with self.mock_api(api.handler):
+            response = self.post(
+                f"/voiceml/webhook/queue/answered/{entry.id}",
+                {
+                    "CallSid": browser_sid,
+                    "ParentCallSid": entry.call_sid,
+                },
+            )
+        self.assertEqual(response.status_code, 200)
+        return entry.agent_call_id
+
+    def test_enqueue_retry_wait_timeout_abandon_and_provider_results(self):
+        queue = self.queue(max_size=2, wait_timeout=60)
+        api = QueueApi()
+        call_sid = sid("CA", 601)
+        first, entry = self.inbound(api, call_sid, queue)
+        retry, same = self.inbound(api, call_sid, queue)
+        self.assertEqual(first.text, retry.text, "initial webhook replay is exact")
+        self.assertEqual(entry, same)
+        self.assertEqual(self.Entry.search_count([("call_sid", "=", call_sid)]), 1)
+        enqueue = ET.fromstring(first.text).find("Enqueue")
+        self.assertEqual(enqueue.text, queue._provider_name())
+        self.assertEqual(
+            enqueue.get("waitUrl"), f"{BASE_URL}/voiceml/webhook/queue/wait/{entry.id}"
+        )
+        self.assertEqual(
+            enqueue.get("action"), f"{BASE_URL}/voiceml/webhook/queue/left/{entry.id}"
+        )
+        create = next(
+            request
+            for request in api.requests
+            if request.method == "POST" and request.url.path.endswith("/Queues.json")
+        )
+        self.assertEqual(form(create)["MaxSize"], "2")
+        api.members = [
+            {"call_sid": call_sid, "queue_sid": QU, "wait_time": 4, "position": 1}
+        ]
+        with self.mock_api(api.handler):
+            waiting = self.post(
+                f"/voiceml/webhook/queue/wait/{entry.id}", {"CallSid": call_sid}
+            )
+        self.assertEqual(tags(waiting), ["Say", "Pause"])
+        self.assertIn("number 1", ET.fromstring(waiting.text).find("Say").text)
+        entry.enqueued_at = entry.enqueued_at - timedelta(seconds=61)
+        with self.mock_api(api.handler):
+            left = self.post(
+                f"/voiceml/webhook/queue/left/{entry.id}",
+                {"CallSid": call_sid, "QueueResult": "leave"},
+            )
+        self.assertEqual(tags(left), ["Say", "Hangup"])
+        self.assertEqual(entry.state, "timeout")
+        with self.mock_api(api.handler):
+            retry = self.post(
+                f"/voiceml/webhook/queue/left/{entry.id}",
+                {"CallSid": call_sid, "QueueResult": "leave"},
+            )
+        self.assertEqual(retry.text, left.text, "fallback retry replays exact TwiML")
+        other_sid = sid("CA", 602)
+        _response, other = self.inbound(api, other_sid, queue)
+        with self.mock_api(api.handler):
+            abandoned = self.post(
+                f"/voiceml/webhook/queue/left/{other.id}",
+                {"CallSid": other_sid, "QueueResult": "hangup"},
+            )
+        self.assertEqual(tags(abandoned), ["Hangup"])
+        self.assertEqual(other.state, "abandoned")
+        api.remote["current_size"] = 2
+        full_sid = sid("CA", 603)
+        full_response, full = self.inbound(api, full_sid, queue)
+        self.assertNotIn("Enqueue", tags(full_response))
+        self.assertEqual(full.state, "full")
+        full_retry, _again = self.inbound(api, full_sid, queue)
+        self.assertEqual(full_retry.text, full_response.text)
+        api.remote["current_size"] = 0
+        provider_full_sid = sid("CA", 604)
+        _response, provider_full = self.inbound(api, provider_full_sid, queue)
+        with self.mock_api(api.handler):
+            rejected = self.post(
+                f"/voiceml/webhook/queue/left/{provider_full.id}",
+                {"CallSid": provider_full_sid, "QueueResult": "queue-full"},
+            )
+        self.assertEqual(provider_full.state, "full")
+        self.assertEqual(tags(rejected), ["Say", "Hangup"])
+        error_sid = sid("CA", 605)
+        _response, error = self.inbound(api, error_sid, queue)
+        with self.mock_api(api.handler):
+            failed = self.post(
+                f"/voiceml/webhook/queue/left/{error.id}",
+                {"CallSid": error_sid, "QueueResult": "system-error"},
+            )
+        self.assertEqual(error.state, "done")
+        self.assertEqual(error.end_reason, "system-error")
+        self.assertEqual(tags(failed), ["Say", "Hangup"])
+        queue.agent_ids = [(5,)]
+        nobody_sid = sid("CA", 606)
+        _response, nobody = self.inbound(api, nobody_sid, queue)
+        self.assertEqual(nobody.state, "done")
+        self.assertEqual(nobody.end_reason, "no_agents")
+
+    def test_pickup_selects_the_exact_caller_and_assigns_the_log(self):
+        queue = self.queue()
+        api = QueueApi()
+        first_sid = sid("CA", 611)
+        second_sid = sid("CA", 612)
+        _response, first = self.inbound(api, first_sid, queue)
+        _response, second = self.inbound(api, second_sid, queue)
+        calls = self.Call.with_user(self.user)
+        picked = self.pickup(api, second)
+        self.assertEqual(picked["state"], "ringing")
+        self.assertEqual(second.state, "ringing")
+        self.assertEqual(first.state, "waiting")
+        dequeue = next(
+            request
+            for request in api.requests
+            if request.method == "POST" and "/Members/" in request.url.path
+        )
+        self.assertTrue(dequeue.url.path.endswith(f"/{second_sid}.json"))
+        self.assertFalse(dequeue.url.path.endswith(f"/{first_sid}.json"))
+        with self.mock_api(api.handler):
+            document = self.post(
+                f"/voiceml/webhook/queue/agent/{second.id}", {"CallSid": second_sid}
+            )
+        count = len(api.requests)
+        api.missing_members.add(second_sid)  # already dequeued: retry is a no-op
+        self.assertEqual(self.pickup(api, second)["state"], "ringing")
+        self.assertGreater(len(api.requests), count)
+        api.missing_members.remove(second_sid)
+        with self.assertRaisesRegex(UserError, "Another agent"):
+            self.pickup(api, second, self.other_agent)
+        dial = ET.fromstring(document.text).find("Dial")
+        self.assertEqual(dial.find("Client").text, self.identity())
+        self.assertIsNone(dial.find("Queue"))
+        self.assertEqual(dial.get("callerId"), CALLER)
+        self.assertEqual(
+            dial.get("action"),
+            f"{BASE_URL}/voiceml/webhook/queue/agent-left/{second.id}",
+        )
+        self.assertGreater(int(dial.get("timeout")), 0)
+        with self.mock_api(api.handler):
+            waiting = self.post(
+                f"/voiceml/webhook/queue/wait/{second.id}", {"CallSid": second_sid}
+            )
+        self.assertEqual(tags(waiting), ["Say", "Pause"], "late wait poll is harmless")
+        browser_sid = sid("CA", 613)
+        agent_call = self.answer_pickup(api, second, browser_sid)
+        self.assertEqual(second.state, "active")
+        self.assertEqual(agent_call.queue_entry_id, second)
+        self.assertEqual(agent_call.other_sid, second_sid)
+        self.assertEqual(second.call_id.user_id, self.user)
+        recent = self.env["res.users"].with_user(self.user).voiceml_phone_recent()
+        self.assertIn(second.call_id.id, [line["id"] for line in recent])
+        self.assertEqual(first.state, "waiting", "the other waiter was not bridged")
+        with self.mock_api(api.handler):
+            calls.action_browser_hold(browser_sid)
+        self.assertEqual(agent_call.state, "held")
+        self.assertEqual(agent_call.other_sid, second_sid)
+
+    def test_control_redirects_preserve_hold_park_and_conference(self):
+        queue = self.queue()
+        api = QueueApi()
+        call_sid = sid("CA", 621)
+        _response, entry = self.inbound(api, call_sid, queue)
+        self.pickup(api, entry)
+        browser_sid = sid("CA", 622)
+        agent_call = self.answer_pickup(api, entry, browser_sid)
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(api.handler):
+            calls.action_browser_hold(browser_sid)
+        for state in ("held", "parked", "conference"):
+            agent_call.state = state
+            with self.mock_api(api.handler):
+                response = self.post(
+                    f"/voiceml/webhook/queue/agent-left/{entry.id}",
+                    {
+                        "CallSid": call_sid,
+                        "DialBridged": "true",
+                        "DialCallStatus": "completed",
+                    },
+                )
+            self.assertEqual(tags(response), [])
+            self.assertEqual(agent_call.state, state)
+            self.assertEqual(entry.state, "active")
+
+    def test_cron_fallback_retry_and_ghost_cleanup(self):
+        queue = self.queue(wait_timeout=60)
+        api = QueueApi()
+        call_sid = sid("CA", 631)
+        _response, entry = self.inbound(api, call_sid, queue)
+        entry.enqueued_at = entry.enqueued_at - timedelta(seconds=61)
+        with self.mock_api(api.handler):
+            self.Entry._cron_queue_cleanup()
+        self.assertEqual(entry.state, "timeout")
+        dequeue = next(
+            request
+            for request in api.requests
+            if request.method == "POST" and "/Members/" in request.url.path
+        )
+        body = form(dequeue)
+        self.assertEqual(
+            body["Url"], f"{BASE_URL}/voiceml/webhook/queue/fallback/{entry.id}"
+        )
+        self.assertEqual(body["Method"], "POST")
+        with self.mock_api(api.handler):
+            fallback = self.post(
+                f"/voiceml/webhook/queue/fallback/{entry.id}", {"CallSid": call_sid}
+            )
+        self.assertEqual(tags(fallback), ["Say", "Hangup"])
+        with self.mock_api(api.handler):
+            retry = self.post(
+                f"/voiceml/webhook/queue/fallback/{entry.id}", {"CallSid": call_sid}
+            )
+        self.assertEqual(retry.text, fallback.text)
+        # Terminal caller status and a translated provider 404 both remove ghosts.
+        ghost_sid = sid("CA", 632)
+        _response, ghost = self.inbound(api, ghost_sid, queue)
+        api.call_details[ghost_sid] = {"sid": ghost_sid, "status": "completed"}
+        with self.mock_api(api.handler):
+            self.Entry._cron_queue_cleanup()
+        self.assertEqual(ghost.state, "abandoned")
+        missing_sid = sid("CA", 633)
+        _response, missing = self.inbound(api, missing_sid, queue)
+        api.missing.add(missing_sid)
+        with self.mock_api(api.handler):
+            self.Entry._cron_queue_cleanup()
+        self.assertEqual(missing.state, "abandoned")
+        # A ringing caller is left to the Dial timeout, not redirected by cron.
+        ringing_sid = sid("CA", 634)
+        _response, ringing = self.inbound(api, ringing_sid, queue)
+        self.pickup(api, ringing)
+        ringing.enqueued_at = ringing.enqueued_at - timedelta(seconds=61)
+        with self.mock_api(api.handler):
+            self.Entry._cron_queue_cleanup()
+        self.assertEqual(ringing.state, "ringing")
+        with self.mock_api(api.handler):
+            no_answer = self.post(
+                f"/voiceml/webhook/queue/agent-left/{ringing.id}",
+                {
+                    "CallSid": ringing_sid,
+                    "DialBridged": "false",
+                    "DialCallStatus": "no-answer",
+                },
+            )
+        self.assertEqual(tags(no_answer), ["Say", "Hangup"])
+        self.assertEqual(ringing.state, "done")
+        self.assertEqual(ringing.end_reason, "no-answer")
+
+    def test_pickup_member_404_requires_proof_and_preserves_fallback(self):
+        queue = self.queue()
+        api = QueueApi()
+        call_sid = sid("CA", 651)
+        _response, entry = self.inbound(api, call_sid, queue)
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(api.handler):
+            calls.action_browser_queue_pick_up(entry.id)
+        api.missing_members.add(call_sid)
+        with self.mock_api(api.handler):
+            with self.assertRaisesRegex(UserError, "could not dequeue"):
+                calls.action_browser_queue_dequeue(entry.id)
+        entry.invalidate_recordset()
+        self.assertEqual(entry.state, "ringing")
+        self.assertFalse(entry.agent_document)
+        self.assertFalse(entry.fallback_document)
+
+        # A fetched agent document is evidence that an earlier dequeue won.
+        api.missing_members.remove(call_sid)
+        with self.mock_api(api.handler):
+            document = self.post(
+                f"/voiceml/webhook/queue/agent/{entry.id}", {"CallSid": call_sid}
+            )
+        self.assertIn("Dial", document.text)
+        api.missing_members.add(call_sid)
+        with self.mock_api(api.handler):
+            retried = calls.action_browser_queue_dequeue(entry.id)
+        self.assertEqual(retried["state"], "ringing")
+
+        # Without agent evidence, a fallback document must survive a 404.
+        other_sid = sid("CA", 652)
+        _response, other = self.inbound(api, other_sid, queue)
+        with self.mock_api(api.handler):
+            calls.action_browser_queue_pick_up(other.id)
+        fallback = other.queue_id._fallback(self.env, self.company, other)
+        api.missing_members.add(other_sid)
+        with self.mock_api(api.handler):
+            with self.assertRaisesRegex(UserError, "could not dequeue"):
+                calls.action_browser_queue_dequeue(other.id)
+        other.invalidate_recordset()
+        self.assertEqual(other.fallback_document, fallback.decode())
+        self.assertEqual(other.state, "ringing")
+
+    def test_late_answered_callback_never_resurrects_a_terminal_entry(self):
+        queue = self.queue()
+        api = QueueApi()
+        call_sid = sid("CA", 661)
+        _response, entry = self.inbound(api, call_sid, queue)
+        self.pickup(api, entry)
+        browser_sid = sid("CA", 662)
+        api.call_details[browser_sid] = {
+            "sid": browser_sid,
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity(entry.agent_id)}",
+            "status": "in-progress",
+            "parent_call_sid": call_sid,
+        }
+
+        # Terminate while the answered callback is reading the provider leg.
+        def timeout_during_lookup(sid_value):
+            if sid_value == browser_sid:
+                current = (
+                    http_request.env["voiceml.queue.call"]
+                    .sudo()
+                    .search([("id", "=", entry.id)], limit=1)
+                )
+                current._finish("timeout", "timeout")
+
+        api.on_call_get = timeout_during_lookup
+        with self.mock_api(api.handler):
+            late = self.post(
+                f"/voiceml/webhook/queue/answered/{entry.id}",
+                {"CallSid": browser_sid, "ParentCallSid": call_sid},
+            )
+        entry.invalidate_recordset()
+        self.assertEqual(entry.state, "timeout")
+        self.assertFalse(self.Phone.search([("browser_sid", "=", browser_sid)]))
+        self.assertEqual(late.status_code, 204, late.text)
+        api.on_call_get = None
+
+        # A Dial action which already took the no-answer fallback also wins.
+        other_sid = sid("CA", 663)
+        _response, other = self.inbound(api, other_sid, queue)
+        self.pickup(api, other)
+        other_browser = sid("CA", 664)
+        with self.mock_api(api.handler):
+            no_answer = self.post(
+                f"/voiceml/webhook/queue/agent-left/{other.id}",
+                {
+                    "CallSid": other_sid,
+                    "DialBridged": "false",
+                    "DialCallStatus": "no-answer",
+                },
+            )
+        self.assertEqual(tags(no_answer), ["Say", "Hangup"])
+        fallback = other.fallback_document
+        with self.mock_api(api.handler):
+            late = self.post(
+                f"/voiceml/webhook/queue/answered/{other.id}",
+                {"CallSid": other_browser, "ParentCallSid": other_sid},
+            )
+        other.invalidate_recordset()
+        self.assertEqual(other.state, "done")
+        self.assertEqual(other.end_reason, "no-answer")
+        self.assertEqual(other.fallback_document, fallback)
+        self.assertFalse(self.Phone.search([("browser_sid", "=", other_browser)]))
+        self.assertEqual(late.status_code, 204, late.text)
+
+    def test_cron_fallback_delivery_and_lost_response_member_404(self):
+        queue = self.queue(wait_timeout=60)
+        api = QueueApi()
+        call_sid = sid("CA", 671)
+        _response, entry = self.inbound(api, call_sid, queue)
+        entry.enqueued_at = entry.enqueued_at - timedelta(seconds=61)
+        delivered = []
+
+        def deliver_fallback(request, member_sid):
+            if member_sid == call_sid:
+                delivered.append(
+                    self.post(
+                        f"/voiceml/webhook/queue/fallback/{entry.id}",
+                        {"CallSid": call_sid},
+                    )
+                )
+            return json_response(
+                {
+                    "call_sid": member_sid,
+                    "queue_sid": QU,
+                    "wait_time": 0,
+                    "position": 1,
+                }
+            )
+
+        api.on_member = [deliver_fallback]
+        with self.mock_api(api.handler):
+            self.Entry._cron_queue_cleanup()
+        api.on_member = []
+        self.assertEqual(len(delivered), 1)
+        self.assertEqual(delivered[0].status_code, 200)
+        entry.invalidate_recordset()
+        self.assertEqual(entry.state, "timeout")
+        document = entry.fallback_document
+        self.assertTrue(document)
+        with self.mock_api(api.handler):
+            replay = self.post(
+                f"/voiceml/webhook/queue/fallback/{entry.id}", {"CallSid": call_sid}
+            )
+        self.assertEqual(replay.text, document)
+
+        # The provider applied a dequeue and stored its fallback, but the local
+        # state transition and response were lost. A member 404 is not a ghost.
+        other_queue = self.queue(name="Lost response", wait_timeout=60)
+        other_api = QueueApi()
+        other_sid = sid("CA", 672)
+        _response, other = self.inbound(
+            other_api, other_sid, other_queue, to=SECOND_LINE
+        )
+        other.enqueued_at = other.enqueued_at - timedelta(seconds=61)
+        fallback = other_queue._fallback(self.env, self.company, other).decode()
+        other_api.missing_members.add(other_sid)
+        with self.mock_api(other_api.handler):
+            self.Entry._cron_queue_cleanup()
+        other.invalidate_recordset()
+        self.assertEqual(other.state, "timeout")
+        self.assertNotEqual(other.state, "abandoned")
+        self.assertEqual(other.fallback_document, fallback)
+        with self.mock_api(other_api.handler):
+            replay = self.post(
+                f"/voiceml/webhook/queue/fallback/{other.id}",
+                {"CallSid": other_sid},
+            )
+        self.assertEqual(replay.text, fallback)
+
+    def test_control_before_answered_webhook_links_after_http(self):
+        queue = self.queue()
+        api = QueueApi()
+        call_sid = sid("CA", 701)
+        _response, entry = self.inbound(api, call_sid, queue)
+        self.pickup(api, entry)
+        browser_sid = sid("CA", 702)
+        api.call_details[browser_sid] = {
+            "sid": browser_sid,
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity(entry.agent_id)}",
+            "status": "in-progress",
+            "parent_call_sid": call_sid,
+        }
+        with self.mock_api(api.handler):
+            held = self.Call.with_user(self.user).action_browser_hold(browser_sid)
+        item = self.Phone.search([("browser_sid", "=", browser_sid)])
+        self.assertEqual(held["id"], item.id)
+        self.assertEqual(item.state, "held")
+        self.assertEqual(item.queue_entry_id, entry)
+        entry.invalidate_recordset()
+        self.assertEqual(entry.state, "active")
+        self.assertEqual(entry.agent_call_id, item)
+        self.assertEqual(entry.call_id.user_id, self.user)
+
+        # The authoritative callback may arrive after the control request;
+        # it links an existing row idempotently without undoing the hold.
+        with self.mock_api(api.handler):
+            answered = self.post(
+                f"/voiceml/webhook/queue/answered/{entry.id}",
+                {"CallSid": browser_sid, "ParentCallSid": call_sid},
+            )
+        self.assertEqual(answered.status_code, 200)
+        item.invalidate_recordset()
+        entry.invalidate_recordset()
+        self.assertEqual(item.state, "held")
+        self.assertEqual(entry.state, "active")
+        self.assertEqual(entry.agent_call_id, item)
+
+        # Held hangup also defers a linked entry until its redirect returns.
+        with self.mock_api(api.handler):
+            self.Call.with_user(self.user).action_browser_hangup_held(item.id)
+        item.invalidate_recordset()
+        entry.invalidate_recordset()
+        self.assertEqual(item.state, "done")
+        self.assertEqual(entry.state, "done")
+
+    def test_panel_expiry_leaves_ringing_to_the_provider_dial(self):
+        queue = self.queue(wait_timeout=60)
+        api = QueueApi()
+        call_sid = sid("CA", 681)
+        _response, entry = self.inbound(api, call_sid, queue)
+        self.pickup(api, entry)
+        entry.enqueued_at = entry.enqueued_at - timedelta(seconds=61)
+        queue._panel_data(self.user)
+        self.assertEqual(entry.state, "ringing")
+        browser_sid = sid("CA", 682)
+        agent_call = self.answer_pickup(api, entry, browser_sid)
+        self.assertEqual(entry.state, "active")
+        self.assertEqual(agent_call.queue_entry_id, entry)
+
+        other_sid = sid("CA", 683)
+        _response, other = self.inbound(api, other_sid, queue)
+        self.pickup(api, other)
+        other.enqueued_at = other.enqueued_at - timedelta(seconds=61)
+        queue._panel_data(self.user)
+        self.assertEqual(other.state, "ringing")
+        with self.mock_api(api.handler):
+            no_answer = self.post(
+                f"/voiceml/webhook/queue/agent-left/{other.id}",
+                {
+                    "CallSid": other_sid,
+                    "DialBridged": "false",
+                    "DialCallStatus": "no-answer",
+                },
+            )
+        self.assertEqual(tags(no_answer), ["Say", "Hangup"])
+        self.assertEqual(other.state, "done")
+        self.assertEqual(other.end_reason, "no-answer")
+
+    def test_fallback_user_keeps_normal_browser_controls(self):
+        queue = self.queue(fallback_user_id=self.other_agent.id)
+        queue.agent_ids = [(5,)]
+        api = QueueApi()
+        call_sid = sid("CA", 691)
+        response, entry = self.inbound(api, call_sid, queue)
+        self.assertEqual(entry.state, "done")
+        self.assertEqual(entry.end_reason, "no_agents")
+        self.assertIn("Dial", tags(response))
+        browser_sid = sid("CA", 692)
+        api.call_details[browser_sid] = {
+            "sid": browser_sid,
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity(self.other_agent)}",
+            "status": "in-progress",
+            "parent_call_sid": call_sid,
+        }
+        with self.mock_api(api.handler):
+            held = self.Call.with_user(self.other_agent).action_browser_hold(
+                browser_sid
+            )
+        item = self.Phone.search([("browser_sid", "=", browser_sid)])
+        self.assertEqual(held["id"], item.id)
+        self.assertEqual(item.state, "held")
+        self.assertFalse(item.queue_entry_id)
+
+    def test_queue_capacity_update_timeout_and_validation(self):
+        queue = self.queue(max_size=1)
+        api = QueueApi()
+        first_sid = sid("CA", 641)
+        _response, first = self.inbound(api, first_sid, queue)
+        queue.max_size = 2
+        second_sid = sid("CA", 642)
+        response, second = self.inbound(api, second_sid, queue)
+        self.assertIn("Enqueue", tags(response))
+        updates = [
+            form(request)
+            for request in api.requests
+            if request.method == "POST"
+            and request.url.path.endswith(f"/Queues/{QU}.json")
+        ]
+        self.assertEqual(updates[-1]["MaxSize"], "2")
+        api.remote["current_size"] = 2
+        _response, full = self.inbound(api, sid("CA", 643), queue)
+        self.assertEqual(full.state, "full")
+        other_queue = self.queue(name="Timeout", wait_timeout=60)
+        other_api = QueueApi()
+        call_sid = sid("CA", 644)
+        _response, entry = self.inbound(
+            other_api, call_sid, other_queue, to=SECOND_LINE
+        )
+        entry.enqueued_at = entry.enqueued_at - timedelta(seconds=61)
+        with self.assertRaisesRegex(UserError, "no longer waiting"):
+            self.pickup(other_api, entry)
+        self.assertEqual(entry.state, "timeout")
+        self.assertEqual(first.state, "waiting")
+        self.assertEqual(second.state, "waiting")
+        self.assertEqual(first.number_id, second.number_id)
+        with self.assertRaises(ValidationError):
+            self.queue(max_size=0)
+        with self.assertRaises(ValidationError):
+            self.queue(wait_timeout=4)
+        with self.assertRaises(ValidationError):
+            self.queue(wait_timeout=601)
+        self.queue(name="Minimum", wait_timeout=5)
+        self.queue(name="Maximum", wait_timeout=600)
+        valid = self.queue(name="Valid")
+        other_company = self.env["res.company"].create({"name": "Other"})
+        outsider = new_test_user(
+            self.env, "vml_queue_other_company", groups="base.group_user"
+        )
+        outsider.write(
+            {"company_ids": [(6, 0, other_company.ids)], "company_id": other_company.id}
+        )
+        with self.assertRaises(ValidationError):
+            valid.agent_ids = [(6, 0, outsider.ids)]

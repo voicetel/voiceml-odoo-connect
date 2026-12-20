@@ -429,6 +429,40 @@ The messages are in [Hold and transfer](#hold-and-transfer).
 | The host leaves the conference instead.                    | **Remove** cannot remove the host; use **Leave conference** to end the room                                   |
 | Practice: conferences are not available.                   | Practice simulates a phone only and never creates a real provider room                                        |
 
+### Inbound queues
+
+- **There is no Queues tab.** You must be an agent of an active queue in the current
+  company, and the phone must be ready. The tab is shown only when no call is on screen.
+- **Pick up is disabled.** Another call or pickup is in progress, the selected agent is
+  already ringing, the phone is not ready, or the panel is in practice. A following tab
+  leaves pickup and audio in the tab with the phone.
+- **Another agent received the call.** Pickup locks the entry and the first agent wins.
+  Retrying the same agent uses the separate dequeue RPC. A member 404 is accepted only
+  when the stored agent document proves an earlier dequeue; an unexplained 404 remains
+  an error and preserves any pending fallback.
+- **The caller left the queue.** The caller hung up (abandoned), the queue timeout
+  elapsed, the queue filled, or no agent was reachable. Check the optional fallback user
+  and the number's schedule, screening and voicemail settings.
+- **A caller waited after the timeout.** The one-minute cron reads provider status,
+  removes ended legs, and redirects waiting callers to the signed fallback URL without
+  holding their row lock across HTTP. Ringing callers are left to the provider Dial
+  action. Provider failures are retried rather than marking a possibly live caller done.
+- **A retry created a second entry or rang the fallback twice.** Initial number webhooks
+  and fallback callbacks replay their exact stored TwiML; they do not repeat entry
+  creation, fallback routing or call-log writes.
+
+| Message                                                     | Cause                                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| You are not an agent of this queue.                         | The current user is not in the queue's agent list                                                      |
+| This call is no longer waiting.                             | It was picked up, abandoned, timed out, or the entry no longer exists                                  |
+| The provider could not dequeue this call. Retry the pickup. | A member 404 had no stored agent document proving an earlier dequeue; retry, and preserve any fallback |
+| Another agent is picking up this call.                      | The selected agent is already ringing; the first agent wins                                            |
+| This agent cannot take a browser call.                      | The agent lacks Ring Browser Phone, is in Do Not Disturb, or is otherwise unreachable                  |
+| The browser phone is not set up.                            | Complete the company's browser-phone settings before picking up                                        |
+| Practice: queue calls are real.                             | Practice cannot pick up a real inbound queue call                                                      |
+| A queue holds 1 to 5000 callers.                            | **Max Size** is outside the provider-supported range                                                   |
+| A queue wait is 5 to 600 seconds.                           | **Wait Timeout** is outside the supported range                                                        |
+
 ### Call parking
 
 - **There is no Parked tab and no Park button.** The company's **Parking Slots** is 0,

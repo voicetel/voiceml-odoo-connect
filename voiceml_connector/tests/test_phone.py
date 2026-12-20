@@ -84,8 +84,10 @@ class TestPhoneRegistration(VoiceMLCase):
                 "own_phone",
                 "practice",
                 "conference_invite",
+                "queues",
             },
         )
+        self.assertEqual(result["queues"], [])
         self.assertFalse(result["conference_invite"])
         self.assertFalse(result["own_phone"])
         self.phone_user.voiceml_phone = "+12165285911"

@@ -171,6 +171,7 @@ class ResUsers(models.Model):
         answer["conference_invite"] = (
             self.env["voiceml.phone.call"].sudo()._conference_invite_for(user, company)
         )
+        answer["queues"] = self.voiceml_phone_queues()
         legacy = user.sudo().voiceml_phone_favorites_from
         if legacy:
             answer["favorites_from"] = legacy
@@ -361,6 +362,25 @@ class ResUsers(models.Model):
             user, self.env.company, number, message.id
         )
         return self.voiceml_phone_thread(number)
+
+    @api.model
+    def voiceml_phone_queues(self):
+        """The current agent's queues and their waiting callers."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return []
+        queues = (
+            self.env["voiceml.queue"]
+            .sudo()
+            .search(
+                [
+                    ("company_id", "=", self.env.company.id),
+                    ("active", "=", True),
+                    ("agent_ids", "in", user.id),
+                ]
+            )
+        )
+        return [queue._panel_data(user) for queue in queues]
 
     @api.model
     def voiceml_phone_parked(self):

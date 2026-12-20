@@ -370,6 +370,16 @@ its number's **Record User Calls** shows as recorded by the company, and its use
 start a second recording or stop it. Users reload the page after a change. See
 [Recording](browser-phone.md#recording).
 
+### Inbound queues
+
+**VoiceML › Configuration › Queues** administers company queues. Each has a name,
+agents, **Max Size** (1 to 5000), **Wait Timeout** in seconds (5 to 600), an optional
+**Fallback User**, and an active switch. A number's **Queue** destination routes its
+inbound calls to that queue; it remains one destination only, like user, ring group,
+menu, app and agent. The provider queue is created on first use, and capacity edits are
+applied on the next enqueue. No additional browser-phone setting is needed. See
+[Inbound queues](browser-phone.md#inbound-queues).
+
 ### Call parking
 
 **Settings › VoiceML › Browser Phone › Call Parking**, per company, for system

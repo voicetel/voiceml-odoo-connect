@@ -18,4 +18,6 @@ from . import res_config_settings
 from . import res_users
 from . import voiceml_conference_participant
 from . import voiceml_conference
+from . import voiceml_queue_call
+from . import voiceml_queue
 from . import voiceml_phone
