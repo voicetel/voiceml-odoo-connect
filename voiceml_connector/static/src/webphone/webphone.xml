@@ -4,7 +4,10 @@
         <span class="o_voiceml_webphone position-relative d-flex align-items-center">
             <button class="btn btn-sm btn-light" t-on-click="toggle" title="Phone">
                 <i class="fa fa-phone" />
-                <i t-if="state.phase === 'incoming'" class="fa fa-bell text-warning" />
+                <i
+                    t-if="state.phase === 'incoming' or state.waiting"
+                    class="fa fa-bell text-warning"
+                />
                 <i t-elif="state.held" class="fa fa-pause text-info" />
                 <span
                     t-if="state.phase === 'active' and !state.open"
@@ -164,6 +167,63 @@
                             t-on-click="hangupHeld"
                             t-att-disabled="state.pending"
                             title="End the call on hold"
+                        >End</button>
+                    </div>
+
+                    <div
+                        t-if="state.waiting"
+                        class="o_voiceml_waiting alert alert-warning small p-2 mb-2"
+                    >
+                        <div class="mb-1">
+                            <i class="fa fa-bell me-1" />
+                            Also calling: <t t-esc="state.waiting.label" />
+                        </div>
+                        <div class="btn-group w-100">
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-success"
+                                t-on-click="holdAndAnswer"
+                                t-att-disabled="state.pending"
+                                title="Hold this call and answer the other"
+                            >Hold and answer</button>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-danger"
+                                t-on-click="declineWaiting"
+                                title="Decline the other call"
+                            >Decline</button>
+                        </div>
+                    </div>
+
+                    <div
+                        t-if="state.otherLine"
+                        class="o_voiceml_other_line alert alert-info small p-2 mb-2 d-flex align-items-center gap-2"
+                    >
+                        <i class="fa fa-pause" />
+                        <span class="flex-grow-1">On hold: <t
+                            t-esc="state.otherLine.label"
+                        /></span>
+                        <button
+                            t-if="state.phase"
+                            type="button"
+                            class="btn btn-sm btn-primary"
+                            t-on-click="switchLines"
+                            t-att-disabled="state.pending or state.phase !== 'active'"
+                            title="Hold this call and go back to the other"
+                        >Switch</button>
+                        <button
+                            t-else=""
+                            type="button"
+                            class="btn btn-sm btn-primary"
+                            t-on-click="resumeLine"
+                            t-att-disabled="state.pending"
+                            title="Take the call off hold"
+                        >Resume</button>
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-danger"
+                            t-on-click="endOtherLine"
+                            title="End the other call"
                         >End</button>
                     </div>
 
@@ -477,6 +537,15 @@
                             <i
                                 t-attf-class="fa {{ state.onHold ? 'fa-play' : 'fa-pause' }}"
                             />
+                        </button>
+                        <button
+                            t-if="state.canHoldInCall and !state.otherLine and state.phase === 'active'"
+                            class="btn btn-outline-secondary"
+                            t-on-click="holdAndDial"
+                            t-att-disabled="!canControl"
+                            title="Hold and dial another call"
+                        >
+                            <i class="fa fa-plus" />
                         </button>
                         <t t-if="state.recordingPolicy !== 'off' and state.phase">
                             <button

@@ -214,14 +214,42 @@ The panel names the SDK's error when it can:
    browser phone is set up.
 3. The user has an Odoo tab open, and the phone shows **Ready**.
 4. The browser is allowed to use the microphone.
-5. A tab that is already on a call, or dialing, ignores a new call, so the user's other
-   tabs and their phone keep ringing.
+5. A tab that is on a call offers a new call as a call waiting; see
+   [A second call does not ring](#a-second-call-does-not-ring). A tab that is dialing,
+   or whose call is not connected yet, ignores it, so the user's other tabs and their
+   phone keep ringing.
 6. **Do Not Disturb** is not on: the minus-circle button in the panel's header is not
    red, the panel does not show "Do not disturb: nothing rings you.", and **Do Not
    Disturb Until** in the user's preferences is empty or past. While it is on, calls to
    the user go to their voicemail and nothing rings.
 7. Everything under [The user's phone does not ring](#the-users-phone-does-not-ring)
    applies as well: business hours, screening and the ring timeout.
+
+### A second call does not ring
+
+A call that comes in during a call is shown in the panel as "Also calling: _name or
+number_" with **Hold and answer** and **Decline**; see
+[Browser phone](browser-phone.md#a-call-waiting).
+
+1. The panel opens for a waiting call and the systray icon shows the bell; a desktop
+   alert appears only while the Odoo page is hidden.
+2. The panel holds two calls at most. With a call already waiting, or a call shown as
+   "On hold: …" beside the call on screen, a third call is ignored: it rings the user's
+   other tabs and their phone.
+3. The call on screen must be connected. While it still rings, dials or ends, a new call
+   is ignored.
+4. **Do Not Disturb** is not on, and everything under
+   [Incoming calls do not ring the browser](#incoming-calls-do-not-ring-the-browser)
+   holds.
+
+**Hold and answer does nothing**, and a notice shows: the hold was refused, and the
+second call keeps waiting. On Twilio "You already have a call on hold." means a call is
+already in the hold queue: end it or decline the second call. "The other party did not
+accept the hold change." means the platform refused the hold on VoiceML.
+
+**Switch is disabled** while the call on screen is not connected yet, or while a hold
+change is in progress. **Switch** and **Hold and dial** are VoiceML only: on Twilio the
+second line is the hold queue, whose **Resume** is enabled once no call is on screen.
 
 ### The panel opens but no ringtone plays
 
@@ -295,7 +323,7 @@ calls show the contact of the call log entry, which is matched by its own rule.
 | The call is not connected yet.                  | Odoo does not know the other party's leg yet. Wait until the call is answered, then try again.                                                                                                                                                                                                                                           |
 | This call has ended.                            | The call finished before the request reached Odoo                                                                                                                                                                                                                                                                                        |
 | The other party did not accept the hold change. | On VoiceML, where the call is held in the call: the platform refused the hold or the resume. The call stays as it was, held or not; press **Hold** again to retry.                                                                                                                                                                       |
-| You already have a call on hold.                | On Twilio: one call can be in the hold queue per user and company. Resume or end it first.                                                                                                                                                                                                                                               |
+| You already have a call on hold.                | On Twilio: one call can be in the hold queue per user and company, also for **Hold and answer**. Resume or end it first.                                                                                                                                                                                                                 |
 | This call is no longer on hold.                 | On Twilio: the held party hung up, another tab resumed the call, or the hold lasted 15 minutes and the party left it: a caller is offered the user's voicemail, a party Odoo called hears a goodbye                                                                                                                                      |
 | Enter the number to transfer to.                | The entry is empty or is not a phone number                                                                                                                                                                                                                                                                                              |
 | This colleague cannot take a call right now.    | The colleague picked for a transfer can no longer be rung in the current company: they are archived, no longer a VoiceML user or a member of the company, have neither a VoiceML Phone nor **Ring Browser Phone** (with the company's browser phone set up), or have Do Not Disturb on. Nothing was transferred; pick another colleague. |
@@ -319,8 +347,8 @@ the call ends. A colleague who does not answer a transfer is handled like any mi
 call to them: their voicemail and a missed-call notice.
 
 On VoiceML a hold is done in the call, without Odoo's server: the first three messages
-can then come only from a transfer. On VoiceML the panel cannot place a second call
-while a call is held; resume or end the held call first.
+can then come only from a transfer. Pressing **Hold** on VoiceML keeps the held call on
+screen; to place a second call meanwhile, use **Hold and dial** instead.
 
 ### Recording from the browser phone
 

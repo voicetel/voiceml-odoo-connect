@@ -154,7 +154,8 @@ When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
   contact with the number filled in (a number several contacts share offers neither);
   once you save it, the dialer shows the name. On a call with a colleague, the dialer
   shows their name and photo with "Colleague".
-- **Mute**, **Hold**, **Hang up**, **Transfer** and **Transfer to a colleague**.
+- **Mute**, **Hold**, **Hang up**, **Transfer** and **Transfer to a colleague**, and on
+  VoiceML [**Hold and dial**](#a-second-call).
 - **Record**, when your company lets you choose (its **Record Browser Calls** is
   **User's Choice**). The button is enabled once the call is connected. Press it to
   start a recording: it turns red with REC, and **Stop recording** stops it. You can
@@ -172,9 +173,9 @@ When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
 
 An incoming call opens the dialer and shows the caller as above. Press **Answer** or
 **Reject**; while the dialer is closed, the red button next to the phone icon rejects
-the call. While you are on a call, a new incoming call is left to ring in your other
-tabs and on your **VoiceML Phone**. A colleague calling from their browser phone is
-shown by name, with "Colleague".
+the call. A colleague calling from their browser phone is shown by name, with
+"Colleague". A call that comes in while you are on a call is shown as a
+[call waiting](#a-second-call).
 
 ### Desktop alerts
 
@@ -227,9 +228,10 @@ Press **Hold** during a call. What follows depends on your company's provider.
 
 **On VoiceML** the call stays on your screen. The other person may hear hold music, and
 the **Hold** button shows as pressed, with a play icon. Press it again to resume the
-same call. While the call is on hold you cannot place another call; hang up or resume
-first. If the hold cannot be changed, the dialer shows "The other party did not accept
-the hold change." and the call stays as it was.
+same call. To take or place another call meanwhile, use
+[**Hold and answer** or **Hold and dial**](#a-second-call). If the hold cannot be
+changed, the dialer shows "The other party did not accept the hold change." and the call
+stays as it was.
 
 **On Twilio** the other person hears "Please hold." and the dialer shows "On hold:
 _number_" with **Resume** and **End**. Your own line is free: you can place another call
@@ -242,6 +244,39 @@ meanwhile. You can have one call on hold at a time.
   the page.
 - After 15 minutes on hold the call leaves the queue: a caller can leave you a
   voicemail; a person you called hears "The call has ended. Goodbye."
+
+### A second call
+
+While you are on a call, a second call to you shows in the dialer as "Also calling:
+_name or number_", with **Hold and answer** and **Decline**. If desktop alerts are on
+and Odoo is not on screen, you also get the "Incoming call" alert. The dialer does not
+open by itself for it: with the dialer closed, open it to see the call.
+
+- **Decline** turns the second call down; your call goes on.
+- **Hold and answer** puts your call on hold and answers the second one. On VoiceML your
+  first call stays in the dialer as "On hold: _name or number_". On Twilio the first
+  person hears "Please hold." and waits in your hold queue, as with **Hold**: press
+  **Resume** once the second call has ended. If you already have a call on hold there,
+  the dialer says "You already have a call on hold." and the second call keeps waiting.
+- If your call ends while the second one waits, the second call rings as a normal
+  incoming call.
+- A third call does not show: it rings your other tabs and your **VoiceML Phone**.
+
+**Hold and dial** (VoiceML): during a call, the plus button next to **Hold** puts the
+call on hold, shows it as "On hold: _name or number_", and frees the dialer to call
+someone else. On Twilio, press **Hold** and then dial.
+
+With a call shown as "On hold" on VoiceML:
+
+- **Switch** puts the call you are on on hold and takes the other one off hold. Each
+  call keeps its own caller, duration, mute and recording.
+- **Resume** takes the held call off hold when you are on no other call.
+- **End** hangs up the held call.
+- When the call you are on ends, the held call comes back, still on hold: press **Hold**
+  to talk again.
+
+**Mute**, the keypad, **Transfer** and **Record** act on the call you are on. You can
+have two calls in the dialer at most: the one you are on and one other.
 
 ### Transferring
 

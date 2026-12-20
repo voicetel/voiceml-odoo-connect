@@ -238,7 +238,11 @@ test("the phone registers with the token and dials through the device", async ()
     const phone = await mountRegistered();
     const device = created[0];
     expect(device.token).toBe("signed-token");
-    expect(device.options).toEqual({logLevel: "error", closeProtection: true});
+    expect(device.options).toEqual({
+        logLevel: "error",
+        closeProtection: true,
+        allowIncomingWhileBusy: true,
+    });
     phone.state.entry = "+1 631-353-0000";
     await phone.dialEntry();
     await waitFor(REMOTE);
@@ -378,7 +382,7 @@ test("an expiring or expired token is renewed without a new device", async () =>
     expect(created).toHaveLength(1);
 });
 
-test("an incoming call rings, is answered, and a second one is left to others", async () => {
+test("an incoming call rings, is answered, and a waiting one rings when it ends", async () => {
     mockPhone();
     onRpc("res.partner", "search_read", () => [{id: 1, display_name: "Caller Co"}]);
     const phone = await mountRegistered();
@@ -390,12 +394,15 @@ test("an incoming call rings, is answered, and a second one is left to others", 
     await contains(ANSWER).click();
     expect(phone.state.phase).toBe("active");
     expect(phone.canControl).toBe(true);
-    device.emit("incoming", new FakeCall({From: CALLER}));
-    await contains(`${MENU} button[title='Hang up']`).click();
-    first.emit("disconnect");
-    await until(gone(REMOTE));
+    // A second call waits; once the first ends it rings on screen
     const second = new FakeCall({From: CALLER});
     device.emit("incoming", second);
+    await waitFor(`${MENU} .o_voiceml_waiting`);
+    await contains(`${MENU} button[title='Hang up']`).click();
+    first.emit("disconnect");
+    await until(gone(`${MENU} .o_voiceml_waiting`));
+    await waitFor(ANSWER);
+    expect(phone.session).toBe(second);
     await contains(`${MENU} button:contains(Reject)`).click();
     await until(gone(REMOTE));
     const last = new FakeCall({From: CALLER});
@@ -403,7 +410,7 @@ test("an incoming call rings, is answered, and a second one is left to others", 
     await waitFor(ANSWER);
     last.emit("cancel");
     await waitFor(`${MENU} button[title='Dial']`);
-    expect.verifySteps(["accept", "ignore", "disconnect", "reject"]);
+    expect.verifySteps(["accept", "disconnect", "reject"]);
 });
 
 test("hold moves the other party to Odoo's queue and resume brings it back", async () => {
@@ -1224,4 +1231,154 @@ test("a company that does not record shows no record button", async () => {
     await activeCall(phone);
     expect(`${MENU} button[title='Record']`).toHaveCount(0);
     expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+/** A call whose SDK holds it in the call, as the VoiceML RTC SDK does. */
+function holdable(call, name) {
+    call.hold = async (onHold) => expect.step(`${name} hold:${onHold}`);
+    return call;
+}
+
+test("VoiceML: a second call is answered, the lines switched, and either one ended", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    const first = holdable(await activeCall(phone), "first");
+    phone.state.canHoldInCall = true;
+    const second = holdable(
+        new FakeCall({From: CALLER, CallSid: `CA${"2".repeat(32)}`}),
+        "second"
+    );
+    created[0].emit("incoming", second);
+    await waitFor(`${MENU} .o_voiceml_waiting:contains(${CALLER})`);
+    // A third is left to other tabs and the user's phone
+    created[0].emit("incoming", new FakeCall({From: "+15005550199"}));
+    await contains(
+        `${MENU} button[title='Hold this call and answer the other']`
+    ).click();
+    await waitFor(`${MENU} .o_voiceml_other_line:contains(${DESTINATION})`);
+    expect(phone.session).toBe(second);
+    expect(phone.state.remote).toBe(CALLER);
+    expect(`${MENU} .o_voiceml_waiting`).toHaveCount(0);
+    await contains(
+        `${MENU} button[title='Hold this call and go back to the other']`
+    ).click();
+    await waitFor(`${MENU} .o_voiceml_other_line:contains(${CALLER})`);
+    expect(phone.session).toBe(first);
+    expect(phone.state.onHold).toBe(false);
+    await contains(`${MENU} button[title='End the other call']`).click();
+    second.emit("disconnect");
+    await until(gone(`${MENU} .o_voiceml_other_line`));
+    expect(phone.session).toBe(first);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "ignore",
+        "first hold:true",
+        "accept",
+        "second hold:true",
+        "first hold:false",
+        "disconnect",
+    ]);
+});
+
+test("VoiceML: hold and dial, then the line on screen ends and the other comes back", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    const first = holdable(await activeCall(phone), "first");
+    phone.state.canHoldInCall = true;
+    await contains(`${MENU} button[title='Hold and dial another call']`).click();
+    await waitFor(`${MENU} .o_voiceml_other_line`);
+    expect(phone.session).toBe(null);
+    const second = await activeCall(phone);
+    expect(phone.session).toBe(second);
+    second.emit("disconnect");
+    await until(gone(`${MENU} .o_voiceml_other_line`));
+    expect(phone.session).toBe(first);
+    expect(phone.state.onHold).toBe(true);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "first hold:true",
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+    ]);
+});
+
+test("Twilio: hold and answer sends the first party to the hold queue", async () => {
+    mockPhone();
+    onRpc("voiceml.call", "action_browser_hold", ({args}) => {
+        expect.step(`hold:${args[0]}`);
+        return {id: 7, remote: DESTINATION};
+    });
+    const phone = await mountRegistered();
+    const first = await activeCall(phone);
+    const second = new FakeCall({From: CALLER, CallSid: `CA${"2".repeat(32)}`});
+    created[0].emit("incoming", second);
+    await contains(
+        `${MENU} button[title='Hold this call and answer the other']`
+    ).click();
+    await waitFor(`${MENU} .o_voiceml_held:contains(${DESTINATION})`);
+    expect(phone.session).toBe(second);
+    expect(phone.state.phase).toBe("active");
+    expect(first).not.toBe(phone.session);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `hold:${LEG}`,
+        "disconnect",
+        "accept",
+    ]);
+});
+
+test("a waiting call can be declined, and goes when its caller hangs up", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    let waiting = new FakeCall({From: CALLER});
+    created[0].emit("incoming", waiting);
+    await contains(`${MENU} button[title='Decline the other call']`).click();
+    await until(gone(`${MENU} .o_voiceml_waiting`));
+    waiting = new FakeCall({From: CALLER});
+    created[0].emit("incoming", waiting);
+    await waitFor(`${MENU} .o_voiceml_waiting`);
+    waiting.emit("cancel");
+    await until(gone(`${MENU} .o_voiceml_waiting`));
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`, "reject"]);
+});
+
+test("a waiting call opens the panel, and a refused switch leaves both lines as they were", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    const first = holdable(await activeCall(phone), "first");
+    phone.state.open = false;
+    const second = holdable(
+        new FakeCall({From: CALLER, CallSid: `CA${"2".repeat(32)}`}),
+        "second"
+    );
+    created[0].emit("incoming", second);
+    await waitFor(`${MENU} .o_voiceml_waiting`);
+    expect(phone.state.open).toBe(true);
+    await contains(
+        `${MENU} button[title='Hold this call and answer the other']`
+    ).click();
+    await waitFor(`${MENU} .o_voiceml_other_line`);
+    first.hold = async (onHold) => {
+        expect.step(`first hold:${onHold}`);
+        throw new Error("491 Request Pending");
+    };
+    await contains(
+        `${MENU} button[title='Hold this call and go back to the other']`
+    ).click();
+    await until(() => !phone.state.pending);
+    expect(phone.session).toBe(second);
+    expect(phone.state.onHold).toBe(false);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "first hold:true",
+        "accept",
+        "second hold:true",
+        "first hold:false",
+        "second hold:false",
+    ]);
 });

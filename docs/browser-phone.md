@@ -136,7 +136,8 @@ their browser phone is not rung. See [Call routing](call-routing.md#to-a-user).
 ### Tabs
 
 While the phone is ready and no call is on screen, the panel has three tabs. During a
-call, and while the phone is not ready, it shows the keypad alone.
+call, and while the phone is not ready, it shows the keypad alone. After
+[Hold and dial](#hold-and-dial-voiceml) it shows the keypad tab.
 
 | Tab       | Content                                                                            |
 | --------- | ---------------------------------------------------------------------------------- |
@@ -474,9 +475,11 @@ is in force, a call to them goes to their voicemail after the business-hours che
 nothing rings.
 
 In the panel an incoming call shows the [caller card](#the-caller-card), with **Answer**
-and **Reject**. A tab that is on a call ignores a new one, so the user's other tabs and
-the phone keep ringing. With [desktop alerts](#desktop-alerts) on, a call to a hidden
-page also shows a desktop alert.
+and **Reject**. During a connected call a second call is offered beside it as a
+[call waiting](#a-call-waiting). A tab that already has two calls, or whose call is not
+connected yet, ignores a new one, so the user's other tabs and the phone keep ringing.
+With [desktop alerts](#desktop-alerts) on, a call to a hidden page also shows a desktop
+alert.
 
 ## Hold and blind transfer
 
@@ -519,9 +522,10 @@ The VoiceML RTC SDK, from version 0.4.1, can hold an open call: `call.hold(onHol
 - **A refused change.** `call.hold()` resolves when the platform accepts the change and
   rejects when it refuses it. A refused change leaves the call as it was, and the panel
   shows "The other party did not accept the hold change."
-- **One call at a time.** A call held this way is still the call on screen: the user
-  cannot place another call meanwhile, and the tab ignores a new incoming call as on any
-  call. Consultation calls belong to attended transfer, which is on the roadmap.
+- **A second line.** **Hold and answer** and **Hold and dial** hold the call this way
+  and keep it aside as the other line, while the user takes or places another call; see
+  [Two lines](#two-lines). Pressing **Hold** alone keeps the held call on screen.
+  Consultation calls belong to attended transfer, which is on the roadmap.
 - **Transfer.** A call held this way can be transferred as any live call; see
   [Blind transfer](#blind-transfer).
 
@@ -603,6 +607,95 @@ Sources: the VoiceML RTC SDK's README and CHANGELOG of version 0.4.1 for `call.h
 TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) and
 [`<Queue>`](https://www.twilio.com/docs/voice/twiml/queue), and
 [Modify calls in progress](https://www.twilio.com/docs/voice/tutorials/how-to-modify-calls-in-progress).
+
+## Two lines
+
+A tab's panel has at most two calls: the call on screen and one other, which is either a
+call waiting to be answered or, on VoiceML, a call on hold beside it. The panel creates
+the SDK's `Device` with `allowIncomingWhileBusy: true`, so that the SDK reports a call
+that arrives during another one. Nothing of it is new on the server: the waiting caller
+is named with the caller card's lookups, and a hold on Twilio is the hold queue's.
+
+### A call waiting
+
+While the call on screen is connected and there is neither another line nor a waiting
+call, a new incoming call is offered beside it: a banner "Also calling: _name or
+number_", named as the [caller card](#the-caller-card) names callers (the contact when
+exactly one contact the user may read has the E.164 number, the colleague for a call
+from `client:<identity>`, otherwise the number), with two buttons:
+
+- **Hold and answer** holds the call on screen and answers the waiting call; see
+  [Hold and answer](#hold-and-answer).
+- **Decline** rejects the waiting call with the SDK's `call.reject()`, as **Reject**
+  does for an incoming call. The call on screen goes on.
+
+The panel opens for a waiting call, as for any call that rings, and the systray icon
+shows the bell. With [desktop alerts](#desktop-alerts) on, a waiting call to a hidden
+page shows the same desktop alert as any incoming call; clicking it brings the Odoo
+window to the front and opens the panel. A waiting call that ends before it is answered
+(its caller hangs up, for example) leaves the banner.
+
+A call that arrives while the panel already has a waiting call or another line, or while
+the call on screen is not connected (still ringing, dialling or ending), is ignored by
+the tab, so the user's other tabs and their phone keep ringing.
+
+If the call on screen ends while a call waits, the waiting call rings on screen as an
+ordinary incoming call, with **Answer** and **Reject**.
+
+### Hold and answer
+
+**Hold and answer** first holds the call on screen, the way the panel's **Hold** does on
+that provider, then answers the waiting call, which becomes the call on screen.
+
+| Provider | The call on screen                                                                                                                                                                                                     |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VoiceML  | [Held in the call](#hold-in-the-call-voiceml) (`call.hold(true)`) and kept as [the other line](#the-other-line-voiceml)                                                                                                |
+| Twilio   | Its other party goes to the [hold queue](#hold-queue-twilio) (`action_browser_hold`), and the browser leg is ended at once. The hold queue banner then shows the held party, with **Resume** once no call is on screen |
+
+When the hold is refused, nothing is answered: the call on screen stays as it was and
+the other call keeps waiting. The panel shows Odoo's message, for example "You already
+have a call on hold." on Twilio when a call is already in the hold queue, or "The other
+party did not accept the hold change."
+
+### Hold and dial (VoiceML)
+
+During a connected call with no other line, the plus button, "Hold and dial another
+call", holds the call on screen in the call and keeps it as
+[the other line](#the-other-line-voiceml). The screen is then free: the panel shows the
+keypad tab, and the user dials a number or a colleague as usual. A refused hold shows
+"The other party did not accept the hold change." and the call stays on screen. The
+button is shown only for an SDK that offers `call.hold()`, so on VoiceML. On Twilio,
+**Hold** already frees the line, since the other party waits in the hold queue, and the
+user dials after it.
+
+### The other line (VoiceML)
+
+A call held in the call and kept aside shows as a banner, "On hold: _name or number_",
+with:
+
+- **Switch**, while a call is on screen: holds the call on screen and takes the other
+  line off hold, so that the two change places. It is enabled when the call on screen is
+  connected and no hold change is in progress. When the platform refuses either change,
+  the call on screen is taken off hold again and both lines stay as they were.
+- **Resume**, when no call is on screen: takes the other line off hold and brings it
+  back on screen.
+- **End** ("End the other call"): hangs up the other line. The call on screen goes on.
+
+Each line keeps its own caller card, duration, tones, mute, hold and recording state,
+and finds them again when it comes back on screen. **Mute**, the keypad's tones,
+**Transfer** and **Record** act on the call on screen only.
+
+When the call on screen ends, by either side or by a transfer, the other line comes back
+on screen still on hold: press **Hold** to take it off hold. When the other line's party
+hangs up, the banner goes, and the call on screen goes on. While the screen is free and
+the other line waits, a new incoming call rings on screen as an ordinary call, and the
+user may place one.
+
+A refused change shows "The other party did not accept the hold change."
+
+On Twilio there is no switching between two live calls: Twilio's SDK has no hold, and a
+user has one [hold queue](#hold-queue-twilio). The second line there is the hold queue:
+hold one call, take or place another, and resume the held one once the line is free.
 
 ## Recording
 
@@ -752,8 +845,11 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **Several tabs ring together.** An incoming call opens in every idle tab of the user;
   the first that answers takes it and the others clear.
 - **Hold on Twilio:** one call on hold per user and company, for at most 15 minutes.
-- **Hold on VoiceML:** a call held in the call keeps the panel busy, so the user cannot
-  place a second call until it is resumed or ended.
+- **Two calls at most in a tab:** the call on screen and one other, waiting or on hold.
+  A third call is ignored by the tab and rings the user's other tabs and their phone.
+  See [Two lines](#two-lines).
+- **No switching on Twilio.** Twilio's SDK has no hold, so the second line is the hold
+  queue: the held call is resumed once the line is free, not switched to.
 - **Favourites and preferences are per browser.** The favourites, the muted ringer,
   desktop alerts and the chosen audio devices are kept in the browser's local storage:
   another browser, or a cleared storage, starts without them.
@@ -834,11 +930,13 @@ dial and on an answered inbound call, a call the number records), and the phone 
 a real browser: the contact and colleague search and Enter, colleague favourites, the
 tabs, the recent calls and calling a colleague back, the caller card and a colleague's
 call, Do Not Disturb, keyboard tones, the systray hang-up, the ringer, desktop alerts,
-the call errors, the record button (start, stop, the company's recording, no button
-under **Off**), and the audio view (devices chosen and kept for the next sign-in, a
-browser that cannot choose an output, unnamed devices, a refused microphone test,
-reconnect held back during a call and an unplugged device). The rebuilt browser phone
-has not been verified against a live account yet.
+the call errors, two lines (a waiting call declined, ended by its caller, and ringing on
+screen once the call on screen ends; hold and answer on VoiceML and on Twilio; hold and
+dial; switching lines and ending either one), the record button (start, stop, the
+company's recording, no button under **Off**), and the audio view (devices chosen and
+kept for the next sign-in, a browser that cannot choose an output, unnamed devices, a
+refused microphone test, reconnect held back during a call and an unplugged device). The
+rebuilt browser phone has not been verified against a live account yet.
 
 ## Sources
 

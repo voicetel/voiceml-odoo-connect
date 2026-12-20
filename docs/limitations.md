@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.4.0.
+page describes the current version, 19.0.2.5.0.
 
 ## Status
 
@@ -19,8 +19,9 @@ does not settle.
   codes. A user is reached through a number routed to them, a menu option, a ring group,
   an agent's transfer, or a colleague's call or transfer from the browser phone.
 - **No attended transfer or conferencing.** The browser phone offers mute, DTMF, hold
-  and resume, and blind transfer to a phone number or to a colleague; a user's own phone
-  does the rest. Attended transfer is on the roadmap.
+  and resume, a second call with the first on hold, and blind transfer to a phone number
+  or to a colleague; a user's own phone does the rest. Attended transfer is on the
+  roadmap.
 - **No queues or call parking.** A call flow is a ring group, a spoken menu, an app, or
   an AI agent.
 - **A ring group has at most ten members**, the number of simultaneous `<Number>` nouns
@@ -79,14 +80,19 @@ does not settle.
   logged before. See [Browser phone](browser-phone.md).
 - **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
   calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
-  hold, resume and blind transfer (to a number and to a colleague) and recording on
-  either provider are covered by automated tests only. _Unverified live._
-- **On VoiceML a held call keeps the panel busy.** A call is held in the call itself, so
-  it stays the call on screen: the user cannot place a second call until it is resumed
-  or ended. Consultation calls come with attended transfer, which is on the roadmap.
-- **On Twilio, one call on hold per user** and company. The user may place another call
-  meanwhile, but cannot hold it too. A call left on hold for 15 minutes leaves the hold:
-  a caller is offered the user's voicemail, a party the user called hears a goodbye.
+  hold, resume, a second call during a call, blind transfer (to a number and to a
+  colleague) and recording on either provider are covered by automated tests only.
+  _Unverified live._
+- **Two calls at most in a tab.** The panel holds the call on screen and one other: a
+  call waiting, or on VoiceML a call held beside it. A third call is ignored by the tab
+  and rings the user's other tabs and their phone. The panel does not open by itself for
+  a waiting call. Neither line can be transferred to the other; consultation calls come
+  with attended transfer, which is on the roadmap.
+- **On Twilio, one call on hold per user** and company, and no switching between two
+  live calls. The second line is the hold queue: the user may take or place another call
+  meanwhile, but cannot hold it too, and resumes the held call once the line is free. A
+  call left on hold for 15 minutes leaves the hold: a caller is offered the user's
+  voicemail, a party the user called hears a goodbye.
 - **Blind transfer only.** A call is transferred to a number typed in the panel or to a
   colleague picked from a list, without a consultation first, and not to a ring group or
   a menu. The colleague list shows at most 15 names; a search by name narrows it.
@@ -220,10 +226,11 @@ does not settle.
 Under the VoiceML profile, `press_keys`, `switch_language`, per-agent speech providers,
 `interruptible` and `speechTimeout` are not available, and under the Twilio profile the
 tone when a browser recording starts is not sent. The browser phone works the same on
-both providers, but a Twilio company needs the optional `voiceml_twilio_phone` add-on,
-which ships Twilio's SDK; without it a Twilio company has no browser phone and **Call**
-places a click-to-call by callback. See [Provider profiles](provider-profiles.md) and
-[Browser phone](browser-phone.md).
+both providers except for hold: on Twilio it is a hold queue, which is also the second
+line during a call, with no switching and no **Hold and dial**. A Twilio company needs
+the optional `voiceml_twilio_phone` add-on, which ships Twilio's SDK; without it a
+Twilio company has no browser phone and **Call** places a click-to-call by callback. See
+[Provider profiles](provider-profiles.md) and [Browser phone](browser-phone.md).
 
 ## Administration
 

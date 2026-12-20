@@ -382,8 +382,8 @@ panel uses it: the SDK sends a re-INVITE whose media is `sendonly`, the browser 
 sending audio, and the other party may hear the platform's hold music. The same browser
 call stays up, and resuming sends a re-INVITE with `sendrecv`. A change the platform
 refuses leaves the call as it was. Odoo's server is not involved, and no route below is
-used. While the call is held it is still the call on screen, so the user cannot place
-another call meanwhile.
+used. The panel may keep the held call aside as a second line while the user takes or
+places another call; see [Browser phone](browser-phone.md#two-lines).
 
 **On Twilio, in a hold queue.** Twilio's Voice SDK has no hold, and the same applies to
 any SDK without `call.hold()`. Odoo puts **the other party's leg** in a queue named

@@ -28,6 +28,41 @@ const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31207]);
 // How long the dial field waits for more typing before it searches.
 const SEARCH_DELAY = 250;
 const MATCHES = 8;
+// What belongs to the call on screen. A second line keeps its own copy while
+// it waits on hold, and takes the screen back when it is switched to.
+const LINE_FIELDS = [
+    "phase",
+    "remote",
+    "callerName",
+    "callerId",
+    "callerChecked",
+    "callerShared",
+    "callerColleague",
+    "callSid",
+    "tones",
+    "muted",
+    "onHold",
+    "canHoldInCall",
+    "recording",
+    "recordingPending",
+];
+const NO_CALL = {
+    phase: null,
+    remote: "",
+    callerName: "",
+    callerId: false,
+    callerChecked: false,
+    callerShared: false,
+    callerColleague: false,
+    callSid: "",
+    tones: "",
+    elapsed: 0,
+    muted: false,
+    onHold: false,
+    canHoldInCall: false,
+    recording: false,
+    recordingPending: false,
+};
 // How long the panel's Do Not Disturb lasts, in minutes.
 const DND_MINUTES = 60;
 // What went wrong with a call, said so that the user knows what to do.
@@ -108,11 +143,20 @@ export class Webphone extends Component {
             muted: false,
             // The call on screen is on hold in the call itself (the SDK's hold)
             onHold: false,
+            // Whether the call on screen can be held in the call (VoiceML)
+            canHoldInCall: false,
+            // A second call ringing during a call: Hold and answer, or Decline
+            waiting: false,
+            // The other line, on hold in its call while this one is on screen
+            otherLine: false,
             held: false,
             pending: false,
             open: false,
         });
         this.session = null;
+        // The other line: {call, started, fields}; the waiting call
+        this.other = null;
+        this.waiting = null;
         this.device = null;
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
             if (this.state.status !== "registered" && !this.session) {
@@ -244,6 +288,8 @@ export class Webphone extends Component {
             const device = new Device(registration.token, {
                 logLevel: "error",
                 closeProtection: true,
+                // A second call may ring during a call: the panel offers it
+                allowIncomingWhileBusy: true,
             });
             this.device = device;
             this.applyRinger();
@@ -356,6 +402,10 @@ export class Webphone extends Component {
     releaseDevice() {
         const device = this.device;
         this.device = null;
+        this.clearWaiting(this.waiting);
+        if (this.other) {
+            this.clearCall(this.other.call);
+        }
         if (this.session) {
             this.clearCall(this.session);
         }
@@ -373,9 +423,23 @@ export class Webphone extends Component {
     // Calls
 
     incoming(device, call) {
-        if (this.stopped || device !== this.device || this.session || this.dialing) {
-            // Leave other tabs, and the user's own phone, ringing.
+        if (this.stopped || device !== this.device) {
             call.ignore();
+            return;
+        }
+        if (this.session || this.dialing) {
+            // A second call during a conversation is offered; a third is left
+            // to other tabs, and to the user's own phone.
+            if (
+                this.session &&
+                this.state.phase === "active" &&
+                !this.other &&
+                !this.waiting
+            ) {
+                this.offerWaiting(call);
+            } else {
+                call.ignore();
+            }
             return;
         }
         this.track(call, "incoming", call.parameters?.From || "");
@@ -467,6 +531,7 @@ export class Webphone extends Component {
             remote,
             open: true,
             callSid: call.parameters?.CallSid || "",
+            canHoldInCall: typeof call.hold === "function",
         });
         call.on("accept", () => {
             if (this.session === call) {
@@ -551,13 +616,13 @@ export class Webphone extends Component {
         }
     }
 
-    startTimer(call) {
+    startTimer(call, started = Date.now()) {
         clearInterval(this.timer);
-        const started = Date.now();
-        this.state.elapsed = 0;
+        this.started = started;
+        this.state.elapsed = Math.floor((Date.now() - started) / 1000);
         this.timer = setInterval(() => {
             if (this.session === call) {
-                this.state.elapsed = Math.floor((Date.now() - started) / 1000);
+                this.state.elapsed = Math.floor((Date.now() - this.started) / 1000);
             }
         }, 1000);
     }
@@ -569,29 +634,256 @@ export class Webphone extends Component {
     }
 
     clearCall(call) {
-        if (!call || this.session !== call) {
+        if (!call) {
+            return;
+        }
+        this.clearWaiting(call);
+        if (this.other?.call === call) {
+            // The line on hold ended: the call on screen goes on alone.
+            this.other = null;
+            this.state.otherLine = false;
+            return;
+        }
+        if (this.session !== call) {
             return;
         }
         clearTimeout(this.leaveTimer);
         clearInterval(this.timer);
         this.closeAlert();
         this.session = null;
-        Object.assign(this.state, {
-            phase: null,
-            remote: "",
-            callerName: "",
-            callerId: false,
-            callerChecked: false,
-            callerShared: false,
-            callerColleague: false,
-            callSid: "",
-            tones: "",
-            elapsed: 0,
-            muted: false,
-            onHold: false,
-            recording: false,
-            recordingPending: false,
-        });
+        Object.assign(this.state, NO_CALL);
+        if (this.other) {
+            // The other line comes back on screen, still on hold.
+            const line = this.other;
+            this.other = null;
+            this.state.otherLine = false;
+            this.restoreLine(line);
+        } else if (this.waiting) {
+            // A call that waited rings on screen now.
+            const waiting = this.waiting;
+            this.clearWaiting(waiting);
+            this.track(waiting, "incoming", waiting.parameters?.From || "");
+            this.identifyCaller(waiting);
+        }
+    }
+
+    // Two lines: a call waiting, and a call on hold beside the one on screen
+
+    /** The call on screen, as it is now, to be put aside. */
+    takeLine() {
+        const fields = Object.fromEntries(
+            LINE_FIELDS.map((name) => [name, this.state[name]])
+        );
+        const line = {call: this.session, started: this.started, fields};
+        clearInterval(this.timer);
+        this.session = null;
+        Object.assign(this.state, NO_CALL);
+        return line;
+    }
+
+    restoreLine(line) {
+        this.session = line.call;
+        Object.assign(this.state, line.fields);
+        if (this.state.phase === "active") {
+            this.startTimer(line.call, line.started);
+        }
+    }
+
+    /** Put a line aside as the other line, shown in the banner. */
+    setOther(line) {
+        this.other = line;
+        this.state.otherLine = line && {
+            label: line.fields.callerName || line.fields.remote,
+            remote: line.fields.remote,
+        };
+    }
+
+    offerWaiting(call) {
+        this.waiting = call;
+        const remote = call.parameters?.From || "";
+        this.state.waiting = {remote, label: remote};
+        // The panel opens for it, as for any call that rings
+        this.state.open = true;
+        const gone = () => this.clearWaiting(call);
+        call.on("cancel", gone);
+        call.on("disconnect", gone);
+        call.on("reject", gone);
+        call.on("error", gone);
+        this.alertIncoming(call);
+        this.nameWaiting(call, remote);
+    }
+
+    /** The waiting caller's name, as the caller card would show it. */
+    async nameWaiting(call, remote) {
+        try {
+            let name = "";
+            if (remote.startsWith("client:")) {
+                name =
+                    (
+                        await this.orm.silent.call(
+                            "res.users",
+                            "voiceml_phone_identify",
+                            [remote]
+                        )
+                    )?.name || "";
+            } else if (/^\+\d+$/.test(remote)) {
+                const contacts = await this.orm.searchRead(
+                    "res.partner",
+                    [["phone_sanitized", "=", remote]],
+                    ["display_name"],
+                    {limit: 2}
+                );
+                name = contacts.length === 1 ? contacts[0].display_name : "";
+            }
+            if (this.waiting === call && name) {
+                this.state.waiting = {remote, label: name};
+            }
+        } catch {
+            // The number is still shown.
+        }
+    }
+
+    clearWaiting(call) {
+        if (call && this.waiting === call) {
+            this.waiting = null;
+            this.state.waiting = false;
+            this.closeAlert();
+        }
+    }
+
+    declineWaiting() {
+        const call = this.waiting;
+        if (call) {
+            call.reject();
+            this.clearWaiting(call);
+        }
+    }
+
+    /**
+     * The call on screen goes on hold, and the waiting one is answered. On
+     * VoiceML the first stays on its own line; on Twilio its other party
+     * goes to the hold queue.
+     */
+    async holdAndAnswer() {
+        const waiting = this.waiting;
+        const current = this.session;
+        if (!waiting || !current || this.state.pending) {
+            return;
+        }
+        if (!(await this.holdForSecondLine(current))) {
+            return;
+        }
+        if (this.session !== waiting) {
+            // On Twilio, the first call's end already brought it on screen
+            this.clearWaiting(waiting);
+            this.track(waiting, "incoming", waiting.parameters?.From || "");
+            this.identifyCaller(waiting);
+        }
+        this.answer();
+    }
+
+    /** VoiceML: hold the call on screen in its call, and free the screen. */
+    async holdAndDial() {
+        const current = this.session;
+        if (!current || !this.canControl || this.other) {
+            return;
+        }
+        if (await this.holdForSecondLine(current)) {
+            this.state.tab = "keypad";
+        }
+    }
+
+    /** Hold the call on screen so that another can take it. True when it did. */
+    async holdForSecondLine(current) {
+        this.state.pending = true;
+        try {
+            if (typeof current.hold === "function") {
+                await current.hold(true);
+                if (this.session !== current) {
+                    return false;
+                }
+                this.state.onHold = true;
+                this.setOther(this.takeLine());
+                return true;
+            }
+            // Twilio: Odoo moves the other party to the hold queue; this leg
+            // is left at once, for the next call to take the microphone
+            const held = await this.orm.call("voiceml.call", "action_browser_hold", [
+                this.state.callSid,
+            ]);
+            this.state.held = held;
+            current.disconnect();
+            this.clearCall(current);
+            return true;
+        } catch (error) {
+            // Odoo's own refusal says why: a call already on hold, say
+            this.notification.add(
+                error?.data?.message ||
+                    _t("The other party did not accept the hold change."),
+                {type: "warning"}
+            );
+            return false;
+        } finally {
+            this.state.pending = false;
+        }
+    }
+
+    /** VoiceML: hold the call on screen, and take the other line off hold. */
+    async switchLines() {
+        const current = this.session;
+        const other = this.other;
+        if (!current || !other || this.state.pending) {
+            return;
+        }
+        this.state.pending = true;
+        let held = false;
+        try {
+            await current.hold(true);
+            held = true;
+            await other.call.hold(false);
+            this.state.onHold = true;
+            const line = this.takeLine();
+            this.restoreLine({...other, fields: {...other.fields, onHold: false}});
+            this.setOther(line);
+        } catch {
+            if (held) {
+                // The other line stayed on hold: so does nothing else change
+                await current.hold(false).catch(() => {
+                    this.state.onHold = true;
+                });
+            }
+            this.notification.add(
+                _t("The other party did not accept the hold change."),
+                {type: "warning"}
+            );
+        } finally {
+            this.state.pending = false;
+        }
+    }
+
+    /** VoiceML: no call on screen, so the other line comes back off hold. */
+    async resumeLine() {
+        const other = this.other;
+        if (!other || this.session || this.state.pending) {
+            return;
+        }
+        this.state.pending = true;
+        try {
+            await other.call.hold(false);
+            this.setOther(null);
+            this.restoreLine({...other, fields: {...other.fields, onHold: false}});
+        } catch {
+            this.notification.add(
+                _t("The other party did not accept the hold change."),
+                {type: "warning"}
+            );
+        } finally {
+            this.state.pending = false;
+        }
+    }
+
+    endOtherLine() {
+        this.other?.call.disconnect();
     }
 
     /**
@@ -989,7 +1281,7 @@ export class Webphone extends Component {
             });
             alert.onclick = () => {
                 window.focus();
-                if (this.session === call) {
+                if (this.session === call || this.waiting === call) {
                     this.state.open = true;
                 }
                 if (this.alert === alert) {
