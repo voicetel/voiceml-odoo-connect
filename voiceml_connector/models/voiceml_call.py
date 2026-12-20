@@ -135,6 +135,10 @@ class VoiceMLCall(models.Model):
         readonly=True, help="Download failed or too large."
     )
     transfer_recording_tries = fields.Integer(readonly=True, default=0)
+    # what the browser phone recorded: the user's button, or every call
+    recording_ids = fields.One2many(
+        "voiceml.call.recording", "call_id", "Browser Recordings", readonly=True
+    )
     agent_id = fields.Many2one("voiceml.agent", readonly=True, index="btree_not_null")
     # the user an agent or a browser phone user handed the call to: they may
     # see it, and its voicemail is theirs
@@ -453,6 +457,8 @@ class VoiceMLCall(models.Model):
                         stored += call._voiceml_fetch_safely(sdk, maximum)
             except UserError as exc:  # one company's settings must not stop the rest
                 _logger.warning("Audio of %s not fetched: %s", company.name, exc)
+        # the browser phone's recordings, after the calls' own audio
+        stored += self.env["voiceml.call.recording"]._cron_fetch(limit)
         if stored and len(calls) == limit:
             # more may wait: go on in a new transaction, so that a stopped
             # worker loses one batch at most
@@ -682,6 +688,37 @@ class VoiceMLCall(models.Model):
                 "colleague_id": colleague.id,
             }
         return {"ticket": ticket, "to": destination}
+
+    @api.model
+    def action_browser_recording(self, call_sid):
+        """Whether the browser leg ``call_sid`` is recorded, and may be."""
+        user = self._voiceml_phone_user()
+        Phone = self.env["voiceml.phone.call"].sudo()
+        with client.client(self.env.company) as sdk:
+            item = Phone._for_control(self.env.company, user, call_sid, sdk)
+            state = item._recording_state()
+            if (
+                state["policy"] == "always"
+                and item.direction == "inbound"
+                and not state["recording"]
+            ):
+                # every call answered in the browser is recorded, from now
+                item._start_recording(sdk, call_sid, automatic=True)
+                state = item._recording_state()
+            return state
+
+    @api.model
+    def action_browser_record(self, call_sid, start=True):
+        """Start a recording of the browser leg ``call_sid``, or stop it."""
+        user = self._voiceml_phone_user()
+        Phone = self.env["voiceml.phone.call"].sudo()
+        with client.client(self.env.company) as sdk:
+            item = Phone._for_control(self.env.company, user, call_sid, sdk)
+            if start:
+                item._start_recording(sdk, call_sid)
+            else:
+                item._stop_recording(sdk, call_sid)
+            return item._recording_state()
 
     @api.model
     def action_browser_hold(self, call_sid):

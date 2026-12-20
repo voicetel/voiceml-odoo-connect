@@ -156,6 +156,12 @@ providers):
   is empty. Press it again after upgrading to 19.0.2.2.0, so that calls
   between colleagues get their final status.
 - On a Twilio company, install ``voiceml_twilio_phone`` as well.
+- **Recording**: **Record Browser Calls** is **Off** (the default),
+  **User's Choice** (a Record button on the call) or **Always** (every
+  browser call, from the answer, not stoppable). **Tone When Recording
+  Starts** plays a short tone to both parties where the provider can
+  (VoiceML; not Twilio). Check the law where you and your callers are
+  before you record.
 
 **Ring Browser Phone** on a user (VoiceML administrators, per company)
 makes calls to that user ring their browser too. **Do Not Disturb
@@ -179,6 +185,13 @@ Usage
   the call is logged as an **Internal** call that both users see. With
   **Ring Browser Phone**, calls to the user ring it together with their
   own phone.
+- **Recording from the browser phone**: under the company's **Record
+  Browser Calls**, nothing is recorded (**Off**, the default), a
+  **Record** button starts and stops a recording (**User's Choice**;
+  each start is a new recording), or every call placed or answered in
+  the browser is recorded from the answer and cannot be stopped
+  (**Always**). The call form lists them under **Browser Recordings**,
+  each downloaded into its own attachment.
 - **Do Not Disturb**: a panel button (for an hour) or **Do Not Disturb
   Until** in the user's preferences. Until then nothing rings the user:
   calls go to their voicemail, and ring groups, transfers, agent

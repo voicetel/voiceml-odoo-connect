@@ -62,6 +62,12 @@ class ResConfigSettings(models.TransientModel):
     voiceml_phone_app_sid = fields.Char(
         related="company_id.voiceml_phone_app_sid", readonly=False
     )
+    voiceml_browser_recording = fields.Selection(
+        related="company_id.voiceml_browser_recording", readonly=False
+    )
+    voiceml_recording_beep = fields.Boolean(
+        related="company_id.voiceml_recording_beep", readonly=False
+    )
 
     def action_voiceml_sync(self):
         return self.company_id.action_voiceml_sync()

@@ -13,11 +13,16 @@ import secrets
 from datetime import timedelta
 
 from psycopg2.errors import UniqueViolation
-from voiceml.models import UpdateCallRequest
+from voiceml.models import (
+    StartRecordingRequest,
+    UpdateCallRequest,
+    UpdateRecordingRequest,
+)
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from ..tools import profile
 from ..tools.markup import E, response
 from .voiceml_call import CALL_SID
 
@@ -165,6 +170,8 @@ class VoiceMLPhoneCall(models.Model):
                     "Dial",
                     E("Queue", self.user_id._voiceml_phone_identity(self.company_id)),
                     action=dial,
+                    # the call goes on as it was: recorded under Always
+                    **self._always_recorded(),
                 )
             )
         if self.colleague_id:
@@ -183,6 +190,7 @@ class VoiceMLPhoneCall(models.Model):
                 callerId=self.caller_id,
                 action=dial,
                 answerOnBridge=True,
+                **self._always_recorded(),
             )
         )
 
@@ -209,7 +217,108 @@ class VoiceMLPhoneCall(models.Model):
             self.colleague_id,
             caller_id=self.caller_id,
             events=self.company_id._voiceml_signed_url("/voiceml/webhook/phone/status"),
+            record=self._recording_policy() == "always",
+            recording_url=self._recording_url(),
         )
+
+    # recording
+
+    def _recording_policy(self):
+        self.ensure_one()
+        return self.company_id.sudo().voiceml_browser_recording or "off"
+
+    def _recording_url(self):
+        self.ensure_one()
+        return self.company_id._voiceml_signed_url(
+            f"/voiceml/webhook/phone/recording/{self.id}"
+        )
+
+    def _always_recorded(self):
+        """The <Dial> attributes of a company that records every browser call."""
+        if self._recording_policy() != "always":
+            return {}
+        return {
+            "record": "record-from-answer",
+            "recordingStatusCallback": self._recording_url(),
+        }
+
+    def _recordings(self, leg):
+        """The browser recordings of this call's leg ``leg`` in progress."""
+        return self.env["voiceml.call.recording"].search(
+            [("leg_sid", "=", leg), ("status", "=", "in-progress")]
+        )
+
+    def _recording_state(self):
+        """What the panel shows: whether the call is recorded, and by whom."""
+        self.ensure_one()
+        policy = self._recording_policy()
+        legs = [leg for leg in (self.browser_sid, self.parent_sid) if leg]
+        running = self.env["voiceml.call.recording"].search(
+            [("leg_sid", "in", legs), ("status", "=", "in-progress")]
+        )
+        # the number's own recording, or every browser call recorded at the dial
+        # an internal call is recorded once, at the caller's <Dial>: the
+        # colleague's leg needs no recording of its own
+        at_the_dial = self.direction != "inbound" or (
+            self._call_log().direction == "internal"
+        )
+        automatic = (
+            self._recorded()
+            or (policy == "always" and at_the_dial)
+            or any(running.mapped("automatic"))
+        )
+        return {
+            "policy": policy,
+            "recording": bool(automatic or running),
+            "automatic": bool(automatic),
+            "can_record": policy == "choice" and not automatic,
+        }
+
+    def _start_recording(self, sdk, leg, automatic=False):
+        """Ask the provider to record the browser leg ``leg``."""
+        self.ensure_one()
+        policy = self._recording_policy()
+        if policy == "off":
+            raise UserError(self.env._("This company does not record browser calls."))
+        if self._recording_state()["recording"]:
+            return
+        call = self._call_log()
+        url = self._recording_url()
+        if not (call and url):
+            raise UserError(self.env._("The call is not connected yet."))
+        company = self.company_id.sudo()
+        beep = (
+            profile.get(self.env, company.voiceml_provider)["recording_beep"]
+            and company.voiceml_recording_beep
+        )
+        recording = sdk.calls.start_recording(
+            leg,
+            StartRecordingRequest(
+                RecordingStatusCallback=url,
+                RecordingStatusCallbackMethod="POST",
+                RecordingChannels="dual",
+                PlayBeep=True if beep else None,
+            ),
+        )
+        self.env["voiceml.call.recording"]._voiceml_note(
+            call, recording.sid, leg, user=self.user_id, automatic=automatic
+        )
+
+    def _stop_recording(self, sdk, leg):
+        """Stop the user's recording of ``leg``; the company's is not theirs to stop."""
+        self.ensure_one()
+        state = self._recording_state()
+        if state["automatic"]:
+            raise UserError(
+                self.env._(
+                    "This call is recorded by the company: it cannot be stopped."
+                )
+            )
+        for item in self._recordings(leg).filtered(lambda item: not item.automatic):
+            sdk.calls.update_recording(
+                leg, item.sid, UpdateRecordingRequest(Status="stopped")
+            )
+            item.status = "stopped"
 
     # lookups
 

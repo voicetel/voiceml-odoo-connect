@@ -4,13 +4,15 @@
     "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
     "provider_attributes": "account",
     "send_digits": false,
-    "language_switch": false
+    "language_switch": false,
+    "recording_beep": true
   },
   "twilio": {
     "api_host": "api.twilio.com",
     "relay_attributes": "*",
     "provider_attributes": "per_call",
     "send_digits": true,
-    "language_switch": true
+    "language_switch": true,
+    "recording_beep": false
   }
 }

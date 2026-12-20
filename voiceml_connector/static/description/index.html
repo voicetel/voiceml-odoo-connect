@@ -512,6 +512,12 @@ points the app’s Voice URL at this Odoo’s
 is empty. Press it again after upgrading to 19.0.2.2.0, so that calls
 between colleagues get their final status.</li>
 <li>On a Twilio company, install <tt class="docutils literal">voiceml_twilio_phone</tt> as well.</li>
+<li><strong>Recording</strong>: <strong>Record Browser Calls</strong> is <strong>Off</strong> (the default),
+<strong>User’s Choice</strong> (a Record button on the call) or <strong>Always</strong> (every
+browser call, from the answer, not stoppable). <strong>Tone When Recording
+Starts</strong> plays a short tone to both parties where the provider can
+(VoiceML; not Twilio). Check the law where you and your callers are
+before you record.</li>
 </ul>
 <p><strong>Ring Browser Phone</strong> on a user (VoiceML administrators, per company)
 makes calls to that user ring their browser too. <strong>Do Not Disturb
@@ -536,6 +542,13 @@ who transferred it and to whom. Colleagues can also be called by name;
 the call is logged as an <strong>Internal</strong> call that both users see. With
 <strong>Ring Browser Phone</strong>, calls to the user ring it together with their
 own phone.</li>
+<li><strong>Recording from the browser phone</strong>: under the company’s <strong>Record
+Browser Calls</strong>, nothing is recorded (<strong>Off</strong>, the default), a
+<strong>Record</strong> button starts and stops a recording (<strong>User’s Choice</strong>;
+each start is a new recording), or every call placed or answered in
+the browser is recorded from the answer and cannot be stopped
+(<strong>Always</strong>). The call form lists them under <strong>Browser Recordings</strong>,
+each downloaded into its own attachment.</li>
 <li><strong>Do Not Disturb</strong>: a panel button (for an hour) or <strong>Do Not Disturb
 Until</strong> in the user’s preferences. Until then nothing rings the user:
 calls go to their voicemail, and ring groups, transfers, agent

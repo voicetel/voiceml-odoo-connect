@@ -173,6 +173,7 @@ class VoiceMLWebhooks(http.Controller):
         recording="recording",
         caller_id=None,
         events=None,
+        recording_url=None,
     ):
         """Ring ``user``: browser phone and phone, screening, voicemail.
 
@@ -203,7 +204,9 @@ class VoiceMLWebhooks(http.Controller):
             dial["callerId"] = caller_id
         if record:
             dial["record"] = "record-from-answer"
-            dial["recordingStatusCallback"] = recording_callback(company, recording)
+            dial["recordingStatusCallback"] = recording_url or recording_callback(
+                company, recording
+            )
         # the browser and the phone ring together; the first to answer takes it
         legs = []
         progress = (

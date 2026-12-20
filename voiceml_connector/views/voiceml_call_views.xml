@@ -73,6 +73,22 @@
                         <field name="sid" />
                     </group>
                     <group
+                        string="Browser Recordings"
+                        name="browser_recordings"
+                        invisible="not recording_ids"
+                    >
+                        <field name="recording_ids" nolabel="1" colspan="2">
+                            <list>
+                                <field name="create_date" string="Started" />
+                                <field name="user_id" />
+                                <field name="automatic" />
+                                <field name="status" />
+                                <field name="duration" />
+                                <field name="attachment_id" />
+                            </list>
+                        </field>
+                    </group>
+                    <group
                         string="Transfer"
                         name="transfer"
                         invisible="not transferred_by_id"
