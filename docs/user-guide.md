@@ -192,7 +192,8 @@ you set or clear your **VoiceML Phone**, reload the page for the dialer to see i
 - **Mute**, **Hold**, **Hang up**, **Transfer**, **Transfer to a colleague** and
   [**Consult first, then transfer**](#consulting-before-a-transfer), **Park** (the car
   icon; see [Parking a call](#parking-a-call)), **Messages** (two speech bubbles; see
-  [Texting from the browser phone](#texting-from-the-browser-phone)), and on VoiceML
+  [Texting from the browser phone](#texting-from-the-browser-phone)), **Shrink to a mini
+  phone** (the compress icon; see [The mini phone](#the-mini-phone)), and on VoiceML
   [**Hold and dial**](#a-second-call).
 - **Record**, when your company lets you choose (its **Record Browser Calls** is
   **User's Choice**). The button is enabled once the call is connected. Press it to
@@ -206,6 +207,30 @@ you set or clear your **VoiceML Phone**, reload the page for the dialer to see i
   are typing in a field. The tones you sent are shown under the caller ("Tones: …").
 - With the dialer closed, the phone icon shows the call's duration, and a red **Hang
   up** button next to it ends the call.
+
+### The mini phone
+
+During a connected call, **Shrink to a mini phone** (the compress icon) closes the
+dialer and keeps the call in a small mini phone, so you can work in Odoo or in another
+application while you talk. It works the same on VoiceML and Twilio, and in practice.
+
+- **Where it shows.** In Chrome, Edge and other Chromium-based browsers it opens in a
+  small window of its own that stays above your other windows. In other browsers, or
+  when the browser does not open the window, it stays in the bottom right corner of the
+  Odoo page.
+- **What it shows**: the caller's name or number, the call's duration, and "On hold"
+  while the call is held. Its buttons are **Mute**, **Hold**, **Keypad** (a keypad for
+  tones, for example to choose a menu option), **Back to the panel** and **Hang up**. A
+  second call rings there too, with **Hold and answer** and **Decline**. On Twilio,
+  **Hold** puts the call in your hold queue, closes the mini phone and opens the dialer
+  with **Resume**.
+- **Back to the panel**, or closing the mini phone's window, opens the dialer again. The
+  call goes on: closing the mini phone never ends the call.
+- When the call ends, the mini phone and its window close by themselves.
+- In the mini phone's own window, the keys of your keyboard send no tones: use its
+  **Keypad**. In the corner of the page they work as in the dialer.
+- Transfer, park, record and messages are in the dialer: press **Back to the panel** for
+  them. A second call that rings during the call opens the dialer as usual.
 
 ### Incoming calls
 

@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.11.0.
+page describes the current version, 19.0.2.12.0.
 
 ## Status
 
@@ -140,6 +140,13 @@ does not settle.
   of the panel stays real: a text sent from a conversation reaches the number, and
   activities and calls logged by hand are saved. See
   [Browser phone](browser-phone.md#practice-mode).
+- **The mini phone's own window needs Document Picture-in-Picture**, which
+  Chromium-based browsers offer on an `https://` page; other browsers show the mini
+  phone in a corner of the Odoo page. Keys pressed in that window send no tones (its
+  keypad does), and the mini phone has mute, hold, tones and hang-up only: transfer,
+  park, recording and messages are in the panel. Its window has been tested with a
+  stand-in, not in a browser's own Picture-in-Picture window. See
+  [Browser phone](browser-phone.md#mini-phone).
 - **The browser needs outbound UDP on VoiceML.** VoiceML hosts no TURN relay, so the
   audio goes straight to the platform's media servers, and a browser on a network that
   blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.

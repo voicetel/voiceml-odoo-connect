@@ -565,6 +565,29 @@ as a click-to-call. To call from the browser again, press the mobile icon in the
 header. If the phone does not ring, see
 [Click-to-call does nothing or shows an error](#click-to-call-does-nothing-or-shows-an-error).
 
+### The mini phone stays in the corner of the page
+
+The mini phone opens in a window of its own only in a browser with Document
+Picture-in-Picture: Chromium-based browsers, on an `https://` page. Other browsers show
+it in the bottom right corner of the Odoo page, and so does a Chromium-based browser
+that refuses to open the window. The mini phone's buttons work the same in either place.
+See [Browser phone](browser-phone.md#mini-phone).
+
+### The mini phone's window closed, or the mini phone is gone
+
+The call goes on: closing the mini phone, or its window, never ends the call. Closing
+the window brings the panel back with the call; when the panel is closed again, the
+phone icon shows the call's duration and **Hang up**. The mini phone and its window
+close by themselves when the call ends, and on Twilio when **Hold** moves the call to
+the hold queue: open the panel, which shows the call on hold with **Resume**. Press
+**Shrink to a mini phone** again during a connected call to bring it back.
+
+### Keys typed in the mini phone's window send no tones
+
+The computer keyboard's tones are read by the Odoo page, and keys pressed in the mini
+phone's own window do not reach it. Use the mini phone's **Keypad**, or go **Back to the
+panel**.
+
 ### "Enter a phone number." or "… is not a valid phone number."
 
 The panel dials phone numbers only, in a form the server can put in E.164 from the

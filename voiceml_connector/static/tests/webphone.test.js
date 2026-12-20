@@ -2058,3 +2058,104 @@ test("a phone in a configured company can be swapped for practice and back", asy
         "registration",
     ]);
 });
+
+// The mini phone
+
+const MINI = ".o_voiceml_mini";
+
+test("the mini phone keeps the call in a corner of the page, and back", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    const call = await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await waitFor(`${MINI}:contains(${DESTINATION})`);
+    expect(phone.state.open).toBe(false);
+    expect(`${MENU} .o_voiceml_webphone_menu`).toHaveCount(0);
+    await contains(`${MINI} button[title='Mute']`).click();
+    await contains(`${MINI} button[title='Keypad']`).click();
+    await contains(`${MINI} .o_voiceml_keypad button:contains(5)`).click();
+    expect(phone.state.tones).toBe("5");
+    // Back to the panel: the call goes on
+    await contains(`${MINI} button[title='Back to the panel']`).click();
+    await until(gone(MINI));
+    expect(phone.session).toBe(call);
+    expect(phone.state.open).toBe(true);
+    // Shrunk again; a call waiting rings in the mini phone, not the panel
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    const waiting = new FakeCall({From: CALLER});
+    created[0].emit("incoming", waiting);
+    await waitFor(`${MINI} .o_voiceml_mini_waiting:contains(${CALLER})`);
+    expect(phone.state.open).toBe(false);
+    await contains(`${MINI} button[title='Decline the other call']`).click();
+    await until(gone(`${MINI} .o_voiceml_mini_waiting`));
+    // The phone icon takes the call back to the panel
+    await contains(`${MENU} > button`).click();
+    await until(gone(MINI));
+    expect(phone.state.open).toBe(true);
+    // Shrunk again, and hung up from there
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await contains(`${MINI} button[title='Hang up']`).click();
+    call.emit("disconnect");
+    await until(gone(MINI));
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "mute:true",
+        "digits:5",
+        "reject",
+        "disconnect",
+    ]);
+});
+
+test("a browser with Picture-in-Picture gives the mini phone its own window", async () => {
+    mockPhone();
+    const pipDocument = document.implementation.createHTMLDocument("pip");
+    const pipWindow = {
+        document: pipDocument,
+        listeners: {},
+        addEventListener(type, listener) {
+            this.listeners[type] = listener;
+        },
+        close() {
+            expect.step("window closed");
+            this.listeners.pagehide?.();
+        },
+    };
+    patchWithCleanup(globalThis, {
+        documentPictureInPicture: {
+            async requestWindow(options) {
+                expect.step(`window:${options.width}x${options.height}`);
+                return pipWindow;
+            },
+        },
+    });
+    const phone = await mountRegistered();
+    const call = await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => Boolean(pipDocument.querySelector(MINI)));
+    expect(pipDocument.querySelector(`${MINI}.o_voiceml_mini_window`)).not.toBe(null);
+    expect(pipDocument.head.querySelectorAll("style, link").length > 0).toBe(true);
+    // Its buttons act on the call from the other window
+    pipDocument.querySelector(`${MINI} button[title='Mute']`).click();
+    await until(() => phone.state.muted === true);
+    // The user closes the window: the panel shows the call again
+    pipWindow.listeners.pagehide();
+    await until(() => phone.state.mini === false);
+    expect(phone.state.open).toBe(true);
+    expect(phone.session).toBe(call);
+    // And the window goes with the call
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() =>
+        Boolean(pipDocument.querySelector(`${MINI}.o_voiceml_mini_window`))
+    );
+    call.emit("disconnect");
+    await until(() => !pipDocument.querySelector(MINI));
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "window:280x160",
+        "mute:true",
+        "window:280x160",
+        "window closed",
+    ]);
+});
