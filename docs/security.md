@@ -284,22 +284,38 @@ the LLM base URL decides where recordings go, only a system administrator can ch
 
 ## Input handling
 
-| Input                          | Treatment                                                                                                                                           |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Form parameters                | At most 100, names by pattern, values cut at 1,600 characters (`TranscriptionText` at 20,000)                                                       |
-| SIDs, phone numbers, statuses  | Strict patterns and allow-lists; anything else is ignored                                                                                           |
-| `HandoffData`                  | Parsed as JSON and checked against a closed schema                                                                                                  |
-| SMS body                       | Converted to escaped HTML; never interpreted as markup                                                                                              |
-| Media URLs                     | At most ten; kept only when they start with `https://`; shown as links; never fetched                                                               |
-| Numbers from the browser phone | Formatted and checked by the server; the number dialled is the ticket's, and a call is logged only when the provider reports it                     |
-| Browser call ticket            | 32 random characters, single-use, two minutes. The TwiML App request is answered from the ticket and must come from the client identity of its user |
-| Model API answers              | A transcript or summary must be non-empty text; cut at 100,000 and 8,000 characters                                                                 |
-| Markup templates               | Rendered in `jinja2.sandbox.SandboxedEnvironment` with autoescaping                                                                                 |
-| Python apps                    | Run through Odoo's `safe_eval` with only `E` and `params`                                                                                           |
-| Method apps                    | The method name must match `voiceml_route_*`; it runs as the webhook user                                                                           |
-| Default values                 | Parsed with `ast.literal_eval`; only stored scalar fields of the target model                                                                       |
-| Tool arguments                 | JSON-Schema checked in the relay and again in Odoo                                                                                                  |
-| TwiML output                   | Built with `xml.etree`; characters XML 1.0 cannot carry are removed                                                                                 |
+| Input                          | Treatment                                                                                                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Form parameters                | At most 100, names by pattern, values cut at 1,600 characters (`TranscriptionText` at 20,000)                                                                                                 |
+| SIDs, phone numbers, statuses  | Strict patterns and allow-lists; anything else is ignored                                                                                                                                     |
+| `HandoffData`                  | Parsed as JSON and checked against a closed schema                                                                                                                                            |
+| SMS body                       | Converted to escaped HTML; never interpreted as markup                                                                                                                                        |
+| Media URLs                     | At most ten totaling 5 MB; fetched only from the configured provider host and exact current account/message/media path; same-resource redirects only; bounded streaming; passive formats only |
+| Numbers from the browser phone | Formatted and checked by the server; the number dialled is the ticket's, and a call is logged only when the provider reports it                                                               |
+| Browser call ticket            | 32 random characters, single-use, two minutes. The TwiML App request is answered from the ticket and must come from the client identity of its user                                           |
+| Model API answers              | A transcript or summary must be non-empty text; cut at 100,000 and 8,000 characters                                                                                                           |
+| Markup templates               | Rendered in `jinja2.sandbox.SandboxedEnvironment` with autoescaping                                                                                                                           |
+| Python apps                    | Run through Odoo's `safe_eval` with only `E` and `params`                                                                                                                                     |
+| Method apps                    | The method name must match `voiceml_route_*`; it runs as the webhook user                                                                                                                     |
+| Default values                 | Parsed with `ast.literal_eval`; only stored scalar fields of the target model                                                                                                                 |
+| Tool arguments                 | JSON-Schema checked in the relay and again in Odoo                                                                                                                                            |
+| TwiML output                   | Built with `xml.etree`; characters XML 1.0 cannot carry are removed                                                                                                                           |
+
+### Inbound media and attachments
+
+- Media is downloaded before any contact or target record is created. A temporary
+  failure answers `503`, so a retry cannot commit an orphan contact or move the eventual
+  message to a different conversation. Committed retries are deduplicated by Message
+  SID.
+- Only the configured API host and exact current account/message/media path are
+  requested. Every redirect is checked against that same resource before it is followed;
+  a different host or path is never requested and never receives the provider
+  credentials.
+- Downloads stop at the remaining part of the 5 MB message budget, including chunked
+  bodies. Active content and non-identity content encodings are not stored.
+- Attachments belong to the conversation's target record. The panel lists one only when
+  both the attachment and its linked target record are readable by the current user, and
+  serves it through Odoo's access-checked image/content routes, not the provider URL.
 
 ## The relay's surface in Odoo
 

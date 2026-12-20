@@ -1642,6 +1642,22 @@ test("the Messages tab lists conversations, opens one, and sends a reply", async
                 date: "2026-12-20 09:00:00",
                 inbound: true,
                 author: "Caller Co",
+                attachments: [
+                    {
+                        id: 11,
+                        name: "photo.jpg",
+                        mimetype: "image/jpeg",
+                        image: true,
+                        url: "/web/image/11",
+                    },
+                    {
+                        id: 12,
+                        name: "document.pdf",
+                        mimetype: "application/pdf",
+                        image: false,
+                        url: "/web/content/12?download=true",
+                    },
+                ],
             },
         ],
     });
@@ -1657,6 +1673,13 @@ test("the Messages tab lists conversations, opens one, and sends a reply", async
     unreadTexts.count = 0;
     await contains(`${MESSAGES} .o_voiceml_thread_line:contains(Caller Co)`).click();
     await waitFor(`${MESSAGES} .o_voiceml_text:contains(Call me)`);
+    expect(phone.state.thread.messages[0].attachments).toHaveLength(2);
+    await waitFor(`${MESSAGES} .o_voiceml_attachment`);
+    expect(`${MESSAGES} .o_voiceml_attachment img`).toHaveCount(1);
+    expect(phone.state.thread.messages[0].attachments[0].url).toBe("/web/image/11");
+    expect(`${MESSAGES} a[href='/web/content/12?download=true']`).toHaveText(
+        "document.pdf"
+    );
     await until(gone(`${MENU} > button .o_voiceml_unread`));
     await contains(`${MESSAGES} textarea`).edit("On my way", {confirm: false});
     await contains(SEND).click();

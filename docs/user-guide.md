@@ -544,9 +544,10 @@ company.
   says "New text." and the badges count it.
 
 Texts you send from a record's **Send SMS** join the conversation with that number too.
-Pictures you receive show as links; the dialer sends text only. Texts from before your
-company's update to this version are not in the conversations; they stay in the chatter
-of their records.
+Pictures and supported files you receive appear as attachments: images inline and other
+formats as download links, when you may read both the file and its record. The dialer
+still sends text only. Texts from before your company's update to this version are not
+in the conversations; they stay in the chatter of their records.
 
 ### The number card
 
@@ -796,8 +797,9 @@ With the browser phone you can also text from the dialer; see
 A reply arrives in the chatter of the record you texted from. A message from someone you
 have not texted lands on the record your administrator configured for that number, or on
 the sender's contact; if the number is unknown, a contact is created with the number as
-its name. Picture messages arrive as links, at most ten per message. With the browser
-phone the text also appears in its conversation on the **Messages** tab.
+its name. Up to ten picture or supported media files totaling 5 MB arrive as attachments
+on that record; other items remain links. With the browser phone the text and its
+readable attachments also appear in the conversation on the **Messages** tab.
 
 ## Call a contact with an AI agent
 

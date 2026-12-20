@@ -1,0 +1,203 @@
+"""Scope-checked, authenticated downloads of inbound message media."""
+
+import re
+from dataclasses import dataclass
+from urllib.parse import urljoin, urlsplit
+
+import httpx
+import voiceml
+
+from odoo.exceptions import UserError
+
+from . import client, profile
+
+# Twilio documents at most ten media files totaling 5 MB per message.
+MAX_MEDIA_BYTES = 5_000_000
+
+
+class MediaRetry(Exception):
+    """A temporary media failure which should make the webhook retry."""
+
+
+MESSAGE_SID = re.compile(r"^(SM|MM)[0-9A-Za-z]{32}$")
+MEDIA_SID = re.compile(r"^ME[0-9A-Za-z]{32}$")
+
+# Passive formats only: active HTML/SVG and executable content are never stored.
+EXTENSIONS = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/gif": "gif",
+    "image/webp": "webp",
+    "application/pdf": "pdf",
+    "text/plain": "txt",
+    "audio/mpeg": "mp3",
+    "audio/ogg": "ogg",
+    "audio/wav": "wav",
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+}
+ALIASES = {"image/jpg": "image/jpeg", "audio/mp3": "audio/mpeg"}
+
+
+@dataclass(frozen=True)
+class Medium:
+    """One validated provider media object."""
+
+    sid: str
+    content: bytes
+    mimetype: str
+    extension: str
+
+    @property
+    def name(self):
+        return f"{self.sid}.{self.extension}"
+
+
+def _mimetype(value):
+    value = (value or "").split(";", 1)[0].strip().lower()
+    return ALIASES.get(value, value)
+
+
+def _status(exc):
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        status = getattr(exc, "status_code", None)
+        if status is not None:
+            return status
+        exc = exc.__cause__
+    return None
+
+
+def _media_sid(company, url, message_sid):
+    """The media SID only when ``url`` is this exact provider resource."""
+    if not isinstance(url, str) or not MESSAGE_SID.fullmatch(message_sid or ""):
+        return None
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    settings = company.sudo()
+    host = (
+        (
+            settings.voiceml_api_host
+            or profile.get(company.env, settings.voiceml_provider)["api_host"]
+        )
+        .lower()
+        .rstrip(".")
+    )
+    if (
+        parts.scheme != "https"
+        or not parts.hostname
+        or parts.hostname.lower().rstrip(".") != host
+        or port not in (None, 443)
+        or parts.username
+        or parts.password
+        or parts.query
+        or parts.fragment
+    ):
+        return None
+    prefix = (
+        f"/2010-04-01/Accounts/{settings.voiceml_account_sid}"
+        f"/Messages/{message_sid}/Media/"
+    )
+    if not parts.path.startswith(prefix):
+        return None
+    sid = parts.path[len(prefix) :]
+    return sid if MEDIA_SID.fullmatch(sid) else None
+
+
+def _open(sdk, url):
+    """Open a streaming GET with the SDK's authentication and headers."""
+    transport = sdk._transport
+    request = transport._http.build_request(
+        "GET", url, headers=transport._headers("*/*", json_body=False)
+    )
+    try:
+        return transport._http.send(
+            request,
+            stream=True,
+            auth=transport._auth(True),
+            follow_redirects=False,
+        )
+    except httpx.TransportError as exc:
+        raise MediaRetry("Inbound media is temporarily unavailable") from exc
+
+
+def _download(sdk, company, url, message_sid, sid, remaining):
+    """Read at most ``remaining`` bytes without leaving the resource scope."""
+    if remaining <= 0:
+        return None
+    current = url
+    for _ in range(6):
+        response = _open(sdk, current)
+        try:
+            status = response.status_code
+            if status in (301, 302, 303, 307, 308):
+                location = response.headers.get("location", "")
+                if not location:
+                    return None
+                current = urljoin(current, location)
+                # Never follow a cross-host or path-changing redirect. The
+                # new target is validated before any request is made to it.
+                if _media_sid(company, current, message_sid) != sid:
+                    return None
+                continue
+            if not 200 <= status < 300:
+                raise voiceml.ApiError(f"HTTP {status}", status_code=status)
+            length = response.headers.get("content-length", "")
+            try:
+                too_large = int(length) > remaining
+            except (TypeError, ValueError):
+                too_large = False
+            if too_large:
+                return None
+            encoding = response.headers.get("content-encoding", "identity")
+            if encoding.strip().lower() not in ("", "identity"):
+                return None
+            content = bytearray()
+            # Iterate the raw stream directly: Response.iter_bytes() may
+            # prefetch a later chunk to fill its decoder buffer.
+            for chunk in response.stream:
+                content.extend(chunk)
+                if len(content) > remaining:
+                    return None
+            return bytes(content), response.headers
+        finally:
+            response.close()
+    return None
+
+
+def fetch(company, url, message_sid, declared_type=None, remaining=MAX_MEDIA_BYTES):
+    """Return a validated Medium, or None for a permanent unusable item.
+
+    Only the configured provider host and the current account/message/media
+    path are fetched. Redirects are followed only to that exact resource;
+    cross-host and path-changing redirects are refused before another request.
+    Downloads are bounded by ``remaining`` bytes, including chunked responses.
+    Provider 400/404/410 responses are permanent misses; other failures roll
+    back the webhook so the provider can retry it.
+    """
+    sid = _media_sid(company, url, message_sid)
+    if not sid:
+        return None
+    declared = _mimetype(declared_type)
+    if declared and declared not in EXTENSIONS:
+        return None
+    try:
+        with client.client(company) as sdk:
+            downloaded = _download(sdk, company, url, message_sid, sid, remaining)
+        if downloaded is None:
+            return None
+    except (UserError, voiceml.VoiceMLError) as exc:
+        if _status(exc) in (400, 404, 410):
+            return None
+        raise MediaRetry("Inbound media is temporarily unavailable") from exc
+    except httpx.TransportError as exc:
+        raise MediaRetry("Inbound media is temporarily unavailable") from exc
+    content, headers = downloaded
+    actual = _mimetype(headers.get("content-type")) or declared
+    if not content or actual not in EXTENSIONS or (declared and actual != declared):
+        return None
+    return Medium(sid, content, actual, EXTENSIONS[actual])

@@ -2011,6 +2011,7 @@ export class Webphone extends Component {
             ...thread,
             messages: thread.messages.map((message) => ({
                 ...message,
+                attachments: message.attachments || [],
                 when: deserializeDateTime(message.date).toLocaleString(
                     luxon.DateTime.DATETIME_SHORT
                 ),

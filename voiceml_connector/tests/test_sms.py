@@ -1,3 +1,4 @@
+import base64
 import importlib.util
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -11,7 +12,7 @@ from odoo.tools.misc import file_path
 
 from odoo.addons.sms.tools.sms_api import SmsApi
 
-from .common import ACCOUNT_SID, PROVIDER, VoiceMLHttpCase, json_response, sid
+from .common import ACCOUNT_SID, API_KEY, PROVIDER, VoiceMLHttpCase, json_response, sid
 
 CUSTOMER = "+15005550100"
 LINE = "+15005550006"
@@ -286,7 +287,20 @@ class TestSms(VoiceMLHttpCase):
             204,
         )
 
-    def inbound(self, n=1, sender=CUSTOMER, **params):
+    def media_url(self, message, media, account=ACCOUNT_SID):
+        return (
+            f"https://{self.company.voiceml_api_host}/2010-04-01/Accounts/{account}"
+            f"/Messages/{sid('SM', message)}/Media/{sid('ME', media)}"
+        )
+
+    def media_params(self, items):
+        params = {"NumMedia": str(len(items))}
+        for index, (url, mimetype) in enumerate(items):
+            params[f"MediaUrl{index}"] = url
+            params[f"MediaContentType{index}"] = mimetype
+        return params
+
+    def inbound(self, n=1, sender=CUSTOMER, expected=200, **params):
         response = self.post(
             "/voiceml/webhook/sms",
             {
@@ -297,7 +311,7 @@ class TestSms(VoiceMLHttpCase):
                 **params,
             },
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, expected)
         return response
 
     def test_inbound_on_partner(self):
@@ -335,6 +349,198 @@ class TestSms(VoiceMLHttpCase):
         body = "".join(bodies.mapped("body"))
         self.assertIn("https://media.example.com/9.jpg", body)
         self.assertNotIn("https://media.example.com/10.jpg", body, "ten at most")
+
+    def test_inbound_mms_attachments_and_retry(self):
+        urls = [self.media_url(60, 1), self.media_url(60, 2)]
+        contents = {
+            urls[0]: (b"jpeg", "image/jpeg"),
+            urls[1]: (b"pdf", "application/pdf"),
+        }
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            expected = base64.b64encode(f"{ACCOUNT_SID}:{API_KEY}".encode()).decode()
+            self.assertEqual(request.headers["Authorization"], f"Basic {expected}")
+            content, mimetype = contents[str(request.url)]
+            return httpx.Response(
+                200, content=content, headers={"Content-Type": mimetype}
+            )
+
+        params = self.media_params(
+            [(urls[0], "image/jpeg"), (urls[1], "application/pdf")]
+        )
+        with self.mock_api(handler):
+            self.inbound(60, **params)
+            self.inbound(60, **params)  # a retry does not download or post again
+        self.assertEqual(len(requests), 2)
+        message = self.env["mail.message"].search(
+            [("message_id", "=", f"<voiceml-{sid('SM', 60)}@{self.company.id}>")]
+        )
+        self.assertEqual(len(message), 1)
+        attachments = message.attachment_ids
+        self.assertEqual(len(attachments), 2)
+        self.assertEqual(
+            set(attachments.mapped("mimetype")), {"image/jpeg", "application/pdf"}
+        )
+        self.assertEqual(set(attachments.mapped("raw")), {b"jpeg", b"pdf"})
+        self.assertEqual(set(attachments.mapped("res_model")), {"res.partner"})
+        self.assertEqual(set(attachments.mapped("res_id")), {self.partner.id})
+        self.assertIn("Hi &lt;script&gt;", message.body)
+        for url in urls:
+            self.assertNotIn(url, message.body)
+
+        opened = self.env["res.users"].voiceml_phone_thread(CUSTOMER)
+        metadata = opened["messages"][0]["attachments"]
+        self.assertEqual(len(metadata), 2)
+        self.assertEqual({item["image"] for item in metadata}, {False, True})
+        for item in metadata:
+            if item["image"]:
+                self.assertEqual(item["url"], f"/web/image/{item['id']}")
+            else:
+                self.assertEqual(
+                    item["url"], f"/web/content/{item['id']}?download=true"
+                )
+
+        # A foreign target record does not become readable by linking its file
+        # to this otherwise readable conversation.
+        foreign_call = self.env["voiceml.call"].create(
+            {
+                "sid": sid("CA", 999),
+                "company_id": self.company.id,
+                "direction": "inbound",
+                "user_id": self.env.user.id,
+            }
+        )
+        foreign = (
+            self.env["ir.attachment"]
+            .sudo()
+            .create(
+                {
+                    "name": "foreign.txt",
+                    "datas": base64.b64encode(b"foreign"),
+                    "mimetype": "text/plain",
+                    "res_model": "voiceml.call",
+                    "res_id": foreign_call.id,
+                }
+            )
+        )
+        message.sudo().write({"attachment_ids": [(4, foreign.id)]})
+        message.invalidate_recordset()
+        opened = (
+            self.env["res.users"]
+            .with_user(self.texter())
+            .voiceml_phone_thread(CUSTOMER)
+        )
+        visible = [
+            item["id"] for line in opened["messages"] for item in line["attachments"]
+        ]
+        self.assertNotIn(foreign.id, visible)
+        self.assertTrue(set(attachments.ids).issubset(visible))
+
+    def test_inbound_mms_scope_limits_and_transient_retry(self):
+        def message(number):
+            return self.env["mail.message"].search(
+                [
+                    (
+                        "message_id",
+                        "=",
+                        f"<voiceml-{sid('SM', number)}@{self.company.id}>",
+                    )
+                ]
+            )
+
+        sender = "+15005550199"
+        url = self.media_url(61, 1)
+        attempts = []
+
+        def flaky(request):
+            attempts.append(request)
+            if len(attempts) == 1:
+                return httpx.Response(409, content=b"retry")
+            return httpx.Response(
+                200, content=b"image", headers={"Content-Type": "image/jpeg"}
+            )
+
+        params = self.media_params([(url, "image/jpeg")])
+        with self.mock_api(flaky):
+            self.inbound(61, sender=sender, expected=503, **params)
+            self.assertFalse(message(61))
+            self.assertFalse(
+                self.env["res.partner"].search([("phone", "=", sender)]),
+                "a retry must not commit an unknown-sender contact",
+            )
+            self.inbound(61, sender=sender, **params)
+            self.inbound(61, sender=sender, **params)
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(len(message(61).attachment_ids), 1)
+
+        wrong = self.media_url(62, 1, account=sid("AC", 999))
+        with self.mock_api(lambda request: self.fail("out-of-scope media fetched")):
+            self.inbound(62, **self.media_params([(wrong, "image/jpeg")]))
+        self.assertFalse(message(62).attachment_ids)
+
+        unsupported = self.media_url(63, 1)
+        with self.mock_api(lambda request: self.fail("unsupported media fetched")):
+            self.inbound(63, **self.media_params([(unsupported, "text/html")]))
+        self.assertFalse(message(63).attachment_ids)
+
+        redirected = self.media_url(65, 1)
+        redirect_requests = []
+
+        def redirect(request):
+            redirect_requests.append(request)
+            return httpx.Response(
+                302, headers={"Location": "https://media.example.com/steal"}
+            )
+
+        with self.mock_api(redirect):
+            self.inbound(65, **self.media_params([(redirected, "image/jpeg")]))
+        self.assertEqual(len(redirect_requests), 1)
+        self.assertFalse(message(65).attachment_ids)
+
+        urls = [self.media_url(64, 1), self.media_url(64, 2)]
+
+        def sized(request):
+            content = b"1234" if request.url.path.endswith(sid("ME", 1)) else b"5678"
+            return httpx.Response(
+                200, content=content, headers={"Content-Type": "image/jpeg"}
+            )
+
+        with patch("odoo.addons.voiceml_connector.tools.media.MAX_MEDIA_BYTES", 5):
+            with self.mock_api(sized):
+                self.inbound(
+                    64,
+                    **self.media_params(
+                        [(urls[0], "image/jpeg"), (urls[1], "image/jpeg")]
+                    ),
+                )
+        self.assertEqual(len(message(64).attachment_ids), 1)
+        self.assertIn(urls[1], message(64).body)
+
+        class Chunks(httpx.SyncByteStream):
+            def __init__(self):
+                self.read = []
+
+            def __iter__(self):
+                for chunk in (b"1234", b"5678", b"not-read"):
+                    self.read.append(chunk)
+                    yield chunk
+
+        chunks = Chunks()
+
+        def chunked(request):
+            return httpx.Response(
+                200, stream=chunks, headers={"Content-Type": "image/jpeg"}
+            )
+
+        with patch("odoo.addons.voiceml_connector.tools.media.MAX_MEDIA_BYTES", 5):
+            with self.mock_api(chunked):
+                self.inbound(
+                    66, **self.media_params([(self.media_url(66, 1), "image/jpeg")])
+                )
+        self.assertEqual(chunks.read, [b"1234", b"5678"])
+        self.assertFalse(message(66).attachment_ids)
 
     def test_inbound_threads_on_last_outbound(self):
         record = self.env["res.partner"].create({"name": "Deal"})
