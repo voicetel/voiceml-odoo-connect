@@ -71,11 +71,11 @@ appears in the top-right corner once the company's browser phone is set up, and 
 
 `res.users.voiceml_phone_registration()` answers the browser:
 
-| Situation                                            | Answer                                                                                                                                                                                                                      |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The user is not an internal user with VoiceML access | `{}`                                                                                                                                                                                                                        |
-| The company's browser phone is not set up            | `{"sdk": <provider>}`: no phone icon                                                                                                                                                                                        |
-| Otherwise                                            | `{"sdk", "token", "held", "recording", "park_slots"}`: the SDK to load, a token, the call in the hold queue, the company's recording policy (`off`, `choice` or `always`), and its number of [parking slots](#call-parking) |
+| Situation                                            | Answer                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The user is not an internal user with VoiceML access | `{}`                                                                                                                                                                                                                                                                                                                                     |
+| The company's browser phone is not set up            | `{"sdk": <provider>}`: no phone icon                                                                                                                                                                                                                                                                                                     |
+| Otherwise                                            | `{"sdk", "token", "held", "recording", "park_slots", "own_phone"}`: the SDK to load, a token, the call in the hold queue, the company's recording policy (`off`, `choice` or `always`), its number of [parking slots](#call-parking), and whether the user has a **VoiceML Phone** (see [Calls from your phone](#calls-from-your-phone)) |
 
 The token is an HS256 JWT in the platform's access-token format:
 
@@ -105,11 +105,14 @@ The phone icon in the systray opens the panel. It is the same on both providers.
 ### The header
 
 The header shows the phone's state (**Ready**, **Connecting…**, **Offline** or **Sign-in
-refused**) and four buttons:
+refused**) and four buttons, five for a user with a **VoiceML Phone**:
 
 - **Mute the ringer** (the bell). The SDK plays no ringtone for incoming calls
   (`device.audio.incoming(false)`); the panel still opens for the call, and the systray
   icon still shows the bell.
+- **Place calls from your phone** (the laptop icon, the mobile icon while it is on),
+  shown only when the user has a **VoiceML Phone** in their preferences; see
+  [Calls from your phone](#calls-from-your-phone).
 - **Desktop alerts for incoming calls** (the screen icon); see
   [Desktop alerts](#desktop-alerts).
 - **Do not disturb for an hour** (the minus-circle icon); see
@@ -117,9 +120,10 @@ refused**) and four buttons:
 - **Audio devices and phone checks** (the sliders icon); see
   [Audio and phone checks](#audio-and-phone-checks).
 
-The first two settings are kept per user in this browser's local storage
-(`voiceml.phone.preferences:<user id>`). By default the ringer is on and there are no
-desktop alerts. Do Not Disturb is kept in Odoo, on the user.
+The ringer, where calls are placed from and the desktop alerts are kept per user in this
+browser's local storage (`voiceml.phone.preferences:<user id>`, with `ringerMuted`,
+`callFrom` and `alerts`). By default the ringer is on, calls are placed from the browser
+and there are no desktop alerts. Do Not Disturb is kept in Odoo, on the user.
 
 ### Do Not Disturb
 
@@ -391,9 +395,9 @@ as well.
 ## Calls from the browser
 
 With a registered phone, the dial field and its contact search, the recent calls, the
-favourites and the **Call** button on phone fields all dial from the browser. The panel
-dials phone numbers, and [colleagues](#calls-to-a-colleague) by name; it dials no
-extensions.
+favourites and the **Call** button on phone fields all dial from the browser, unless the
+user chose [calls from their phone](#calls-from-your-phone). The panel dials phone
+numbers, and [colleagues](#calls-to-a-colleague) by name; it dials no extensions.
 
 1. The browser asks Odoo for the E.164 form of the number
    (`res.users.voiceml_dial_number`), formatted from the company's country.
@@ -424,6 +428,58 @@ first.
 
 A failed dial reaches the browser as a call error; the panel clears the call and shows
 one of the [call errors](#call-errors).
+
+## Calls from your phone
+
+A user with a **VoiceML Phone** in their preferences chooses where the panel places
+their calls to numbers: from this browser (the default, the laptop icon) or from their
+own phone (the mobile icon). It works the same on both providers.
+
+**Place calls from your phone** in the [header](#the-header) switches between the two.
+The choice is kept with the panel's other preferences, per user in this browser's local
+storage (`callFrom`: `browser` or `phone`). While calls go from the phone, the button is
+pressed and the panel shows "Your calls are placed from your phone: it rings first, then
+the number." The registration answer says whether the user has a phone of their own
+(`own_phone`); without one there is no button, and a kept `phone` choice is ignored:
+calls are placed from the browser. The panel reads it when the phone signs in, so a
+**VoiceML Phone** set or cleared afterwards counts after a page reload or **Reconnect**;
+a callback placed meanwhile without a phone is refused with "Set your VoiceML phone in
+your preferences first."
+
+With calls from the phone, a number dialled from the panel (the keypad and **Dial**, the
+dial field's contact search, the recent calls, the favourites, the number card, a
+conversation and a call activity) is placed as Odoo's click-to-call by callback,
+`voiceml.call.action_click_to_call(number, lead_id)`, as described in
+[Click-to-call](call-routing.md#click-to-call):
+
+1. The panel calls the method with the number, clears the dial field, and shows the
+   method's notice, "Calling you on _phone_".
+2. The provider calls the user's **VoiceML Phone** first, from a company number, with
+   the user's screening ("Press 1 to place your call.") when **Screen Calls** is on.
+3. Then the number is dialled, with the user's caller ID as for any click-to-call. The
+   call is logged as a click-to-call: outbound, the user's leg. A call from a lead's
+   [activity](#calling-from-an-activity) is the lead's call, as from the lead's own
+   **Call** button, when the lead has the number and the user may read it (with
+   [VoiceML CRM](../voiceml_crm/README.md)); otherwise it has no record.
+
+No browser call is made: nothing is placed on the panel's screen, and the in-call
+controls (mute, hold, transfer, consult, park, recording, tones) do not apply, because
+the call is on the user's phone. A refusal shows the method's own message, for example
+"Sync a number, choose a caller ID and use an https base URL first."
+
+Three calls are not placed by the panel's callback:
+
+- **A colleague** is called from the browser, as in
+  [Calls to a colleague](#calls-to-a-colleague): the callback dials phone numbers only.
+- **A second line beside a call on hold**, a [consultation](#consult) or a number
+  dialled after **Hold and dial**, is a browser call: the call on hold is in the
+  browser, and the two are joined there.
+- **The Call button on phone fields** is not taken by the panel: the button places its
+  own click-to-call by callback, which also rings the user's phone first.
+
+The panel still needs to be **Ready** to place a call from the phone; while it is not,
+the panel dials nothing, and the **Call** button on phone fields places its callback as
+always. Calls to the user ring as before; see [Calls to a user](#calls-to-a-user).
 
 ## Calls to a colleague
 
@@ -1416,8 +1472,13 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **No switching on Twilio.** Twilio's SDK has no hold, so the second line is the hold
   queue: the held call is resumed once the line is free, not switched to.
 - **Favourites and preferences are per browser.** The favourites, the muted ringer,
-  desktop alerts and the chosen audio devices are kept in the browser's local storage:
-  another browser, or a cleared storage, starts without them.
+  where calls are placed from, desktop alerts and the chosen audio devices are kept in
+  the browser's local storage: another browser, or a cleared storage, starts without
+  them.
+- **A call from the user's phone is a click-to-call.** It is not on the panel's screen,
+  so hold, transfer, consult, park, recording and tones do not apply. Colleagues, and a
+  second line beside a call on hold (a consultation, or a number dialled after Hold and
+  dial), are still called from the browser.
 - **Speaker and ringtone choice depends on the browser.** Where the browser cannot
   choose an audio output, calls and the ringtone play on its default speaker, and only
   the microphone can be chosen.
@@ -1513,60 +1574,64 @@ the first time it signs in, then deletes the old one. Twilio favourites keep the
 
 ## Verification
 
-Covered by tests under both provider profiles: the token and its claims, the dial and
-resume tickets and their refusals, every webhook route, the identity check, the call
-logged once, the CRM record written once, hold and resume in the hold queue, a hold that
-runs out, a party who hangs up on hold, transfer of a live and of a held call to a
-number, attended transfer from the hold queue and in the call to a colleague (the room,
-the call log, the room's recording and the colleague's control of the caller) and a
-transfer that fails at either move, a transfer nobody answers, transfer of an inbound
-call to a colleague with its recording, call log and voicemail notice, who can take a
-transfer, hold and resume in the call and a refused hold change, the browser ringing
-with the phone and its company scope, the recent calls and their outcomes, the
-**Missed** mark set by a user's and a ring group's dial action, a call to a colleague
-(its checks, routing, log, status and recent lines on both sides), the colleague named
-from a browser identity, Do Not Disturb, a colleague on a call, recording (on demand
-with several recordings per call, the request sent to the provider with the tone only on
-VoiceML, the status callback and the download, who may read the recordings, a refusal
-under **Off**, **Always** at the dial and on an answered inbound call, a call the number
-records), call parking (the company's slots and their limit, the queue the other party
-is moved to, a taken slot, the slot list and who may see the contact's name, the first
-pick-up winning, the taker's control and call log, the chatter notes, a parked call
-nobody picks up ringing the user who parked it, and a party who hangs up while parked),
-texts in the panel (a received text tagged and announced to the company's VoiceML users,
-the conversation with the contact's name and its unread count, read for one user only, a
-reply sent to the number and posted on the conversation's record, a text to a new number
-making a contact, and the refusals: an empty or too long text, an invalid number, a user
-without VoiceML access), the number card (the contact and its email, the history of the
-calls the user may read, a shared number naming nobody, the leads counted being those
-the user may read, a user without VoiceML access, an invalid number), a call logged by
-hand (on the contact, on a new contact for an unknown number, and the refusals of a
-direction, a result or minutes out of range), call activities (only the user's own of
-the **Call** type, overdue and upcoming, the type's name without a summary, the record's
-number, a reschedule and a refused date, done with the call's summary and a follow-up
-to-do, and the refusal of a to-do or a wrong id), and the phone panel in a real browser:
-the contact and colleague search and Enter, colleague favourites, the tabs, the recent
-calls and calling a colleague back, the caller card and a colleague's call, Do Not
-Disturb, keyboard tones, the systray hang-up, the ringer, desktop alerts, the call
-errors, two lines (a waiting call declined, ended by its caller, and ringing on screen
-once the call on screen ends; hold and answer on VoiceML and on Twilio; hold and dial;
-switching lines and ending either one), attended transfer (consulting a number and
-transferring the call on hold to it, hanging up a consultation and the caller coming
-back off hold, a consultation that cannot be placed, and on Twilio a transfer the caller
-cannot follow and the resume from the queue), parking (parking a call in a free slot and
-the browser leaving it, picking one up from the **Parked** tab as it follows the server,
-and no tab or button without slots), messages (the **Messages** tab and its unread
-badges, opening a conversation and sending a reply, texting a number typed in the dial
-field, a new text announced, and texting the caller during a call with the conversation
-staying after it), the number card (opened from the caller card, its history and related
-records, no **Call** during a call, no **Create** without the right, logging a call by
-hand), call activities (the filters and their counts, **Call** disabled without a
-number, a reschedule, done with the call's summary, and a lead's activity calling with
-the lead as the call's record), the record button (start, stop, the company's recording,
-no button under **Off**), and the audio view (devices chosen and kept for the next
-sign-in, a browser that cannot choose an output, unnamed devices, a refused microphone
-test, reconnect held back during a call and an unplugged device). The rebuilt browser
-phone has not been verified against a live account yet.
+Covered by tests under both provider profiles: the token and its claims, whether the
+user has a phone of their own, the dial and resume tickets and their refusals, every
+webhook route, the identity check, the call logged once, the CRM record written once,
+hold and resume in the hold queue, a hold that runs out, a party who hangs up on hold,
+transfer of a live and of a held call to a number, attended transfer from the hold queue
+and in the call to a colleague (the room, the call log, the room's recording and the
+colleague's control of the caller) and a transfer that fails at either move, a transfer
+nobody answers, transfer of an inbound call to a colleague with its recording, call log
+and voicemail notice, who can take a transfer, hold and resume in the call and a refused
+hold change, the browser ringing with the phone and its company scope, the recent calls
+and their outcomes, the **Missed** mark set by a user's and a ring group's dial action,
+a call to a colleague (its checks, routing, log, status and recent lines on both sides),
+the colleague named from a browser identity, Do Not Disturb, a colleague on a call,
+recording (on demand with several recordings per call, the request sent to the provider
+with the tone only on VoiceML, the status callback and the download, who may read the
+recordings, a refusal under **Off**, **Always** at the dial and on an answered inbound
+call, a call the number records), call parking (the company's slots and their limit, the
+queue the other party is moved to, a taken slot, the slot list and who may see the
+contact's name, the first pick-up winning, the taker's control and call log, the chatter
+notes, a parked call nobody picks up ringing the user who parked it, and a party who
+hangs up while parked), texts in the panel (a received text tagged and announced to the
+company's VoiceML users, the conversation with the contact's name and its unread count,
+read for one user only, a reply sent to the number and posted on the conversation's
+record, a text to a new number making a contact, and the refusals: an empty or too long
+text, an invalid number, a user without VoiceML access), the number card (the contact
+and its email, the history of the calls the user may read, a shared number naming
+nobody, the leads counted being those the user may read, a user without VoiceML access,
+an invalid number), a call logged by hand (on the contact, on a new contact for an
+unknown number, and the refusals of a direction, a result or minutes out of range), call
+activities (only the user's own of the **Call** type, overdue and upcoming, the type's
+name without a summary, the record's number, a reschedule and a refused date, done with
+the call's summary and a follow-up to-do, and the refusal of a to-do or a wrong id), and
+the phone panel in a real browser: the contact and colleague search and Enter, colleague
+favourites, the tabs, the recent calls and calling a colleague back, the caller card and
+a colleague's call, Do Not Disturb, keyboard tones, the systray hang-up, the ringer,
+desktop alerts, the call errors, two lines (a waiting call declined, ended by its
+caller, and ringing on screen once the call on screen ends; hold and answer on VoiceML
+and on Twilio; hold and dial; switching lines and ending either one), attended transfer
+(consulting a number and transferring the call on hold to it, hanging up a consultation
+and the caller coming back off hold, a consultation that cannot be placed, and on Twilio
+a transfer the caller cannot follow and the resume from the queue), parking (parking a
+call in a free slot and the browser leaving it, picking one up from the **Parked** tab
+as it follows the server, and no tab or button without slots), messages (the
+**Messages** tab and its unread badges, opening a conversation and sending a reply,
+texting a number typed in the dial field, a new text announced, and texting the caller
+during a call with the conversation staying after it), the number card (opened from the
+caller card, its history and related records, no **Call** during a call, no **Create**
+without the right, logging a call by hand), call activities (the filters and their
+counts, **Call** disabled without a number, a reschedule, done with the call's summary,
+and a lead's activity calling with the lead as the call's record), calls from the user's
+phone (the choice and its notice kept in the browser, a number from the keypad placed by
+callback with no browser call, the **Call** button left to its own callback, a colleague
+still called from the browser, and no choice for a user without a phone of their own),
+the record button (start, stop, the company's recording, no button under **Off**), and
+the audio view (devices chosen and kept for the next sign-in, a browser that cannot
+choose an output, unnamed devices, a refused microphone test, reconnect held back during
+a call and an unplugged device). The rebuilt browser phone has not been verified against
+a live account yet.
 
 ## Sources
 

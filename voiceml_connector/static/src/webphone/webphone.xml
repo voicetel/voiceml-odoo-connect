@@ -57,6 +57,17 @@
                             />
                         </button>
                         <button
+                            t-if="state.ownPhone"
+                            t-attf-class="btn btn-sm btn-link p-0 {{ callsFromPhone ? 'text-primary' : 'text-muted' }}"
+                            t-on-click="toggleCallFrom"
+                            t-att-aria-pressed="callsFromPhone ? 'true' : 'false'"
+                            title="Place calls from your phone"
+                        >
+                            <i
+                                t-attf-class="fa {{ callsFromPhone ? 'fa-mobile' : 'fa-laptop' }}"
+                            />
+                        </button>
+                        <button
                             t-attf-class="btn btn-sm btn-link p-0 {{ state.alerts ? 'text-primary' : 'text-muted' }}"
                             t-on-click="toggleAlerts"
                             t-att-aria-pressed="state.alerts ? 'true' : 'false'"
@@ -92,6 +103,10 @@
                         t-if="dndActive"
                         class="o_voiceml_dnd small text-danger mb-2"
                     >Do not disturb: nothing rings you.</div>
+                    <div
+                        t-if="callsFromPhone"
+                        class="o_voiceml_calls_from small text-primary mb-2"
+                    >Your calls are placed from your phone: it rings first, then the number.</div>
 
                     <div t-if="state.error" class="alert alert-danger small p-2 mb-2">
                         <div t-esc="state.error" />

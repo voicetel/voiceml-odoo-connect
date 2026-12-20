@@ -156,6 +156,25 @@ class TestVoiceMLCrm(VoiceMLCase):
                 allowed_company_ids=allowed
             ).action_voiceml_callback()
 
+    def test_the_panels_callback_keeps_the_lead(self):
+        calls = self.Call.with_user(self.user)
+        for n, lead_id, number in (
+            (2, self.lead.id, CALLER),
+            # a lead whose number was not dialed is not the call's record
+            (3, self.lead.id, "+12165280911"),
+            (4, False, CALLER),
+        ):
+            with self.mock_api(
+                lambda request, n=n: json_response(
+                    {"sid": sid("CA", n), "status": "queued"}
+                )
+            ):
+                calls.action_click_to_call(number, lead_id)
+            call = self.Call.search([("sid", "=", sid("CA", n))])
+            self.assertEqual(
+                call.record_res_id, self.lead.id if n == 2 else 0, (lead_id, number)
+            )
+
     def test_create_lead_reuses_link_and_respects_call_access(self):
         call = self._call(1, from_number=AGENT_PHONE)
         self._finish(call)

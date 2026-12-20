@@ -64,7 +64,9 @@
 - **Caller IDs**: verify external numbers by call, and pick one default.
 - **Click-to-call**: every phone field shows a call button. With a registered browser
   phone it dials from the browser; otherwise it rings your own phone first, then dials
-  the number.
+  the number. With a **VoiceML Phone** set, the laptop icon in the browser phone's
+  header ("Place calls from your phone") makes the panel place your calls to numbers
+  that way too; colleagues are still called from the browser.
 - **AI agents**: configure the greeting (it must disclose an AI/assistant), system
   prompt, language, voice, calling window and tools; then call a contact from the agent
   list, or route a number to the agent. The agent answers through the relay, running its

@@ -137,6 +137,9 @@ export class Webphone extends Component {
             elapsed: 0,
             ringerMuted: false,
             alerts: false,
+            // Where outgoing calls are placed: this browser, or the user's phone
+            ownPhone: false,
+            callFrom: "browser",
             // The audio view: devices, and the phone's checks
             audioOpen: false,
             // The company's recording policy, and the call's recording
@@ -183,8 +186,11 @@ export class Webphone extends Component {
             if (this.state.status !== "registered" && !this.session) {
                 return;
             }
-            // The click is handled only when the number can be dialed here.
-            detail.handled = this.dialFromField(detail.number, detail.leadId);
+            // The click is handled only when the number can be dialed here;
+            // calls from the user's phone are the Call button's own callback
+            if (!this.callsFromPhone) {
+                detail.handled = this.dialFromField(detail.number, detail.leadId);
+            }
         });
         this.onHeldChanged = () => this.refreshHeld();
         this.onParkedChanged = () => this.refreshParked();
@@ -335,6 +341,7 @@ export class Webphone extends Component {
         this.state.recordingPolicy = registration.recording || "off";
         this.state.held = registration.held || false;
         this.state.parkSlots = registration.park_slots || 0;
+        this.state.ownPhone = Boolean(registration.own_phone);
         // The Parked tab's count, and the unread texts, show from the start
         this.refreshParked();
         this.refreshUnread();
@@ -1659,6 +1666,7 @@ export class Webphone extends Component {
             const saved = JSON.parse(browser.localStorage.getItem(this.preferencesKey));
             this.state.ringerMuted = Boolean(saved?.ringerMuted);
             this.state.alerts = Boolean(saved?.alerts);
+            this.state.callFrom = saved?.callFrom === "phone" ? "phone" : "browser";
         } catch {
             // The defaults: the ringer on, no desktop alerts.
         }
@@ -1671,10 +1679,39 @@ export class Webphone extends Component {
                 JSON.stringify({
                     ringerMuted: this.state.ringerMuted,
                     alerts: this.state.alerts,
+                    callFrom: this.state.callFrom,
                 })
             );
         } catch {
             // Kept for this page when storage is disabled.
+        }
+    }
+
+    /** Calls go from the user's phone only while they still have one. */
+    get callsFromPhone() {
+        return this.state.ownPhone && this.state.callFrom === "phone";
+    }
+
+    toggleCallFrom() {
+        this.state.callFrom = this.callsFromPhone ? "browser" : "phone";
+        this.savePreferences();
+    }
+
+    /** The user's phone rings first, then the number: Odoo's callback. */
+    async callBack(number, leadId = false) {
+        if (this.dialing) {
+            return;
+        }
+        this.dialing = true;
+        try {
+            const action = await this.orm.call("voiceml.call", "action_click_to_call", [
+                String(number).trim(),
+                leadId || false,
+            ]);
+            this.state.entry = "";
+            await this.action.doAction(action);
+        } finally {
+            this.dialing = false;
         }
     }
 
@@ -1835,6 +1872,12 @@ export class Webphone extends Component {
         }
         if (!value && !userId) {
             this.notification.add(_t("Enter a phone number."));
+            return;
+        }
+        // A colleague is called from the browser, for the callback dials
+        // numbers; so is a second line, consulted or dialed beside a held call
+        if (this.callsFromPhone && !userId && !this.other && !this.state.held) {
+            await this.callBack(value, leadId);
             return;
         }
         this.dialing = true;

@@ -186,9 +186,11 @@ function mockPhone({token = "tok", held = false, sdk = "fake", ...more} = {}) {
         expect.step(`ticket:${args[0]}:${args[1]}`);
         return {ticket: TICKET, to: DESTINATION};
     });
-    onRpc("voiceml.call", "action_click_to_call", () =>
-        expect.step("unexpected callback")
-    );
+    // A callback is a step of its own: a test that expects none fails on it
+    onRpc("voiceml.call", "action_click_to_call", ({args}) => {
+        expect.step(`callback:${args[0]}:${args[1] || false}`);
+        return {type: "ir.actions.act_window_close"};
+    });
     onRpc("res.users", "voiceml_phone_unread", () => unreadTexts.count);
 }
 
@@ -1903,4 +1905,73 @@ test("call activities are filtered, called, rescheduled and marked done", async 
         `ticket:${CALLER}:7`,
         `connect:${TICKET}`,
     ]);
+});
+
+// Calls from the user's own phone
+
+const CALL_FROM = `${MENU} button[title='Place calls from your phone']`;
+
+test("calls go from the user's phone when chosen, and the choice is remembered", async () => {
+    mockPhone({own_phone: true});
+    const phone = await mountRegistered();
+    expect(phone.callsFromPhone).toBe(false);
+    await contains(CALL_FROM).click();
+    await waitFor(`${MENU} .o_voiceml_calls_from`);
+    expect(
+        JSON.parse(browser.localStorage.getItem(phone.preferencesKey)).callFrom
+    ).toBe("phone");
+    // The keypad's call rings the user's phone first
+    await contains(`${MENU} input`).edit(CALLER, {confirm: false});
+    await contains(`${MENU} button[title='Dial']`).click();
+    await until(() => phone.state.entry === "");
+    expect(phone.session).toBe(null);
+    // A Call button on a form is left to its own callback
+    const request = {number: CALLER, leadId: false, handled: false};
+    phone.env.bus.trigger("voiceml:dial", request);
+    expect(request.handled).toBe(false);
+    // A lead's call keeps its lead
+    await phone.dial(CALLER, 7);
+    // A colleague is still called from the browser
+    await phone.callColleague(5);
+    await waitFor(REMOTE);
+    expect.verifySteps([
+        `callback:${CALLER}:false`,
+        `callback:${CALLER}:7`,
+        "ticket for colleague:5",
+        `connect:${TICKET}`,
+    ]);
+    // A consultation beside it is a browser call too, not a callback
+    holdable(phone.session, "colleague");
+    phone.state.canHoldInCall = true;
+    phone.session.answered();
+    await until(() => phone.canConsult);
+    await phone.consultWith({number: DESTINATION});
+    await until(() => Boolean(phone.other) && Boolean(phone.session));
+    expect.verifySteps([
+        "colleague hold:true",
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+    ]);
+    phone.session.emit("disconnect");
+    await until(() => phone.state.onHold === false);
+    expect.verifySteps(["colleague hold:false"]);
+    // Back to the browser
+    phone.session.emit("disconnect");
+    await until(gone(REMOTE));
+    await contains(CALL_FROM).click();
+    await until(gone(`${MENU} .o_voiceml_calls_from`));
+    expect(phone.callsFromPhone).toBe(false);
+});
+
+test("without a phone of their own the user is offered no choice", async () => {
+    mockPhone();
+    browser.localStorage.setItem(
+        `voiceml.phone.preferences:${user.userId}`,
+        JSON.stringify({callFrom: "phone"})
+    );
+    const phone = await mountRegistered();
+    expect(CALL_FROM).toHaveCount(0);
+    expect(phone.callsFromPhone).toBe(false);
+    await activeCall(phone);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
 });

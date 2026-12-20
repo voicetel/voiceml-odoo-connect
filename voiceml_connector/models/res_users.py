@@ -165,6 +165,8 @@ class ResUsers(models.Model):
         answer["held"] = self.env["voiceml.phone.call"].sudo()._held_for(user, company)
         answer["recording"] = company.sudo().voiceml_browser_recording or "off"
         answer["park_slots"] = company.sudo().voiceml_park_slots
+        # the user's own phone, which may place their calls by callback instead
+        answer["own_phone"] = bool(user.sudo().voiceml_phone)
         legacy = user.sudo().voiceml_phone_favorites_from
         if legacy:
             answer["favorites_from"] = legacy
