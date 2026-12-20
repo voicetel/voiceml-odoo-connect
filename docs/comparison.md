@@ -10,7 +10,7 @@ the open; issues and pull requests are welcome.
 > **About this comparison.** The Oduist Connect column describes the public repository
 > `github.com/oduist/connect_addons_ng`, default branch `19.0`, as read on 2026-12-11,
 > using that project's own README, documentation and licence files. The VoiceML
-> Connector column describes version 19.0.2.4.0 of this repository, as of 2026-12-20. It
+> Connector column describes version 19.0.2.5.0 of this repository, as of 2026-12-20. It
 > is a feature-level description. Both projects change; if something here is out of
 > date, please open an issue and it will be corrected.
 
@@ -80,7 +80,7 @@ price.
 | Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                                                                                                                                                                                 | **Yes**                                                                                                  |
 | Queues, call parking                   | No                                                                                                                                                                                                                    | Yes, on FreeSWITCH                                                                                       |
 | Business hours and holidays            | Weekly schedule per number routed to a user, and holidays on single dates                                                                                                                                             | Yes, on FreeSWITCH                                                                                       |
-| In-call controls                       | Mute, DTMF, recording under the company's policy and, on VoiceML, hold in the browser; on Twilio, hold through a queue; blind transfer to a number or to a colleague, done by Odoo through the provider's API         | **In the softphone**                                                                                     |
+| In-call controls                       | Mute, DTMF, recording by company policy; hold (in the browser on VoiceML, in a queue on Twilio); a second call with the first on hold; blind transfer to a number or a colleague, by Odoo through the provider's API  | **In the softphone**                                                                                     |
 | Softphone contacts and favorites       | Colleague and Odoo contact search from the dial field (colleagues by name, contacts by name or number), and browser-local favorites of numbers and colleagues                                                         | Yes                                                                                                      |
 | Softphone recent calls                 | The user's latest calls by day, with the outcome from the user's side, call back in one click                                                                                                                         | Yes                                                                                                      |
 | Caller identification in the softphone | The contact's photo and name when one readable contact has the number; open or create the contact during the call                                                                                                     | Yes                                                                                                      |
@@ -162,12 +162,12 @@ price.
 
 |                        | VoiceML Connector                                                                                                                  | Oduist Connect                                                                                                      |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Automated tests        | 210 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 45 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
+| Automated tests        | 210 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 50 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
 | Continuous integration | Workflows for linting, for the Odoo suite under both provider profiles, and for the relay's tests, types and 95% coverage floor    | A documentation build; no test workflow in the repository                                                           |
 | Type checking          | The relay passes `mypy --strict`                                                                                                   | Not determined                                                                                                      |
 | Documentation          | This set: 17 pages                                                                                                                 | A documentation site and an in-app guide                                                                            |
 | Maturity               | New. Tested against mock providers; verification on live accounts is in progress.                                                  | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
-| Releases               | 19.0.2.4.0                                                                                                                         | Versioned per module; no published releases                                                                         |
+| Releases               | 19.0.2.5.0                                                                                                                         | Versioned per module; no published releases                                                                         |
 
 ## Where Oduist Connect does more
 

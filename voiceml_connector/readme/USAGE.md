@@ -5,7 +5,9 @@
 - **Browser phone**: a phone icon in the web client registers with the provider's RTC
   SDK and dials phone numbers, answers, mutes, sends DTMF, holds and resumes (in the
   call on VoiceML, through a hold queue on Twilio), and makes blind transfers to a phone
-  number or to a colleague. A colleague is rung like any call to them; the call records
+  number or to a colleague. A second call during a call can be declined, or answered
+  with the first on hold; on VoiceML the two calls can be switched between, and a call
+  held to dial another. A colleague is rung like any call to them; the call records
   who transferred it and to whom. Colleagues can also be called by name; the call is
   logged as an **Internal** call that both users see. With **Ring Browser Phone**, calls
   to the user ring it together with their own phone.
