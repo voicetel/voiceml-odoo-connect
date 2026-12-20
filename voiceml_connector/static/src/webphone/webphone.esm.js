@@ -9,6 +9,7 @@ import {useBus, useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
 import {browser} from "@web/core/browser/browser";
 import {deserializeDateTime} from "@web/core/l10n/dates";
+import {AudioSettings, applyAudioChoices} from "./audio.esm";
 import {RecentCalls} from "./recent.esm";
 import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
@@ -56,7 +57,7 @@ const CALL_ERRORS = {
  */
 export class Webphone extends Component {
     static template = "voiceml_connector.Webphone";
-    static components = {RecentCalls};
+    static components = {AudioSettings, RecentCalls};
     static props = ["*"];
 
     setup() {
@@ -95,6 +96,8 @@ export class Webphone extends Component {
             elapsed: 0,
             ringerMuted: false,
             alerts: false,
+            // The audio view: devices, and the phone's checks
+            audioOpen: false,
             colleaguesOpen: false,
             colleagueQuery: "",
             colleagues: [],
@@ -239,7 +242,12 @@ export class Webphone extends Component {
             });
             this.device = device;
             this.applyRinger();
+            applyAudioChoices(device);
             const live = () => current() && this.device === device;
+            device.audio?.on?.(
+                "deviceChange",
+                (lost) => live() && this.onDeviceChange(lost)
+            );
             device.on("registered", () => {
                 if (live()) {
                     this.state.error = "";
@@ -303,6 +311,32 @@ export class Webphone extends Component {
                 this.setOffline();
             }
         }
+    }
+
+    /** A device in use was unplugged: the browser falls back to its default. */
+    onDeviceChange(lost) {
+        if (lost?.length && this.session) {
+            this.notification.add(
+                _t(
+                    "A microphone or speaker in use was disconnected. The phone uses the browser's default device."
+                ),
+                {type: "warning"}
+            );
+        }
+    }
+
+    toggleAudio() {
+        this.state.audioOpen = !this.state.audioOpen;
+    }
+
+    /** Sign in again with a new token, when no call is in progress. */
+    reconnect() {
+        if (this.stopped || this.session) {
+            return;
+        }
+        this.state.error = "";
+        this.releaseDevice();
+        this.start({refresh: true});
     }
 
     retry() {

@@ -156,6 +156,12 @@ token, and for each call a ticket.
   from `/voiceml/webhook/phone/transfer/<id>`, signed like every webhook. Odoo answers
   only when the request names the other party's leg of that browser call, and hangs up
   anything else; the destination is read from the row, never from the request.
+- **Audio devices and tests.** The microphone test opens the microphone for three
+  seconds, measures its level in the browser (Web Audio) and closes it; nothing is
+  recorded, stored or sent. **Allow the microphone** opens it once, only for the browser
+  to name its devices, and closes it at once. The chosen devices' ids are kept in the
+  browser's local storage (`voiceml.phone.audio:<user id>`), never in Odoo; the panel
+  hands them only to the SDK. A chosen microphone is opened only for calls.
 - **The rows.** `voiceml.phone.call` is readable by system administrators only and has a
   multi-company rule. Rows older than a day are deleted when a new ticket is issued.
 - **No SIP password remains.** The 19.0.2.0.0 upgrade drops the tables of the SIP
