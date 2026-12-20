@@ -304,6 +304,47 @@ class ResUsers(models.Model):
             return partners
         return self.env["res.partner"].create({"name": number, "phone": number})
 
+    def _voiceml_panel_attachments(self, messages):
+        """Attachment metadata the current user may read, grouped by message."""
+        ids = set(messages.mapped("attachment_ids").ids)
+        accessible = (
+            self.env["ir.attachment"].search([("id", "in", list(ids))])
+            if ids
+            else self.env["ir.attachment"]
+        )
+        result = {}
+        for message in messages:
+            result[message.id] = []
+            for attachment in message.attachment_ids:
+                if attachment not in accessible:
+                    continue
+                if attachment.res_model and attachment.res_id:
+                    if attachment.res_model not in self.env:
+                        continue
+                    record = (
+                        self.env[attachment.res_model]
+                        .browse(attachment.res_id)
+                        .exists()
+                    )
+                    if not record or not record.has_access("read"):
+                        continue
+                mimetype = attachment.mimetype or ""
+                image = mimetype.startswith("image/")
+                result[message.id].append(
+                    {
+                        "id": attachment.id,
+                        "name": attachment.name or "",
+                        "mimetype": mimetype,
+                        "image": image,
+                        "url": (
+                            f"/web/image/{attachment.id}"
+                            if image
+                            else f"/web/content/{attachment.id}?download=true"
+                        ),
+                    }
+                )
+        return result
+
     @api.model
     def voiceml_phone_thread(self, number):
         """The conversation with ``number``, oldest first; it is read from now."""
@@ -317,6 +358,7 @@ class ResUsers(models.Model):
                 user, self.env.company, number, messages[0].id
             )
         name, partner_id = self._voiceml_sms_name(number)
+        panel_attachments = self._voiceml_panel_attachments(messages)
         return {
             "number": number,
             "name": name,
@@ -329,6 +371,7 @@ class ResUsers(models.Model):
                     "inbound": message.voiceml_sms_inbound,
                     "author": message.author_id.name or "",
                     "record": message.record_name or "",
+                    "attachments": panel_attachments[message.id],
                 }
                 for message in reversed(messages)
             ],

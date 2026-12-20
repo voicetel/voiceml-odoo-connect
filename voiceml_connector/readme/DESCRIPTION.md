@@ -6,8 +6,9 @@ SDK, places calls, rings for calls to the user, holds them, transfers them to a 
 or to a colleague, runs controlled conferences with invitations and participant state,
 routes inbound calls to company queues for agent pickup, parks them for a colleague to
 pick up, and shows the user's
-texts as conversations by number, with replies sent from the panel, a number card
-with the contact's recent calls, texts and records, and the user's call activities. Calls, recordings, voicemail,
+texts as conversations by number, with replies sent from the panel and received images
+and supported files as access-checked attachments, a number card with the contact's
+recent calls, texts and records, and the user's call activities. Calls, recordings, voicemail,
 transcripts and SMS are logged on the contact, and stored recordings of ordinary
 calls can be transcribed and summarised through a model API. The optional
 `voiceml_crm` add-on links calls to CRM leads and opportunities. The same module

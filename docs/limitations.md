@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.15.0.
+page describes the current version, 19.0.2.16.0.
 
 ## Status
 
@@ -241,8 +241,11 @@ does not settle.
   record's name only.
 - **Unknown senders become contacts** when no other target applies; there is no spam
   filter.
-- **Media is kept as links**, at most ten per message, which expire when the provider
-  deletes the media.
+- **Inbound media is bounded.** At most ten files totaling 5 MB are downloaded into
+  attachments on the conversation's record. Images and passive document/audio/video
+  formats are allowed; active content is not. Out-of-scope, unsupported or oversized
+  items remain links. Attachments are kept until deleted, independently of the
+  provider's retention.
 - **The browser phone's conversations are bounded.** They are built from the latest 500
   texts the user may read in the current company: at most 30 conversations, each with
   its latest 50 texts. Texts from before 19.0.2.8.0 are in them only when the upgrade

@@ -42,8 +42,10 @@
   systray icon). A conversation shows its latest 50 texts and sends a reply, posted on
   the conversation's record and sent as any SMS of the company. A number is texted from
   the dial field, a recent call or the caller card; during a call the **Messages**
-  button shows the conversations beside it. Users see only the texts on records they
-  may read, and each user has their own unread counts.
+  button shows the conversations beside it. Received images and supported files appear
+  as attachments, images inline and other formats as downloads, when both the file and
+  its record are readable. Users see only the texts on records they may read, and each
+  user has their own unread counts.
 - **Number card**: the address-card icon on the caller card, a recent call, a contact
   found from the dial field or an open conversation shows the number's contact, its
   latest twelve calls and texts, and the contact's leads, sales orders, purchase orders,

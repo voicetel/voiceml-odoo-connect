@@ -8,18 +8,19 @@ Parameter names are the ones Twilio documents for the corresponding request.
 All routes under `/voiceml/webhook/` share these rules (see
 [Architecture](architecture.md#the-webhook-decorator)):
 
-| Rule            | Detail                                                                                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Method          | `POST` only, `application/x-www-form-urlencoded`. Another method is answered `405` by Odoo.                                                                    |
-| Authentication  | `X-Twilio-Signature`, checked before anything else                                                                                                             |
-| Company         | Found from `AccountSid`                                                                                                                                        |
-| Signed URL      | `<company base URL><path>[?<query string>]`; the base URL must be `https://`                                                                                   |
-| On any failure  | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL.                                                     |
-| Success         | `200` with `Content-Type: text/xml` when the route returns TwiML, otherwise `204`                                                                              |
-| Handler error   | An error a handler does not catch is answered `500` by Odoo, with the traceback in the server log                                                              |
-| Lock contention | A queue row or agent row that cannot be locked and re-read is answered `503`, so the provider retries instead of acting on stale state                         |
-| Parameters      | At most 100 fields; names must match `^[A-Za-z][A-Za-z0-9]{0,40}$`; values are cut at 1,600 characters, except `TranscriptionText`, which is kept up to 20,000 |
-| Runs as         | The webhook technical user, limited to the company                                                                                                             |
+| Rule                    | Detail                                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Method                  | `POST` only, `application/x-www-form-urlencoded`. Another method is answered `405` by Odoo.                                                                    |
+| Authentication          | `X-Twilio-Signature`, checked before anything else                                                                                                             |
+| Company                 | Found from `AccountSid`                                                                                                                                        |
+| Signed URL              | `<company base URL><path>[?<query string>]`; the base URL must be `https://`                                                                                   |
+| On any failure          | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL.                                                     |
+| Success                 | `200` with `Content-Type: text/xml` when the route returns TwiML, otherwise `204`                                                                              |
+| Handler error           | An error a handler does not catch is answered `500` by Odoo, with the traceback in the server log                                                              |
+| Lock contention         | A queue row or agent row that cannot be locked and re-read is answered `503`, so the provider retries instead of acting on stale state                         |
+| Temporary media failure | An inbound medium that cannot be downloaded completely is answered `503` before routing records are created, so the provider retries                           |
+| Parameters              | At most 100 fields; names must match `^[A-Za-z][A-Za-z0-9]{0,40}$`; values are cut at 1,600 characters, except `TranscriptionText`, which is kept up to 20,000 |
+| Runs as                 | The webhook technical user, limited to the company                                                                                                             |
 
 ## Routes at a glance
 
@@ -337,20 +338,22 @@ Initial and fallback retries replay stored TwiML. See
 
 The SMS URL of every managed number.
 
-| Reads                               | Use                                               |
-| ----------------------------------- | ------------------------------------------------- |
-| `MessageSid`                        | Deduplication; must match the Message SID pattern |
-| `From`                              | Must be E.164; matched to a contact               |
-| `To`                                | The receiving number                              |
-| `Body`                              | Posted as escaped plain text                      |
-| `NumMedia`, `MediaUrl0`…`MediaUrl9` | At most ten `https://` links, kept as links       |
+| Reads                                                     | Use                                                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `MessageSid`                                              | Deduplication; must match the Message SID pattern                                           |
+| `From`                                                    | Must be E.164; matched to a contact                                                         |
+| `To`                                                      | The receiving number                                                                        |
+| `Body`                                                    | Posted as escaped plain text                                                                |
+| `NumMedia`, `MediaUrl0`…`MediaUrl9`, `MediaContentType0`… | At most ten scoped downloads totaling 5 MB, posted as attachments; other links remain links |
 
 Answers an empty `<Response/>`. A message that fails validation is dropped silently,
 with the same answer. Two deliveries of the same message at the same moment are
 serialised, so the message is posted once. The posted message is tagged with the
 sender's number for the browser phone's conversations, and the company's VoiceML users
 get the bus notification `voiceml_phone/sms` with that number; see
-[Messages](browser-phone.md#a-new-text).
+[Messages](browser-phone.md#a-new-text). Media is downloaded before any contact or
+target record is created. A temporary download failure answers `503` for provider retry;
+a committed message's retry is deduplicated and does not download or attach it again.
 
 ### `POST /voiceml/webhook/sms-status/<uuid>`
 

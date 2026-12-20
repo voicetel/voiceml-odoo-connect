@@ -123,8 +123,17 @@ The message is posted on the first of these that exists:
 
 - The body as escaped plain text, with the message type `sms`.
 - The author is the matched contact, when there is one.
-- At most ten media attachments as `https://` links, whatever `NumMedia` says. Media is
-  never downloaded.
+- Up to ten media files totaling 5 MB are downloaded before any contact or target record
+  is created, then posted as native attachments on that target. Only the configured
+  provider host and the exact current account/message/media path are fetched. Redirects
+  must stay on that same resource; arbitrary links are never fetched.
+- Images and passive document, audio and video formats are accepted with identity
+  content encoding. Downloads stop at the remaining byte budget, including chunked
+  responses. Unsupported, out-of-scope, empty or oversized items remain `https://`
+  links.
+- A temporary provider failure answers `503` before routing records are created, so the
+  provider can retry without orphaning a contact or changing conversations. A repeated
+  delivery after a committed post is ignored by Message SID and downloads nothing again.
 
 Followers of the record are notified as for any chatter comment.
 

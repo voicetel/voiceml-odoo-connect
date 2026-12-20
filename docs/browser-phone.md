@@ -1132,9 +1132,12 @@ conversation open beside it stays open, on the **Messages** tab.
 - **In-call messages are not used.** The RTC SDK's `call.sendMessage` carries
   application data between the browser and the platform during a call; it is not a text
   to the other party, so the panel does not use it.
-- **Pictures.** Received media are links in the text's body, as on the chatter (see
-  [What is posted](sms.md#what-is-posted)); the panel shows the text as plain text.
-  Sending pictures is not offered.
+- **Pictures and attachments.** Received images and supported media are native
+  attachments on the conversation's record (see
+  [What is posted](sms.md#what-is-posted)). Images show inline; other allowed formats
+  have a paperclip download link. The panel includes an attachment only when both it and
+  its target record are readable by the current user. Unsupported or out-of-scope items
+  remain links. Sending pictures is not offered yet.
 
 ## Number card
 
