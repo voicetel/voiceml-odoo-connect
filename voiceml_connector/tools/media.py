@@ -80,9 +80,13 @@ def _media_sid(company, url, message_sid):
         return None
     settings = company.sudo()
     host = (
-        settings.voiceml_api_host
-        or profile.get(company.env, settings.voiceml_provider)["api_host"]
-    ).lower().rstrip(".")
+        (
+            settings.voiceml_api_host
+            or profile.get(company.env, settings.voiceml_provider)["api_host"]
+        )
+        .lower()
+        .rstrip(".")
+    )
     if (
         parts.scheme != "https"
         or not parts.hostname
@@ -142,11 +146,13 @@ def _download(sdk, company, url, message_sid, sid, remaining):
                 continue
             if not 200 <= status < 300:
                 raise voiceml.ApiError(f"HTTP {status}", status_code=status)
+            length = response.headers.get("content-length", "")
             try:
-                if int(response.headers.get("content-length", "")) > remaining:
-                    return None
+                too_large = int(length) > remaining
             except (TypeError, ValueError):
-                pass
+                too_large = False
+            if too_large:
+                return None
             encoding = response.headers.get("content-encoding", "identity")
             if encoding.strip().lower() not in ("", "identity"):
                 return None
@@ -181,9 +187,7 @@ def fetch(company, url, message_sid, declared_type=None, remaining=MAX_MEDIA_BYT
         return None
     try:
         with client.client(company) as sdk:
-            downloaded = _download(
-                sdk, company, url, message_sid, sid, remaining
-            )
+            downloaded = _download(sdk, company, url, message_sid, sid, remaining)
         if downloaded is None:
             return None
     except (UserError, voiceml.VoiceMLError) as exc:
