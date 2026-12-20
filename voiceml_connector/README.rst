@@ -190,7 +190,10 @@ Usage
   colleagues. A caller card names the contact or the colleague, or
   offers to create a contact; keyboard digits send tones; the systray
   shows a call's duration and a **Hang up** button. The ringer can be
-  muted, and desktop alerts can announce a call to a hidden page.
+  muted, and desktop alerts can announce a call to a hidden page. The
+  sliders button chooses the microphone, speaker and ringtone (the last
+  two where the browser can choose an output), tests the microphone and
+  the speaker in the browser, and reconnects the phone.
 - **Business hours**: answer calls to a user only inside a weekly
   schedule and its holidays; outside it, play a message or go to
   voicemail.

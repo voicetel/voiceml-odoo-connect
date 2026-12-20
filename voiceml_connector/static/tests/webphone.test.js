@@ -103,6 +103,36 @@ class FakeCall extends Endpoint {
     }
 }
 
+// The SDK's audio helper: the ringtone switch, devices and their tests.
+// Tests flip `outputs` for a browser that can choose a speaker.
+const audioBehavior = {outputs: false};
+class FakeAudio extends Endpoint {
+    constructor(device) {
+        super();
+        this.device = device;
+        this.isOutputSelectionSupported = audioBehavior.outputs;
+        this.availableOutputDevices = new Map([["spk-2", {deviceId: "spk-2"}]]);
+        const collection = (name) => ({
+            set: async (id) => expect.step(`${name}:${id}`),
+            test: async () => expect.step(`${name} test`),
+        });
+        this.speakerDevices = collection("speaker");
+        this.ringtoneDevices = collection("ringtone");
+    }
+    incoming(on) {
+        this.device.ringer = on;
+    }
+    async setAudioConstraints(constraints) {
+        expect.step(`microphone:${constraints.deviceId.ideal}`);
+    }
+    async unsetAudioConstraints() {
+        expect.step("microphone:default");
+    }
+    async refresh() {
+        // The devices are read again.
+    }
+}
+
 // A stand-in for the SDK's Device and Call: the provider's SDK is the
 // browser phone's only stack, so this is all the phone talks to.
 const created = [];
@@ -113,7 +143,7 @@ class FakeDevice extends Endpoint {
         this.token = token;
         this.options = options;
         // The ringtone switch both SDKs have
-        this.audio = {incoming: (on) => (this.ringer = on)};
+        this.audio = new FakeAudio(this);
     }
     async register() {
         this.emit("registered");
@@ -1026,4 +1056,122 @@ test("a colleague in recent calls is called back as the colleague", async () => 
     await contains(`${MENU} .o_voiceml_recent_line button[title='Call back']`).click();
     await waitFor(REMOTE);
     expect.verifySteps(["ticket for colleague:5", `connect:${TICKET}`]);
+});
+
+const DEVICES = [
+    {kind: "audioinput", deviceId: "mic-1", label: "Desk microphone"},
+    {kind: "audioinput", deviceId: "mic-2", label: "Headset"},
+    {kind: "audiooutput", deviceId: "spk-1", label: "Speakers"},
+    {kind: "audiooutput", deviceId: "spk-2", label: "Headset"},
+];
+
+function mockMediaDevices({named = true, allowed = true} = {}) {
+    const devices = named ? DEVICES : DEVICES.map((d) => ({...d, label: ""}));
+    const state = {named};
+    patchWithCleanup(browser.navigator, {
+        mediaDevices: {
+            enumerateDevices: async () => (state.named ? DEVICES : devices),
+            getUserMedia: async () => {
+                expect.step("getUserMedia");
+                if (!allowed) {
+                    throw new Error("NotAllowedError");
+                }
+                state.named = true;
+                return {getTracks: () => [{stop: () => expect.step("track stopped")}]};
+            },
+        },
+    });
+}
+
+test("the microphone, speaker and ringtone are chosen and kept for the next device", async () => {
+    patchWithCleanup(audioBehavior, {outputs: true});
+    mockPhone();
+    mockMediaDevices();
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[title='Audio devices and phone checks']`).click();
+    await waitFor(
+        `${MENU} .o_voiceml_audio select#o_voiceml_input option:contains(Headset)`
+    );
+    await contains(`${MENU} select#o_voiceml_input`).select("mic-2");
+    await contains(`${MENU} select#o_voiceml_speaker`).select("spk-2");
+    await contains(`${MENU} select#o_voiceml_ringtone`).select("spk-2");
+    await contains(`${MENU} button[title='Play a test sound']`).click();
+    // A device made later, after a reconnect, starts with the same choices
+    await contains(`${MENU} button[title='Sign the phone in again']`).click();
+    await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
+    await until(() => created.length === 2);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(phone.state.status).toBe("registered");
+    expect.verifySteps([
+        "microphone:mic-2",
+        "speaker:spk-2",
+        "ringtone:spk-2",
+        "speaker test",
+        "registration",
+        "microphone:mic-2",
+        "speaker:spk-2",
+        "ringtone:spk-2",
+    ]);
+});
+
+test("a browser that cannot choose a speaker says so, and still tests the sound", async () => {
+    mockPhone();
+    mockMediaDevices();
+    await mountRegistered();
+    await contains(`${MENU} button[title='Audio devices and phone checks']`).click();
+    await waitFor(`${MENU} .o_voiceml_audio:contains(default speaker)`);
+    expect(`${MENU} select#o_voiceml_speaker`).toHaveCount(0);
+    await contains(`${MENU} select#o_voiceml_input`).select("");
+    expect.verifySteps(["microphone:default"]);
+});
+
+test("unnamed devices are named once the microphone is allowed", async () => {
+    mockPhone();
+    mockMediaDevices({named: false});
+    await mountRegistered();
+    await contains(`${MENU} button[title='Audio devices and phone checks']`).click();
+    await contains(
+        `${MENU} .o_voiceml_audio button:contains(Allow the microphone)`
+    ).click();
+    await waitFor(`${MENU} select#o_voiceml_input option:contains(Desk microphone)`);
+    expect(
+        `${MENU} .o_voiceml_audio button:contains(Allow the microphone)`
+    ).toHaveCount(0);
+    expect.verifySteps(["getUserMedia", "track stopped"]);
+});
+
+test("a microphone the browser refuses is reported by the test", async () => {
+    mockPhone();
+    mockMediaDevices({allowed: false});
+    const phone = await mountRegistered();
+    const messages = [];
+    patchWithCleanup(phone.notification, {
+        add: (message) => messages.push(String(message)),
+    });
+    await contains(`${MENU} button[title='Audio devices and phone checks']`).click();
+    await contains(`${MENU} button[title='Test the microphone']`).click();
+    expect.verifySteps(["getUserMedia"]);
+    await until(() => messages.length === 1);
+    expect(messages[0]).toInclude("microphone");
+});
+
+test("reconnect waits for the call to end, and an unplugged device is reported", async () => {
+    mockPhone();
+    mockMediaDevices();
+    const phone = await mountRegistered();
+    const messages = [];
+    patchWithCleanup(phone.notification, {
+        add: (message) => messages.push(String(message)),
+    });
+    await contains(`${MENU} button[title='Audio devices and phone checks']`).click();
+    await activeCall(phone);
+    expect(`${MENU} button[title='Sign the phone in again']`).toHaveAttribute(
+        "disabled"
+    );
+    created[0].audio.emit("deviceChange", [DEVICES[1]]);
+    await until(() => messages.length === 1);
+    expect(messages[0]).toInclude("disconnected");
+    created[0].audio.emit("deviceChange", []);
+    expect(messages).toHaveLength(1);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
 });

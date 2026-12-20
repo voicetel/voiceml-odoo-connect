@@ -172,6 +172,8 @@ registered again. If it stays offline:
    port 8443. On Twilio, it must reach the endpoints listed in Twilio's network
    connectivity documentation.
 2. The browser's developer console shows the SDK's connection errors.
+3. **Reconnect** in the audio view (the sliders icon) signs the phone in again with a
+   new token, without reloading the page. It is disabled while a call is on screen.
 
 ### Calls from the browser hang up at once
 
@@ -225,8 +227,9 @@ The panel names the SDK's error when it can:
 
 The ringer is muted: the bell in the panel's header is crossed out. Press it. The
 setting is kept per user in each browser, so another browser can ring while this one is
-muted. The ringtone plays through the browser's output device; check the system volume
-and the selected device.
+muted. The ringtone plays through the **Ringtone** device of the
+[audio view](#the-wrong-microphone-or-speaker-is-used), or the browser's default output
+where the browser cannot choose one; check the system volume and that device.
 
 ### No desktop alert for an incoming call
 
@@ -336,10 +339,54 @@ company's country. Extensions and feature codes are not dialled.
 The call connects but nothing is heard, in one or both directions.
 
 1. The browser may use the microphone, and the right input and output devices are
-   selected.
+   selected: open the audio view (the sliders icon) and use **Test** and **Test the
+   speaker**; see
+   [The wrong microphone or speaker is used](#the-wrong-microphone-or-speaker-is-used).
+   Both tests stay in the browser: a bar that moves and a tone that is heard show that
+   the devices work, and say nothing about the network.
 2. On VoiceML, audio flows over UDP between the browser and the platform's media
    servers, and VoiceML hosts no TURN relay. A network that blocks outbound UDP has no
    audio: allow it. On Twilio, see Twilio's network connectivity documentation.
+
+### The wrong microphone or speaker is used
+
+The audio view (the sliders icon in the panel's header) chooses the **Microphone**, and,
+where the browser can choose an audio output, the **Speaker** and **Ringtone**. The
+choices are kept per user in each browser, so another browser uses its own.
+
+- **No Speaker or Ringtone list**, and "This browser plays calls on its default
+  speaker.": the browser cannot choose an audio output. Calls play on the default output
+  of the browser or the operating system; change it there.
+- **"This device could not be used."**: the phone could not switch to the device chosen,
+  and the choice is not kept. Pick another one, or **Browser default**.
+- **A chosen device is gone**, for example a headset that is not connected: a speaker or
+  ringtone device the browser no longer has is left at the default, and calls use the
+  browser's default microphone while the chosen one is not connected. The choice is
+  kept, and is used again once the device is back.
+- **"A microphone or speaker in use was disconnected. The phone uses the browser's
+  default device."**: a device in use was unplugged during the call. Plug it in again
+  and choose it in the audio view, or carry on with the default device.
+
+### The device lists show "Microphone 1" instead of names
+
+The browser names its devices only once the page may use the microphone. Press **Allow
+the microphone** in the audio view and allow it when the browser asks. "The browser
+refused the microphone. Allow it for this site, then try again." means the site's
+microphone permission is blocked: allow it in the browser's site settings, then press
+the link again.
+
+### The microphone test or the test sound does not work
+
+- **"No microphone could be used. Check that one is connected and not used by another
+  application."**: the chosen microphone could not be opened. Check that it is
+  connected, that no other application holds it, and that the browser may use the
+  microphone; or choose **Browser default**.
+- **The bar does not move**: the microphone opens but hears nothing. Check its mute
+  switch and its input level in the operating system.
+- **"The test sound could not be played."**: the browser could not play the tone on the
+  chosen speaker. Choose another speaker, or **Browser default**.
+- **The tone plays but nothing is heard**: check the volume, and which output the
+  operating system uses.
 
 ### A browser call is missing from the call log
 

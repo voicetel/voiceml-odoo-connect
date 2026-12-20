@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 05:42+0000\n"
-"PO-Revision-Date: 2026-12-20 05:42+0000\n"
+"POT-Creation-Date: 2026-12-20 05:58+0000\n"
+"PO-Revision-Date: 2026-12-20 05:58+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -74,6 +74,14 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,help:voiceml_connector.field_voiceml_app__method_name
 msgid "A method named voiceml_route_*."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid ""
+"A microphone or speaker in use was disconnected. The phone uses the "
+"browser's default device."
 msgstr ""
 
 #. module: voiceml_connector
@@ -503,6 +511,12 @@ msgstr ""
 #: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_agent
 #: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_agent
 msgid "Agents"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Allow the microphone"
 msgstr ""
 
 #. module: voiceml_connector
@@ -2191,6 +2205,12 @@ msgid "Atlantic/Stanley"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Audio devices and phone checks"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__australia/adelaide
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__australia/adelaide
 msgid "Australia/Adelaide"
@@ -2313,6 +2333,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model,name:voiceml_connector.model_voiceml_phone_call
 msgid "Browser Phone Call"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Browser default"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4008,6 +4034,13 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Microphone"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/recent.esm.js:0
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__missed
 msgid "Missed"
@@ -4110,6 +4143,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid ""
 "No microphone could be used. Check that one is connected and not used by "
@@ -4602,6 +4636,12 @@ msgid "Play a message"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Play a test sound"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/controllers/phone.py:0
 msgid "Please hold."
@@ -4709,6 +4749,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Recent"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Reconnect"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4910,6 +4956,12 @@ msgid "Rings For"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Ringtone"
+msgstr ""
+
+#. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
 msgid "Route Browser Calls to Odoo"
 msgstr ""
@@ -5024,6 +5076,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Sign the phone in again"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Sign-in refused"
 msgstr ""
 
@@ -5055,6 +5113,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/controllers/main.py:0
 msgid "Sorry, this option is not available."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Speaker"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5162,6 +5227,24 @@ msgid "Technical group of the user the relay service authenticates as."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Test"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Test the microphone"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Test the speaker"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/controllers/main.py:0
 msgid "Thank you for calling, goodbye."
@@ -5237,6 +5320,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "The browser names its devices once the microphone is allowed."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "The browser phone is not set up."
 msgstr ""
@@ -5252,6 +5341,13 @@ msgstr ""
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid ""
 "The browser refused the microphone. Allow it for this site, then call again."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
+msgid ""
+"The browser refused the microphone. Allow it for this site, then try again."
 msgstr ""
 
 #. module: voiceml_connector
@@ -5362,6 +5458,18 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "The phone could not complete the call."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "The phone is not connected."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "The phone is ready."
 msgstr ""
 
 #. module: voiceml_connector
@@ -5493,6 +5601,12 @@ msgid "The target model must have a chatter."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
+msgid "The test sound could not be played."
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_agent_tool_key_uniq
 msgid "The tool key must be unique."
 msgstr ""
@@ -5525,6 +5639,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "This browser cannot show desktop alerts."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "This browser plays calls on its default speaker."
 msgstr ""
 
 #. module: voiceml_connector
@@ -5572,6 +5692,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/res_users.py:0
 msgid "This colleague cannot take a call right now."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
+msgid "This device could not be used."
 msgstr ""
 
 #. module: voiceml_connector

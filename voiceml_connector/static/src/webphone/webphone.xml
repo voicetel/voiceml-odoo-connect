@@ -64,7 +64,22 @@
                         >
                             <i class="fa fa-minus-circle" />
                         </button>
+                        <button
+                            t-attf-class="btn btn-sm btn-link p-0 {{ state.audioOpen ? 'text-primary' : 'text-muted' }}"
+                            t-on-click="toggleAudio"
+                            t-att-aria-expanded="state.audioOpen ? 'true' : 'false'"
+                            title="Audio devices and phone checks"
+                        >
+                            <i class="fa fa-sliders" />
+                        </button>
                     </div>
+                    <AudioSettings
+                        t-if="state.audioOpen"
+                        device="device"
+                        status="state.status"
+                        inCall="hasCall"
+                        onReconnect.bind="reconnect"
+                    />
                     <div
                         t-if="dndActive"
                         class="o_voiceml_dnd small text-danger mb-2"
@@ -490,6 +505,121 @@
             t-elif="colleague.presence === 'away'"
             class="o_voiceml_presence small text-muted ms-1"
         >Away</span>
+    </t>
+
+    <t t-name="voiceml_connector.AudioSettings">
+        <section class="o_voiceml_audio border rounded p-2 mb-2 small">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="flex-grow-1">
+                    <t t-if="props.status === 'registered'">The phone is ready.</t>
+                    <t t-else="">The phone is not connected.</t>
+                </span>
+                <button
+                    class="btn btn-sm btn-outline-secondary"
+                    t-on-click="props.onReconnect"
+                    t-att-disabled="props.inCall"
+                    title="Sign the phone in again"
+                >Reconnect</button>
+            </div>
+            <div t-if="!state.named" class="mb-2">
+                <span
+                    class="text-muted"
+                >The browser names its devices once the microphone is allowed.</span>
+                <button
+                    class="btn btn-sm btn-link p-0 ms-1"
+                    t-on-click="allow"
+                >Allow the microphone</button>
+            </div>
+            <label class="form-label mb-1" for="o_voiceml_input">Microphone</label>
+            <div class="input-group input-group-sm mb-2">
+                <select
+                    id="o_voiceml_input"
+                    class="form-select"
+                    data-kind="input"
+                    t-on-change="choose"
+                >
+                    <option
+                        value=""
+                        t-att-selected="!state.choices.input"
+                    >Browser default</option>
+                    <option
+                        t-foreach="state.inputs"
+                        t-as="device"
+                        t-key="device.id"
+                        t-att-value="device.id"
+                        t-att-selected="state.choices.input === device.id"
+                        t-esc="device.label"
+                    />
+                </select>
+                <button
+                    class="btn btn-outline-secondary"
+                    t-on-click="testMicrophone"
+                    t-att-disabled="state.testing"
+                    title="Test the microphone"
+                >Test</button>
+            </div>
+            <div t-if="state.testing" class="o_voiceml_level progress mb-2">
+                <div
+                    class="progress-bar"
+                    role="progressbar"
+                    t-att-aria-valuenow="levelPercent"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    t-attf-style="width: {{ levelPercent }}%"
+                />
+            </div>
+            <t t-if="canChooseOutput">
+                <label class="form-label mb-1" for="o_voiceml_speaker">Speaker</label>
+                <select
+                    id="o_voiceml_speaker"
+                    class="form-select form-select-sm mb-2"
+                    data-kind="speaker"
+                    t-on-change="choose"
+                >
+                    <option
+                        value=""
+                        t-att-selected="!state.choices.speaker"
+                    >Browser default</option>
+                    <option
+                        t-foreach="state.outputs"
+                        t-as="device"
+                        t-key="device.id"
+                        t-att-value="device.id"
+                        t-att-selected="state.choices.speaker === device.id"
+                        t-esc="device.label"
+                    />
+                </select>
+                <label class="form-label mb-1" for="o_voiceml_ringtone">Ringtone</label>
+                <select
+                    id="o_voiceml_ringtone"
+                    class="form-select form-select-sm mb-2"
+                    data-kind="ringtone"
+                    t-on-change="choose"
+                >
+                    <option
+                        value=""
+                        t-att-selected="!state.choices.ringtone"
+                    >Browser default</option>
+                    <option
+                        t-foreach="state.outputs"
+                        t-as="device"
+                        t-key="device.id"
+                        t-att-value="device.id"
+                        t-att-selected="state.choices.ringtone === device.id"
+                        t-esc="device.label"
+                    />
+                </select>
+            </t>
+            <div
+                t-else=""
+                class="text-muted mb-2"
+            >This browser plays calls on its default speaker.</div>
+            <button
+                class="btn btn-sm btn-outline-secondary w-100"
+                t-on-click="testSpeaker"
+                title="Play a test sound"
+            >Test the speaker</button>
+        </section>
     </t>
 
     <t t-name="voiceml_connector.RecentCalls">

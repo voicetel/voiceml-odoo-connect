@@ -101,7 +101,7 @@ The phone icon in the systray opens the panel. It is the same on both providers.
 ### The header
 
 The header shows the phone's state (**Ready**, **Connecting…**, **Offline** or **Sign-in
-refused**) and three buttons:
+refused**) and four buttons:
 
 - **Mute the ringer** (the bell). The SDK plays no ringtone for incoming calls
   (`device.audio.incoming(false)`); the panel still opens for the call, and the systray
@@ -110,6 +110,8 @@ refused**) and three buttons:
   [Desktop alerts](#desktop-alerts).
 - **Do not disturb for an hour** (the minus-circle icon); see
   [Do Not Disturb](#do-not-disturb).
+- **Audio devices and phone checks** (the sliders icon); see
+  [Audio and phone checks](#audio-and-phone-checks).
 
 The first two settings are kept per user in this browser's local storage
 (`voiceml.phone.preferences:<user id>`). By default the ringer is on and there are no
@@ -296,6 +298,54 @@ to answer." It names nobody, so whoever sees the screen does not learn who calls
 Clicking it focuses the Odoo window and opens the panel, where the call is answered. The
 alert closes when the call is answered or ends. A call that rings while the page is
 visible gets no alert.
+
+### Audio and phone checks
+
+The sliders button opens the audio view at the top of the panel, and closes it again. It
+can be opened at any time, also during a call. Only **Reconnect** asks the server
+anything; the devices and the tests stay in the browser.
+
+- **The phone's state.** "The phone is ready." while the phone is registered, otherwise
+  "The phone is not connected." **Reconnect** ("Sign the phone in again") releases the
+  `Device` and signs the phone in again with a new token from
+  `voiceml_phone_registration()`. It is disabled while a call is on screen.
+- **Microphone**, with **Browser default** and the browser's audio inputs. A chosen
+  microphone is set as a preferred capture constraint of the SDK
+  (`device.audio.setAudioConstraints({deviceId: {ideal: <id>}})`): the SDK opens it for
+  a call and closes it after, it is not kept open between calls, and when it is not
+  connected the call uses the browser's default microphone instead of failing. **Browser
+  default** removes the constraint (`unsetAudioConstraints()`).
+- **Speaker** and **Ringtone**, each with **Browser default** and the browser's audio
+  outputs, where the browser can choose an audio output
+  (`device.audio.isOutputSelectionSupported`). They set the SDK's `speakerDevices` and
+  `ringtoneDevices`. A browser that cannot choose an output shows "This browser plays
+  calls on its default speaker." instead.
+- **Test** (the microphone): three seconds of the chosen microphone's level, as a bar.
+  The panel opens the microphone, measures its level in the browser with the Web Audio
+  API, and closes it; nothing is recorded or sent. A microphone that cannot be opened
+  says "No microphone could be used. Check that one is connected and not used by another
+  application."
+- **Test the speaker**: the SDK's test tone on the chosen speakers
+  (`speakerDevices.test()`), where outputs can be chosen; otherwise a short tone on the
+  default output, made in the browser. Nothing is downloaded. A sound that cannot be
+  played says "The test sound could not be played."
+
+A browser names its devices only once the page may use the microphone. Until then the
+lists show "Microphone 1", "Speaker 1" and so on, with "The browser names its devices
+once the microphone is allowed." and an **Allow the microphone** link. The link asks for
+the microphone once, closes it at once, and lists the devices again with their names. A
+refused permission says "The browser refused the microphone. Allow it for this site,
+then try again."
+
+The choices are kept per user in this browser's local storage
+(`voiceml.phone.audio:<user id>`), and applied to every `Device` the phone signs in
+with. A speaker or ringtone device the browser no longer has is left at the default. A
+device that cannot be used when it is chosen says "This device could not be used." and
+the choice is not kept.
+
+When a microphone or speaker in use is unplugged during a call (the SDK's `deviceChange`
+event with the lost devices), the panel says "A microphone or speaker in use was
+disconnected. The phone uses the browser's default device."
 
 ### Call errors
 
@@ -600,6 +650,9 @@ call.
   calls the user may read as a VoiceML user in the current company. The contact search
   and the caller card read contacts with the user's own access rights.
 - **Desktop alerts** name nobody: "Incoming call" and "Open Odoo to answer." only.
+- **The audio view** sends nothing to Odoo but the **Reconnect** request. The microphone
+  test measures the level in the browser and records nothing. The chosen devices' ids
+  are kept in the browser's local storage only, and handed to the SDK.
 - **A transferred call** is readable by the colleague it was transferred to (the record
   rule on **Transferred To**), as well as by its user.
 - **An internal call** is readable by the colleague it rang (the record rule on
@@ -642,9 +695,14 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **Hold on Twilio:** one call on hold per user and company, for at most 15 minutes.
 - **Hold on VoiceML:** a call held in the call keeps the panel busy, so the user cannot
   place a second call until it is resumed or ended.
-- **Favourites and preferences are per browser.** The favourites, the muted ringer and
-  desktop alerts are kept in the browser's local storage: another browser, or a cleared
-  storage, starts without them.
+- **Favourites and preferences are per browser.** The favourites, the muted ringer,
+  desktop alerts and the chosen audio devices are kept in the browser's local storage:
+  another browser, or a cleared storage, starts without them.
+- **Speaker and ringtone choice depends on the browser.** Where the browser cannot
+  choose an audio output, calls and the ringtone play on its default speaker, and only
+  the microphone can be chosen.
+- **The microphone test tests the microphone only**: its level in the browser, not the
+  network or the call's audio path.
 - **Desktop alerts** need the browser's permission, and appear only for a call that
   rings while the Odoo page is hidden.
 - **On a call is best effort.** It is read from the call log, and a call whose last
@@ -705,8 +763,11 @@ recent lines on both sides), the colleague named from a browser identity, Do Not
 Disturb, a colleague on a call, and the phone panel in a real browser: the contact and
 colleague search and Enter, colleague favourites, the tabs, the recent calls and calling
 a colleague back, the caller card and a colleague's call, Do Not Disturb, keyboard
-tones, the systray hang-up, the ringer, desktop alerts and the call errors. The rebuilt
-browser phone has not been verified against a live account yet.
+tones, the systray hang-up, the ringer, desktop alerts, the call errors, and the audio
+view (devices chosen and kept for the next sign-in, a browser that cannot choose an
+output, unnamed devices, a refused microphone test, reconnect held back during a call
+and an unplugged device). The rebuilt browser phone has not been verified against a live
+account yet.
 
 ## Sources
 
