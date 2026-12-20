@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.5.0.
+page describes the current version, 19.0.2.6.0.
 
 ## Status
 
@@ -18,10 +18,9 @@ does not settle.
   company's country, and colleagues by name; there are no internal extensions or feature
   codes. A user is reached through a number routed to them, a menu option, a ring group,
   an agent's transfer, or a colleague's call or transfer from the browser phone.
-- **No attended transfer or conferencing.** The browser phone offers mute, DTMF, hold
-  and resume, a second call with the first on hold, and blind transfer to a phone number
-  or to a colleague; a user's own phone does the rest. Attended transfer is on the
-  roadmap.
+- **No conferencing.** The browser phone offers mute, DTMF, hold and resume, a second
+  call with the first on hold, blind transfer to a phone number or to a colleague, and
+  attended transfer; a user's own phone does the rest. Conferencing is on the roadmap.
 - **No queues or call parking.** A call flow is a ring group, a spoken menu, an app, or
   an AI agent.
 - **A ring group has at most ten members**, the number of simultaneous `<Number>` nouns
@@ -81,21 +80,27 @@ does not settle.
 - **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
   calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
   hold, resume, a second call during a call, blind transfer (to a number and to a
-  colleague) and recording on either provider are covered by automated tests only.
-  _Unverified live._
+  colleague), attended transfer and recording on either provider are covered by
+  automated tests only. _Unverified live._
 - **Two calls at most in a tab.** The panel holds the call on screen and one other: a
   call waiting, or on VoiceML a call held beside it. A third call is ignored by the tab
   and rings the user's other tabs and their phone. The panel does not open by itself for
-  a waiting call. Neither line can be transferred to the other; consultation calls come
-  with attended transfer, which is on the roadmap.
+  a waiting call.
 - **On Twilio, one call on hold per user** and company, and no switching between two
   live calls. The second line is the hold queue: the user may take or place another call
   meanwhile, but cannot hold it too, and resumes the held call once the line is free. A
   call left on hold for 15 minutes leaves the hold: a caller is offered the user's
   voicemail, a party the user called hears a goodbye.
-- **Blind transfer only.** A call is transferred to a number typed in the panel or to a
-  colleague picked from a list, without a consultation first, and not to a ring group or
-  a menu. The colleague list shows at most 15 names; a search by name narrows it.
+- **Transfer targets.** A call is transferred to a number typed in the panel or to a
+  colleague picked from a list, blind or after a consultation, and not to a ring group
+  or a menu. The colleague list shows at most 15 names; a search by name narrows it.
+- **Attended transfer.** The call on hold and the consultation must be in the same tab.
+  On Twilio the hold queue holds one call, so **Consult** is not offered while a call is
+  in it. The room the two parties are joined in ends when either hangs up, and is
+  recorded only when the caller's number records its calls (**Record User Calls**). On
+  Twilio, a caller the transfer moves out of the hold queue makes Twilio request the
+  queue's action URL; Twilio documents the request, not what it does with the answer for
+  a redirected call. A blind transfer of a held call does the same. _Unverified live._
 - **The browser needs outbound UDP on VoiceML.** VoiceML hosts no TURN relay, so the
   audio goes straight to the platform's media servers, and a browser on a network that
   blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.

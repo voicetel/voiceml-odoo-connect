@@ -30,6 +30,8 @@ APP = "/voiceml/webhook/phone/app"
 STATUS = "/voiceml/webhook/phone/status"
 ACTION = "/voiceml/webhook/phone/dial"
 BROWSER, LEG, RESUMED = sid("CA", 41), sid("CA", 42), sid("CA", 43)
+# a second browser call, and the leg it dialed: the consultation
+CONSULT, CONSULTED = sid("CA", 131), sid("CA", 132)
 PHONE = "odoo.addons.voiceml_connector.models.voiceml_phone"
 CONTROLLER = "odoo.addons.voiceml_connector.controllers.phone"
 SETTINGS = {
@@ -196,12 +198,20 @@ class TestPhoneCalls(VoiceMLHttpCase):
         self._event("in-progress")
         return self.Phone.search([("parent_sid", "=", BROWSER)])
 
-    def _api(self, calls=None):
-        """The provider: GET a call from ``calls``, POST a change to any."""
+    def _api(self, calls=None, refused=()):
+        """The provider: GET a call from ``calls``, POST a change to any.
+
+        A change to a call in ``refused`` fails, as for a call that ended.
+        """
         updates = []
 
         def handler(request):
             path = request.url.path.rsplit("/", 1)[-1].removesuffix(".json")
+            if request.method == "POST" and path in refused:
+                updates.append((path, "refused"))
+                return json_response(
+                    {"message": "Call is not in-progress", "code": 21220}, 400
+                )
             if request.method == "POST":
                 updates.append((path, form(request)))
                 return json_response({"sid": path, "status": "in-progress"})
@@ -614,6 +624,197 @@ class TestPhoneCalls(VoiceMLHttpCase):
         self.assertEqual(self.Phone.browse(held["id"]).state, "done")
         with self.assertRaisesRegex(UserError, "valid phone"):
             calls.action_browser_transfer("abc", BROWSER)
+
+    def _consulted(self, number=OTHER_NUMBER, browser=CONSULT, leg=CONSULTED):
+        """A second browser call, to ``number``, that was answered."""
+        self.post(APP, self._browser(number, browser=browser))
+        self._event("in-progress", call=leg, browser=browser, To=number)
+        return self.Phone.search([("parent_sid", "=", browser)])
+
+    def _room(self, body):
+        (dial,) = ET.fromstring(body["Twiml"])
+        (room,) = dial
+        self.assertEqual((dial.tag, room.tag), ("Dial", "Conference"))
+        return room
+
+    def test_attended_transfer_from_the_hold_queue(self):
+        row = self._connected()
+        calls = self.Call.with_user(self.user)
+        api, updates = self._api()
+        with api:
+            held = calls.action_browser_hold(BROWSER)
+        self._action(DialCallStatus="completed", DialBridged="true")
+        consult = self._consulted()
+        api, updates = self._api()
+        with api:
+            self.assertTrue(calls.action_browser_join(CONSULT, session_id=held["id"]))
+        # the consulted party first, then the caller, into the same room
+        self.assertEqual([leg for leg, _body in updates], [CONSULTED, LEG])
+        rooms = [self._room(body) for _leg, body in updates]
+        self.assertEqual(rooms[0].text, rooms[1].text)
+        self.assertRegex(rooms[0].text, r"^odoo-[0-9a-f]{32}$")
+        self.assertEqual(
+            {name: rooms[0].get(name) for name in rooms[0].keys()},
+            {
+                "beep": "false",
+                "waitUrl": "",
+                "startConferenceOnEnter": "true",
+                "endConferenceOnExit": "true",
+                "maxParticipants": "2",
+            },
+            "a room of two, which ends with either; an outbound call is not recorded",
+        )
+        self.assertEqual((row.state, consult.state), ("done", "done"))
+        self.assertFalse(
+            self.env["res.users"].with_user(self.user).voiceml_phone_held()
+        )
+        log = self.Call.search([("sid", "=", LEG)])
+        self.assertEqual(
+            (log.transferred_by_id, log.transfer_number, log.handoff_target_id),
+            (self.user, OTHER_NUMBER, self.env["res.users"]),
+        )
+        # the consultation's dial ends with its party gone: it is left alone
+        self.assertEqual(
+            tags(self._action(browser=CONSULT, DialCallStatus="completed")), []
+        )
+        # both calls ended for the browser
+        with self.assertRaisesRegex(UserError, "ended"):
+            calls.action_browser_join(CONSULT, session_id=held["id"])
+
+    def test_attended_transfer_in_the_call_to_a_colleague(self):
+        colleague = self._colleague(voiceml_phone=CALLER, voiceml_screen=False)
+        colleague.voiceml_ring_browser = True
+        self.env["voiceml.number"].create(
+            {
+                "phone": LINE,
+                "sid": sid("PN", 69),
+                "user_id": self.user.id,
+                "record_calls": True,
+            }
+        )
+        parent, child = sid("CA", 121), sid("CA", 122)
+        self.post(
+            "/voiceml/webhook/number",
+            {"CallSid": parent, "From": OTHER_NUMBER, "To": LINE},
+        )
+        log = self.Call.search([("sid", "=", parent)])
+        leg = {
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity()}",
+            "status": "in-progress",
+            "parent_call_sid": parent,
+        }
+        calls = self.Call.with_user(self.user)
+        # the caller is held in the call; the colleague is called beside it
+        ticket = calls.action_browser_call(False, False, colleague.id)["ticket"]
+        self.post(
+            APP,
+            {
+                "CallSid": CONSULT,
+                "From": f"client:{self.identity()}",
+                "To": "colleague",
+                "Ticket": ticket,
+            },
+        )
+        self._event("in-progress", call=CONSULTED, browser=CONSULT)
+        api, updates = self._api({child: leg})
+        with api:
+            with self.assertRaisesRegex(UserError, "Choose the call"):
+                calls.action_browser_join(CONSULT, CONSULT)
+            self.assertTrue(calls.action_browser_join(CONSULT, child))
+        row = self.Phone.search([("browser_sid", "=", child)])
+        self.assertEqual([moved for moved, _body in updates], [CONSULTED, parent])
+        room = self._room(updates[0][1])
+        # recorded as the part after a blind transfer, for the caller's call
+        joined = f"/voiceml/webhook/phone/joined/{row.id}"
+        self.assertEqual(
+            (room.get("record"), room.get("recordingStatusCallback")),
+            ("record-from-start", BASE_URL + joined),
+        )
+        self.assertEqual(
+            (log.transferred_by_id, log.handoff_target_id, log.transfer_number),
+            (self.user, colleague, False),
+        )
+        # the colleague's browser leg now controls the caller
+        theirs = self.Phone.search([("browser_sid", "=", CONSULTED)])
+        self.assertEqual(
+            (theirs.user_id, theirs.state, theirs.other_sid, theirs.remote),
+            (colleague, "active", parent, OTHER_NUMBER),
+        )
+        api, updates = self._api()
+        with api:
+            self.Call.with_user(colleague).action_browser_hold(CONSULTED)
+        self.assertEqual([moved for moved, _body in updates], [parent])
+        # the room's recording is kept with the caller's call
+        recording = sid("RE", 7)
+        self.post(joined, {"RecordingSid": recording, "RecordingStatus": "in-progress"})
+        self.assertFalse(log.transfer_recording_sid)
+        self.post(joined, {"RecordingSid": recording, "RecordingStatus": "completed"})
+        self.assertEqual(log.transfer_recording_sid, recording)
+
+    def test_attended_transfer_to_a_colleague_who_called(self):
+        colleague = self._colleague(voiceml_screen=False)
+        theirs, child = sid("CA", 141), sid("CA", 142)
+        ticket = self.Call.with_user(colleague).action_browser_call(
+            False, False, self.user.id
+        )["ticket"]
+        self.post(
+            APP,
+            {
+                "CallSid": theirs,
+                "From": f"client:{self.identity(colleague)}",
+                "To": "colleague",
+                "Ticket": ticket,
+            },
+        )
+        self._event("in-progress", call=child, browser=theirs)
+        row = self._connected()
+        leg = {
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity()}",
+            "status": "in-progress",
+            "parent_call_sid": theirs,
+        }
+        api, updates = self._api({child: leg})
+        with api:
+            self.assertTrue(
+                self.Call.with_user(self.user).action_browser_join(child, BROWSER)
+            )
+        self.assertEqual([moved for moved, _body in updates], [theirs, LEG])
+        self.assertEqual(row.transfer_user_id, colleague)
+        log = self.Call.search([("sid", "=", LEG)])
+        self.assertEqual(
+            (log.handoff_target_id, log.transfer_number), (colleague, False)
+        )
+        # their call now controls the caller
+        self.assertEqual(
+            self.Phone.search([("browser_sid", "=", theirs)]).other_sid, LEG
+        )
+
+    def test_a_transfer_that_fails_changes_nothing_or_keeps_the_caller(self):
+        row = self._connected()
+        calls = self.Call.with_user(self.user)
+        consult = self._consulted()
+        # the consulted party could not be moved: nothing changed
+        api, updates = self._api(refused={CONSULTED})
+        with api, self.assertRaises(UserError):
+            calls.action_browser_join(CONSULT, BROWSER)
+        self.assertEqual(updates, [(CONSULTED, "refused")])
+        self.assertEqual((row.state, consult.state), ("active", "active"))
+        # the caller could not follow: the consulted party is told, the caller stays
+        api, updates = self._api(refused={LEG})
+        with api, self.assertLogs(PHONE, "WARNING"):
+            self.assertFalse(calls.action_browser_join(CONSULT, BROWSER))
+        self.assertEqual(
+            [moved for moved, _body in updates], [CONSULTED, LEG, CONSULTED]
+        )
+        sorry = ET.fromstring(updates[2][1]["Twiml"])
+        self.assertEqual(
+            [(el.tag, el.text) for el in sorry],
+            [("Say", "The transfer could not be completed."), ("Hangup", None)],
+        )
+        self.assertEqual((row.state, consult.state), ("active", "done"))
+        self.assertFalse(self.Call.search([("sid", "=", LEG)]).transferred_by_id)
 
     def test_hang_up_a_held_call(self):
         row = self._connected()

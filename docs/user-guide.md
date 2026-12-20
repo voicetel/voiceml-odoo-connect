@@ -154,8 +154,9 @@ When there is no call, the dialer has three tabs: **Keypad**, **Recent** and
   contact with the number filled in (a number several contacts share offers neither);
   once you save it, the dialer shows the name. On a call with a colleague, the dialer
   shows their name and photo with "Colleague".
-- **Mute**, **Hold**, **Hang up**, **Transfer** and **Transfer to a colleague**, and on
-  VoiceML [**Hold and dial**](#a-second-call).
+- **Mute**, **Hold**, **Hang up**, **Transfer**, **Transfer to a colleague** and
+  [**Consult first, then transfer**](#consulting-before-a-transfer), and on VoiceML
+  [**Hold and dial**](#a-second-call).
 - **Record**, when your company lets you choose (its **Record Browser Calls** is
   **User's Choice**). The button is enabled once the call is connected. Press it to
   start a recording: it turns red with REC, and **Stop recording** stops it. You can
@@ -240,6 +241,8 @@ meanwhile. You can have one call on hold at a time.
 - **Resume** brings the call back to this browser. It is available when you are not on
   another call.
 - **End** ends the call on hold.
+- **Transfer**, while you are on another call, puts the call on hold through to it; see
+  [Consulting before a transfer](#consulting-before-a-transfer).
 - The call on hold is shown in every Odoo tab you have open, and again after you reload
   the page.
 - After 15 minutes on hold the call leaves the queue: a caller can leave you a
@@ -272,6 +275,8 @@ With a call shown as "On hold" on VoiceML:
   call keeps its own caller, duration, mute and recording.
 - **Resume** takes the held call off hold when you are on no other call.
 - **End** hangs up the held call.
+- **Transfer** puts the held call through to the call you are on; see
+  [Consulting before a transfer](#consulting-before-a-transfer).
 - When the call you are on ends, the held call comes back, still on hold: press **Hold**
   to talk again.
 
@@ -282,7 +287,9 @@ have two calls in the dialer at most: the one you are on and one other.
 
 You can transfer during a call (also one on hold on VoiceML), or, on Twilio, the call on
 hold when you are not on another call. This is a blind transfer: you do not speak to the
-other person first. You see "The call was transferred." and your part of the call ends.
+other person first (to do that, see
+[Consulting before a transfer](#consulting-before-a-transfer)). You see "The call was
+transferred." and your part of the call ends.
 
 - **To a number.** Type a phone number in the number field and press **Transfer**. On a
   call you placed, the other person is called from your caller ID; a caller you transfer
@@ -305,6 +312,46 @@ chatter. A colleague you transfer a call to can open it in their call list. If t
 number you were called on records its calls, the part after the transfer is recorded
 too, as **Recording After Transfer**. A recording made from the browser phone ends at
 the transfer.
+
+### Consulting before a transfer
+
+To speak to the other person before you hand the call over, consult them first. You can
+do this during a call when you have no other call in the dialer: no call on hold beside
+it, nothing in your hold queue on Twilio, and no second call waiting.
+
+1. **Consult.** Type a phone number in the number field and press **Consult first, then
+   transfer** (the speech-bubble icon next to **Transfer**). For a colleague, press
+   **Transfer to a colleague**, search, and press **Consult** next to the colleague.
+   Your call goes on hold, as with **Hold and answer**: on VoiceML it shows as "On hold:
+   _name or number_"; on Twilio the caller hears "Please hold." Then the number or the
+   colleague is called.
+2. **Transfer.** When you have spoken to them, press **Transfer** in the "On hold"
+   banner. The two are put through to each other, without a beep, and your part of both
+   calls ends. You see "The call was transferred." When either of them hangs up, the
+   other's call ends too.
+3. **Or go back.** Hang up the consultation instead. Your caller comes back off hold by
+   themselves; you do not need to press anything. The same happens when the person you
+   consulted hangs up or does not answer, or when the call cannot be placed. On Twilio,
+   if the caller cannot be brought back, you see "The call on hold could not be resumed:
+   press Resume."
+
+**Transfer** in the "On hold" banner also works for a call you put on hold yourself, for
+example with **Hold and answer**: it puts the call on hold through to the call you are
+on. A call you put on hold that way does not come back by itself when the other call
+ends.
+
+If the transfer could not be completed, the person you consulted hears "The transfer
+could not be completed." and their call ends; your caller stays on hold, and you see
+"The transfer could not be completed: the call on hold comes back." The caller comes
+back once the consultation has ended.
+
+As with a blind transfer, the call record shows who transferred it and to whom, and the
+contact's chatter gets the note. If the number you were called on records its calls, the
+conversation after the transfer is recorded too, as **Recording After Transfer**. A
+colleague you consulted and transferred the call to in their browser can then hold or
+transfer it themselves; their dialer still shows you as the caller.
+
+The call on hold and the consultation must be in the same Odoo tab.
 
 ### Which calls ring the browser phone
 

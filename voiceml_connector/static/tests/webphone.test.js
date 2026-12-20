@@ -1382,3 +1382,138 @@ test("a waiting call opens the panel, and a refused switch leaves both lines as 
         "second hold:false",
     ]);
 });
+
+// Attended transfer: consult first, then transfer or come back
+
+const CONSULTED = `CA${"3".repeat(32)}`;
+const JOIN = `${MENU} button[title='Transfer the call on hold to this call']`;
+
+/** The consultation the panel placed, answered by the other party. */
+async function consulted(phone, first) {
+    await until(() => Boolean(phone.session) && phone.session !== first);
+    const call = phone.session;
+    call.answered(CONSULTED);
+    await until(() => phone.canControl);
+    return call;
+}
+
+test("VoiceML: consult a number, then transfer the call on hold to it", async () => {
+    mockPhone();
+    onRpc("voiceml.call", "action_browser_join", ({args}) => {
+        expect.step(`join:${args.join(",")}`);
+        return true;
+    });
+    const phone = await mountRegistered();
+    mockNotifications(phone);
+    const first = holdable(await activeCall(phone), "first");
+    phone.state.canHoldInCall = true;
+    expect(JOIN).toHaveCount(0);
+    await contains(`${MENU} input`).edit(CALLER, {confirm: false});
+    await contains(`${MENU} button[title='Consult first, then transfer']`).click();
+    const consult = await consulted(phone, first);
+    await waitFor(`${MENU} .o_voiceml_other_line:contains(${DESTINATION})`);
+    // The second line is taken: no second consultation
+    expect(`${MENU} button[title='Consult first, then transfer']`).toHaveCount(0);
+    await contains(JOIN).click();
+    await until(gone(`${MENU} .o_voiceml_other_line`));
+    expect(phone.state.phase).toBe("ending");
+    consult.emit("disconnect");
+    await until(gone(REMOTE));
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "first hold:true",
+        `ticket:${CALLER}:false`,
+        `connect:${TICKET}`,
+        `join:${CONSULTED},${LEG},false`,
+        "notify:info",
+        "disconnect",
+    ]);
+});
+
+test("VoiceML: hanging up a consultation brings the caller back off hold", async () => {
+    mockPhone();
+    onRpc("res.users", "voiceml_phone_colleagues", () => [ADA]);
+    const phone = await mountRegistered();
+    const first = holdable(await activeCall(phone), "first");
+    phone.state.canHoldInCall = true;
+    await contains(`${MENU} button[title='Transfer to a colleague']`).click();
+    await contains(`${MENU} button[title='Consult this colleague first']`).click();
+    const consult = await consulted(phone, first);
+    expect(phone.state.callerName).toBe("Ada");
+    await contains(`${MENU} button[title='Hang up']`).click();
+    consult.emit("disconnect");
+    await until(() => phone.session === first && phone.state.onHold === false);
+    expect(`${MENU} .o_voiceml_other_line`).toHaveCount(0);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "first hold:true",
+        "ticket for colleague:5",
+        `connect:${TICKET}`,
+        "disconnect",
+        "first hold:false",
+    ]);
+});
+
+test("Twilio: a transfer the caller cannot follow resumes them from the queue", async () => {
+    mockPhone();
+    onRpc("voiceml.call", "action_browser_hold", ({args}) => {
+        expect.step(`hold:${args[0]}`);
+        return {id: 7, remote: DESTINATION};
+    });
+    onRpc("voiceml.call", "action_browser_join", ({args}) => {
+        expect.step(`join:${args.join(",")}`);
+        return false;
+    });
+    onRpc("voiceml.call", "action_browser_resume", ({args}) => {
+        expect.step(`resume:${args[0]}`);
+        return {ticket: RESUME};
+    });
+    const phone = await mountRegistered();
+    mockNotifications(phone);
+    const first = await activeCall(phone);
+    await contains(`${MENU} input`).edit(CALLER, {confirm: false});
+    await contains(`${MENU} button[title='Consult first, then transfer']`).click();
+    const consult = await consulted(phone, first);
+    await waitFor(`${HELD}:contains(${DESTINATION})`);
+    await contains(JOIN).click();
+    await until(() => !phone.state.pending);
+    // The consulted party is told and leaves; the caller comes back
+    consult.emit("disconnect");
+    await until(() => phone.session !== consult && Boolean(phone.session));
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `hold:${LEG}`,
+        "disconnect",
+        `ticket:${CALLER}:false`,
+        `connect:${TICKET}`,
+        `join:${CONSULTED},false,7`,
+        "notify:warning",
+        "resume:7",
+        `connect:${RESUME}`,
+    ]);
+});
+
+test("a consultation that cannot be placed brings the caller back", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    mockNotifications(phone);
+    const first = holdable(await activeCall(phone), "first");
+    phone.state.canHoldInCall = true;
+    created[0].connect = async () => {
+        throw new Error("no microphone");
+    };
+    await contains(`${MENU} input`).edit(CALLER, {confirm: false});
+    await contains(`${MENU} button[title='Consult first, then transfer']`).click();
+    await until(() => phone.session === first && phone.state.onHold === false);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "first hold:true",
+        `ticket:${CALLER}:false`,
+        "notify:warning",
+        "first hold:false",
+    ]);
+});

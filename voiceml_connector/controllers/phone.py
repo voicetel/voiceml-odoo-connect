@@ -192,6 +192,14 @@ class VoiceMLPhone(http.Controller):
             )
         return hangup(env, f"{unavailable} {env._('Goodbye.')}")
 
+    @webhook("/voiceml/webhook/phone/joined/<int:session_id>")
+    def joined(self, env, company, params, session_id):
+        """The recording of a call transferred after a consultation."""
+        item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
+        call = item and item._call_log()
+        if call and params.get("RecordingStatus") == "completed":
+            call._voiceml_store_audio("transfer_recording", params.get("RecordingSid"))
+
     @webhook("/voiceml/webhook/phone/recording/<int:session_id>")
     def recording(self, env, company, params, session_id):
         """A browser call's recording: the user's, or the company's every call."""

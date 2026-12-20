@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 06:42+0000\n"
-"PO-Revision-Date: 2026-12-20 06:42+0000\n"
+"POT-Creation-Date: 2026-12-20 07:08+0000\n"
+"PO-Revision-Date: 2026-12-20 07:08+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -2590,6 +2590,12 @@ msgid "Choose one destination per option."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "Choose the call to transfer to."
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_holiday__close
 msgid "Closes"
 msgstr ""
@@ -2671,6 +2677,24 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_partner__voiceml_ai_consent_source
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_ai_consent_source
 msgid "Consent Source"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Consult"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Consult first, then transfer"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Consult this colleague first"
 msgstr ""
 
 #. module: voiceml_connector
@@ -2988,6 +3012,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "Enter a phone number."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Enter the number to consult."
 msgstr ""
 
 #. module: voiceml_connector
@@ -5563,6 +5593,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "The call on hold could not be resumed: press Resume."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "The call was transferred."
 msgstr ""
 
@@ -5811,6 +5847,18 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_phone.py:0
+msgid "The transfer could not be completed."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "The transfer could not be completed: the call on hold comes back."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_menu.py:0
 msgid "The user must belong to the menu's company."
 msgstr ""
@@ -6040,6 +6088,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__transfer_recording_tries
 msgid "Transfer Recording Tries"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Transfer the call on hold to this call"
 msgstr ""
 
 #. module: voiceml_connector
