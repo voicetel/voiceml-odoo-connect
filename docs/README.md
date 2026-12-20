@@ -58,7 +58,9 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   provider's side. A second call during a call can be answered with the first on hold.
   Odoo makes blind transfers, and attended transfers after a consultation, to a phone
   number or to a colleague, on the provider's side, and the call log records who
-  transferred the call and to whom. It searches colleagues and contacts, calls
+  transferred the call and to whom. A call can be parked in one of the company's slots
+  for any colleague to pick up from their own browser phone; one nobody picks up within
+  three minutes rings the user who parked it. It searches colleagues and contacts, calls
   colleagues by name with their status, and keeps favourites. A user with **Ring Browser
   Phone** has calls to them ring the browser, alone or next to their own phone; **Do Not
   Disturb** stops anything ringing them for a while.
@@ -96,7 +98,7 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
 
 - **No SIP management.** SIP domains, credentials, extensions, desk-phone provisioning,
   SIP trunking and BYOC are not managed here; the browser phone needs none of them.
-- **No queues or call parking**, no conferencing, and no WhatsApp, RCS or fax.
+- **No queues**, no conferencing, and no WhatsApp, RCS or fax.
 
 See [Known limitations](limitations.md) for the full list.
 

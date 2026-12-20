@@ -138,6 +138,43 @@ class VoiceMLPhone(http.Controller):
             return hangup(env, env._("The call has ended. Goodbye."))
         return hangup(env)
 
+    @webhook("/voiceml/webhook/phone/park/<int:session_id>")
+    def park(self, env, company, params, session_id):
+        """A parking slot's wait URL, asked again and again while the party waits."""
+        item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
+        waited = params.get("QueueTime", "")
+        if (
+            not item
+            or item.other_sid != params.get("CallSid")
+            or item.state == "done"
+            or (item.state == "parked" and not item._parking())
+            # the parking is written just before the provider is asked to make it
+            or (
+                item.state != "parked"
+                and not (waited.isascii() and waited.isdigit() and int(waited) < 30)
+            )
+        ):
+            return response(E("Leave"))
+        return response(E("Say", env._("Please hold.")), E("Pause", length=20))
+
+    @webhook("/voiceml/webhook/phone/unparked/<int:session_id>")
+    def unparked(self, env, company, params, session_id):
+        """The parking slot's action: the party left it.
+
+        Nobody picked it up in time: it rings the user who parked it, as any
+        call to them, their voicemail included.
+        """
+        item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
+        if not item or item.other_sid != params.get("CallSid"):
+            return hangup(env)
+        was_parked = item.state == "parked"
+        parker = item.parked_by_id
+        if was_parked:
+            item._end()
+        if params.get("QueueResult") == "leave" and was_parked and parker:
+            return VoiceMLWebhooks()._dial_user(env, company, parker)
+        return hangup(env)
+
     @webhook("/voiceml/webhook/phone/transfer/<int:session_id>")
     def transfer(self, env, company, params, session_id):
         """What the transferred party does: ring a colleague, or dial a number."""

@@ -277,7 +277,59 @@
                                 data-tab="favorites"
                             >Favorites</button>
                         </li>
+                        <li t-if="state.parkSlots" class="nav-item">
+                            <button
+                                t-attf-class="nav-link {{ state.tab === 'parked' ? 'active' : '' }}"
+                                t-on-click="setTab"
+                                data-tab="parked"
+                            >Parked <span
+                                t-if="parkedCount"
+                                class="badge text-bg-warning"
+                                t-esc="parkedCount"
+                            /></button>
+                        </li>
                     </ul>
+
+                    <section t-if="showParking" class="o_voiceml_parking mb-2">
+                        <ul class="list-unstyled mb-0">
+                            <li
+                                t-foreach="state.parked"
+                                t-as="slot"
+                                t-key="slot.slot"
+                                class="d-flex justify-content-between align-items-center gap-2"
+                            >
+                                <span class="text-truncate">
+                                    <span
+                                        class="badge text-bg-secondary me-1"
+                                        t-esc="slot.slot"
+                                    />
+                                    <t t-if="slot.remote">
+                                        <t t-esc="slot.name or slot.remote" />
+                                        <span class="text-muted small ms-1">by <t
+                                            t-esc="slot.parked_by"
+                                        /></span>
+                                    </t>
+                                    <span t-else="" class="text-muted">Free</span>
+                                </span>
+                                <button
+                                    t-if="!slot.remote and state.phase"
+                                    class="btn btn-sm btn-outline-primary"
+                                    t-on-click="park"
+                                    t-att-data-slot="slot.slot"
+                                    t-att-disabled="!canControl"
+                                    t-attf-title="Park the call in slot {{ slot.slot }}"
+                                >Park</button>
+                                <button
+                                    t-if="slot.remote and !state.phase"
+                                    class="btn btn-sm btn-success"
+                                    t-on-click="pickUp"
+                                    t-att-data-slot="slot.slot"
+                                    t-att-disabled="state.pending"
+                                    t-attf-title="Pick up the call in slot {{ slot.slot }}"
+                                >Pick up</button>
+                            </li>
+                        </ul>
+                    </section>
 
                     <t t-if="showKeypad">
                         <div class="input-group mb-1">
@@ -578,6 +630,16 @@
                             title="Hold and dial another call"
                         >
                             <i class="fa fa-plus" />
+                        </button>
+                        <button
+                            t-if="state.parkSlots and state.phase"
+                            t-attf-class="btn btn-outline-secondary {{ state.parkOpen ? 'active' : '' }}"
+                            t-on-click="toggleParking"
+                            t-att-disabled="!canControl"
+                            t-att-aria-expanded="state.parkOpen ? 'true' : 'false'"
+                            title="Park"
+                        >
+                            <i class="fa fa-car" />
                         </button>
                         <t t-if="state.recordingPolicy !== 'off' and state.phase">
                             <button
