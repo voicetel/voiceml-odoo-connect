@@ -108,12 +108,14 @@ Reads `ParentCallSid` to name the caller in the prompt.
 ### `POST /voiceml/webhook/dial/<user_id>`
 
 The `<Dial>` action of every call to one user, from a number, from a menu option, from
-an agent transfer or from a browser phone user's transfer to a colleague, whether it
-rang the user's phone (`<Number>`), their browser phone (`<Client>`) or both.
+an agent transfer, or from a browser phone user's transfer to a colleague or call to a
+colleague, whether it rang the user's phone (`<Number>`), their browser phone
+(`<Client>`) or both.
 
 | Reads                           | Answer                                                                                                                                    |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `DialCallStatus`, `DialBridged` | `no-answer`, `busy`, `failed`, or `DialBridged=false`: the voicemail document, if the user belongs to the company. Otherwise `<Hangup/>`. |
+| `CallSid`, `DialCallDuration`   | On an internal call (logged under this `CallSid`), the dial's status and duration are written to the call                                 |
 
 On `no-answer`, `busy` or `failed`, Odoo also notifies the user of the missed call. A
 declined screening (`DialBridged=false`) is not a miss.
@@ -122,11 +124,11 @@ declined screening (`DialBridged=false`) is not a miss.
 
 Both the `<Record>` action and its recording status callback.
 
-| Request                              | Effect                                                                                                                                                                  | Answer                                    |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Has `RecordingStatus=completed`      | Stores `RecordingSid` as the call's voicemail, schedules the download, notifies the user the call was transferred to, else the call's user, else its ring-group members | `204`                                     |
-| Has `RecordingStatus`, another value | None                                                                                                                                                                    | `204`                                     |
-| No `RecordingStatus`                 | None                                                                                                                                                                    | `<Say>Thank you, goodbye.</Say><Hangup/>` |
+| Request                              | Effect                                                                                                                                                                                                            | Answer                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Has `RecordingStatus=completed`      | Stores `RecordingSid` as the call's voicemail, schedules the download, notifies the user the call was transferred to, else the colleague an internal call rang, else the call's user, else its ring-group members | `204`                                     |
+| Has `RecordingStatus`, another value | None                                                                                                                                                                                                              | `204`                                     |
+| No `RecordingStatus`                 | None                                                                                                                                                                                                              | `<Say>Thank you, goodbye.</Say><Hangup/>` |
 
 Reads `CallSid`, `RecordingSid`, `RecordingStatus`.
 
@@ -164,6 +166,11 @@ Answers `204`. A call keeps its first transcription; later ones are ignored.
 
 Answers `204` always. See [Call status](call-routing.md#call-status). A final status
 also clears a browser phone call whose other party this leg was, held or not.
+
+It is also the status callback of the browser phone's TwiML App (`POST`), which **Route
+Browser Calls to Odoo** sets: it receives the browser legs' own status. An internal
+call, logged under the browser leg, gets its final status and duration from it; the
+browser leg of a call to a number is not a logged call, and its status is ignored.
 
 ### `POST /voiceml/webhook/amd`
 
@@ -250,15 +257,15 @@ Answers `204`.
 
 Seven routes carry the calls of the browser phone, on both providers:
 
-| Route                                          | Reads                                                          | Answer                                                                                                                                                                                                                                          |
-| ---------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /voiceml/webhook/phone/app`              | `Ticket`, `CallSid`, `From`                                    | For a dial ticket, `<Dial callerId answerOnBridge action><Number statusCallback statusCallbackEvent>`; for a resume ticket, `<Dial action><Queue>`; otherwise `<Hangup/>`                                                                       |
-| `POST /voiceml/webhook/phone/status`           | `ParentCallSid`, `CallSid`, `CallStatus`, `From`, `To`         | `204`, after the dialed leg is logged and its status updated                                                                                                                                                                                    |
-| `POST /voiceml/webhook/phone/dial`             | `CallSid`, `DialCallStatus`, `DialCallSid`, `DialCallDuration` | An empty `<Response/>`: the browser leg ends. Finishes the log entry should an event have gone missing                                                                                                                                          |
-| `POST /voiceml/webhook/phone/hold/<id>`        | `CallSid`, `QueueTime`                                         | `<Say>Please hold.</Say><Pause length="20"/>` while the call is on hold; `<Leave/>` after 15 minutes or for a call that is not                                                                                                                  |
-| `POST /voiceml/webhook/phone/held/<id>`        | `CallSid`, `QueueResult`                                       | After a hold that ran out (`leave`): the user's voicemail for a caller, "The call has ended. Goodbye." for a party Odoo called. Otherwise `<Hangup/>`                                                                                           |
-| `POST /voiceml/webhook/phone/transfer/<id>`    | `CallSid`                                                      | Only for the transferred party's leg: to a colleague, the same document as a call to that user; to a number, `<Dial [callerId] action [record recordingStatusCallback]><Number>`. Otherwise `<Hangup/>`                                         |
-| `POST /voiceml/webhook/phone/transferred/<id>` | `CallSid`, `DialCallStatus`, `DialBridged`                     | `no-answer`, `busy`, `failed` or `DialBridged=false`: "The person you were transferred to is not available.", then the transferring user's voicemail for a caller, or "Goodbye." and `<Hangup/>` for a party Odoo called. Otherwise `<Hangup/>` |
+| Route                                          | Reads                                                          | Answer                                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /voiceml/webhook/phone/app`              | `Ticket`, `CallSid`, `From`                                    | For a dial ticket, `<Dial callerId answerOnBridge action><Number statusCallback statusCallbackEvent>`; for an internal ticket, the same document as a call to the colleague, with `callerId`, after logging the internal call; for a resume ticket, `<Dial action><Queue>`; otherwise `<Hangup/>` |
+| `POST /voiceml/webhook/phone/status`           | `ParentCallSid`, `CallSid`, `CallStatus`, `From`, `To`         | `204`, after the dialed leg is logged and its status updated                                                                                                                                                                                                                                      |
+| `POST /voiceml/webhook/phone/dial`             | `CallSid`, `DialCallStatus`, `DialCallSid`, `DialCallDuration` | An empty `<Response/>`: the browser leg ends. Finishes the log entry should an event have gone missing                                                                                                                                                                                            |
+| `POST /voiceml/webhook/phone/hold/<id>`        | `CallSid`, `QueueTime`                                         | `<Say>Please hold.</Say><Pause length="20"/>` while the call is on hold; `<Leave/>` after 15 minutes or for a call that is not                                                                                                                                                                    |
+| `POST /voiceml/webhook/phone/held/<id>`        | `CallSid`, `QueueResult`                                       | After a hold that ran out (`leave`): the user's voicemail for a caller, "The call has ended. Goodbye." for a party Odoo called. Otherwise `<Hangup/>`                                                                                                                                             |
+| `POST /voiceml/webhook/phone/transfer/<id>`    | `CallSid`                                                      | Only for the transferred party's leg: to a colleague, the same document as a call to that user; to a number, `<Dial [callerId] action [record recordingStatusCallback]><Number>`. Otherwise `<Hangup/>`                                                                                           |
+| `POST /voiceml/webhook/phone/transferred/<id>` | `CallSid`, `DialCallStatus`, `DialBridged`                     | `no-answer`, `busy`, `failed` or `DialBridged=false`: "The person you were transferred to is not available.", then the transferring user's voicemail for a caller, or "Goodbye." and `<Hangup/>` for a party Odoo called. Otherwise `<Hangup/>`                                                   |
 
 The ticket is single-use, lives two minutes, and is accepted only from
 `client:<identity>` of the user it was issued to; the number the browser sent is

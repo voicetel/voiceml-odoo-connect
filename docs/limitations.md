@@ -1,7 +1,7 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.1.0.
+page describes the current version, 19.0.2.2.0.
 
 ## Status
 
@@ -14,10 +14,10 @@ does not settle.
 
 - **No SIP management.** SIP domains, credentials, desk-phone provisioning, SIP trunking
   and BYOC are not managed here, and the browser phone uses none of them.
-- **No extensions.** The browser phone dials phone numbers only, formatted to E.164 from
-  the company's country; there are no internal extensions or feature codes. A user is
-  reached through a number routed to them, a menu option, a ring group, an agent's
-  transfer or a colleague's transfer from the browser phone.
+- **No extensions.** The browser phone dials phone numbers, formatted to E.164 from the
+  company's country, and colleagues by name; there are no internal extensions or feature
+  codes. A user is reached through a number routed to them, a menu option, a ring group,
+  an agent's transfer, or a colleague's call or transfer from the browser phone.
 - **No attended transfer or conferencing.** The browser phone offers mute, DTMF, hold
   and resume, and blind transfer to a phone number or to a colleague; a user's own phone
   does the rest. Attended transfer is on the roadmap.
@@ -46,7 +46,7 @@ does not settle.
   **Record User Calls** on. Such a call that the user transfers from the browser phone
   is recorded after the transfer too, as a separate **Recording After Transfer**. A user
   reached through a menu, a ring group or an agent transfer is not recorded, and neither
-  is a call placed from the browser phone.
+  is a call placed from the browser phone, to a number or to a colleague.
 - **Recorded-call analysis is narrow.** Only stored recordings of ordinary calls are
   transcribed and summarised, and only for calls created in the last seven days.
   AI-agent calls are excluded. A recording over 25 MB is not sent. An analysis is
@@ -62,9 +62,9 @@ does not settle.
   when the provider reports the leg to the destination, on both providers; nothing is
   logged before. See [Browser phone](browser-phone.md).
 - **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
-  calls from and to the browser on VoiceML, and hold, resume and blind transfer (to a
-  number and to a colleague) on either provider are covered by automated tests only.
-  _Unverified live._
+  calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
+  hold, resume and blind transfer (to a number and to a colleague) on either provider
+  are covered by automated tests only. _Unverified live._
 - **On VoiceML a held call keeps the panel busy.** A call is held in the call itself, so
   it stays the call on screen: the user cannot place a second call until it is resumed
   or ended. Consultation calls come with attended transfer, which is on the roadmap.
@@ -84,9 +84,18 @@ does not settle.
 - **The panel's favourites and preferences are per browser.** Favourites (up to 50), the
   muted ringer and desktop alerts are kept in the browser's local storage, not in Odoo:
   another browser, or a cleared storage, starts without them.
-- **Colleagues are not in the panel's contact search.** The dial field finds contacts; a
-  colleague is reached through **Transfer to a colleague** during a call. Calling a
-  colleague from the panel is not offered yet.
+- **On a call is best effort.** A colleague's **On a call** status is read from the call
+  log: a call in progress of theirs logged within the last four hours. A call whose last
+  event went missing counts until then.
+- **The panel's Do Not Disturb lasts an hour.** Another end is set in the **Do Not
+  Disturb Until** field of the user's preferences. While it is in force nothing rings
+  the user: calls to them go to their voicemail, and ring groups, transfers, agent
+  handoffs and colleagues' calls pass them by.
+- **Internal calls are not recorded.** A call from the browser phone to a colleague is
+  logged, with its status and duration, but never recorded, and has no contact.
+- **Internal calls need the TwiML App's status callback.** After the upgrade to
+  19.0.2.2.0, press **Route Browser Calls to Odoo** again; until then an internal call
+  may keep a status short of its final one.
 - **Older calls are not marked Missed.** A call logged before the **Missed** field
   existed, that nobody answered, whose caller left no voicemail and whose leg completed,
   shows as Answered in the panel's recent calls.

@@ -56,7 +56,19 @@
                         >
                             <i class="fa fa-desktop" />
                         </button>
+                        <button
+                            t-attf-class="btn btn-sm btn-link p-0 {{ dndActive ? 'text-danger' : 'text-muted' }}"
+                            t-on-click="toggleDnd"
+                            t-att-aria-pressed="dndActive ? 'true' : 'false'"
+                            title="Do not disturb for an hour"
+                        >
+                            <i class="fa fa-minus-circle" />
+                        </button>
                     </div>
+                    <div
+                        t-if="dndActive"
+                        class="o_voiceml_dnd small text-danger mb-2"
+                    >Do not disturb: nothing rings you.</div>
 
                     <div t-if="state.error" class="alert alert-danger small p-2 mb-2">
                         <div t-esc="state.error" />
@@ -72,7 +84,7 @@
                         class="o_voiceml_caller d-flex align-items-center gap-2 mb-2"
                     >
                         <img
-                            t-if="state.callerId"
+                            t-if="state.callerId or state.callerColleague"
                             class="rounded"
                             width="32"
                             height="32"
@@ -81,10 +93,14 @@
                         />
                         <div class="flex-grow-1 text-truncate">
                             <div class="fw-bold text-truncate">
-                                <t t-esc="state.callerName or state.remote" />
+                                <t t-esc="callerLabel" />
                             </div>
                             <div class="small text-muted">
-                                <t t-if="state.callerName" t-esc="state.remote" />
+                                <t
+                                    t-if="state.callerName and !state.callerColleague"
+                                    t-esc="state.remote"
+                                />
+                                <t t-if="state.callerColleague">Colleague</t>
                                 <t t-if="state.phase === 'active'">· <t
                                     t-esc="elapsedLabel"
                                 /></t>
@@ -204,6 +220,52 @@
                             </button>
                         </div>
                         <ul
+                            t-if="state.colleagueMatches.length"
+                            class="o_voiceml_colleague_matches list-unstyled mb-1"
+                        >
+                            <li
+                                t-foreach="state.colleagueMatches"
+                                t-as="colleague"
+                                t-key="colleague.id"
+                                class="d-flex justify-content-between align-items-center"
+                            >
+                                <button
+                                    t-if="state.phase"
+                                    class="btn btn-link btn-sm text-start text-truncate"
+                                    t-on-click="pickColleague"
+                                    t-att-data-user-id="colleague.id"
+                                    t-att-disabled="!canRing(colleague) or !canTransfer"
+                                    title="Transfer to this colleague"
+                                >
+                                    <i class="fa fa-user-circle-o me-1" />
+                                    <t t-esc="colleague.name" />
+                                    <t t-call="voiceml_connector.ColleagueStatus" />
+                                </button>
+                                <button
+                                    t-else=""
+                                    class="btn btn-link btn-sm text-start text-truncate"
+                                    t-on-click="pickColleague"
+                                    t-att-data-user-id="colleague.id"
+                                    t-att-disabled="!canRing(colleague)"
+                                    title="Call this colleague"
+                                >
+                                    <i class="fa fa-user-circle-o me-1" />
+                                    <t t-esc="colleague.name" />
+                                    <t t-call="voiceml_connector.ColleagueStatus" />
+                                </button>
+                                <button
+                                    class="btn btn-sm"
+                                    t-on-click="toggleFavoriteColleague"
+                                    t-att-data-user-id="colleague.id"
+                                    title="Toggle favorite"
+                                >
+                                    <i
+                                        t-attf-class="fa {{ isFavoriteColleague(colleague.id) ? 'fa-star' : 'fa-star-o' }}"
+                                    />
+                                </button>
+                            </li>
+                        </ul>
+                        <ul
                             t-if="state.matches.length"
                             class="o_voiceml_matches list-unstyled mb-2"
                         >
@@ -264,19 +326,22 @@
                                     t-key="colleague.id"
                                     class="d-flex justify-content-between align-items-center"
                                 >
-                                    <span t-esc="colleague.name" />
+                                    <span>
+                                        <t t-esc="colleague.name" />
+                                        <t t-call="voiceml_connector.ColleagueStatus" />
+                                    </span>
                                     <button
                                         class="btn btn-sm btn-outline-primary"
                                         t-on-click="transferToColleague"
                                         t-att-data-user-id="colleague.id"
-                                        t-att-disabled="state.pending"
+                                        t-att-disabled="state.pending or !canRing(colleague)"
                                         title="Transfer to this colleague"
                                     >Transfer</button>
                                 </li>
                                 <li
                                     t-if="!state.colleagues.length"
                                     class="text-muted small"
-                                >No colleague can take a call.</li>
+                                >No colleague found.</li>
                             </ul>
                         </section>
 
@@ -301,6 +366,7 @@
                         t-if="!state.phase and state.status === 'registered' and state.tab === 'recent'"
                         favorites="state.favorites"
                         onCall.bind="dial"
+                        onCallColleague.bind="callColleague"
                         onToggleFavorite.bind="toggleFavoriteNumber"
                     />
 
@@ -311,25 +377,46 @@
                         <div
                             t-if="!state.favorites.length"
                             class="text-muted small"
-                        >Star a number in search or in recent calls to keep it here.</div>
+                        >Star a number or a colleague in search or in recent calls to keep them here.</div>
                         <ul class="list-unstyled mb-0">
                             <li
-                                t-foreach="state.favorites"
-                                t-as="number"
-                                t-key="number"
+                                t-foreach="favoriteEntries"
+                                t-as="entry"
+                                t-key="entry.key"
                                 class="d-flex justify-content-between"
                             >
                                 <button
+                                    t-if="entry.colleagueId"
+                                    class="btn btn-link btn-sm text-start"
+                                    t-on-click="callFavoriteColleague"
+                                    t-att-data-user-id="entry.colleagueId"
+                                    t-att-disabled="!entry.callable"
+                                    title="Call this colleague"
+                                >
+                                    <i class="fa fa-user-circle-o me-1" />
+                                    <t t-esc="entry.label" />
+                                    <t
+                                        t-if="entry.colleague"
+                                        t-call="voiceml_connector.ColleagueStatus"
+                                    >
+                                        <t
+                                            t-set="colleague"
+                                            t-value="entry.colleague"
+                                        />
+                                    </t>
+                                </button>
+                                <button
+                                    t-else=""
                                     class="btn btn-link btn-sm"
                                     t-on-click="dialDirectoryNumber"
-                                    t-att-data-number="number"
+                                    t-att-data-number="entry.number"
                                 >
-                                    <t t-esc="number" />
+                                    <t t-esc="entry.label" />
                                 </button>
                                 <button
                                     class="btn btn-sm"
                                     t-on-click="toggleFavorite"
-                                    t-att-data-number="number"
+                                    t-att-data-number="entry.key"
                                     title="Remove favorite"
                                 >
                                     <i class="fa fa-star" />
@@ -382,6 +469,29 @@
         </span>
     </t>
 
+    <t t-name="voiceml_connector.ColleagueStatus">
+        <span
+            t-if="colleague.status === 'busy'"
+            class="badge text-bg-warning ms-1"
+        >On a call</span>
+        <span
+            t-elif="colleague.status === 'dnd'"
+            class="badge text-bg-danger ms-1"
+        >Do not disturb</span>
+        <span
+            t-elif="colleague.status === 'unreachable'"
+            class="badge text-bg-secondary ms-1"
+        >No phone</span>
+        <span
+            t-elif="colleague.presence === 'online'"
+            class="o_voiceml_presence small text-success ms-1"
+        >Online</span>
+        <span
+            t-elif="colleague.presence === 'away'"
+            class="o_voiceml_presence small text-muted ms-1"
+        >Away</span>
+    </t>
+
     <t t-name="voiceml_connector.RecentCalls">
         <section class="o_voiceml_recent">
             <div t-if="state.loading" class="text-muted small">Loading…</div>
@@ -405,7 +515,8 @@
                             class="btn btn-link btn-sm text-start text-truncate flex-grow-1"
                             t-on-click="call"
                             t-att-data-number="line.number"
-                            t-att-disabled="!line.number"
+                            t-att-data-colleague-id="line.colleague_id"
+                            t-att-disabled="!line.number and !line.colleague_id"
                             title="Call back"
                         >
                             <t t-esc="line.name or line.number" />
@@ -424,14 +535,14 @@
                             <i class="fa fa-external-link" />
                         </button>
                         <button
-                            t-if="line.number"
+                            t-if="line.key"
                             class="btn btn-sm"
                             t-on-click="toggleFavorite"
-                            t-att-data-number="line.number"
+                            t-att-data-key="line.key"
                             title="Toggle favorite"
                         >
                             <i
-                                t-attf-class="fa {{ props.favorites.includes(line.number) ? 'fa-star' : 'fa-star-o' }}"
+                                t-attf-class="fa {{ props.favorites.includes(line.key) ? 'fa-star' : 'fa-star-o' }}"
                             />
                         </button>
                     </li>

@@ -35,7 +35,7 @@
         <field name="model_id" ref="model_voiceml_call" />
         <field
             name="domain_force"
-        >['|', '|', ('user_id', '=', user.id), ('handoff_target_id', '=', user.id), ('ring_user_ids', 'in', user.ids)]</field>
+        >['|', '|', '|', ('user_id', '=', user.id), ('handoff_target_id', '=', user.id), ('peer_user_id', '=', user.id), ('ring_user_ids', 'in', user.ids)]</field>
         <field name="groups" eval="[Command.link(ref('group_voiceml_user'))]" />
     </record>
     <record id="rule_call_all" model="ir.rule">

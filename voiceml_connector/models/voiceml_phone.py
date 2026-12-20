@@ -44,8 +44,11 @@ class VoiceMLPhoneCall(models.Model):
     company_id = fields.Many2one("res.company", required=True, ondelete="cascade")
     user_id = fields.Many2one("res.users", required=True, ondelete="cascade")
     direction = fields.Selection(
-        [("outbound", "Outbound"), ("inbound", "Inbound")], required=True
+        [("outbound", "Outbound"), ("inbound", "Inbound"), ("internal", "Internal")],
+        required=True,
     )
+    # an internal call: the colleague it rings
+    colleague_id = fields.Many2one("res.users", readonly=True)
     state = fields.Selection(
         [
             ("ticket", "Ticket Issued"),
@@ -86,7 +89,7 @@ class VoiceMLPhoneCall(models.Model):
     # tickets
 
     @api.model
-    def _issue(self, company, user, destination, caller_id, record):
+    def _issue(self, company, user, destination, caller_id, record, colleague=None):
         # tickets that were never used, and rows of finished calls, go first
         self.search([("create_date", "<", fields.Datetime.now() - KEEP)]).unlink()
         ticket = secrets.token_urlsafe(24)
@@ -94,11 +97,12 @@ class VoiceMLPhoneCall(models.Model):
             {
                 "company_id": company.id,
                 "user_id": user.id,
-                "direction": "outbound",
+                "direction": "internal" if colleague else "outbound",
+                "colleague_id": colleague.id if colleague else False,
                 "ticket": ticket,
                 "ticket_date": fields.Datetime.now(),
                 "destination": destination,
-                "remote": destination,
+                "remote": colleague.name if colleague else destination,
                 "caller_id": caller_id.phone,
                 "record_model_id": self.env["ir.model"]._get_id(record._name)
                 if record
@@ -163,6 +167,8 @@ class VoiceMLPhoneCall(models.Model):
                     action=dial,
                 )
             )
+        if self.colleague_id:
+            return self._dial_colleague(env, sid)
         events = signed("/voiceml/webhook/phone/status")
         # Odoo logs the leg to the destination; its events and the action name it
         return response(
@@ -178,6 +184,31 @@ class VoiceMLPhoneCall(models.Model):
                 action=dial,
                 answerOnBridge=True,
             )
+        )
+
+    def _dial_colleague(self, env, sid):
+        """Ring the colleague like any call to them, and log the internal call.
+
+        The colleague's phone is shown the caller's caller ID; their browser
+        phone, the caller's identity.
+        """
+        from ..controllers.main import VoiceMLWebhooks  # the routing lives there
+
+        env["voiceml.call"]._voiceml_log(
+            self.company_id,
+            sid,
+            "internal",
+            False,
+            False,
+            user_id=self.user_id.id,
+            peer_user_id=self.colleague_id.id,
+        )
+        return VoiceMLWebhooks()._dial_user(
+            env,
+            self.company_id,
+            self.colleague_id,
+            caller_id=self.caller_id,
+            events=self.company_id._voiceml_signed_url("/voiceml/webhook/phone/status"),
         )
 
     # lookups
@@ -371,6 +402,15 @@ class VoiceMLPhoneCall(models.Model):
         """The call log entry of the other party's leg."""
         self.ensure_one()
         calls = self.env["voiceml.call"]
+        if self.direction == "internal":
+            # an internal call is logged under the caller's browser leg
+            return calls.search(
+                [
+                    ("sid", "=", self.parent_sid or ""),
+                    ("company_id", "=", self.company_id.id),
+                ],
+                limit=1,
+            )
         if not CALL_SID.fullmatch(self.other_sid or ""):
             return calls
         call = calls.search(

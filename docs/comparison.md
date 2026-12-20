@@ -10,7 +10,7 @@ the open; issues and pull requests are welcome.
 > **About this comparison.** The Oduist Connect column describes the public repository
 > `github.com/oduist/connect_addons_ng`, default branch `19.0`, as read on 2026-12-11,
 > using that project's own README, documentation and licence files. The VoiceML
-> Connector column describes version 19.0.2.1.0 of this repository, as of 2026-12-20. It
+> Connector column describes version 19.0.2.2.0 of this repository, as of 2026-12-20. It
 > is a feature-level description. Both projects change; if something here is out of
 > date, please open an issue and it will be corrected.
 
@@ -76,12 +76,12 @@ price.
 | Verify an external caller ID by call   | Yes                                                                                                                                                                     | Yes (Twilio)                                    |
 | Browser softphone                      | Yes, on the provider's own RTC SDK (VoiceML RTC SDK or Twilio's Voice JavaScript SDK)                                                                                   | **Yes**                                         |
 | SIP domains, credentials, desk phones  | No; the browser phone needs none                                                                                                                                        | **Yes**                                         |
-| Extensions                             | No; the browser phone dials phone numbers                                                                                                                               | **Yes**                                         |
+| Extensions                             | No; the browser phone dials phone numbers, and calls colleagues by name from the panel, with their status (on a call, Do Not Disturb, no phone)                         | **Yes**                                         |
 | Visual IVR menus, ring groups          | Ring groups and a spoken menu builder                                                                                                                                   | **Yes**                                         |
 | Queues, call parking                   | No                                                                                                                                                                      | Yes, on FreeSWITCH                              |
 | Business hours and holidays            | Weekly schedule per number routed to a user, and holidays on single dates                                                                                               | Yes, on FreeSWITCH                              |
 | In-call controls                       | Mute, DTMF and, on VoiceML, hold in the browser; on Twilio, hold through a queue; blind transfer to a number or to a colleague, done by Odoo through the provider's API | **In the softphone**                            |
-| Softphone contacts and favorites       | Odoo contact search by name or number from the dial field, and browser-local favorites                                                                                  | Yes                                             |
+| Softphone contacts and favorites       | Colleague and Odoo contact search from the dial field (colleagues by name, contacts by name or number), and browser-local favorites of numbers and colleagues           | Yes                                             |
 | Softphone recent calls                 | The user's latest calls by day, with the outcome from the user's side, call back in one click                                                                           | Yes                                             |
 | Caller identification in the softphone | The contact's photo and name when one readable contact has the number; open or create the contact during the call                                                       | Yes                                             |
 | Record ordinary calls                  | Yes, per number                                                                                                                                                         | **Yes**, per user and per call flow             |
@@ -138,15 +138,15 @@ price.
 
 ## Security
 
-|                            | VoiceML Connector                                                              | Oduist Connect                                                   |
-| -------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Webhook request signatures | Always checked; cannot be disabled; fails closed                               | Checked by default; can be disabled by an administrator          |
-| Multi-company isolation    | Yes: record rules on every model, webhooks scoped to one company               | Not scoped by company                                            |
-| Webhooks run as            | A technical user with one group, limited to the request's company              | A dedicated internal webhook user                                |
-| Users see                  | Their own calls and those of their ring groups; administrators see all         | Their own calls, messages and recordings; administrators see all |
-| API key visibility         | System administrators only; they alone can also change where the keys are sent | Settings managers only                                           |
-| Custom call-flow code      | Sandboxed template or `safe_eval`; administrators only                         | Templated markup or administrator-written Python                 |
-| Amount of code to review   | About 8,000 lines, not counting tests and the vendored SDK bundles             | About 84,000 lines                                               |
+|                            | VoiceML Connector                                                                                           | Oduist Connect                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Webhook request signatures | Always checked; cannot be disabled; fails closed                                                            | Checked by default; can be disabled by an administrator          |
+| Multi-company isolation    | Yes: record rules on every model, webhooks scoped to one company                                            | Not scoped by company                                            |
+| Webhooks run as            | A technical user with one group, limited to the request's company                                           | A dedicated internal webhook user                                |
+| Users see                  | Their own calls, calls between them and a colleague, and those of their ring groups; administrators see all | Their own calls, messages and recordings; administrators see all |
+| API key visibility         | System administrators only; they alone can also change where the keys are sent                              | Settings managers only                                           |
+| Custom call-flow code      | Sandboxed template or `safe_eval`; administrators only                                                      | Templated markup or administrator-written Python                 |
+| Amount of code to review   | About 8,000 lines, not counting tests and the vendored SDK bundles                                          | About 84,000 lines                                               |
 
 ## Running it
 
@@ -161,12 +161,12 @@ price.
 
 |                        | VoiceML Connector                                                                                                                  | Oduist Connect                                                                                                      |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Automated tests        | 201 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 34 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
+| Automated tests        | 205 Odoo tests across the connector and both add-ons, and 104 relay tests, run under both provider profiles; 38 Hoot browser tests | About 1,300 Python tests across the modules; no browser tests                                                       |
 | Continuous integration | Workflows for linting, for the Odoo suite under both provider profiles, and for the relay's tests, types and 95% coverage floor    | A documentation build; no test workflow in the repository                                                           |
 | Type checking          | The relay passes `mypy --strict`                                                                                                   | Not determined                                                                                                      |
 | Documentation          | This set: 17 pages                                                                                                                 | A documentation site and an in-app guide                                                                            |
 | Maturity               | New. Tested against mock providers; verification on live accounts is in progress.                                                  | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
-| Releases               | 19.0.2.1.0                                                                                                                         | Versioned per module; no published releases                                                                         |
+| Releases               | 19.0.2.2.0                                                                                                                         | Versioned per module; no published releases                                                                         |
 
 ## Where Oduist Connect does more
 
