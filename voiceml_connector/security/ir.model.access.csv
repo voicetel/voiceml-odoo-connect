@@ -29,3 +29,4 @@ access_phone_call_system,browser phone call,model_voiceml_phone_call,base.group_
 access_call_recording_user,call recording user,model_voiceml_call_recording,group_voiceml_user,1,0,0,0
 access_call_recording_admin,call recording admin,model_voiceml_call_recording,group_voiceml_admin,1,1,1,1
 access_call_recording_webhook,call recording webhook,model_voiceml_call_recording,group_voiceml_webhook,1,1,1,0
+access_sms_read_system,read sms conversation,model_voiceml_sms_read,base.group_system,1,1,1,1

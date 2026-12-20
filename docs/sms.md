@@ -128,6 +128,31 @@ The message is posted on the first of these that exists:
 
 Followers of the record are notified as for any chatter comment.
 
+## Conversations on the browser phone
+
+The browser phone's **Messages** tab groups texts by number; see
+[Messages](browser-phone.md#messages). For that, the module tags each SMS chatter
+message with its number (`voiceml_sms_number` on `mail.message`):
+
+- an inbound message with the sender's number, marked received (`voiceml_sms_inbound`),
+  on whichever record the [inbound routing](#inbound-routing) posted it to;
+- a sent message with the recipient's number, when its SMS notification is made, from
+  the composer, a record's **Send SMS** or the panel alike. A message sent to several
+  numbers is tagged with one of them.
+
+A text sent from the panel is an ordinary SMS of the company, sent as described under
+[Sending](#sending) with no **Send From**: through VoiceML, from the Default SMS Number,
+when the company has **Send SMS via VoiceML** on. It is posted on the record of the
+conversation's latest text, otherwise on the one contact with the number, otherwise on a
+new contact named after the number. A reply from the panel to a lead's conversation is
+therefore posted on the lead, and the next inbound text from that number lands there
+too, by rule 1 of the inbound routing.
+
+The upgrade to 19.0.2.8.0 puts the earlier texts in their conversations where it can
+name the number: a text received through the connector's webhook takes its author's
+phone, and a text sent takes the number of its SMS notification. Others stay in the
+chatter of their records only.
+
 ### Configuring a number's Inbound SMS target
 
 On the number, set **Target Model** to a model with a chatter, and optionally **Default
@@ -143,7 +168,8 @@ and technical fields are refused when you save.
 
 ## Limits
 
-- Text only when sending; no outbound media.
+- Text only when sending, from the composer and from the browser phone; no outbound
+  media.
 - One request per recipient, sent one after another.
 - See [Known limitations](limitations.md#sms) for threading and record-creation
   behaviour worth knowing before you rely on it.

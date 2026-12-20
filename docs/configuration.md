@@ -442,6 +442,11 @@ and phone keep ringing.
   the **Parked** tab. Odoo moves the other party into the slot's queue through the REST
   API, on both providers, and a pick-up brings it to the taker's browser with a
   single-use ticket; the first to pick up wins.
+- **Texts.** The **Messages** tab uses the company's SMS settings: a text from the panel
+  is sent as any SMS of the company, through VoiceML from the **Default SMS Number**
+  when **Send SMS via VoiceML** is on (see [SMS](#8-sms)), and a text comes in through a
+  number's SMS URL, set when its routing is saved. Nothing else needs to be configured.
+  Only VoiceML users have conversations.
 - **Call log.** The leg to the destination of a call from the browser is logged as an
   outbound call when the provider reports it, on both providers, and its status follows
   the provider's events. On a CRM lead the outcome is written to that lead once.

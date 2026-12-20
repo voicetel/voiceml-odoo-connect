@@ -24,6 +24,7 @@ const LEAVE_GRACE = 5000;
 const SYSTRAY_KEY = "voiceml_connector.webphone";
 const HELD = "voiceml_phone/held";
 const PARKED = "voiceml_phone/parked";
+const SMS = "voiceml_phone/sms";
 // Errors after which the device stays signed out until it gets a new token.
 const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31207]);
 // How long the dial field waits for more typing before it searches.
@@ -64,6 +65,7 @@ const NO_CALL = {
     recording: false,
     recordingPending: false,
     parkOpen: false,
+    messagesOpen: false,
 };
 // How long the panel's Do Not Disturb lasts, in minutes.
 const DND_MINUTES = 60;
@@ -156,6 +158,13 @@ export class Webphone extends Component {
             parkSlots: 0,
             parked: [],
             parkOpen: false,
+            // Texts: unread in all conversations, the list, the one open
+            unread: 0,
+            threads: [],
+            thread: null,
+            draft: "",
+            sending: false,
+            messagesOpen: false,
             pending: false,
             open: false,
         });
@@ -175,15 +184,18 @@ export class Webphone extends Component {
         });
         this.onHeldChanged = () => this.refreshHeld();
         this.onParkedChanged = () => this.refreshParked();
+        this.onText = (payload) => this.onTextReceived(payload);
         useExternalListener(browser, "keydown", (ev) => this.onKeydown(ev));
         onMounted(() => {
             this.bus.subscribe(HELD, this.onHeldChanged);
             this.bus.subscribe(PARKED, this.onParkedChanged);
+            this.bus.subscribe(SMS, this.onText);
             this.start();
         });
         onWillUnmount(() => {
             this.bus.unsubscribe(HELD, this.onHeldChanged);
             this.bus.unsubscribe(PARKED, this.onParkedChanged);
+            this.bus.unsubscribe(SMS, this.onText);
             this.stop();
         });
     }
@@ -283,6 +295,20 @@ export class Webphone extends Component {
         return this.state.phase ? this.state.parkOpen : this.state.tab === "parked";
     }
 
+    /** Conversations show on their tab, or during a call once Messages is pressed. */
+    get showMessages() {
+        if (this.state.status !== "registered") {
+            return false;
+        }
+        return this.state.phase
+            ? this.state.messagesOpen
+            : this.state.tab === "messages";
+    }
+
+    get canTextCaller() {
+        return /^\+\d+$/.test(this.state.remote || "");
+    }
+
     get parkedCount() {
         return this.state.parked.filter((slot) => slot.remote).length;
     }
@@ -295,6 +321,20 @@ export class Webphone extends Component {
     }
 
     // Registration
+
+    /** What the registration says of the user and the company, before the SDK. */
+    applyRegistration(registration) {
+        this.sdk = registration.sdk;
+        this.loadFavorites(registration.favorites_from);
+        this.loadPreferences();
+        this.state.dndUntil = registration.dnd_until || false;
+        this.state.recordingPolicy = registration.recording || "off";
+        this.state.held = registration.held || false;
+        this.state.parkSlots = registration.park_slots || 0;
+        // The Parked tab's count, and the unread texts, show from the start
+        this.refreshParked();
+        this.refreshUnread();
+    }
 
     async start({refresh = false} = {}) {
         const run = (this.run = (this.run || 0) + 1);
@@ -312,15 +352,7 @@ export class Webphone extends Component {
                 this.state.status = "unconfigured";
                 return;
             }
-            this.sdk = registration.sdk;
-            this.loadFavorites(registration.favorites_from);
-            this.loadPreferences();
-            this.state.dndUntil = registration.dnd_until || false;
-            this.state.recordingPolicy = registration.recording || "off";
-            this.state.held = registration.held || false;
-            this.state.parkSlots = registration.park_slots || 0;
-            // The Parked tab's count shows from the start
-            this.refreshParked();
+            this.applyRegistration(registration);
             this.state.status = "registering";
             const {Device} = await load();
             if (!current()) {
@@ -696,6 +728,10 @@ export class Webphone extends Component {
         clearInterval(this.timer);
         this.closeAlert();
         this.session = null;
+        if (this.state.messagesOpen) {
+            // The conversation open beside the call stays, on its tab
+            this.state.tab = "messages";
+        }
         Object.assign(this.state, NO_CALL);
         if (this.other) {
             // The other line comes back on screen, still on hold.
@@ -1061,6 +1097,156 @@ export class Webphone extends Component {
         }
     }
 
+    // Texts: conversations with a number, through the provider's messaging
+
+    async refreshUnread() {
+        try {
+            const unread = await this.orm.silent.call(
+                "res.users",
+                "voiceml_phone_unread",
+                []
+            );
+            if (!this.stopped) {
+                this.state.unread = unread || 0;
+            }
+        } catch {
+            // The next text, or the next page, shows it.
+        }
+    }
+
+    async refreshThreads() {
+        try {
+            const threads = await this.orm.call(
+                "res.users",
+                "voiceml_phone_threads",
+                []
+            );
+            if (!this.stopped) {
+                this.state.threads = threads || [];
+                this.state.unread = this.state.threads.reduce(
+                    (total, thread) => total + thread.unread,
+                    0
+                );
+            }
+        } catch {
+            this.notification.add(_t("Could not load the texts."), {type: "warning"});
+        }
+    }
+
+    showThread(thread) {
+        this.state.thread = {
+            ...thread,
+            messages: thread.messages.map((message) => ({
+                ...message,
+                when: deserializeDateTime(message.date).toLocaleString(
+                    luxon.DateTime.DATETIME_SHORT
+                ),
+            })),
+        };
+    }
+
+    /** Open the conversation with a number: on its tab, or beside the call. */
+    async openThread(number) {
+        if (!number) {
+            return;
+        }
+        if (this.state.phase) {
+            this.state.messagesOpen = true;
+        } else {
+            this.state.tab = "messages";
+        }
+        this.state.draft = "";
+        const thread = await this.orm.call("res.users", "voiceml_phone_thread", [
+            number,
+        ]);
+        if (thread && !this.stopped) {
+            this.showThread(thread);
+            this.refreshUnread();
+        }
+    }
+
+    pickThread(ev) {
+        return this.openThread(ev.currentTarget.dataset.number);
+    }
+
+    closeThread() {
+        this.state.thread = null;
+        this.refreshThreads();
+    }
+
+    toggleMessages() {
+        this.state.messagesOpen = !this.state.messagesOpen;
+        if (this.state.messagesOpen && !this.state.thread) {
+            this.refreshThreads();
+        }
+    }
+
+    /** Text the number typed in the dial field. */
+    async textEntry() {
+        const number = await this.normalize(this.state.entry);
+        if (!number) {
+            this.notification.add(_t("Enter the number to text."));
+            return;
+        }
+        this.state.entry = "";
+        await this.openThread(number);
+    }
+
+    textCaller() {
+        return this.openThread(this.state.remote);
+    }
+
+    callThread() {
+        return this.dial(this.state.thread?.number);
+    }
+
+    async sendText() {
+        const thread = this.state.thread;
+        const body = this.state.draft.trim();
+        if (!thread || !body || this.state.sending) {
+            return;
+        }
+        this.state.sending = true;
+        try {
+            const updated = await this.orm.call("res.users", "voiceml_phone_text", [
+                thread.number,
+                body,
+            ]);
+            this.state.draft = "";
+            if (this.state.thread?.number === thread.number) {
+                this.showThread(updated);
+            }
+        } finally {
+            this.state.sending = false;
+        }
+    }
+
+    /**
+     * A text came in for the company: the open conversation follows, and the
+     * user is told when one of the texts they may read is new.
+     */
+    async onTextReceived() {
+        const number = this.state.thread?.number;
+        if (number && this.showMessages) {
+            const thread = await this.orm.silent.call(
+                "res.users",
+                "voiceml_phone_thread",
+                [number]
+            );
+            if (thread && this.state.thread?.number === number) {
+                this.showThread(thread);
+            }
+        }
+        const before = this.state.unread;
+        await this.refreshUnread();
+        if (this.showMessages && !this.state.thread) {
+            this.refreshThreads();
+        }
+        if (this.state.unread > before) {
+            this.notification.add(_t("New text."));
+        }
+    }
+
     // Parking: a call put in a company slot, for anyone to pick up
 
     async refreshParked() {
@@ -1257,6 +1443,9 @@ export class Webphone extends Component {
             this.loadFavoriteColleagues();
         } else if (this.state.tab === "parked") {
             this.refreshParked();
+        } else if (this.state.tab === "messages") {
+            this.state.thread = null;
+            this.refreshThreads();
         }
     }
 

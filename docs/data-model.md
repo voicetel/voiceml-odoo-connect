@@ -26,6 +26,7 @@ erDiagram
     voiceml_call }o--o| voiceml_agent : "agent"
     voiceml_call }o--o{ res_users : "ring group members"
     voiceml_call ||--o{ voiceml_call_recording : "browser recordings"
+    voiceml_sms_read }o--|| res_users : "read by"
     res_users }o--o| voiceml_caller_id : "presents"
 ```
 
@@ -294,6 +295,23 @@ webhook user creates and updates them. See [Recording](browser-phone.md#recordin
 The scheduled job "download recordings and voicemail" downloads the completed rows
 without audio, after the calls' own audio.
 
+## `voiceml.sms.read`: read marks of conversations
+
+"Read SMS Conversation": how far a user has read a conversation of the browser phone's
+[Messages](browser-phone.md#messages) tab, one row per user, company and number (a
+unique constraint). Only system administrators have access to the model; the panel's
+methods write the current user's own rows, in the current company.
+
+| Field             | Type                 | Notes                                                                           |
+| ----------------- | -------------------- | ------------------------------------------------------------------------------- |
+| `user_id`         | Many2one res.users   | Required; deleted with the user                                                 |
+| `company_id`      | Many2one res.company | Required; deleted with the company                                              |
+| `number`          | Char, required       | The conversation's number, E.164                                                |
+| `last_message_id` | Integer, required    | The id of the newest text the user has seen; a received text above it is unread |
+
+The mark only moves forward: opening the conversation sets it to its latest text, and so
+does a text sent from the panel.
+
 ## `voiceml.agent`: AI voice agents
 
 Archivable.
@@ -426,6 +444,10 @@ Public methods, all for the browser phone and all limited to VoiceML users:
 | `voiceml_phone_colleagues(query="", ids=None)` | The current user's colleagues, by name or the given user `ids`, at most 15, `[{id, name, status, presence}]`: active internal users of the current company with the VoiceML User group, other than the user. `status` is `available` or `busy` (a call in progress in the log, logged within four hours), who can be called or sent a call, or `dnd` or `unreachable` (no VoiceML Phone and no Ring Browser Phone with the company's browser phone set up), who cannot. `presence` is Odoo's `im_status`, a label. `[]` for a user without VoiceML access                                                                 |
 | `voiceml_phone_identify(identity)`             | The colleague behind a browser identity (`client:odoo_…`), `{id, name}`: only an identity of the same database and the current company, of an internal user of the company. `False` otherwise                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `voiceml_phone_dnd(minutes=False)`             | Sets the current user's Do Not Disturb Until to `minutes` from now, 1 to 1440, and returns it; any other value clears it and returns `False`                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `voiceml_phone_threads()`                      | The current user's conversations by text in the current company, newest first, at most 30, from the latest 500 texts they may read: `[{number, name, partner_id, last, date, inbound, unread}]`. `name` and `partner_id` name the one readable contact with the number, `last` is the latest text's first 120 characters as plain text, `unread` counts the received texts after the user's read mark. `[]` for a user without VoiceML access                                                                                                                                                                             |
+| `voiceml_phone_unread()`                       | The unread texts of all those conversations together, an integer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `voiceml_phone_thread(number)`                 | The conversation with `number` (put in E.164 form), `{number, name, partner_id, messages}`, its latest 50 texts oldest first, each `{id, body, date, inbound, author, record}`; marks it read for the user. `False` for a user without VoiceML access                                                                                                                                                                                                                                                                                                                                                                     |
+| `voiceml_phone_text(number, body)`             | Sends `body` (trimmed, 1 to 1,600 characters) as an SMS to `number`, posted on the record of the conversation's latest text, else the one contact with the number, else a new contact named after it; marks the conversation read and answers it as `voiceml_phone_thread` does                                                                                                                                                                                                                                                                                                                                           |
 
 ### `res.partner`
 
@@ -453,17 +475,19 @@ only the calls the current user may read.
 Public methods: `action_voiceml_calls()` opens the lead's calls;
 `action_voiceml_callback()` is **Call via Callback**.
 
-### `sms.sms`, `sms.tracker`, `sms.composer`, `mail.notification`
+### `sms.sms`, `sms.tracker`, `sms.composer`, `mail.notification`, `mail.message`
 
-| Model               | Field                | Notes                                                                                                                 |
-| ------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `sms.sms`           | `voiceml_number_id`  | The sender chosen for this message                                                                                    |
-| `sms.tracker`       | `voiceml_sid`        | The provider's Message SID                                                                                            |
-| `sms.tracker`       | `voiceml_company_id` | The company that sent the message                                                                                     |
-| `sms.tracker`       | `voiceml_checked`    | When the provider was last asked for this message's status                                                            |
-| `sms.composer`      | `voiceml_number_id`  | **Send From**: one of the company's numbers that is not ignored                                                       |
-| `sms.composer`      | `voiceml_sms`        | Computed: the current company sends through VoiceML. Hides **Send From** otherwise.                                   |
-| `mail.notification` | `sms_number`         | A standard field; the module adds an index, because inbound SMS looks the last conversation up by the sender's number |
+| Model               | Field                 | Notes                                                                                                                 |
+| ------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `sms.sms`           | `voiceml_number_id`   | The sender chosen for this message                                                                                    |
+| `sms.tracker`       | `voiceml_sid`         | The provider's Message SID                                                                                            |
+| `sms.tracker`       | `voiceml_company_id`  | The company that sent the message                                                                                     |
+| `sms.tracker`       | `voiceml_checked`     | When the provider was last asked for this message's status                                                            |
+| `sms.composer`      | `voiceml_number_id`   | **Send From**: one of the company's numbers that is not ignored                                                       |
+| `sms.composer`      | `voiceml_sms`         | Computed: the current company sends through VoiceML. Hides **Send From** otherwise.                                   |
+| `mail.notification` | `sms_number`          | A standard field; the module adds an index, because inbound SMS looks the last conversation up by the sender's number |
+| `mail.message`      | `voiceml_sms_number`  | SMS Number: the number of a text to or from one number, for the browser phone's conversations; indexed, read-only     |
+| `mail.message`      | `voiceml_sms_inbound` | Received SMS: the text was received, not sent; read-only                                                              |
 
 ## Data records
 

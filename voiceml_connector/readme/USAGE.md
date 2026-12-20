@@ -33,6 +33,13 @@
   microphone, speaker and ringtone (the last two where the browser can choose an
   output), tests the microphone and the speaker in the browser, and reconnects the
   phone.
+- **Texts in the panel**: the **Messages** tab lists the user's conversations by
+  number, with the contact's name, the last text and an unread count (also on the
+  systray icon). A conversation shows its latest 50 texts and sends a reply, posted on
+  the conversation's record and sent as any SMS of the company. A number is texted from
+  the dial field, a recent call or the caller card; during a call the **Messages**
+  button shows the conversations beside it. Users see only the texts on records they
+  may read, and each user has their own unread counts.
 - **Business hours**: answer calls to a user only inside a weekly schedule and its
   holidays; outside it, play a message or go to voicemail.
 - **Call recording and transcription**: record ordinary calls to a user, and ask the
@@ -55,7 +62,8 @@
   request. Outbound agent calls need recorded, unrevoked AI-call consent on the contact.
 - **SMS**: send from the composer with the company's VoiceML number; inbound SMS lands
   on the conversation that last messaged that number, or on the number's configured
-  record, or on the matched partner. Delivery receipts update the SMS state.
+  record, or on the matched partner. Delivery receipts update the SMS state. Texts to
+  and from a number also show in the browser phone's conversation with that number.
 - **Calls and recordings**: every call is logged on the contact with its recording,
   voicemail, transcript, summary and price; a missed call notifies the user. Calls from
   the browser phone are logged from the provider's call events, on both providers.

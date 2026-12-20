@@ -27,6 +27,7 @@ export class RecentCalls extends Component {
         onCall: Function,
         onCallColleague: Function,
         onToggleFavorite: Function,
+        onText: {type: Function, optional: true},
     };
 
     setup() {
@@ -80,6 +81,10 @@ export class RecentCalls extends Component {
         } else {
             this.props.onCall(number);
         }
+    }
+
+    text(ev) {
+        this.props.onText?.(ev.currentTarget.dataset.number);
     }
 
     /** The favourite's key: the number, or user:<id> for a colleague. */

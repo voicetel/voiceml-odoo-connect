@@ -5,7 +5,7 @@
   call using each tool, a transfer, consent-gated outbound calls, and a
   tampered-callback rejection.
 - Live verification of the rebuilt browser phone on both providers: registration,
-  calls from and to the browser, calls to a colleague, Do Not Disturb, hold, resume, a second call during a call, blind and attended transfer to a number and to a colleague, and call parking.
+  calls from and to the browser, calls to a colleague, Do Not Disturb, hold, resume, a second call during a call, blind and attended transfer to a number and to a colleague, call parking, and texts in and out in the panel.
 - Conferencing and inbound call queues with agent pickup for the browser phone.
 - A settings button to mint the relay API key (today it is a documented provisioning
   command).

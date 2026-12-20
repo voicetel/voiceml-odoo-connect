@@ -25,12 +25,13 @@ the right user on their own phone, run a call flow (a spoken menu, a
 ring group, or an app), or reach an AI voice agent. A browser phone in
 the web client, running the provider's own RTC SDK, places calls, rings
 for calls to the user, holds them, transfers them to a number or to a
-colleague, and parks them for a colleague to pick up. Calls, recordings,
-voicemail, transcripts and SMS are logged on the contact, and stored
-recordings of ordinary calls can be transcribed and summarised through a
-model API. The optional ``voiceml_crm`` add-on links calls to CRM leads
-and opportunities. The same module also works against Twilio when the
-provider is switched.
+colleague, parks them for a colleague to pick up, and shows the user's
+texts as conversations by number, with replies sent from the panel.
+Calls, recordings, voicemail, transcripts and SMS are logged on the
+contact, and stored recordings of ordinary calls can be transcribed and
+summarised through a model API. The optional ``voiceml_crm`` add-on
+links calls to CRM leads and opportunities. The same module also works
+against Twilio when the provider is switched.
 
 **Table of contents**
 
@@ -218,6 +219,15 @@ Usage
   sliders button chooses the microphone, speaker and ringtone (the last
   two where the browser can choose an output), tests the microphone and
   the speaker in the browser, and reconnects the phone.
+- **Texts in the panel**: the **Messages** tab lists the user's
+  conversations by number, with the contact's name, the last text and an
+  unread count (also on the systray icon). A conversation shows its
+  latest 50 texts and sends a reply, posted on the conversation's record
+  and sent as any SMS of the company. A number is texted from the dial
+  field, a recent call or the caller card; during a call the
+  **Messages** button shows the conversations beside it. Users see only
+  the texts on records they may read, and each user has their own unread
+  counts.
 - **Business hours**: answer calls to a user only inside a weekly
   schedule and its holidays; outside it, play a message or go to
   voicemail.
@@ -246,7 +256,8 @@ Usage
 - **SMS**: send from the composer with the company's VoiceML number;
   inbound SMS lands on the conversation that last messaged that number,
   or on the number's configured record, or on the matched partner.
-  Delivery receipts update the SMS state.
+  Delivery receipts update the SMS state. Texts to and from a number
+  also show in the browser phone's conversation with that number.
 - **Calls and recordings**: every call is logged on the contact with its
   recording, voicemail, transcript, summary and price; a missed call
   notifies the user. Calls from the browser phone are logged from the
@@ -268,7 +279,8 @@ Known issues / Roadmap
 - Live verification of the rebuilt browser phone on both providers:
   registration, calls from and to the browser, calls to a colleague, Do
   Not Disturb, hold, resume, a second call during a call, blind and
-  attended transfer to a number and to a colleague, and call parking.
+  attended transfer to a number and to a colleague, call parking, and
+  texts in and out in the panel.
 - Conferencing and inbound call queues with agent pickup for the browser
   phone.
 - A settings button to mint the relay API key (today it is a documented

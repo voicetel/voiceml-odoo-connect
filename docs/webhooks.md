@@ -317,7 +317,10 @@ The SMS URL of every managed number.
 
 Answers an empty `<Response/>`. A message that fails validation is dropped silently,
 with the same answer. Two deliveries of the same message at the same moment are
-serialised, so the message is posted once.
+serialised, so the message is posted once. The posted message is tagged with the
+sender's number for the browser phone's conversations, and the company's VoiceML users
+get the bus notification `voiceml_phone/sms` with that number; see
+[Messages](browser-phone.md#a-new-text).
 
 ### `POST /voiceml/webhook/sms-status/<uuid>`
 

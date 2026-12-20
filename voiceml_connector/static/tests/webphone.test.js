@@ -163,6 +163,9 @@ class FakeDevice extends Endpoint {
 }
 phoneSDKs.add("fake", async () => ({Device: FakeDevice}), {force: true});
 
+// The unread texts the server reports, for the tests of conversations
+const unreadTexts = {count: 0};
+
 function mockPhone({token = "tok", held = false, sdk = "fake", ...more} = {}) {
     created.length = 0;
     onRpc("res.users", "voiceml_phone_registration", () => {
@@ -186,6 +189,7 @@ function mockPhone({token = "tok", held = false, sdk = "fake", ...more} = {}) {
     onRpc("voiceml.call", "action_click_to_call", () =>
         expect.step("unexpected callback")
     );
+    onRpc("res.users", "voiceml_phone_unread", () => unreadTexts.count);
 }
 
 /** The phone panel, opened, once the SDK has registered the device. */
@@ -797,7 +801,9 @@ test("the caller card opens a known contact and creates an unknown one", async (
     ];
     call = await activeCall(phone);
     await until(() => phone.state.callerChecked);
-    expect(`${MENU} .o_voiceml_caller button`).toHaveCount(0);
+    expect(
+        `${MENU} .o_voiceml_caller button:not([title='Text the caller'])`
+    ).toHaveCount(0);
     expect(`${MENU} .o_voiceml_caller:contains(Dest)`).toHaveCount(0);
     call.emit("disconnect");
     await until(gone(REMOTE));
@@ -1594,4 +1600,122 @@ test("without parking slots the panel has no Parked tab and no Park button", asy
     await activeCall(phone);
     expect(`${MENU} button[title='Park']`).toHaveCount(0);
     expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+// Texts: conversations in the panel
+
+const MESSAGES = `${MENU} .o_voiceml_messages`;
+const SEND = `${MENU} button[title='Send the text']`;
+
+function mockTexts({threads = [], messages = []} = {}) {
+    onRpc("res.users", "voiceml_phone_threads", () => threads);
+    onRpc("res.users", "voiceml_phone_thread", ({args}) => {
+        expect.step(`thread:${args[0]}`);
+        return {number: args[0], name: "Caller Co", partner_id: 1, messages};
+    });
+    onRpc("res.users", "voiceml_phone_text", ({args}) => {
+        expect.step(`text:${args.join(":")}`);
+        messages.push({
+            id: messages.length + 1,
+            body: args[1],
+            date: "2026-12-20 10:00:00",
+            inbound: false,
+            author: "Me",
+        });
+        return {number: args[0], name: "Caller Co", partner_id: 1, messages};
+    });
+}
+
+test("the Messages tab lists conversations, opens one, and sends a reply", async () => {
+    unreadTexts.count = 2;
+    mockPhone();
+    mockTexts({
+        threads: [
+            {number: CALLER, name: "Caller Co", last: "Call me", unread: 2},
+            {number: DESTINATION, name: "", last: "Thanks", unread: 0},
+        ],
+        messages: [
+            {
+                id: 1,
+                body: "Call me",
+                date: "2026-12-20 09:00:00",
+                inbound: true,
+                author: "Caller Co",
+            },
+        ],
+    });
+    const phone = await mountRegistered();
+    // The count shows on the icon and the tab before anything is opened
+    await waitFor(`${MENU} > button .o_voiceml_unread:contains(2)`);
+    expect(`${MENU} button[data-tab='messages'] .badge`).toHaveText("2");
+    await contains(`${MENU} button[data-tab='messages']`).click();
+    await waitFor(`${MESSAGES} .o_voiceml_thread_line:contains(Caller Co)`);
+    expect(`${MESSAGES} .o_voiceml_thread_line:contains(${DESTINATION})`).toHaveCount(
+        1
+    );
+    unreadTexts.count = 0;
+    await contains(`${MESSAGES} .o_voiceml_thread_line:contains(Caller Co)`).click();
+    await waitFor(`${MESSAGES} .o_voiceml_text:contains(Call me)`);
+    await until(gone(`${MENU} > button .o_voiceml_unread`));
+    await contains(`${MESSAGES} textarea`).edit("On my way", {confirm: false});
+    await contains(SEND).click();
+    await waitFor(`${MESSAGES} .o_voiceml_text:contains(On my way)`);
+    expect(phone.state.draft).toBe("");
+    // A text in the open conversation shows there at once
+    phone.state.open = true;
+    await phone.onTextReceived();
+    await contains(`${MENU} button[title='All conversations']`).click();
+    await waitFor(`${MESSAGES} .o_voiceml_thread_line`);
+    expect.verifySteps([
+        `thread:${CALLER}`,
+        `text:${CALLER}:On my way`,
+        `thread:${CALLER}`,
+    ]);
+});
+
+test("a number typed in the dial field is texted, and a new text is announced", async () => {
+    unreadTexts.count = 0;
+    mockPhone();
+    mockTexts();
+    const phone = await mountRegistered();
+    const notifications = mockNotifications(phone);
+    await contains(`${MENU} input`).edit("+1 216 528 5911", {confirm: false});
+    await contains(`${MENU} button[title='Text this number']`).click();
+    await waitFor(`${MESSAGES} textarea`);
+    expect(phone.state.tab).toBe("messages");
+    expect(`${MESSAGES}:contains(No texts yet.)`).toHaveCount(1);
+    // A text from another number: counted and announced, the open one reloaded
+    unreadTexts.count = 1;
+    await phone.onTextReceived();
+    await waitFor(`${MENU} > button .o_voiceml_unread:contains(1)`);
+    expect(notifications.shown).toBe(1);
+    // A text the user may not read changes no count, and says nothing
+    await phone.onTextReceived();
+    expect(notifications.shown).toBe(1);
+    expect.verifySteps([
+        `thread:${CALLER}`,
+        `thread:${CALLER}`,
+        "notify:info",
+        `thread:${CALLER}`,
+    ]);
+});
+
+test("the caller is texted during a call, and the conversation stays after it", async () => {
+    unreadTexts.count = 0;
+    mockPhone();
+    mockTexts();
+    const phone = await mountRegistered();
+    const call = await activeCall(phone);
+    await contains(`${MENU} button[title='Text the caller']`).click();
+    await waitFor(`${MESSAGES} textarea`);
+    expect(phone.state.messagesOpen).toBe(true);
+    call.emit("disconnect");
+    await until(gone(REMOTE));
+    expect(phone.state.tab).toBe("messages");
+    expect(`${MESSAGES} textarea`).toHaveCount(1);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `thread:${DESTINATION}`,
+    ]);
 });

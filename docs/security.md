@@ -55,12 +55,15 @@ R = read, W = write, C = create, D = delete.
 | `voiceml.menu.option`    | R    | RWCD          | R       |       |          |
 | `voiceml.phone.call`     |      |               |         |       | RWCD     |
 | `voiceml.call.recording` | R    | RWCD          | RWC     |       |          |
+| `voiceml.sms.read`       |      |               |         |       | RWCD     |
 | `res.partner`            |      |               | R       |       |          |
 
 The relay user has no access rights on any model. `voiceml.phone.call` holds the tickets
 and legs of browser calls; only the Settings group can open it, and users reach their
-own rows only through the browser phone's methods. The `res.partner` row is what this
-module grants; users keep whatever access to contacts their other groups give them.
+own rows only through the browser phone's methods. `voiceml.sms.read` holds how far each
+user has read each conversation of the browser phone's **Messages** tab; it is reached
+the same way. The `res.partner` row is what this module grants; users keep whatever
+access to contacts their other groups give them.
 
 ## Record rules
 
@@ -168,6 +171,17 @@ token, and for each call a ticket.
   (`/voiceml/webhook/phone/park/<id>`, `/voiceml/webhook/phone/unparked/<id>`) are
   signed like every webhook and answer only the parked party's leg; a parked call nobody
   picks up rings the user who parked it, read from the row.
+- **Texts in the panel.** `res.users.voiceml_phone_threads`, `voiceml_phone_unread`,
+  `voiceml_phone_thread` and `voiceml_phone_text` answer only a VoiceML user. They read
+  the SMS chatter messages with the user's own rights, so a user sees only the texts on
+  records they may read, of the current company or of none, and a contact's name only
+  when they may read that contact. A text from the panel is posted with the user's own
+  rights on the conversation's record, or on a contact they create, and sent as any SMS
+  of the company; it is trimmed and limited to 1,600 characters, and the number is put
+  in E.164 form by the server. The read marks are written with elevation, for the
+  current user and company only. The bus notice `voiceml_phone/sms` goes to the
+  company's internal VoiceML users and carries nothing: neither the number nor the text.
+  Each panel then asks the server, which answers with what that user may read.
 - **The transfer webhook.** The provider fetches the transferred party's instructions
   from `/voiceml/webhook/phone/transfer/<id>`, signed like every webhook. Odoo answers
   only when the request names the other party's leg of that browser call, and hangs up
@@ -288,6 +302,8 @@ write, and each place is narrow:
 | Logging an internal call and writing its status from the webhooks                                                                                     | The webhook user has no access to `res.users` and users have read-only access to calls                                                                                                                                                                                      |
 | A transfer: writing who transferred the call and to whom on the call, and the note on the contact                                                     | Users have read-only access to calls; the note is logged whatever the user's rights on the contact                                                                                                                                                                          |
 | Browser recordings: reading the company's policy and tone, asking the provider to start or stop, writing the recording row                            | Users cannot read `voiceml.phone.call` and have read-only access to recordings. The methods check the user, the company and the call first, as for hold                                                                                                                     |
+| Inbound SMS: tagging the message with the sender's number and telling the company's browser phone users                                               | The fields are read-only and the webhook user cannot read users; the notice carries the number only                                                                                                                                                                         |
+| A text sent to a number: tagging its message with the number; the panel's read marks                                                                  | The message fields are read-only, and `voiceml.sms.read` is for system administrators only. The texts themselves are read and posted with the user's own rights                                                                                                             |
 | Storing the balance                                                                                                                                   | The field is read-only                                                                                                                                                                                                                                                      |
 | Checking a user's own caller ID choice                                                                                                                | The check must see caller IDs the user may not                                                                                                                                                                                                                              |
 | The recorded-call analysis job                                                                                                                        | It runs as a scheduled job over every company's calls                                                                                                                                                                                                                       |
