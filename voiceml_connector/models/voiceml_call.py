@@ -58,6 +58,11 @@ AUDIO_STATE = {
         "transfer_recording_skipped",
         "transfer_recording_tries",
     ),
+    # the recording of a browser phone conference room
+    "conference_recording": (
+        "conference_recording_skipped",
+        "conference_recording_tries",
+    ),
 }
 
 
@@ -135,6 +140,12 @@ class VoiceMLCall(models.Model):
         readonly=True, help="Download failed or too large."
     )
     transfer_recording_tries = fields.Integer(readonly=True, default=0)
+    conference_recording_sid = fields.Char(readonly=True)
+    conference_recording_id = fields.Many2one("ir.attachment", readonly=True)
+    conference_recording_skipped = fields.Boolean(
+        readonly=True, help="Download failed or too large."
+    )
+    conference_recording_tries = fields.Integer(readonly=True, default=0)
     # what the browser phone recorded: the user's button, or every call
     recording_ids = fields.One2many(
         "voiceml.call.recording", "call_id", "Browser Recordings", readonly=True
@@ -374,11 +385,9 @@ class VoiceMLCall(models.Model):
             return
         self.write({f"{kind}_sid": recording_sid})
         self.env.ref("voiceml_connector.cron_fetch_audio").sudo()._trigger()
-        targets = (
-            self._voiceml_voicemail_targets()
-            if kind == "voicemail"
-            else self.env["res.users"]
-        )
+        if kind != "voicemail":
+            return
+        targets = self._voiceml_voicemail_targets()
         if targets:
             # the webhook user may not notify; this tells the user and nothing else
             self.env["mail.thread"].sudo().message_notify(
@@ -424,28 +433,25 @@ class VoiceMLCall(models.Model):
 
     @api.model
     def _cron_fetch_audio(self, limit=20):
-        calls = self.search(
+        audio = [
             [
-                "|",
                 "&",
                 "&",
-                ("recording_sid", "!=", False),
-                ("recording_id", "=", False),
-                ("audio_skipped", "=", False),
-                "|",
-                "&",
-                "&",
-                ("voicemail_sid", "!=", False),
-                ("voicemail_id", "=", False),
-                ("voicemail_skipped", "=", False),
-                "&",
-                "&",
-                ("transfer_recording_sid", "!=", False),
-                ("transfer_recording_id", "=", False),
-                ("transfer_recording_skipped", "=", False),
-            ],
-            order="audio_tries NULLS FIRST, voicemail_tries NULLS FIRST, "
-            "transfer_recording_tries NULLS FIRST, id desc",
+                (f"{kind}_sid", "!=", False),
+                (f"{kind}_id", "=", False),
+                (skipped, "=", False),
+            ]
+            for kind, (skipped, _tries) in AUDIO_STATE.items()
+        ]
+        domain = ["|"] * (len(audio) - 1)
+        for branch in audio:
+            domain += branch
+        order = ", ".join(
+            f"{tries} NULLS FIRST" for _skipped, tries in AUDIO_STATE.values()
+        )
+        calls = self.search(
+            domain,
+            order=f"{order}, id desc",
             limit=limit,
         )
         maximum = self._voiceml_max_recording_bytes()

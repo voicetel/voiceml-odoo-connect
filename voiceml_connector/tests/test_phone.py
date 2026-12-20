@@ -1372,9 +1372,25 @@ class TestPhoneCalls(VoiceMLHttpCase):
             f"/voiceml/webhook/phone/conference-recording/{conference.id}",
             {"RecordingSid": recording, "RecordingStatus": "completed"},
         )
+        call = self.Call.search([("sid", "=", LEG)])
         self.assertEqual(
-            self.Call.search([("sid", "=", LEG)]).transfer_recording_sid,
-            recording,
+            (call.conference_recording_sid, call.transfer_recording_sid),
+            (recording, False),
+        )
+        # a transfer recording on the same call keeps its own slot
+        transfer = sid("RE", 232)
+        self.post(
+            "/voiceml/webhook/recording",
+            {
+                "CallSid": LEG,
+                "RecordingSid": transfer,
+                "RecordingStatus": "completed",
+            },
+            query="part=transfer",
+        )
+        self.assertEqual(
+            (call.conference_recording_sid, call.transfer_recording_sid),
+            (recording, transfer),
         )
 
     def test_conference_decline_and_capacity(self):
@@ -2296,6 +2312,11 @@ class TestPhoneCalls(VoiceMLHttpCase):
 
     def test_a_browser_identity_names_the_colleague(self):
         colleague = self._colleague("vml_identified", name="Bea")
+        plain = new_test_user(
+            self.env, "vml_identified_plain", groups="base.group_user"
+        )
+        archived = self._colleague("vml_identified_archived", name="Old")
+        archived.active = False
         users = self.env["res.users"].with_user(self.user)
         self.assertEqual(
             users.voiceml_phone_identify(f"client:{self.identity(colleague)}"),
@@ -2307,6 +2328,8 @@ class TestPhoneCalls(VoiceMLHttpCase):
         for wrong in (
             foreign,  # another company
             self.identity(colleague).replace(namespace, "0" * 16),  # another database
+            f"client:{self.identity(plain)}",  # not a VoiceML user
+            f"client:{self.identity(archived)}",  # archived colleague
             "client:odoo_x",
             "+15005550006",
             None,

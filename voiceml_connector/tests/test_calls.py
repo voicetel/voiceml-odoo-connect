@@ -271,6 +271,16 @@ class TestCalls(VoiceMLCase):
         with self.assertRaisesRegex(UserError, "no audio"):
             self._call(3).action_listen()
 
+    def test_fetch_conference_recording(self):
+        call = self._call(1, conference_recording_sid=sid("RE", 4))
+        self.assertEqual(
+            call.action_listen()["url"],
+            f"/voiceml/audio/{call.id}/conference_recording",
+        )
+        with self.mock_api(lambda request: httpx.Response(200, content=b"conference")):
+            self.Call._cron_fetch_audio()
+        self.assertEqual(call.conference_recording_id.raw, b"conference")
+
     def test_fetch_audio_survives_a_bad_limit(self):
         call = self._call(1, recording_sid=sid("RE", 1))
         params = self.env["ir.config_parameter"].sudo()
