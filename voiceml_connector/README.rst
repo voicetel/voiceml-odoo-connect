@@ -179,14 +179,15 @@ Usage
 - **Browser phone**: a phone icon in the web client registers with the
   provider's RTC SDK and dials phone numbers, answers, mutes, sends
   DTMF, holds and resumes (in the call on VoiceML, through a hold queue
-  on Twilio), and makes blind transfers to a phone number or to a
-  colleague. A second call during a call can be declined, or answered
-  with the first on hold; on VoiceML the two calls can be switched
-  between, and a call held to dial another. A colleague is rung like any
-  call to them; the call records who transferred it and to whom.
-  Colleagues can also be called by name; the call is logged as an
-  **Internal** call that both users see. With **Ring Browser Phone**,
-  calls to the user ring it together with their own phone.
+  on Twilio), and makes blind transfers, and attended transfers after a
+  consultation, to a phone number or to a colleague. A second call
+  during a call can be declined, or answered with the first on hold; on
+  VoiceML the two calls can be switched between, and a call held to dial
+  another. A colleague is rung like any call to them; the call records
+  who transferred it and to whom. Colleagues can also be called by name;
+  the call is logged as an **Internal** call that both users see. With
+  **Ring Browser Phone**, calls to the user ring it together with their
+  own phone.
 - **Recording from the browser phone**: under the company's **Record
   Browser Calls**, nothing is recorded (**Off**, the default), a
   **Record** button starts and stops a recording (**User's Choice**;
@@ -258,10 +259,10 @@ Known issues / Roadmap
   tampered-callback rejection.
 - Live verification of the rebuilt browser phone on both providers:
   registration, calls from and to the browser, calls to a colleague, Do
-  Not Disturb, hold, resume, a second call during a call, and blind
-  transfer to a number and to a colleague.
-- Attended transfer, conferencing, inbound call queues with agent
-  pickup, and call parking for the browser phone.
+  Not Disturb, hold, resume, a second call during a call, and blind and
+  attended transfer to a number and to a colleague.
+- Conferencing, inbound call queues with agent pickup, and call parking
+  for the browser phone.
 - A settings button to mint the relay API key (today it is a documented
   provisioning command).
 

@@ -56,12 +56,12 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   numbers, answers, rejects, mutes and sends DTMF. It holds and resumes calls: in the
   call itself on VoiceML, and on Twilio through a hold queue that Odoo manages on the
   provider's side. A second call during a call can be answered with the first on hold.
-  Odoo makes blind transfers, to a phone number or to a colleague, on the provider's
-  side, and the call log records who transferred the call and to whom. It searches
-  colleagues and contacts, calls colleagues by name with their status, and keeps
-  favourites. A user with **Ring Browser Phone** has calls to them ring the browser,
-  alone or next to their own phone; **Do Not Disturb** stops anything ringing them for a
-  while.
+  Odoo makes blind transfers, and attended transfers after a consultation, to a phone
+  number or to a colleague, on the provider's side, and the call log records who
+  transferred the call and to whom. It searches colleagues and contacts, calls
+  colleagues by name with their status, and keeps favourites. A user with **Ring Browser
+  Phone** has calls to them ring the browser, alone or next to their own phone; **Do Not
+  Disturb** stops anything ringing them for a while.
 - **Click-to-call.** Every phone field gets a Call button. With a registered browser
   phone it dials from the browser. Otherwise it rings the user's own phone first, then
   dials the number with the user's caller ID.
@@ -96,8 +96,7 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
 
 - **No SIP management.** SIP domains, credentials, extensions, desk-phone provisioning,
   SIP trunking and BYOC are not managed here; the browser phone needs none of them.
-- **No queues or call parking**, no attended transfer or conferencing, and no WhatsApp,
-  RCS or fax.
+- **No queues or call parking**, no conferencing, and no WhatsApp, RCS or fax.
 
 See [Known limitations](limitations.md) for the full list.
 

@@ -157,6 +157,8 @@ export class Webphone extends Component {
         // The other line: {call, started, fields}; the waiting call
         this.other = null;
         this.waiting = null;
+        // The call that consults the colleague or number a call goes to
+        this.consultCall = null;
         this.device = null;
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
             if (this.state.status !== "registered" && !this.session) {
@@ -247,6 +249,21 @@ export class Webphone extends Component {
 
     get canTransfer() {
         return this.canControl || Boolean(this.state.held && !this.state.phase);
+    }
+
+    /** A consultation takes the second line: it must be free. */
+    get canConsult() {
+        return (
+            this.canControl &&
+            !this.state.otherLine &&
+            !this.state.held &&
+            !this.state.waiting
+        );
+    }
+
+    /** The call on hold can go to the call on screen. */
+    get canJoin() {
+        return this.canControl && Boolean(this.state.otherLine || this.state.held);
     }
 
     toggle() {
@@ -638,6 +655,10 @@ export class Webphone extends Component {
             return;
         }
         this.clearWaiting(call);
+        const consulted = this.consultCall === call;
+        if (consulted) {
+            this.consultCall = null;
+        }
         if (this.other?.call === call) {
             // The line on hold ended: the call on screen goes on alone.
             this.other = null;
@@ -664,6 +685,9 @@ export class Webphone extends Component {
             this.clearWaiting(waiting);
             this.track(waiting, "incoming", waiting.parameters?.From || "");
             this.identifyCaller(waiting);
+        }
+        if (consulted) {
+            this.returnToCaller();
         }
     }
 
@@ -902,6 +926,115 @@ export class Webphone extends Component {
                 this.clearCall(call);
             }
         }, LEAVE_GRACE);
+    }
+
+    // Attended transfer: consult first, then transfer or come back
+
+    /** Consult the number typed in the panel before transferring to it. */
+    async consult() {
+        if (!this.canConsult) {
+            return;
+        }
+        this.state.pending = true;
+        let number = false;
+        try {
+            number = await this.normalize(this.state.entry);
+        } finally {
+            this.state.pending = false;
+        }
+        if (!number) {
+            this.notification.add(_t("Enter the number to consult."));
+            return;
+        }
+        await this.consultWith({number});
+    }
+
+    async consultColleague(ev) {
+        await this.consultWith({userId: Number(ev.currentTarget.dataset.userId)});
+    }
+
+    /**
+     * The call on screen goes on hold, as for a second line, and the
+     * colleague or number is called. Transfer then sends the call on hold to
+     * them; hanging up brings the caller back off hold.
+     */
+    async consultWith({number = false, userId = false}) {
+        const current = this.session;
+        if (!this.canConsult || !(await this.holdForSecondLine(current))) {
+            return;
+        }
+        this.state.colleaguesOpen = false;
+        try {
+            await this.dial(number, false, userId);
+        } finally {
+            if (this.session) {
+                this.consultCall = this.session;
+            } else {
+                // Refused, or ended already: nobody to consult
+                this.returnToCaller();
+            }
+        }
+    }
+
+    /** A consultation ended without a transfer: the caller comes back off hold. */
+    async returnToCaller() {
+        const call = this.session;
+        if (!call && this.other) {
+            await this.resumeLine();
+        } else if (call && this.state.onHold && typeof call.hold === "function") {
+            await this.holdInCall(call);
+        } else if (!call && this.state.held) {
+            await this.resume().catch(() =>
+                this.notification.add(
+                    _t("The call on hold could not be resumed: press Resume."),
+                    {type: "warning"}
+                )
+            );
+        }
+    }
+
+    /**
+     * The call on hold goes to the call on screen, and the browser leaves
+     * both. Should the caller not follow, the other party is told, and the
+     * caller comes back once this call ends.
+     */
+    async completeTransfer() {
+        const call = this.session;
+        if (!this.canJoin) {
+            return;
+        }
+        const other = this.other;
+        const held = other ? false : this.state.held;
+        this.state.pending = true;
+        try {
+            const joined = await this.orm.call("voiceml.call", "action_browser_join", [
+                this.state.callSid,
+                other ? other.fields.callSid : false,
+                held ? held.id : false,
+            ]);
+            if (!joined) {
+                this.consultCall = call;
+                this.notification.add(
+                    _t(
+                        "The transfer could not be completed: the call on hold comes back."
+                    ),
+                    {type: "warning"}
+                );
+                return;
+            }
+            this.consultCall = null;
+            this.notification.add(_t("The call was transferred."));
+            if (other) {
+                // Its other party is gone: the leg is left at once
+                this.setOther(null);
+                other.call.disconnect();
+            } else {
+                this.state.held = false;
+            }
+            this.leave(call);
+        } finally {
+            this.state.pending = false;
+        }
     }
 
     // The keypad, the directory and favorites

@@ -162,6 +162,13 @@
                             title="Resume the call on hold"
                         >Resume</button>
                         <button
+                            t-if="canJoin"
+                            type="button"
+                            class="btn btn-sm btn-success"
+                            t-on-click="completeTransfer"
+                            title="Transfer the call on hold to this call"
+                        >Transfer</button>
+                        <button
                             type="button"
                             class="btn btn-sm btn-danger"
                             t-on-click="hangupHeld"
@@ -219,6 +226,13 @@
                             t-att-disabled="state.pending"
                             title="Take the call off hold"
                         >Resume</button>
+                        <button
+                            t-if="canJoin"
+                            type="button"
+                            class="btn btn-sm btn-success"
+                            t-on-click="completeTransfer"
+                            title="Transfer the call on hold to this call"
+                        >Transfer</button>
                         <button
                             type="button"
                             class="btn btn-sm btn-danger"
@@ -283,6 +297,14 @@
                                 title="Transfer"
                             >
                                 <i class="fa fa-random" />
+                            </button>
+                            <button
+                                t-if="canConsult"
+                                class="btn btn-outline-secondary"
+                                t-on-click="consult"
+                                title="Consult first, then transfer"
+                            >
+                                <i class="fa fa-comments" />
                             </button>
                             <button
                                 t-if="canTransfer"
@@ -405,13 +427,23 @@
                                         <t t-esc="colleague.name" />
                                         <t t-call="voiceml_connector.ColleagueStatus" />
                                     </span>
-                                    <button
-                                        class="btn btn-sm btn-outline-primary"
-                                        t-on-click="transferToColleague"
-                                        t-att-data-user-id="colleague.id"
-                                        t-att-disabled="state.pending or !canRing(colleague)"
-                                        title="Transfer to this colleague"
-                                    >Transfer</button>
+                                    <span class="text-nowrap">
+                                        <button
+                                            t-if="canConsult"
+                                            class="btn btn-sm btn-outline-secondary me-1"
+                                            t-on-click="consultColleague"
+                                            t-att-data-user-id="colleague.id"
+                                            t-att-disabled="state.pending or !canRing(colleague)"
+                                            title="Consult this colleague first"
+                                        >Consult</button>
+                                        <button
+                                            class="btn btn-sm btn-outline-primary"
+                                            t-on-click="transferToColleague"
+                                            t-att-data-user-id="colleague.id"
+                                            t-att-disabled="state.pending or !canRing(colleague)"
+                                            title="Transfer to this colleague"
+                                        >Transfer</button>
+                                    </span>
                                 </li>
                                 <li
                                     t-if="!state.colleagues.length"

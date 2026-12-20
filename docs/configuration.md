@@ -419,8 +419,9 @@ and phone keep ringing.
   screening, ring timeout and voicemail. When a number does not take the call, a caller
   is offered the transferring user's voicemail; their **Voicemail Greeting** is used. An
   inbound call to a number routed to a user with **Record User Calls** on goes on being
-  recorded after the transfer. Nothing needs to be configured. Mute and the keypad are
-  the SDK's.
+  recorded after the transfer. An attended transfer (**Consult**, then **Transfer**)
+  joins the two other parties in a conference of two, through the same API. Nothing
+  needs to be configured for either. Mute and the keypad are the SDK's.
 - **Call log.** The leg to the destination of a call from the browser is logged as an
   outbound call when the provider reports it, on both providers, and its status follows
   the provider's events. On a CRM lead the outcome is written to that lead once.
