@@ -29,18 +29,20 @@ the call's maximum duration, whichever is shorter.
 
 The messages for invalid values:
 
-| Message                                        | Cause                                                        |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| RELAY_BIND must be host:port, or [ipv6]:port   | The bind address cannot be read                              |
-| RELAY_BIND must name a port from 1 to 65535    | Port 0                                                       |
-| RELAY_ODOO_URL must be an http(s) origin       | Missing, another scheme, or a path, query string or fragment |
-| RELAY_ODOO_API_KEY is required                 | Missing                                                      |
-| RELAY_TRUSTED_PROXY must be an IP address      | Empty is allowed; anything else must be an address           |
-| _NAME_ must be a number                        | A value that is not a number                                 |
-| _NAME_ must be between _minimum_ and _maximum_ | A number outside its range, or not finite                    |
+| Message                                        | Cause                                                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| RELAY_BIND must be host:port, or [ipv6]:port   | The bind address cannot be read                                                                                   |
+| RELAY_BIND must name a port from 1 to 65535    | Port 0                                                                                                            |
+| RELAY_ODOO_URL must be an http(s) origin       | Missing, another scheme, a host name or port that cannot be one, a user name, or a path, query string or fragment |
+| RELAY_ODOO_API_KEY is required                 | Missing                                                                                                           |
+| RELAY_TRUSTED_PROXY must be an IP address      | Empty is allowed; anything else must be an address                                                                |
+| _NAME_ must be a number                        | A value that is not a number                                                                                      |
+| _NAME_ must be between _minimum_ and _maximum_ | A number outside its range, or not finite                                                                         |
 
-The Docker image sets `RELAY_BIND` to `0.0.0.0:8765`. Its health check follows the port
-of `RELAY_BIND`, so another bind needs no change other than publishing that port.
+The Docker image sets `RELAY_BIND` to `0.0.0.0:8765`. Its health check asks the address
+in `RELAY_BIND`, or the loopback address for `0.0.0.0` and `[::]`, so another bind needs
+no change other than publishing its port. See
+[Deploy the relay](installation.md#deploy-the-relay).
 
 The language model's URL, model name and key are not configured here. Odoo sends them
 for each session, from the company's settings.

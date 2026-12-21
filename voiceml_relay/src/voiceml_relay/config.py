@@ -6,13 +6,13 @@ import json
 import logging
 import math
 import os
-import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from ipaddress import ip_address
 from typing import Any
-from urllib.parse import urlsplit
+
+from .origin import is_origin
 
 LOG = "voiceml_relay"
 
@@ -68,36 +68,12 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
     key = env.get("RELAY_ODOO_API_KEY") or ""
     trusted_proxy = env.get("RELAY_TRUSTED_PROXY") or ""
     problems = []
-    parts = None
-    try:
-        parts = urlsplit(url)
-        # a hostname and port are part of an origin; an odd one must not reach
-        # the HTTP client unchallenged
-        if parts.hostname:
-            port = parts.port
-            if port is not None and not 1 <= port <= 65535:
-                raise ValueError("port out of range")
-    except ValueError:
-        problems.append("RELAY_ODOO_URL must be an http(s) origin")
     try:
         if not split_bind(bind)[1]:  # port 0 is for tests: any free port
             raise ConfigError("RELAY_BIND must name a port from 1 to 65535")
     except ConfigError as exc:
         problems.append(str(exc))
-    extra = parts and (parts.path or parts.query or parts.fragment)
-    if (
-        not parts
-        or parts.scheme not in ("http", "https")
-        or not parts.netloc
-        or not parts.hostname
-        or parts.username is not None
-        or parts.password is not None
-        or extra
-        or "?" in url
-        or "#" in url
-        or parts.netloc.endswith(":")
-        or not re.fullmatch(r"[^@\s/?#]*", parts.netloc)
-    ):
+    if not is_origin(url):
         problems.append("RELAY_ODOO_URL must be an http(s) origin")
     if not key:
         problems.append("RELAY_ODOO_API_KEY is required")
