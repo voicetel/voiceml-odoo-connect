@@ -199,7 +199,7 @@ class VoiceMLPhoneConference(models.Model):
                 "conference": conference._data(),
             }
             conference.env["bus.bus"].sudo()._sendone(
-                conference.user_id.partner_id,
+                conference.user_id,
                 "voiceml_phone/conference",
                 state,
             )
@@ -208,7 +208,7 @@ class VoiceMLPhoneConference(models.Model):
             ):
                 if call.state == "ticket":
                     conference.env["bus.bus"].sudo()._sendone(
-                        call.user_id.partner_id,
+                        call.user_id,
                         "voiceml_phone/conference",
                         {
                             "id": conference.id,
@@ -219,13 +219,13 @@ class VoiceMLPhoneConference(models.Model):
                     continue
                 if call.browser_sid:
                     conference.env["bus.bus"].sudo()._sendone(
-                        call.user_id.partner_id,
+                        call.user_id,
                         "voiceml_phone/conference",
                         state,
                     )
                 if call.state == "done":
                     conference.env["bus.bus"].sudo()._sendone(
-                        call.user_id.partner_id,
+                        call.user_id,
                         "voiceml_phone/conference",
                         {
                             "id": conference.id,

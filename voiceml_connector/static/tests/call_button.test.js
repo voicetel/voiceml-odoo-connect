@@ -1,10 +1,17 @@
-import {contains, mountView, onRpc} from "@web/../tests/web_test_helpers";
+import {
+    contains,
+    mountView,
+    onRpc,
+    patchWithCleanup,
+} from "@web/../tests/web_test_helpers";
 import {defineMailModels, startServer} from "@mail/../tests/mail_test_helpers";
 import {describe, expect, test} from "@odoo/hoot";
+import {browser} from "@web/core/browser/browser";
 
 describe.current.tags("desktop");
 defineMailModels();
 
+const CALL = ".o_field_phone .o_phone_form_link:contains(Call)";
 const arch = `<form><field name="phone" widget="phone"/></form>`;
 
 async function mountPartner(phone = "+16313530000", readonly = true) {
@@ -26,15 +33,23 @@ test("VoiceML call button places a click-to-call", async () => {
         return {type: "ir.actions.act_window_close"};
     });
     await mountPartner();
-    expect(".o_field_phone_voiceml").toHaveCount(1);
-    await contains(".o_field_phone_voiceml").click();
-    expect.verifySteps(["+16313530000"]);
+    // Odoo's own Call button: there is no second one beside it
+    expect(CALL).toHaveCount(1);
+    expect(".o_field_phone_voiceml").toHaveCount(0);
+    await contains(CALL).click();
+    await expect.waitForSteps(["+16313530000"]);
 });
 
-test("VoiceML call button renders once in an editable form", async () => {
+test("Odoo's Call button calls through VoiceML in an editable form", async () => {
     onRpc("has_group", () => true);
+    onRpc("voiceml.call", "action_click_to_call", ({args}) => {
+        expect.step(args[0]);
+        return {type: "ir.actions.act_window_close"};
+    });
     await mountPartner("+16313530000", false);
-    expect(".o_field_phone_voiceml").toHaveCount(1);
+    // Odoo shows it on hover
+    await contains(CALL, {visible: false}).click();
+    await expect.waitForSteps(["+16313530000"]);
 });
 
 test("VoiceML call button renders once per row in a list", async () => {
@@ -49,11 +64,19 @@ test("VoiceML call button renders once per row in a list", async () => {
     });
     expect(".o_data_row").toHaveCount(1);
     expect(".o_data_row .o_field_phone_voiceml").toHaveCount(1);
+    expect(".o_data_row .o_phone_form_link").toHaveCount(0);
+    onRpc("voiceml.call", "action_click_to_call", ({args}) => {
+        expect.step(args[0]);
+        return {type: "ir.actions.act_window_close"};
+    });
+    await contains(".o_data_row .o_field_phone_voiceml").click();
+    await expect.waitForSteps(["+16313530000"]);
 });
 
-test("VoiceML call button is hidden without the VoiceML User group", async () => {
+test("without the VoiceML User group, the device's phone calls", async () => {
     onRpc("has_group", () => false);
+    patchWithCleanup(browser, {open: (url) => expect.step(url)});
     await mountPartner();
-    expect(".o_field_phone a.o_form_uri").toHaveCount(1);
-    expect(".o_field_phone_voiceml").toHaveCount(0);
+    await contains(CALL).click();
+    await expect.waitForSteps(["tel:+16313530000"]);
 });

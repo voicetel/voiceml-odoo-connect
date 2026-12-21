@@ -2,9 +2,9 @@ name: VoiceML RTC SDK
 
 on:
   pull_request:
-    branches: ["19.0"]
+    branches: ["20.0"]
   push:
-    branches: ["19.0"]
+    branches: ["20.0"]
   schedule:
     - cron: "23 8 * * *"
   workflow_dispatch:

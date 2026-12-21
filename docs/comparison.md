@@ -29,7 +29,7 @@ the open; issues and pull requests are welcome.
 | **AI voice agent**          | Built in, on `<ConversationRelay>`, with any OpenAI-compatible model                                                                             | Add-on modules: ElevenLabs (on Twilio), Telnyx AI Assistants, LiveKit, Pipecat, Dograh       |
 | **Multi-company**           | Yes: settings, records and webhooks are scoped per company                                                                                       | One global configuration                                                                     |
 | **Webhook signature check** | Always on                                                                                                                                        | On by default; an administrator can switch it off                                            |
-| **Odoo**                    | 19.0 Community                                                                                                                                   | Branches for 18.0, 19.0 and 20.0; Community, with Enterprise needed for the Helpdesk modules |
+| **Odoo**                    | 20.0 Community; 19.0 on its own branch                                                                                                           | Branches for 18.0, 19.0 and 20.0; Community, with Enterprise needed for the Helpdesk modules |
 | **Code size**               | About 9,000 lines of Python, JavaScript and XML, not counting tests and the vendored SDK bundles                                                 | About 84,000 lines                                                                           |
 
 ## Cost and licensing

@@ -48,20 +48,15 @@ CALL_WINDOW = timedelta(hours=4)
 MAX_DND = 24 * 60
 IDENTITY = re.compile(r"^(?:client:)?odoo_([0-9a-f]{16})_([0-9]{1,9})_([0-9]{1,9})$")
 
-USER_FIELDS = [
-    "voiceml_phone",
-    "voiceml_ring_timeout",
-    "voiceml_caller_id_id",
-    "voiceml_greeting",
-    "voiceml_screen",
-    "voiceml_dnd_until",
-]
-
 
 class ResUsers(models.Model):
     _inherit = "res.users"
 
-    voiceml_phone = fields.Char("VoiceML Phone", help="Your own phone, in E.164 form.")
+    voiceml_phone = fields.Char(
+        "VoiceML Phone",
+        user_writeable=True,
+        help="Your own phone, in E.164 form.",
+    )
     voiceml_ring_browser = fields.Boolean(
         "Ring Browser Phone",
         company_dependent=True,
@@ -73,33 +68,30 @@ class ResUsers(models.Model):
     # where the SIP phone before 19.0.2.0.0 kept this user's favorites in the
     # browser; set by the upgrade, so each browser of the user moves its own
     voiceml_phone_favorites_from = fields.Char(copy=False, groups="base.group_system")
-    voiceml_ring_timeout = fields.Integer("Ring Timeout", default=20)
+    voiceml_ring_timeout = fields.Integer(
+        "Ring Timeout", default=20, user_writeable=True
+    )
     voiceml_caller_id_id = fields.Many2one(
         "voiceml.caller.id",
         "Outgoing Caller ID",
+        user_writeable=True,
         domain="[('state', '=', 'validated'), ('company_id', 'in', company_ids)]",
     )
-    voiceml_greeting = fields.Text("Voicemail Greeting")
+    voiceml_greeting = fields.Text("Voicemail Greeting", user_writeable=True)
     voiceml_dnd_until = fields.Datetime(
         "Do Not Disturb Until",
         copy=False,
+        user_writeable=True,
         help="Until then nothing rings you: calls to you go to your voicemail; "
         "ring groups, transfers, agent handoffs and colleagues' calls pass you by.",
     )
     voiceml_screen = fields.Boolean(
         "Screen Calls",
         default=True,
+        user_writeable=True,
         help="Hear who is calling and press 1 to accept, so your mobile's "
         "voicemail never takes the call.",
     )
-
-    @property
-    def SELF_READABLE_FIELDS(self):
-        return super().SELF_READABLE_FIELDS + USER_FIELDS
-
-    @property
-    def SELF_WRITEABLE_FIELDS(self):
-        return super().SELF_WRITEABLE_FIELDS + USER_FIELDS
 
     @api.onchange("voiceml_phone")
     def _onchange_voiceml_phone(self):
@@ -231,8 +223,8 @@ class ResUsers(models.Model):
                 ),
             ]
         )
-        for partner in users.partner_id:
-            self.env["bus.bus"].sudo()._sendone(partner, kind, payload)
+        for recipient in users:
+            self.env["bus.bus"].sudo()._sendone(recipient, kind, payload)
 
     @api.model
     def _voiceml_sms_messages(self, number=None, limit=THREAD_SCAN):
@@ -448,7 +440,7 @@ class ResUsers(models.Model):
             vals.append(
                 {
                     "name": name,
-                    "datas": base64.b64encode(content),
+                    "raw": content,
                     "mimetype": mimetype,
                     "type": "binary",
                     "company_id": company.id,
@@ -550,7 +542,7 @@ class ResUsers(models.Model):
         """What names this database's company on the account: identities, queues."""
         company = company or self.env.company
         namespace = hashlib.sha256(
-            self.env["ir.config_parameter"].sudo().get_param("database.uuid").encode()
+            self.env["ir.config_parameter"].sudo().get_str("database.uuid").encode()
         ).hexdigest()[:16]
         return f"odoo_{namespace}_{company.id}"
 
