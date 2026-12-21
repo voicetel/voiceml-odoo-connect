@@ -181,10 +181,11 @@ When the session ends for any reason, the relay:
 3. logs `finish_failed` at error level if Odoo still refuses. The transcript is then
    lost.
 
-With the default `RELAY_TIMEOUT` of 20 seconds the worst case is about 20 seconds for
-the summary, then four finish attempts of about 20 seconds each with 3.5 seconds of
-waiting between them: roughly 105 seconds for a session whose model and Odoo both stop
-answering. A higher `RELAY_TIMEOUT` lengthens this in proportion.
+These are wall-clock limits independent of `RELAY_TIMEOUT`: the summary has 15 seconds,
+transcript delivery has a separate 60 seconds including retries and their delays, and
+closing the model client has 5 seconds. If the summary runs out of time, the relay still
+attempts to send the transcript with an empty summary. The initial `voiceml_relay_start`
+request has a separate 20-second limit and is cancelled if the caller disconnects.
 
 ## The language model
 
@@ -234,7 +235,10 @@ only.
 | `verify_unavailable` | error   | Odoo could not be reached, or answered with an error, during a handshake; carries `status` (0 when no answer was received) |
 | `model_error`        | error   | The language model request failed, the reply was unusable, or a turn took too long; carries `error`                        |
 | `session_failed`     | error   | An internal fault ended the session; carries the error's type                                                              |
-| `finish_failed`      | error   | The transcript could not be delivered                                                                                      |
+| `start_timeout`      | warning | The Odoo setup request reached its wall-clock limit                                                                        |
+| `summary_timeout`    | warning | Summary deadline expired; transcript delivery will continue without a summary                                              |
+| `finish_failed`      | error   | The transcript could not be delivered; `reason: deadline` means the total delivery budget expired                          |
+| `shutdown_timeout`   | error   | The relay ran out of time to drain outstanding connections and sessions                                                    |
 
 A handshake refused by the relay itself (a missing or repeated header, a malformed
 signature, a wrong path, the session cap) is not logged.
@@ -248,16 +252,17 @@ signature, a wrong path, the session cap) is not logged.
   processes can sit behind one load balancer. A WebSocket stays on the process that
   accepted it.
 - **Capacity.** One process handles `RELAY_MAX_SESSIONS` calls, counting handshakes that
-  are being verified. The measured time from a caller's final prompt to the first token
-  sent, excluding the model's own latency, is a few tens of milliseconds at 100
-  concurrent sessions.
+  are being verified. A finished call frees its live slot before transcript delivery.
+  The combined number of handshakes, live calls and sessions still finalizing is capped
+  at twice `RELAY_MAX_SESSIONS`. The measured time from a caller's final prompt to the
+  first token sent, excluding the model's own latency, is a few tens of milliseconds at
+  100 concurrent sessions.
 - **Restarts.** On `SIGTERM` or `SIGINT` the relay closes every socket and waits for
-  each session to deliver its transcript before it exits. With the defaults that can
-  take about 105 seconds when Odoo and the model are both unreachable (see
-  [Finishing](#finishing)), so give the process a stop timeout of 120 seconds:
-  `compose.yaml` sets `stop_grace_period: 120s`, and with `docker run` use
-  `--stop-timeout 120`. A process that is killed outright loses the transcripts of the
-  calls it was serving.
+  sessions to deliver their transcripts. The drain has a 100-second limit, followed by
+  up to 5 seconds to close the shared Odoo client. Both limits apply even with
+  `RELAY_TIMEOUT=300`. Give the process a stop timeout of 120 seconds: `compose.yaml`
+  sets `stop_grace_period: 120s`, and with `docker run` use `--stop-timeout 120`. A
+  process that is killed outright loses the transcripts of the calls it was serving.
 - **Odoo outages.** New handshakes are refused with `503` while Odoo is down. Live calls
   continue to talk; tools fail and the model is told so.
 - **Key rotation.** Mint a new key, restart the relay with it, then delete the old key
