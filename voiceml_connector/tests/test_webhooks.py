@@ -1,3 +1,4 @@
+import time
 from datetime import datetime
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
@@ -70,6 +71,42 @@ class TestWebhooks(VoiceMLHttpCase):
         )
         response = self.post("/voiceml/webhook/number", {"CallSid": sid("CA", 1)})
         self.assertEqual(response.status_code, 403)
+
+    def test_public_mms_token_rejects_malformed_tokens(self):
+        sms_uuid = "a" * 32
+        attachment_id = 999999
+        path = f"/voiceml/media/{self.company.id}/{sms_uuid}/{attachment_id}"
+        expires = int(time.time()) + 600
+        valid = self.company._voiceml_mms_token(sms_uuid, attachment_id, expires)
+        self.assertTrue(
+            self.company._voiceml_mms_token_valid(
+                sms_uuid, attachment_id, expires, valid
+            )
+        )
+        tokens = (
+            "é" * 64,
+            valid.upper(),
+            valid + "0",
+            valid[:-1],
+            valid[:-1] + "g",
+            "",
+        )
+        for token in tokens:
+            self.assertFalse(
+                self.company._voiceml_mms_token_valid(
+                    sms_uuid, attachment_id, expires, token
+                )
+            )
+            for method in ("GET", "HEAD"):
+                response = self.url_open(
+                    path,
+                    method=method,
+                    params={"expires": expires, "token": token},
+                )
+                self.assertEqual(response.status_code, 404, (method, token[:8]))
+        for method in ("GET", "HEAD"):
+            missing = self.url_open(path, method=method, params={"expires": expires})
+            self.assertEqual(missing.status_code, 404)
 
     def test_number_to_user(self):
         root = self.inbound()
