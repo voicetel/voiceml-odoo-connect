@@ -992,17 +992,26 @@ test("a call that fails says what to do", async () => {
 
 test("the SIP phone's favorites move to the browser phone once", async () => {
     const legacy = "voiceml.phone.favorites:sip.example.com:101";
+    const second = "voiceml.phone.favorites:two.example.com:202";
     const current = `voiceml.phone.favorites:fake:${user.userId}`;
+    const other = "+15005550009";
     browser.localStorage.setItem(legacy, JSON.stringify([DESTINATION, CALLER, 7]));
+    browser.localStorage.setItem(second, JSON.stringify([other, DESTINATION]));
     browser.localStorage.setItem(current, JSON.stringify([CALLER]));
-    mockPhone({favorites_from: legacy});
+    const keys = [legacy, second, "voiceml.phone.favorites:gone.example.com:303"];
+    mockPhone({favorites_from: keys});
     const phone = await mountRegistered();
-    expect(phone.state.favorites).toEqual([CALLER, DESTINATION]);
+    expect(phone.state.favorites).toEqual([CALLER, DESTINATION, other]);
     expect(JSON.parse(browser.localStorage.getItem(current))).toEqual([
         CALLER,
         DESTINATION,
+        other,
     ]);
     expect(browser.localStorage.getItem(legacy)).toBe(null);
+    expect(browser.localStorage.getItem(second)).toBe(null);
+    // The next registration names them again, and changes nothing
+    phone.loadFavorites(keys);
+    expect(phone.state.favorites).toEqual([CALLER, DESTINATION, other]);
 });
 
 test("a call whose SDK can hold is held in the call, without Odoo", async () => {
@@ -1437,6 +1446,36 @@ test("VoiceML: hold and dial, then the line on screen ends and the other comes b
         "first hold:true",
         `ticket:${DESTINATION}:false`,
         `connect:${TICKET}`,
+    ]);
+});
+
+test("Reconnect is disabled for an SDK call held beside the keypad", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    const device = phone.device;
+    const first = holdable(await activeCall(phone), "first");
+    phone.state.canHoldInCall = true;
+    await phone.holdAndDial();
+    await waitFor(`${MENU} .o_voiceml_other_line`);
+    expect(phone.session).toBe(null);
+    await contains(`${MENU} button[title='Audio devices and phone checks']`).click();
+    const reconnect = `${MENU} button[title='Sign the phone in again']`;
+    await waitFor(reconnect);
+    expect(reconnect).toHaveAttribute("disabled");
+    phone.reconnect();
+    expect(phone.device).toBe(device);
+    expect(phone.other.call).toBe(first);
+    expect(device.destroyed).not.toBe(true);
+    first.emit("disconnect");
+    await until(enabled(reconnect));
+    await contains(reconnect).click();
+    await until(() => phone.state.status === "registered" && phone.device !== device);
+    expect(device.destroyed).toBe(true);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "first hold:true",
+        "registration",
     ]);
 });
 
@@ -2683,9 +2722,7 @@ test("one tab holds the phone; another shows its call and controls it", async ()
     // A first tab that practises says so, and dials no Call button
     await first.togglePractice();
     await until(() => second.state.away?.practice === true);
-    const practising = {number: DESTINATION, leadId: false, handled: false};
-    second.env.bus.trigger("voiceml:dial", practising);
-    expect(await practising.handled).toBe(false);
+    expect(await second.dialElsewhere(DESTINATION, false)).toBe(false);
     // Between calls the phone moves to the second tab
     second.takeOverPhone();
     await until(() => second.state.status === "registered");
@@ -2701,6 +2738,8 @@ test("one tab holds the phone; another shows its call and controls it", async ()
         "mute:true",
         "notify:info",
         "disconnect",
+        // The second tab signs in with the server's state as of now
+        "registration",
     ]);
 });
 
@@ -2756,6 +2795,53 @@ async function twoTabsWithCall() {
 }
 
 const TAKE = ".o_voiceml_elsewhere button[title='Continue this call in this tab']";
+
+test("an idle-takeover request cannot steal the lock from a held SDK line", async () => {
+    const {first, second, call} = await twoTabsWithCall();
+    const device = first.device;
+    holdable(call, "first");
+    first.state.canHoldInCall = true;
+    await first.holdAndDial();
+    await until(() => !second.state.away.phase && second.state.away.busy);
+    expect(first.session).toBe(null);
+    expect(first.other.call).toBe(call);
+    const takeOver = ".o_voiceml_elsewhere button[title='Use this tab for the phone']";
+    await waitFor(`${takeOver}:disabled`);
+    const notices = mockNotifications(second);
+    // The follower saw an idle snapshot before the leader's held state arrived.
+    second.state.away = {...second.state.away, busy: false, otherLine: false};
+    second.takeOverPhone();
+    await until(() => notices.shown === 1 && !second.state.taking);
+    expect(first.tabs.leader).toBe(true);
+    expect(second.state.elsewhere).toBe(true);
+    expect(first.device).toBe(device);
+    expect(device.destroyed).not.toBe(true);
+    expect(first.other.call).toBe(call);
+    expect.verifySteps(["first hold:true", "notify:warning"]);
+});
+
+test("an idle takeover still shows a caller held since the page loaded", async () => {
+    const held = {id: 7, remote: CALLER};
+    mockPhone();
+    const first = await mountWithCleanup(Webphone);
+    await until(() => first.state.status === "registered");
+    const second = await mountWithCleanup(Webphone);
+    await until(() => second.state.away?.status === "registered");
+    expect.verifySteps(["registration"]);
+    // On hold in Odoo's queue: no media in the first tab, so the phone may move
+    onRpc("res.users", "voiceml_phone_registration", () => {
+        expect.step("registration");
+        return {sdk: "fake", token: "tok", held};
+    });
+    first.state.held = held;
+    await until(() => second.state.away.held?.id === held.id);
+    second.takeOverPhone();
+    await until(() => second.state.status === "registered");
+    await until(() => first.state.elsewhere === true);
+    expect(created[0].destroyed).toBe(true);
+    expect(second.state.held?.id).toBe(held.id);
+    expect.verifySteps(["registration"]);
+});
 
 test("a call continues in another tab, muted as it was", async () => {
     const {first, second} = await twoTabsWithCall();

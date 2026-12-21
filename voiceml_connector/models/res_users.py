@@ -66,8 +66,8 @@ class ResUsers(models.Model):
         "VoiceML Phone when they have one.",
     )
     # where the SIP phone before 19.0.2.0.0 kept this user's favorites in the
-    # browser; set by the upgrade, so each browser of the user moves its own
-    voiceml_phone_favorites_from = fields.Char(copy=False, groups="base.group_system")
+    # browser, a key a line; set by the upgrade, so each browser moves its own
+    voiceml_phone_favorites_from = fields.Text(copy=False, groups="base.group_system")
     voiceml_extension_ids = fields.One2many(
         "voiceml.sip.credential",
         "user_id",
@@ -182,7 +182,7 @@ class ResUsers(models.Model):
         answer["queues"] = self.voiceml_phone_queues()
         legacy = user.sudo().voiceml_phone_favorites_from
         if legacy:
-            answer["favorites_from"] = legacy
+            answer["favorites_from"] = legacy.splitlines()
         if user._voiceml_dnd():
             answer["dnd_until"] = fields.Datetime.to_string(user.voiceml_dnd_until)
         return answer

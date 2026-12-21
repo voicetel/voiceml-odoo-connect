@@ -10,16 +10,17 @@ Odoo and forgets the call.
 Everything comes from environment variables. When they are invalid, the process prints
 one line naming every problem and exits with status 2.
 
-| Variable                | Default          | Meaning                                                                                                   |
-| ----------------------- | ---------------- | --------------------------------------------------------------------------------------------------------- |
-| `RELAY_BIND`            | `127.0.0.1:8765` | `host:port` to listen on. An IPv6 address is written in brackets: `[::1]:8765`. The port is 1 to 65535.   |
-| `RELAY_ODOO_URL`        | required         | Origin of the Odoo instance: scheme and host, no path, query string or fragment. `http` or `https`.       |
-| `RELAY_ODOO_DB`         | empty            | Odoo database name, sent as `X-Odoo-Database`. Needed when Odoo serves more than one database.            |
-| `RELAY_ODOO_API_KEY`    | required         | API key of the relay technical user                                                                       |
-| `RELAY_MAX_SESSIONS`    | `100`            | 1 to 100,000. Counts live sessions plus handshakes that are being verified; further handshakes get `503`. |
-| `RELAY_IDLE_TIMEOUT`    | `60`             | 1 to 3,600. Seconds without input before the agent ends the call.                                         |
-| `RELAY_MAX_FRAME_BYTES` | `65536`          | 1,024 to 16,777,216 (16 MiB). Largest WebSocket frame accepted.                                           |
-| `RELAY_TIMEOUT`         | `20`             | 1 to 300. Seconds allowed for each network phase of a request to Odoo or to the language model.           |
+| Variable                | Default          | Meaning                                                                                                 |
+| ----------------------- | ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `RELAY_BIND`            | `127.0.0.1:8765` | `host:port` to listen on. An IPv6 address is written in brackets: `[::1]:8765`. The port is 1 to 65535. |
+| `RELAY_ODOO_URL`        | required         | Origin of the Odoo instance: scheme and host, no path, query string or fragment. `http` or `https`.     |
+| `RELAY_ODOO_DB`         | empty            | Odoo database name, sent as `X-Odoo-Database`. Needed when Odoo serves more than one database.          |
+| `RELAY_ODOO_API_KEY`    | required         | API key of the relay technical user                                                                     |
+| `RELAY_TRUSTED_PROXY`   | empty            | IP address of the TLS proxy whose single `X-Real-IP` header gives the client address for limits.        |
+| `RELAY_MAX_SESSIONS`    | `100`            | 1 to 100,000. Counts live sessions plus verified handshakes completing the upgrade.                     |
+| `RELAY_IDLE_TIMEOUT`    | `60`             | 1 to 3,600. Seconds without input before the agent ends the call.                                       |
+| `RELAY_MAX_FRAME_BYTES` | `65536`          | 1,024 to 16,777,216 (16 MiB). Largest WebSocket frame accepted.                                         |
+| `RELAY_TIMEOUT`         | `20`             | 1 to 300. Seconds allowed for each network phase of a request to Odoo or to the language model.         |
 
 `RELAY_TIMEOUT` is a network timeout for each phase of a request (connecting, sending,
 waiting for the next bytes), not for the whole request: a model that keeps sending is
@@ -34,6 +35,7 @@ The messages for invalid values:
 | RELAY_BIND must name a port from 1 to 65535    | Port 0                                                       |
 | RELAY_ODOO_URL must be an http(s) origin       | Missing, another scheme, or a path, query string or fragment |
 | RELAY_ODOO_API_KEY is required                 | Missing                                                      |
+| RELAY_TRUSTED_PROXY must be an IP address      | Empty is allowed; anything else must be an address           |
 | _NAME_ must be a number                        | A value that is not a number                                 |
 | _NAME_ must be between _minimum_ and _maximum_ | A number outside its range, or not finite                    |
 
@@ -58,24 +60,81 @@ root of its host: the company's Relay URL is `wss://<host>` and nothing more.
 
 Before it accepts an upgrade, the relay:
 
-1. answers `503` if live sessions plus handshakes in progress have reached the session
-   cap;
+1. answers `503` if live calls plus verified upgrades have reached the session cap;
 2. answers `403` at once, without asking Odoo, if `X-Twilio-Signature` is missing,
    repeated, or cannot be a signature (it must be 28 Base64 characters), or if the
    `Host` header is missing or repeated;
-3. reserves a session slot for this handshake. The slot passes to the session when the
-   upgrade succeeds and is freed when the handshake fails or the connection closes;
+3. admits the request to a separate verification pool. A full pool or a busy source gets
+   `503`; a request over the rate limit gets `429`;
 4. rebuilds the URL as `wss://<Host header><path>`;
 5. calls Odoo's `voiceml_relay_verify` with the company id, that URL and the signature.
-   If no answer was received, and not because of a timeout, it asks once more;
-6. answers `403` if Odoo says no, `503` if Odoo cannot be reached or answers with an
-   error.
-
-Because the slot is reserved before Odoo is asked, the cap is exact: a burst of
-handshakes cannot start more sessions than `RELAY_MAX_SESSIONS`.
+   It retries once after a transport failure other than a timeout. Both attempts share a
+   deadline of at most 20 seconds and are cancelled if the connection closes;
+6. answers `403` if Odoo says no, or `503` if Odoo times out or returns an error. Only a
+   verified handshake can reserve a call slot, and the relay checks capacity again
+   immediately before reserving it.
 
 Odoo accepts only the exact URL `<company relay URL>/ws/<company id>` with a valid
 signature. The account's API key stays in Odoo.
+
+The relay accepts up to two simultaneous verifications per source, and four to 32 in
+total depending on `RELAY_MAX_SESSIONS`. Each source can start eight per second with a
+burst of 12. The process-wide limit is 40 per second with a burst of 64. Established
+calls do not use these allowances. During overload, some new attempts can be refused
+even if they are signed; retry with backoff. The relay does not accept a handshake if
+Odoo cannot validate it.
+
+### Edge limits for WebSocket upgrades
+
+Apply rate limits to `/ws/` at the TLS proxy as well as in the relay. This example,
+placed inside nginx's `http` block, preserves the signed host and path and leaves health
+checks outside the handshake limit. Adjust the limits for the deployment's expected call
+rate and the provider's use of shared addresses.
+
+```nginx
+limit_req_zone $binary_remote_addr zone=relay_client:10m rate=8r/s;
+limit_req_zone $server_name zone=relay_host:1m rate=40r/s;
+limit_conn_zone $server_name zone=relay_connections:1m;
+
+server {
+    listen 443 ssl;
+    server_name relay.example.com;
+    ssl_certificate /etc/ssl/relay/fullchain.pem;
+    ssl_certificate_key /etc/ssl/relay/privkey.pem;
+
+    location /ws/ {
+        limit_req zone=relay_client burst=12 nodelay;
+        limit_req zone=relay_host burst=64 nodelay;
+        limit_req_status 429;
+        limit_conn relay_connections 200;
+        proxy_pass http://127.0.0.1:8765;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 3600s;
+    }
+
+    location = /health {
+        proxy_pass http://127.0.0.1:8765;
+    }
+
+    location / {
+        return 404;
+    }
+}
+```
+
+Keep the plain relay listener on loopback or on a private network reached only by the
+TLS proxy. Set `RELAY_TRUSTED_PROXY` to the proxy's transport address (for example
+`127.0.0.1`) and have the proxy send one `X-Real-IP: $remote_addr` header for `/ws/`
+requests. Only a single valid address in `X-Real-IP`, received from that configured
+transport peer, is used for per-source limits; missing, repeated, malformed or untrusted
+headers fall back to the transport peer. `X-Forwarded-For` is never used. When nginx is
+behind a load balancer, configure its real-IP module with only that load balancer's
+addresses before using per-source limits. Untrusted forwarded headers must not determine
+the source address.
 
 ## Session lifecycle
 
@@ -218,30 +277,32 @@ never logged. The description of a provider `info` or `error` message is not log
 either, because it may quote the call: the log line has `name`, `code` and `length`
 only.
 
-| Event                | Level   | Meaning                                                                                                                    |
-| -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `listening`          | info    | The server started; carries `bind` and `max_sessions`                                                                      |
-| `session_started`    | info    | Setup accepted; lists the tool names                                                                                       |
-| `session_finished`   | info    | Outcome and number of turns                                                                                                |
-| `info`               | info    | An `info` message from the provider: `name`, `code`, `length`                                                              |
-| `handshake_refused`  | warning | Odoo did not confirm a handshake's signature                                                                               |
-| `start_refused`      | warning | Odoo refused `voiceml_relay_start`; carries the HTTP `status`                                                              |
-| `tool_refused`       | warning | Odoo refused a tool call; carries `tool` and `status`                                                                      |
-| `odoo_retry`         | warning | A retry of `voiceml_relay_finish`; carries `status` and `attempt`                                                          |
-| `socket_closed`      | warning | The socket closed with a code other than 1000 or 1001                                                                      |
-| `malformed_frames`   | warning | Ten malformed frames in a row                                                                                              |
-| `event_dropped`      | warning | A caller event arrived while 64 were already waiting                                                                       |
-| `error`              | warning | An `error` message from the provider: `name`, `code`, `length`                                                             |
-| `verify_unavailable` | error   | Odoo could not be reached, or answered with an error, during a handshake; carries `status` (0 when no answer was received) |
-| `model_error`        | error   | The language model request failed, the reply was unusable, or a turn took too long; carries `error`                        |
-| `session_failed`     | error   | An internal fault ended the session; carries the error's type                                                              |
-| `start_timeout`      | warning | The Odoo setup request reached its wall-clock limit                                                                        |
-| `summary_timeout`    | warning | Summary deadline expired; transcript delivery will continue without a summary                                              |
-| `finish_failed`      | error   | The transcript could not be delivered; `reason: deadline` means the total delivery budget expired                          |
-| `shutdown_timeout`   | error   | The relay ran out of time to drain outstanding connections and sessions                                                    |
+| Event                 | Level   | Meaning                                                                                                                    |
+| --------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `listening`           | info    | The server started; carries `bind` and `max_sessions`                                                                      |
+| `session_started`     | info    | Setup accepted; lists the tool names                                                                                       |
+| `session_finished`    | info    | Outcome and number of turns                                                                                                |
+| `info`                | info    | An `info` message from the provider: `name`, `code`, `length`                                                              |
+| `handshake_refused`   | warning | Odoo did not confirm a handshake's signature                                                                               |
+| `handshake_throttled` | warning | Verification saturation or rate limiting; aggregates refused requests at most once every 30 seconds                        |
+| `start_refused`       | warning | Odoo refused `voiceml_relay_start`; carries the HTTP `status`                                                              |
+| `tool_refused`        | warning | Odoo refused a tool call; carries `tool` and `status`                                                                      |
+| `odoo_retry`          | warning | A retry of `voiceml_relay_finish`; carries `status` and `attempt`                                                          |
+| `socket_closed`       | warning | The socket closed with a code other than 1000 or 1001                                                                      |
+| `malformed_frames`    | warning | Ten malformed frames in a row                                                                                              |
+| `event_dropped`       | warning | A caller event arrived while 64 were already waiting                                                                       |
+| `error`               | warning | An `error` message from the provider: `name`, `code`, `length`                                                             |
+| `verify_unavailable`  | error   | Odoo could not be reached, or answered with an error, during a handshake; carries `status` (0 when no answer was received) |
+| `model_error`         | error   | The language model request failed, the reply was unusable, or a turn took too long; carries `error`                        |
+| `session_failed`      | error   | An internal fault ended the session; carries the error's type                                                              |
+| `start_timeout`       | warning | The Odoo setup request reached its wall-clock limit                                                                        |
+| `summary_timeout`     | warning | Summary deadline expired; transcript delivery will continue without a summary                                              |
+| `finish_failed`       | error   | The transcript could not be delivered; `reason: deadline` means the total delivery budget expired                          |
+| `shutdown_timeout`    | error   | The relay ran out of time to drain outstanding connections and sessions                                                    |
 
-A handshake refused by the relay itself (a missing or repeated header, a malformed
-signature, a wrong path, the session cap) is not logged.
+A handshake refused by the relay itself for a missing or repeated header, malformed
+signature, wrong path or full call capacity is not logged. Monitor HTTP `429` and `503`
+at the edge along with `handshake_throttled` and `verify_unavailable` in the relay logs.
 
 ## Operating it
 
@@ -251,12 +312,12 @@ signature, a wrong path, the session cap) is not logged.
 - **Scaling.** Sessions are independent and hold no shared state, so several relay
   processes can sit behind one load balancer. A WebSocket stays on the process that
   accepted it.
-- **Capacity.** One process handles `RELAY_MAX_SESSIONS` calls, counting handshakes that
-  are being verified. A finished call frees its live slot before transcript delivery.
-  The combined number of handshakes, live calls and sessions still finalizing is capped
-  at twice `RELAY_MAX_SESSIONS`. The measured time from a caller's final prompt to the
-  first token sent, excluding the model's own latency, is a few tens of milliseconds at
-  100 concurrent sessions.
+- **Capacity.** One process handles `RELAY_MAX_SESSIONS` live calls and verified
+  upgrades. Signature verification uses a separate pool. A finished call frees its live
+  slot before transcript delivery. The combined number of verified upgrades, live calls
+  and sessions still finalizing is capped at twice `RELAY_MAX_SESSIONS`. The measured
+  time from a caller's final prompt to the first token sent, excluding the model's own
+  latency, is a few tens of milliseconds at 100 concurrent sessions.
 - **Restarts.** On `SIGTERM` or `SIGINT` the relay closes every socket and waits for
   sessions to deliver their transcripts. The drain has a 100-second limit, followed by
   up to 5 seconds to close the shared Odoo client. Both limits apply even with
