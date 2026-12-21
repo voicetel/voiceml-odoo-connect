@@ -61,3 +61,13 @@ def test_main_needs_configuration(
     monkeypatch.delenv("RELAY_ODOO_API_KEY", raising=False)
     assert main() == 2
     assert "RELAY_ODOO_API_KEY" in capsys.readouterr().err
+
+
+def test_main_rejects_a_malformed_odoo_url(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("RELAY_ODOO_URL", "http://odoo:bad")
+    assert main() == 2
+    assert "RELAY_ODOO_URL" in capsys.readouterr().err

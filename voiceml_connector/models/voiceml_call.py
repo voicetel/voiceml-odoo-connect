@@ -360,13 +360,32 @@ class VoiceMLCall(models.Model):
             return self.user_id.sudo().name or ""
         return self.partner_id.name or self.from_number or ""
 
+    def _voiceml_routed_to(self, user):
+        """Whether this call belongs to ``user`` for a missed dial callback."""
+        self.ensure_one()
+        return bool(
+            user
+            and (
+                self.user_id == user
+                or self.peer_user_id == user
+                or self.handoff_target_id == user
+            )
+        )
+
     def _voiceml_notify_missed(self, user):
-        """Tell the user they missed this call; the webhook user may not notify."""
-        if self:
-            self.missed = True
-        if not user:
+        """Tell the routed user once they missed this call, if it is theirs."""
+        if not self or not user:
             return
-        caller = self._voiceml_caller_label() or "?"
+        self.ensure_one()
+        locked = self.try_lock_for_update()
+        if not locked:
+            return
+        locked.invalidate_recordset()
+        if locked.missed or not locked._voiceml_routed_to(user):
+            return
+        locked.missed = True
+        locked.flush_recordset(["missed"])
+        caller = locked._voiceml_caller_label() or "?"
         self.env["mail.thread"].sudo().message_notify(
             partner_ids=user.sudo().partner_id.ids,
             subject=self.env._("Missed call"),

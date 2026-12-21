@@ -217,6 +217,7 @@
                             type="button"
                             class="btn btn-sm btn-outline-primary"
                             t-on-click="this.takeOverPhone"
+                            t-att-disabled="this.state.away.busy or this.state.taking"
                             title="Use this tab for the phone"
                         >Use this tab</button>
                     </t>
@@ -296,13 +297,13 @@
                         t-if="this.state.audioOpen"
                         device="this.device"
                         status="this.state.status"
-                        inCall="this.hasCall"
+                        inCall="this.phoneBusy"
                         onReconnect.bind="this.reconnect"
                     />
                     <CallCheck
                         t-if="this.state.audioOpen and this.canCheckCalls"
                         Device="this.SDK.Device"
-                        inCall="this.hasCall"
+                        inCall="this.phoneBusy"
                     />
                     <div
                         t-if="this.dndActive"

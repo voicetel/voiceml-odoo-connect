@@ -1,4 +1,5 @@
 from odoo import api, fields, models
+from odoo.exceptions import AccessError
 
 
 class VoiceMLSmsRead(models.Model):
@@ -16,6 +17,14 @@ class VoiceMLSmsRead(models.Model):
     _user_number_uniq = models.Constraint(
         "UNIQUE (user_id, company_id, number)", "A conversation is read once per user."
     )
+
+    def write(self, vals):
+        company_id = vals.get("company_id")
+        if company_id and not self.env.su and company_id not in self.env.companies.ids:
+            raise AccessError(
+                self.env._("The SMS read position company must be active.")
+            )
+        return super().write(vals)
 
     @api.model
     def _marks(self, user, company, numbers):

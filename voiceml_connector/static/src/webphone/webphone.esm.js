@@ -249,6 +249,7 @@ export class Webphone extends Component {
             // This tab asked the one with the phone for its call
             taking: false,
             pending: false,
+            dialing: false,
             open: false,
         });
         this.session = null;
@@ -267,6 +268,10 @@ export class Webphone extends Component {
         this.conferenceRefresh = null;
         // The latest request to turn the camera on: an older one gives up
         this.cameraRun = null;
+        // The mini-window request in flight; a later request or cleanup wins
+        this.miniOperation = null;
+        // The queue entry whose incoming browser call is expected during pickup
+        this.queuePickup = null;
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
             if (this.state.elsewhere) {
                 // The tab with the phone places the call, when it can
@@ -291,6 +296,16 @@ export class Webphone extends Component {
         this.onParkedChanged = () => this.refreshParked();
         this.onQueueChanged = () => this.refreshQueues();
         this.onText = (payload) => this.onTextReceived(payload);
+        this.messagesNeedRefresh = false;
+        this.textThreadGeneration = 0;
+        useLayoutEffect(
+            (visible) => {
+                if (visible && this.messagesNeedRefresh) {
+                    this.refreshVisibleMessages().then(() => this.refreshUnread());
+                }
+            },
+            () => [this.showMessages]
+        );
         this.onConferenceChanged = (payload) => this.onConferenceEvent(payload);
         useListener(browser, "keydown", (ev) => this.onKeydown(ev));
         // One tab holds the phone; the others show its call and control it
@@ -320,6 +335,7 @@ export class Webphone extends Component {
                 this.state.conferencePending,
                 this.state.practice,
                 this.state.callFrom,
+                this.phoneBusy,
             ]
         );
         // A headset's, or the system's, own mute and hang-up keys act on the
@@ -504,6 +520,31 @@ export class Webphone extends Component {
         return Boolean(this.state.phase);
     }
 
+    get dialing() {
+        return this.state.dialing;
+    }
+
+    set dialing(value) {
+        this.state.dialing = value;
+    }
+
+    /** SDK media and unfinished operations must stay with the current device. */
+    get phoneBusy() {
+        return Boolean(
+            this.state.phase ||
+                this.state.otherLine ||
+                this.state.waiting ||
+                this.other ||
+                this.waiting ||
+                this.session ||
+                this.dialing ||
+                this.state.pending ||
+                this.state.reconnecting ||
+                this.state.conference ||
+                this.state.conferencePending
+        );
+    }
+
     /** The keypad shows during a call, on its tab, and before the phone is ready. */
     get showKeypad() {
         return (
@@ -640,7 +681,7 @@ export class Webphone extends Component {
 
     /** Conversations show on their tab, or during a call once Messages is pressed. */
     get showMessages() {
-        if (this.state.status !== "registered") {
+        if (!this.state.open || this.state.mini || this.state.status !== "registered") {
             return false;
         }
         return this.state.phase
@@ -837,7 +878,7 @@ export class Webphone extends Component {
 
     /** Sign in again with a new token, when no call is in progress. */
     reconnect() {
-        if (this.stopped || this.session) {
+        if (this.stopped || this.phoneBusy || this.idleHandoffTimer) {
             return;
         }
         this.state.error = "";
@@ -846,7 +887,12 @@ export class Webphone extends Component {
     }
 
     retry() {
-        if (this.stopped || !this.state.error) {
+        if (
+            this.stopped ||
+            this.phoneBusy ||
+            this.idleHandoffTimer ||
+            !this.state.error
+        ) {
             return;
         }
         this.state.error = "";
@@ -879,6 +925,7 @@ export class Webphone extends Component {
     stop() {
         this.stopped = true;
         clearTimeout(this.handoffTimer);
+        clearTimeout(this.idleHandoffTimer);
         clearTimeout(this.leaveTimer);
         clearTimeout(this.searchTimer);
         this.releaseDevice();
@@ -898,23 +945,37 @@ export class Webphone extends Component {
             return;
         }
         if (this.session || this.dialing) {
-            // A second call during a conversation is offered; a third is left
-            // to other tabs, and to the user's own phone.
-            if (
-                this.session &&
-                this.state.phase === "active" &&
-                !this.other &&
-                !this.waiting
-            ) {
-                this.offerWaiting(call);
+            // The provider can ring the picked agent before dequeue resolves.
+            // Admit only the caller of the claimed queue entry; excess calls
+            // still belong to other tabs or the user's own phone.
+            if (!this.session && this._isQueuePickupCall(call)) {
+                this.queuePickup = null;
             } else {
-                call.ignore();
+                // A second call during a conversation is offered; a third is
+                // left to other tabs, and to the user's own phone.
+                if (
+                    this.session &&
+                    this.state.phase === "active" &&
+                    !this.other &&
+                    !this.waiting
+                ) {
+                    this.offerWaiting(call);
+                } else {
+                    call.ignore();
+                }
+                return;
             }
-            return;
         }
         this.track(call, "incoming", call.parameters?.From || "");
         this.identifyCaller(call);
         this.alertIncoming(call);
+    }
+
+    _isQueuePickupCall(call) {
+        const expected = this.queuePickup;
+        return Boolean(
+            expected && expected.remote && call.parameters?.From === expected.remote
+        );
     }
 
     /**
@@ -2558,6 +2619,18 @@ export class Webphone extends Component {
         };
     }
 
+    resetTextComposer() {
+        this.state.thread = null;
+        this.state.draft = "";
+        this.state.attachments = [];
+        this.state.sending = false;
+        return ++this.textThreadGeneration;
+    }
+
+    isCurrentTextThread(generation) {
+        return !this.stopped && generation === this.textThreadGeneration;
+    }
+
     /** Open the conversation with a number: on its tab, or beside the call. */
     async openThread(number) {
         if (!number) {
@@ -2568,12 +2641,11 @@ export class Webphone extends Component {
         } else {
             this.state.tab = "messages";
         }
-        this.state.draft = "";
-        this.state.attachments = [];
+        const generation = this.resetTextComposer();
         const thread = await this.orm.call("res.users", "voiceml_phone_thread", [
             number,
         ]);
-        if (thread && !this.stopped) {
+        if (thread && this.isCurrentTextThread(generation)) {
             this.showThread(thread);
             this.refreshUnread();
         }
@@ -2584,8 +2656,7 @@ export class Webphone extends Component {
     }
 
     closeThread() {
-        this.state.thread = null;
-        this.state.attachments = [];
+        this.resetTextComposer();
         this.refreshThreads();
     }
 
@@ -2621,42 +2692,57 @@ export class Webphone extends Component {
         if (input) {
             input.value = "";
         }
-        if (!files.length) {
+        if (!files.length || !this.state.thread) {
             return;
         }
         if (this.state.practice) {
             this.notification.add(_t("Practice: files are not uploaded."));
             return;
         }
+        const generation = this.textThreadGeneration;
         for (const file of files) {
-            if (this.state.attachments.length >= 10) {
-                this.notification.add(
-                    _t("A picture message can carry at most 10 files.")
-                );
-                break;
+            if (this.attachmentsFull()) {
+                return;
             }
             try {
                 const bytes = new Uint8Array(await file.arrayBuffer());
-                let binary = "";
-                for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-                    binary += String.fromCharCode(
-                        ...bytes.subarray(offset, offset + 0x8000)
-                    );
+                if (!this.isCurrentTextThread(generation) || this.attachmentsFull()) {
+                    return;
                 }
-                this.attachmentKey = (this.attachmentKey || 0) + 1;
-                this.state.attachments.push({
-                    id: this.attachmentKey,
-                    name: file.name || "attachment",
-                    mimetype: file.type || "",
-                    image: (file.type || "").startsWith("image/"),
-                    data: btoa(binary),
-                });
+                this.state.attachments.push(this.textAttachment(file, bytes));
             } catch {
+                if (!this.isCurrentTextThread(generation)) {
+                    return;
+                }
                 this.notification.add(_t("Could not read that file."), {
                     type: "warning",
                 });
             }
         }
+    }
+
+    textAttachment(file, bytes) {
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        const mimetype = file.type || "";
+        this.attachmentKey = (this.attachmentKey || 0) + 1;
+        return {
+            id: this.attachmentKey,
+            name: file.name || "attachment",
+            mimetype,
+            image: mimetype.startsWith("image/"),
+            data: btoa(binary),
+        };
+    }
+
+    attachmentsFull() {
+        if (this.state.attachments.length >= 10) {
+            this.notification.add(_t("A picture message can carry at most 10 files."));
+            return true;
+        }
+        return false;
     }
 
     removeAttachment(ev) {
@@ -2668,8 +2754,9 @@ export class Webphone extends Component {
 
     async sendText() {
         const thread = this.state.thread;
-        const body = this.state.draft.trim();
-        const attachments = this.state.attachments;
+        const draft = this.state.draft;
+        const body = draft.trim();
+        const attachments = [...this.state.attachments];
         if (!thread || (!body && !attachments.length) || this.state.sending) {
             return;
         }
@@ -2680,6 +2767,8 @@ export class Webphone extends Component {
             this.state.attachments = [];
             return;
         }
+        const generation = this.textThreadGeneration;
+        const sentIds = new Set(attachments.map(({id}) => id));
         this.state.sending = true;
         try {
             const payload = attachments.map(({name, mimetype, data}) => ({
@@ -2696,42 +2785,65 @@ export class Webphone extends Component {
                 "voiceml_phone_text",
                 args
             );
-            this.state.draft = "";
-            this.state.attachments = [];
-            if (this.state.thread?.number === thread.number) {
+            if (this.isCurrentTextThread(generation)) {
+                if (this.state.draft === draft) {
+                    this.state.draft = "";
+                }
+                this.state.attachments = this.state.attachments.filter(
+                    ({id}) => !sentIds.has(id)
+                );
                 this.showThread(updated);
             }
         } catch (error) {
-            this.notification.add(
-                error?.data?.message || _t("Could not send the text."),
-                {type: "warning"}
-            );
+            if (!this.stopped) {
+                this.notification.add(
+                    error?.data?.message || _t("Could not send the text."),
+                    {type: "warning"}
+                );
+            }
         } finally {
-            this.state.sending = false;
+            if (this.isCurrentTextThread(generation)) {
+                this.state.sending = false;
+            }
         }
     }
 
-    /**
-     * A text came in for the company: the open conversation follows, and the
-     * user is told when one of the texts they may read is new.
-     */
-    async onTextReceived() {
+    async refreshVisibleMessages() {
+        this.messagesNeedRefresh = false;
         const number = this.state.thread?.number;
-        if (number && this.showMessages) {
+        if (!number) {
+            await this.refreshThreads();
+            return;
+        }
+        const generation = this.textThreadGeneration;
+        try {
             const thread = await this.orm.silent.call(
                 "res.users",
                 "voiceml_phone_thread",
                 [number]
             );
-            if (thread && this.state.thread?.number === number) {
+            if (thread && this.isCurrentTextThread(generation)) {
                 this.showThread(thread);
             }
+        } catch {
+            if (this.isCurrentTextThread(generation)) {
+                this.messagesNeedRefresh = true;
+            }
         }
+    }
+
+    /**
+     * Loading a thread marks it read. A hidden conversation stays unread
+     * until it is visible again.
+     */
+    async onTextReceived() {
         const before = this.state.unread;
-        await this.refreshUnread();
-        if (this.showMessages && !this.state.thread) {
-            this.refreshThreads();
+        if (this.showMessages) {
+            await this.refreshVisibleMessages();
+        } else {
+            this.messagesNeedRefresh = true;
         }
+        await this.refreshUnread();
         if (this.state.unread > before) {
             this.notification.add(_t("New text."));
         }
@@ -2743,12 +2855,17 @@ export class Webphone extends Component {
     becomePhone() {
         this.state.elsewhere = false;
         this.state.away = false;
-        // Taking a call over, the held call has to be the server's, as of now
-        this.start({refresh: Boolean(this.handoff)});
+        // Taken from another tab, the held call has to be the server's, as of
+        // now: the registration of this page's load may not have it
+        const refresh = Boolean(this.takenOver);
+        this.takenOver = false;
+        this.start({refresh});
     }
 
     /** Another tab holds the phone: this one lets the device go and follows. */
     followPhone() {
+        clearTimeout(this.idleHandoffTimer);
+        this.idleHandoffTimer = null;
         // A registration still under way is this tab's no longer
         this.run = (this.run || 0) + 1;
         this.releaseDevice();
@@ -2780,6 +2897,7 @@ export class Webphone extends Component {
                 muted,
                 onHold,
                 reconnecting: this.state.reconnecting,
+                busy: this.phoneBusy,
                 canHandOver: this.canHandOver,
                 canControl: this.canControl,
                 secondLineDisabled: this.secondLineDisabled,
@@ -2802,7 +2920,7 @@ export class Webphone extends Component {
             } else if (message?.type === "command") {
                 this.runCommand(message);
             } else if (message?.type === "handoff") {
-                this.handOver(message.id);
+                this.handOver(message.id, message.idle);
             }
             return;
         }
@@ -2881,14 +2999,17 @@ export class Webphone extends Component {
     /** The phone moves to this tab, between calls. */
     takeOverPhone() {
         if (
+            this.state.away?.busy ||
             this.state.away?.phase ||
+            this.state.away?.otherLine ||
+            this.state.away?.waiting ||
             this.state.away?.conference ||
             this.state.away?.conferencePending
         ) {
             this.notification.add(_t("Finish the current call before switching."));
             return;
         }
-        this.tabs.takeOver();
+        this.requestHandoff(true);
     }
 
     // Taking a call over: the call on screen in another tab continues in this one.
@@ -2904,6 +3025,7 @@ export class Webphone extends Component {
             this.canControl &&
             !this.state.otherLine &&
             !this.state.waiting &&
+            !this.dialing &&
             !this.state.held &&
             !this.state.practice
         );
@@ -2911,13 +3033,19 @@ export class Webphone extends Component {
 
     /** Ask the tab with the phone for its call. */
     takeCall() {
-        if (this.state.taking || !this.state.away?.canHandOver) {
+        if (this.state.away?.canHandOver) {
+            this.requestHandoff(false);
+        }
+    }
+
+    requestHandoff(idle) {
+        if (this.state.taking) {
             return;
         }
         const id = `${Date.now()}-${Math.random()}`;
         this.taking = id;
         this.state.taking = true;
-        this.tabs.post({type: "handoff", id});
+        this.tabs.post({type: "handoff", id, idle});
         clearTimeout(this.handoffTimer);
         this.handoffTimer = setTimeout(
             () => this.onHandoffAnswer({type: "handoff-refused", id}),
@@ -2925,8 +3053,34 @@ export class Webphone extends Component {
         );
     }
 
+    /** Confirm an idle takeover in the tab that actually owns the phone. */
+    handOverIdle(id) {
+        if (this.phoneBusy || this.idleHandoffTimer) {
+            this.tabs.post({
+                type: "handoff-refused",
+                id,
+                reason: _t("Finish the current call before switching."),
+            });
+            return;
+        }
+        // Stop accepting media before the other tab can steal the lock.
+        this.run = (this.run || 0) + 1;
+        this.state.status = "loading";
+        this.releaseDevice();
+        this.idleHandoffTimer = setTimeout(() => {
+            this.idleHandoffTimer = null;
+            if (this.tabs.leader && !this.stopped) {
+                this.start({refresh: true});
+            }
+        }, HANDOFF_WAIT);
+        this.tabs.post({type: "handoff-ready", id, idle: true});
+    }
+
     /** The tab with the phone: the other party goes to the hold queue. */
-    async handOver(id) {
+    async handOver(id, idle = false) {
+        if (idle) {
+            return this.handOverIdle(id);
+        }
         const call = this.session;
         const refuse = (reason) =>
             this.tabs.post({type: "handoff-refused", id, reason});
@@ -2955,7 +3109,7 @@ export class Webphone extends Component {
         this.tabs.post({type: "handoff-ready", id, muted, onHold, held});
     }
 
-    onHandoffAnswer({type, id, reason, held, muted, onHold}) {
+    onHandoffAnswer({type, id, reason, held, muted, onHold, idle = false}) {
         if (!id || this.taking !== id) {
             return;
         }
@@ -2969,7 +3123,8 @@ export class Webphone extends Component {
             );
             return;
         }
-        this.handoff = {held, muted, onHold};
+        this.handoff = idle ? null : {held, muted, onHold};
+        this.takenOver = true;
         this.tabs.takeOver();
     }
 
@@ -2982,15 +3137,17 @@ export class Webphone extends Component {
         this.handoff = null;
         this.state.held = handoff.held;
         this.state.open = true;
+        let call = null;
         try {
-            await this.resume();
+            call = await this.resume();
         } catch {
-            // Refused: the notice below, and Resume, are what is left
+            // Resume has refreshed the queue entry after an RPC refusal.
         }
-        const call = this.session;
         if (!call) {
             this.notification.add(
-                _t("The call on hold could not be resumed: press Resume."),
+                this.state.held
+                    ? _t("The call on hold could not be resumed: press Resume.")
+                    : _t("The call on hold could not be resumed."),
                 {type: "warning"}
             );
             return;
@@ -3030,17 +3187,36 @@ export class Webphone extends Component {
         if (!this.hasCall || this.state.mini) {
             return;
         }
+        const call = this.session;
+        const operation = (this.miniOperation = {});
+        const current = () =>
+            this.miniOperation === operation && !this.stopped && this.session === call;
         const pip = globalThis.documentPictureInPicture;
+        let miniWindow = null;
         if (pip?.requestWindow) {
             try {
                 // Asked at once, while the click still counts as the user's
-                this.pipWindow = await pip.requestWindow({width: 280, height: 160});
-                this.pipWindow.addEventListener("pagehide", () =>
-                    this.onMiniWindowClosed()
-                );
+                miniWindow = await pip.requestWindow({width: 280, height: 160});
             } catch {
-                this.pipWindow = null;
+                if (!current()) {
+                    return;
+                }
+                miniWindow = null;
             }
+            if (!current()) {
+                // The call ended, the phone went away, or a newer request won
+                miniWindow?.close();
+                return;
+            }
+        }
+        if (!current()) {
+            return;
+        }
+        if (miniWindow) {
+            this.pipWindow = miniWindow;
+            this.pipWindow.addEventListener("pagehide", () =>
+                this.onMiniWindowClosed()
+            );
         }
         this.state.miniKeys = false;
         this.state.mini = true;
@@ -3094,6 +3270,7 @@ export class Webphone extends Component {
     }
 
     closeMiniWindow() {
+        this.miniOperation = null;
         const pipWindow = this.pipWindow;
         this.pipWindow = null;
         pipWindow?.close();
@@ -3168,6 +3345,11 @@ export class Webphone extends Component {
         if (!this.canPickUpQueue(entry)) {
             return false;
         }
+        const expected = {
+            entryId: entry.id,
+            remote: entry.remote || "",
+        };
+        this.queuePickup = expected;
         this.dialing = true;
         try {
             if (entry.state === "waiting") {
@@ -3186,6 +3368,9 @@ export class Webphone extends Component {
             await this.refreshQueues();
             throw error;
         } finally {
+            if (this.queuePickup === expected) {
+                this.queuePickup = null;
+            }
             this.dialing = false;
         }
     }
@@ -3302,24 +3487,25 @@ export class Webphone extends Component {
 
     /**
      * The favorites of this browser, and once, those the SIP phone of an
-     * earlier version kept under its own key (`legacyKey`).
+     * earlier version kept under a key for each extension (`legacyKeys`).
      */
-    loadFavorites(legacyKey) {
+    loadFavorites(legacyKeys = []) {
         this.state.favorites = this.readFavorites(this.favoritesKey);
-        if (!legacyKey || legacyKey === this.favoritesKey) {
-            return;
-        }
-        const legacy = this.readFavorites(legacyKey);
+        const keys = legacyKeys.filter((key) => key !== this.favoritesKey);
+        const legacy = keys.flatMap((key) => this.readFavorites(key));
         if (legacy.length) {
+            // Past the limit, the browser phone's own are the ones kept
             this.state.favorites = [
                 ...new Set([...this.state.favorites, ...legacy]),
-            ].slice(-50);
+            ].slice(0, 50);
             this.saveFavorites();
         }
-        // Odoo keeps naming the old key: each of the user's browsers moves its
-        // own copy once, and forgets it.
+        // Odoo keeps naming the old keys: each of the user's browsers moves its
+        // own copies once, and forgets them.
         try {
-            browser.localStorage.removeItem(legacyKey);
+            for (const key of keys) {
+                browser.localStorage.removeItem(key);
+            }
         } catch {
             // Moved again next time, which changes nothing.
         }
@@ -4081,10 +4267,17 @@ export class Webphone extends Component {
                 "action_browser_resume",
                 [held.id]
             );
-            this.state.held = false;
-            await this.connect(device, ticket, held.remote);
+            const call = await this.connect(device, ticket, held.remote);
+            if (!call || this.session !== call) {
+                await this.refreshHeld();
+                return null;
+            }
+            if (this.state.held?.id === held.id) {
+                this.state.held = false;
+            }
+            return call;
         } catch (error) {
-            this.refreshHeld();
+            await this.refreshHeld();
             throw error;
         } finally {
             this.dialing = false;

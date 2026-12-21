@@ -6,9 +6,11 @@ import json
 import logging
 import math
 import os
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from ipaddress import ip_address
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -31,6 +33,7 @@ class Config:
     idle_timeout: float
     max_frame_bytes: int
     timeout: float = 20.0  # seconds for each network phase of a request
+    trusted_proxy: str = ""  # IP of the proxy whose single X-Real-IP is trusted
 
 
 def _number(
@@ -62,19 +65,47 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
     env = os.environ if environ is None else environ
     bind = env.get("RELAY_BIND") or "127.0.0.1:8765"
     url = (env.get("RELAY_ODOO_URL") or "").rstrip("/")
-    parts = urlsplit(url)
     key = env.get("RELAY_ODOO_API_KEY") or ""
+    trusted_proxy = env.get("RELAY_TRUSTED_PROXY") or ""
     problems = []
+    parts = None
+    try:
+        parts = urlsplit(url)
+        # a hostname and port are part of an origin; an odd one must not reach
+        # the HTTP client unchallenged
+        if parts.hostname:
+            port = parts.port
+            if port is not None and not 1 <= port <= 65535:
+                raise ValueError("port out of range")
+    except ValueError:
+        problems.append("RELAY_ODOO_URL must be an http(s) origin")
     try:
         if not split_bind(bind)[1]:  # port 0 is for tests: any free port
             raise ConfigError("RELAY_BIND must name a port from 1 to 65535")
     except ConfigError as exc:
         problems.append(str(exc))
-    extra = parts.path or parts.query or parts.fragment or "?" in url or "#" in url
-    if parts.scheme not in ("http", "https") or not parts.netloc or extra:
+    extra = parts and (parts.path or parts.query or parts.fragment)
+    if (
+        not parts
+        or parts.scheme not in ("http", "https")
+        or not parts.netloc
+        or not parts.hostname
+        or parts.username is not None
+        or parts.password is not None
+        or extra
+        or "?" in url
+        or "#" in url
+        or parts.netloc.endswith(":")
+        or not re.fullmatch(r"[^@\s/?#]*", parts.netloc)
+    ):
         problems.append("RELAY_ODOO_URL must be an http(s) origin")
     if not key:
         problems.append("RELAY_ODOO_API_KEY is required")
+    if trusted_proxy:
+        try:
+            trusted_proxy = str(ip_address(trusted_proxy))
+        except ValueError:
+            problems.append("RELAY_TRUSTED_PROXY must be an IP address")
     try:
         config = Config(
             bind=bind,
@@ -87,6 +118,7 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
                 _number(env, "RELAY_MAX_FRAME_BYTES", 65536, 1024, 16 * 2**20)
             ),
             timeout=_number(env, "RELAY_TIMEOUT", 20, 1, 300),
+            trusted_proxy=trusted_proxy,
         )
     except ConfigError as exc:
         problems.append(str(exc))

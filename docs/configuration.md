@@ -57,7 +57,7 @@ Before anything else works, Odoo's base URL must be public `https://`; see
 
 ## 2. Sync the account
 
-**Sync Account** does three things, in this order:
+**Sync Account** does four things, in this order:
 
 1. **Apps.** Each app defined in Odoo is created or updated as an Application on the
    account, with its voice URL pointing at Odoo. An Application that was deleted on the
@@ -67,6 +67,7 @@ Before anything else works, Odoo's base URL must be public `https://`; see
    A number marked **Ignored** is never touched.
 3. **Caller IDs.** One caller ID per account number, plus the account's verified
    outgoing caller IDs. Validated entries that are no longer on the account are removed.
+4. **SIP.** Domains, extensions and trunks, as [Load SIP Configuration](sip.md) does.
 
 Sync is idempotent: running it twice changes nothing the second time. Apart from
 registering apps, it never pushes anything to the provider; routing is pushed when you
@@ -391,6 +392,11 @@ inbound calls to that queue; it remains one destination only, like user, ring gr
 menu, app and agent. The provider queue is created on first use, and capacity edits are
 applied on the next enqueue. No additional browser-phone setting is needed. See
 [Inbound queues](browser-phone.md#inbound-queues).
+
+### SIP domains and devices
+
+**VoiceML › Configuration › SIP** loads the account's SIP configuration and changes it
+from Odoo. The browser phone does not need it. See [SIP](sip.md).
 
 ### Call parking
 

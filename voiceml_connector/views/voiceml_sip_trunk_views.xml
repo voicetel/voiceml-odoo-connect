@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="voiceml_sip_ip_record_view_list" model="ir.ui.view">
+        <field name="name">voiceml.sip.ip.record.list</field>
+        <field name="model">voiceml.sip.ip.record</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button
+                        name="action_voiceml_load"
+                        type="object"
+                        string="Load From Provider"
+                        display="always"
+                    />
+                </header>
+                <field name="ip_address" />
+                <field name="cidr_prefix_length" />
+                <field name="friendly_name" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_sip_ip_record_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.ip.record.form</field>
+        <field name="model">voiceml.sip.ip.record</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="text-muted mb-3">
+                        Saving makes the change at the provider at once, and
+                        deleting it here deletes it there.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="ip_address" readonly="id" />
+                            <field name="cidr_prefix_length" readonly="id" />
+                            <field name="friendly_name" />
+                        </group>
+                        <group>
+                            <field name="sid" />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                                readonly="id"
+                            />
+                        </group>
+                    </group>
+                    <field name="mapping_ids">
+                        <list editable="bottom">
+                            <field
+                                name="domain_id"
+                                string="Calls Go to Domain"
+                                options="{'no_create': True}"
+                            />
+                            <field name="company_id" column_invisible="1" />
+                            <field name="sid" optional="hide" />
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="voiceml_connection_policy_view_list" model="ir.ui.view">
+        <field name="name">voiceml.connection.policy.list</field>
+        <field name="model">voiceml.connection.policy</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button
+                        name="action_voiceml_load"
+                        type="object"
+                        string="Load From Provider"
+                        display="always"
+                    />
+                </header>
+                <field name="friendly_name" />
+                <field name="target_ids" widget="many2many_tags" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_connection_policy_view_form" model="ir.ui.view">
+        <field name="name">voiceml.connection.policy.form</field>
+        <field name="model">voiceml.connection.policy</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="text-muted mb-3">
+                        Saving makes the change at the provider at once, and
+                        deleting it here deletes it there.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="friendly_name" />
+                        </group>
+                        <group>
+                            <field name="sid" />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                                readonly="id"
+                            />
+                        </group>
+                    </group>
+                    <field name="target_ids">
+                        <list editable="bottom">
+                            <field name="priority" />
+                            <field name="weight" />
+                            <field name="target" placeholder="sip:pbx.example.com" />
+                            <field name="friendly_name" />
+                            <field name="enabled" widget="boolean_toggle" />
+                            <field name="sid" optional="hide" />
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="voiceml_byoc_trunk_view_list" model="ir.ui.view">
+        <field name="name">voiceml.byoc.trunk.list</field>
+        <field name="model">voiceml.byoc.trunk</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button
+                        name="action_voiceml_load"
+                        type="object"
+                        string="Load From Provider"
+                        display="always"
+                    />
+                </header>
+                <field name="friendly_name" />
+                <field name="policy_id" />
+                <field name="voice_url" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_byoc_trunk_view_form" model="ir.ui.view">
+        <field name="name">voiceml.byoc.trunk.form</field>
+        <field name="model">voiceml.byoc.trunk</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="text-muted mb-3">
+                        Saving makes the change at the provider at once, and
+                        deleting it here deletes it there.
+                    </div>
+                    <group>
+                        <group string="Calls to the Carrier" name="outgoing">
+                            <field name="friendly_name" />
+                            <field name="policy_id" />
+                            <field
+                                name="from_domain_id"
+                                options="{'no_create': True}"
+                            />
+                        </group>
+                        <group string="Calls From the Carrier" name="incoming">
+                            <field name="voice_url" widget="url" />
+                            <field name="voice_method" invisible="not voice_url" />
+                            <field name="voice_fallback_url" widget="url" />
+                            <field
+                                name="voice_fallback_method"
+                                invisible="not voice_fallback_url"
+                            />
+                            <field name="status_callback_url" widget="url" />
+                            <field
+                                name="status_callback_method"
+                                invisible="not status_callback_url"
+                            />
+                            <field name="cnam_lookup_enabled" />
+                        </group>
+                        <group>
+                            <field name="sid" />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                                readonly="id"
+                            />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_voiceml_sip_ip_record" model="ir.actions.act_window">
+        <field name="name">IP Records</field>
+        <field name="res_model">voiceml.sip.ip.record</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing here yet</p>
+            <p
+            >An IP record is an address the provider has assigned to this account. Calls from it can be sent to one of the SIP domains.</p>
+        </field>
+    </record>
+    <menuitem
+        id="menu_voiceml_sip_ip_record"
+        action="action_voiceml_sip_ip_record"
+        parent="menu_voiceml_sip"
+        sequence="40"
+    />
+    <record id="action_voiceml_connection_policy" model="ir.actions.act_window">
+        <field name="name">Connection Policies</field>
+        <field name="res_model">voiceml.connection.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing here yet</p>
+            <p>A connection policy says where calls to your own carrier are sent.</p>
+        </field>
+    </record>
+    <menuitem
+        id="menu_voiceml_connection_policy"
+        action="action_voiceml_connection_policy"
+        parent="menu_voiceml_sip"
+        sequence="50"
+    />
+    <record id="action_voiceml_byoc_trunk" model="ir.actions.act_window">
+        <field name="name">BYOC Trunks</field>
+        <field name="res_model">voiceml.byoc.trunk</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing here yet</p>
+            <p>A trunk connects the account to a carrier of your own.</p>
+        </field>
+    </record>
+    <menuitem
+        id="menu_voiceml_byoc_trunk"
+        action="action_voiceml_byoc_trunk"
+        parent="menu_voiceml_sip"
+        sequence="60"
+    />
+</odoo>

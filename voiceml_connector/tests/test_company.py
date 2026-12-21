@@ -106,6 +106,84 @@ class TestCompany(VoiceMLCase):
             other._voiceml_technical_env("user_voiceml_webhook").companies, other
         )
 
+    def test_settings_admin_company_access_for_conferences_and_sms_reads(self):
+        other = self.env["res.company"].create({"name": "Other"})
+        companies = self.company | other
+        admin = new_test_user(
+            self.env,
+            "vml_settings_admin",
+            groups="base.group_system",
+            company_id=self.company.id,
+            company_ids=[(6, 0, self.company.ids)],
+        )
+        Conference = self.env["voiceml.phone.conference"]
+        conf_values = {"user_id": admin.id, "name": "Test conference"}
+        local = Conference.create({**conf_values, "company_id": self.company.id})
+        foreign = Conference.create({**conf_values, "company_id": other.id})
+        Participant = self.env["voiceml.phone.conference.participant"]
+        SmsRead = self.env["voiceml.sms.read"]
+        read_values = {"user_id": admin.id, "number": "+15005550100"}
+        scenarios = (
+            (
+                local,
+                foreign,
+                {"name": "Changed conference"},
+                {"company_id": other.id, "name": "Moved conference"},
+                {**conf_values, "company_id": other.id, "name": "New conference"},
+            ),
+            (
+                Participant.create({"conference_id": local.id, "marker": "leg"}),
+                Participant.create({"conference_id": foreign.id, "marker": "leg"}),
+                {"label": "Changed participant"},
+                {"conference_id": foreign.id, "marker": "moved"},
+                {"conference_id": foreign.id, "marker": "new"},
+            ),
+            (
+                SmsRead.create({**read_values, "company_id": self.company.id}),
+                SmsRead.create({**read_values, "company_id": other.id}),
+                {"last_message_id": 42},
+                {"company_id": other.id, "number": "+15005550101"},
+                {**read_values, "company_id": other.id, "number": "+15005550102"},
+            ),
+        )
+        for own, theirs, changes, move, create_values in scenarios:
+            with self.subTest(model=own._name):
+                available = (
+                    own.browse()
+                    .with_user(admin)
+                    .with_context(allowed_company_ids=self.company.ids)
+                )
+                visible = available.search([("id", "in", (own | theirs).ids)])
+                self.assertEqual(visible.ids, own.ids)
+                denied = available.browse(theirs.id)
+                with self.assertRaises(AccessError):
+                    denied.read(list(changes))
+                with self.assertRaises(AccessError):
+                    denied.write(changes)
+                with self.assertRaises(AccessError):
+                    denied.unlink()
+                with self.assertRaises(AccessError), self.cr.savepoint():
+                    available.create(create_values)
+                visible.write(changes)
+                with self.assertRaises(AccessError):
+                    visible.write(move)
+
+        admin.sudo().write({"company_ids": [(6, 0, companies.ids)]})
+        for own, theirs, changes, move, create_values in reversed(scenarios):
+            with self.subTest(model=own._name, companies="both"):
+                available = (
+                    own.browse()
+                    .with_user(admin)
+                    .with_context(allowed_company_ids=companies.ids)
+                )
+                both = available.search([("id", "in", (own | theirs).ids)])
+                self.assertEqual(set(both.ids), set((own | theirs).ids))
+                allowed = available.browse(theirs.id)
+                self.assertEqual(len(allowed.read(list(changes))), 1)
+                available.browse(own.id).write(move)
+                allowed.unlink()
+                available.create(create_values).unlink()
+
     def test_secrets_hidden(self):
         user = new_test_user(
             self.env,

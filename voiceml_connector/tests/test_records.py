@@ -1,9 +1,11 @@
+import importlib.util
+
 from psycopg2 import IntegrityError
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
-from odoo.tools import mute_logger
+from odoo.tools import SQL, file_path, mute_logger
 
 from ..tools import client
 from .common import FakeApi, VoiceMLCase, sid
@@ -255,6 +257,68 @@ class TestRecords(VoiceMLCase):
         self.assertEqual((external.is_default, other.is_default), (False, True))
         with self.assertRaises(ValidationError):
             external.is_default = True
+
+    def test_caller_default_unique_index_and_migration(self):
+        CallerId = self.env["voiceml.caller.id"]
+        legacy = CallerId.create(
+            {"phone": "+15005551000", "company_id": self.company.id}
+        )
+        first = CallerId.create(
+            {"phone": "+15005551001", "company_id": self.company.id}
+        )
+        second = CallerId.create(
+            {"phone": "+15005551002", "company_id": self.company.id}
+        )
+        other_company = self.env["res.company"].create({"name": "Other Caller"})
+        other = CallerId.create(
+            {"phone": "+15005551003", "company_id": other_company.id}
+        )
+        (first | second | other).sudo().write({"state": "validated"})
+        self.env.cr.execute(
+            "SELECT indexdef FROM pg_indexes"
+            " WHERE tablename = 'voiceml_caller_id' AND indexdef LIKE '%is_default%'"
+        )
+        indexdefs = [row[0] for row in self.env.cr.fetchall()]
+        self.assertEqual(len(indexdefs), 1)
+        self.assertIn("UNIQUE INDEX", indexdefs[0])
+        self.assertIn("WHERE is_default", indexdefs[0])
+
+        first.action_set_default()
+        second.action_set_default()
+        other.action_set_default()
+        self.assertEqual(
+            (first.is_default, second.is_default, other.is_default),
+            (False, True, True),
+        )
+
+        self.env.cr.execute(
+            "SELECT indexname FROM pg_indexes"
+            " WHERE tablename = 'voiceml_caller_id' AND indexdef LIKE '%is_default%'"
+        )
+        for (name,) in self.env.cr.fetchall():
+            self.env.cr.execute(SQL("DROP INDEX %s", SQL.identifier(name)))
+        self.env.cr.execute(
+            "UPDATE voiceml_caller_id SET is_default = TRUE WHERE id IN %s",
+            [tuple((legacy | first | second).ids)],
+        )
+        (legacy | first | second).invalidate_recordset(["is_default"])
+
+        path = file_path("voiceml_connector/migrations/20.0.2.37.0/pre-caller-ids.py")
+        spec = importlib.util.spec_from_file_location("voiceml_pre_2_34", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.migrate(self.env.cr, "19.0.2.33.0")
+        (legacy | first | second).invalidate_recordset(["is_default"])
+        self.assertEqual(
+            (legacy.is_default, first.is_default, second.is_default, other.is_default),
+            (False, True, False, True),
+        )
+        module.migrate(self.env.cr, "19.0.2.33.0")
+        (legacy | first | second).invalidate_recordset(["is_default"])
+        self.assertEqual(
+            (legacy.is_default, first.is_default, second.is_default, other.is_default),
+            (False, True, False, True),
+        )
 
     def test_user_fields(self):
         own = self.user.with_user(self.user)

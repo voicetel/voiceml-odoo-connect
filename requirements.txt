@@ -1,6 +1,7 @@
 # generated from manifests external_dependencies
 httpx
 httpx>=0.27
+packaging
 phonenumbers
-voiceml
+voiceml>=0.9.9
 websockets>=15

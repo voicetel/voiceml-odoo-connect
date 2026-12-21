@@ -25,6 +25,10 @@ SORRY = "I am sorry, something went wrong. Please call again later."
 ROUNDS = 3  # tool rounds per turn before the model has to answer in words
 MAX_CALLS = 4  # tool calls run per model reply; any more are refused unrun
 TURN_SECONDS = 120.0  # the longest one turn may take, tools and speech included
+SETUP_SECONDS = 20.0
+SUMMARY_SECONDS = 15.0
+FINISH_SECONDS = 60.0  # includes all attempts and retry delays
+CLIENT_CLOSE_SECONDS = 5.0
 QUEUE = 64  # caller events waiting for their turn; any more are dropped
 QUEUED = ("setup", "prompt", "dtmf")  # the messages that can start something
 NAME = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
@@ -69,6 +73,7 @@ class Session:
         self.deadline = float("inf")
         self.outcome = "completed"
         self.stop = False  # the socket is to be closed
+        self.setup: asyncio.Task[None] | None = None
         self.turn: asyncio.Task[None] | None = None  # the reply being made
         self.streaming = False  # and whether it is still speaking
         self.sent = ""  # what went out of a message that is still open
@@ -92,9 +97,9 @@ class Session:
             reader.cancel()
             self._cancel_turn()
             await asyncio.gather(
-                reader, *([self.turn] if self.turn else []), return_exceptions=True
+                *(task for task in (reader, self.setup, self.turn) if task is not None),
+                return_exceptions=True,
             )
-            await self._finish()
 
     async def _loop(self) -> None:
         while not self.stop:
@@ -139,6 +144,8 @@ class Session:
                 self.log("socket_closed", logging.WARNING, code=code)
         finally:
             self.stop = True
+            if self.setup:
+                self.setup.cancel()
             self._cancel_turn()
             if not self.events.full():  # a full queue is being read: no wake-up
                 self.events.put_nowait(None)
@@ -180,8 +187,12 @@ class Session:
     async def _handle(self, event: dict[str, Any]) -> None:
         kind = event["type"]
         if not self.call_sid:
-            if kind == "setup":
-                await self._setup(event)
+            if kind == "setup" and not self.stop:
+                setup = self.setup = asyncio.create_task(self._setup(event))
+                await asyncio.wait({setup})
+                self.setup = None
+                if not setup.cancelled():
+                    setup.result()
             return
         text = event.get("voicePrompt") if kind == "prompt" else None
         if kind == "dtmf":
@@ -197,12 +208,19 @@ class Session:
             self.stop = True
             return
         try:
-            start = await self.odoo.call(
-                "voiceml_relay_start",
-                {"call_sid": call_sid, "company_id": self.company_id},
+            start = await asyncio.wait_for(
+                self.odoo.call(
+                    "voiceml_relay_start",
+                    {"call_sid": call_sid, "company_id": self.company_id},
+                ),
+                SETUP_SECONDS,
             )
             if not isinstance(start, dict):
                 raise OdooError("voiceml_relay_start", 200, "not an object")
+        except asyncio.TimeoutError:
+            self.log("start_timeout", logging.WARNING, requested_call_sid=call_sid)
+            self.stop = True
+            return
         except OdooError as exc:
             self.log("start_refused", logging.WARNING, status=exc.status)
             self.stop = True
@@ -438,30 +456,41 @@ class Session:
         if self.turn and self.turn is not asyncio.current_task():
             self.turn.cancel()
 
-    async def _finish(self) -> None:
-        """Deliver the transcript; retry, then log at error level if Odoo is down."""
+    async def finish(self) -> None:
+        """Give the optional summary and transcript delivery independent budgets."""
+        if not self.call_sid:
+            return
+        summary = ""
+        if self.llm and self.turns:
+            try:
+                summary = await asyncio.wait_for(
+                    self.llm.summarize(self.history), SUMMARY_SECONDS
+                )
+            except asyncio.TimeoutError:
+                self.log("summary_timeout", logging.WARNING)
         try:
-            if self.call_sid:
-                # a caller who never said a word leaves nothing to summarize
-                summary = ""
-                if self.llm and self.turns:
-                    summary = await self.llm.summarize(self.history)
-                try:
-                    await self.odoo.call(
-                        "voiceml_relay_finish",
-                        {
-                            "call_sid": self.call_sid,
-                            "transcript": "\n".join(self.transcript)[
-                                -TRANSCRIPT_CHARS:
-                            ],
-                            "summary": summary[:10000],
-                            "outcome": self.outcome,
-                        },
-                        retry=True,
-                    )
-                except OdooError as exc:
-                    self.log("finish_failed", logging.ERROR, status=exc.status)
-                self.log("session_finished", outcome=self.outcome, turns=self.turns)
-        finally:
-            if self.llm:
-                await self.llm.aclose()
+            await asyncio.wait_for(
+                self.odoo.call(
+                    "voiceml_relay_finish",
+                    {
+                        "call_sid": self.call_sid,
+                        "transcript": "\n".join(self.transcript)[-TRANSCRIPT_CHARS:],
+                        "summary": summary[:10000],
+                        "outcome": self.outcome,
+                    },
+                    retry=True,
+                ),
+                FINISH_SECONDS,
+            )
+        except asyncio.TimeoutError:
+            self.log("finish_failed", logging.ERROR, status=0, reason="deadline")
+        except OdooError as exc:
+            self.log("finish_failed", logging.ERROR, status=exc.status)
+        self.log("session_finished", outcome=self.outcome, turns=self.turns)
+
+    async def close_model(self) -> None:
+        if self.llm:
+            try:
+                await asyncio.wait_for(self.llm.aclose(), CLIENT_CLOSE_SECONDS)
+            except asyncio.TimeoutError:
+                self.log("model_close_timeout", logging.WARNING)

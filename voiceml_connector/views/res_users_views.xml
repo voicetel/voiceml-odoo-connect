@@ -19,6 +19,11 @@
                         <field name="voiceml_dnd_until" />
                         <field name="voiceml_caller_id_id" />
                         <field name="voiceml_greeting" />
+                        <field
+                            name="voiceml_extension_ids"
+                            widget="many2many_tags"
+                            readonly="1"
+                        />
                     </group>
                 </page>
             </page>

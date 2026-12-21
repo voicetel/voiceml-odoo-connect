@@ -1,20 +1,24 @@
 {
   "voiceml": {
     "api_host": "voiceml.voicetel.com",
+    "voice_host": "voiceml.voicetel.com",
     "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
     "provider_attributes": "account",
     "send_digits": false,
     "language_switch": false,
     "recording_beep": true,
-    "video_calls": true
+    "video_calls": true,
+    "sip_devices": true
   },
   "twilio": {
     "api_host": "api.twilio.com",
+    "voice_host": "voice.twilio.com",
     "relay_attributes": "*",
     "provider_attributes": "per_call",
     "send_digits": true,
     "language_switch": true,
     "recording_beep": false,
-    "video_calls": false
+    "video_calls": false,
+    "sip_devices": false
   }
 }

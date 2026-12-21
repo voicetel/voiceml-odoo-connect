@@ -59,6 +59,17 @@
                                 />
                             </div>
                         </setting>
+                        <setting
+                            string="SIP Configuration"
+                            company_dependent="1"
+                            help="Load SIP domains, extensions and trunks from the account by itself. Changes made in Odoo are sent at once either way."
+                        >
+                            <field name="voiceml_sip_sync" widget="radio" />
+                            <div class="mt8" invisible="not voiceml_sip_synced_at">
+                                <label for="voiceml_sip_synced_at" string="Loaded" />
+                                <field name="voiceml_sip_synced_at" class="ms-2" />
+                            </div>
+                        </setting>
                     </block>
                     <block title="Browser Phone" name="voiceml_phone">
                         <setting

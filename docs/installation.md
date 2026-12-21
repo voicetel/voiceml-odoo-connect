@@ -5,7 +5,7 @@
 | Item                             | Detail                                                                                                                                                               |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Odoo                             | 20.0 Community, PostgreSQL 16 or later                                                                                                                               |
-| Python packages                  | `voiceml` (0.9.9 is the tested version), `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
+| Python packages                  | `voiceml` (0.9.9 or later), `packaging`, `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
 | Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                                                                               |
 | Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                |
 | For the browser phone on VoiceML | A signing key and a TwiML App on the account; browsers that may use the microphone, reach the VoiceML edge over secure WebSocket on TCP port 8443 and send UDP media |
@@ -44,19 +44,20 @@ stack can only receive calls through a tunnel or a reverse proxy.
 2. Install the Python dependencies in the environment Odoo runs in:
 
    ```bash
-   pip install voiceml==0.9.9 phonenumbers httpx
+   pip install --upgrade "voiceml>=0.9.9" packaging phonenumbers httpx
    ```
 
-   `requirements.txt` at the repository root lists them. On the official `odoo:20.0`
-   image, Debian's `typing_extensions` is too old and cannot be removed by pip;
-   `docker/odoo/Dockerfile` shows the working install:
+   Odoo refuses to install or upgrade the module with an older `voiceml`, and names the
+   version it found. `requirements.txt` at the repository root lists them. On the
+   official `odoo:20.0` image, Debian's `typing_extensions` is too old and cannot be
+   removed by pip; `docker/odoo/Dockerfile` shows the working install:
 
    ```dockerfile
    FROM odoo:20.0
    USER root
    RUN pip install --no-cache-dir --break-system-packages --ignore-installed \
            "typing_extensions>=4.16" \
-       && pip install --no-cache-dir --break-system-packages voiceml==0.9.9
+       && pip install --no-cache-dir --break-system-packages voiceml==0.9.9 packaging
    USER odoo
    ```
 
@@ -112,9 +113,22 @@ docker run -d --name voiceml-relay --stop-timeout 120 -p 127.0.0.1:8765:8765 \
 ```
 
 The image runs as a non-root user, listens on `0.0.0.0:8765` and has a health check on
-`/health`. The health check follows the port of `RELAY_BIND`. `--stop-timeout 120` gives
-the relay time to deliver the transcripts of live calls when it is stopped; see
-[Operating it](relay.md#operating-it).
+`/health`. `--stop-timeout 120` gives the relay time to deliver the transcripts of live
+calls when it is stopped; see [Operating it](relay.md#operating-it).
+
+The health check asks the address in `RELAY_BIND`, so another bind needs no other change
+than publishing its port:
+
+| `RELAY_BIND`                                     | The check asks      |
+| ------------------------------------------------ | ------------------- |
+| `0.0.0.0:8765`, every IPv4 address (the default) | `127.0.0.1:8765`    |
+| `[::]:8765`, every IPv6 address                  | `[::1]:8765`        |
+| `127.0.0.1:8765`, `[::1]:8765`, `10.0.0.5:8765`  | that address, only  |
+| `relay:8765`, a name                             | what it resolves to |
+
+`[::]` takes IPv6 connections only, not IPv4 ones as well. For both, keep an IPv4 bind
+and let the reverse proxy take the IPv6 clients. An IPv6 bind needs a container network
+with IPv6. Proxy settings (`HTTP_PROXY`) do not apply to the check.
 
 ### Without Docker
 
@@ -197,9 +211,132 @@ Account**, route the numbers, set each user's phone, and set up the browser phon
 
 ## Upgrading
 
+A module update is not safely reversible by putting the old code back. Migrations can
+rename columns, remove views and metadata, and drop tables. Before every upgrade, make a
+backup of **both PostgreSQL and Odoo's filestore**, restore it once on an isolated
+scratch environment, and keep the exact old source and image references needed to run
+it.
+
+### 1. Drain the service and record the release
+
+Choose a maintenance window. Let ordinary calls finish, stop the relay, stop Odoo's HTTP
+and cron workers, and leave PostgreSQL running for the backup. Make the reverse proxy
+answer `503` while Odoo is down; providers can then retry their callbacks. Stopping the
+relay disconnects its live calls, whose unsent in-memory transcripts cannot be
+recovered.
+
+Record all of the following in the backup's manifest:
+
+- the source tag and full commit (`git describe --tags` and `git rev-parse HEAD`);
+- the Odoo and relay image names and immutable digests (`docker image inspect`);
+- the Odoo Python environment, including the `voiceml` package version;
+- the database name, filestore location, and installed VoiceML add-ons and versions.
+
+### 2. Back up PostgreSQL and the filestore
+
+The commands below use the development Compose service names as an example. Adapt them
+to the production host; do not run them against the development stack and assume that
+proves a production backup. Set `DB` to the production database and choose an encrypted,
+access-controlled backup directory outside the host:
+
+```bash
+export DB=odoo
+export BACKUP=/secure-backups/voiceml/$(date -u +%Y%m%dT%H%M%SZ)
+mkdir -p "$BACKUP"
+chmod 700 "$BACKUP"
+
+# Odoo and the relay are stopped; PostgreSQL is still running.
+docker compose exec -T db pg_dump -U odoo --format=custom "$DB" \
+  > "$BACKUP/postgres.pgdump"
+docker compose run --rm --no-deps --entrypoint tar odoo \
+  -C /var/lib/odoo/filestore -cf - "$DB" > "$BACKUP/filestore.tar"
+```
+
+The filestore is `/var/lib/odoo/filestore/<database>` in the supplied image. It contains
+recordings, MMS attachments, and other binary content that a SQL dump does not contain.
+Also record a content manifest before the upgrade:
+
+```bash
+docker compose run --rm --no-deps --entrypoint bash odoo \
+  -c 'cd /var/lib/odoo/filestore/"$1" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum' \
+  _ "$DB" > "$BACKUP/filestore.sha256"
+sha256sum "$BACKUP/postgres.pgdump" "$BACKUP/filestore.tar" \
+  > "$BACKUP/archive.sha256"
+```
+
+Database dumps and filestores contain customer data and provider credentials. Encrypt
+them in transit and at rest, restrict access, and copy them off the source host.
+
+### 3. Prove that the backup restores
+
+On an isolated scratch host or Compose project, with no provider, mail, or
+public-webhook access, restore into an empty database and empty filestore:
+
+```bash
+docker compose exec -T db createdb -U odoo "$DB"
+docker compose exec -T db pg_restore -U odoo --no-owner --dbname="$DB" \
+  < "$BACKUP/postgres.pgdump"
+docker compose run --rm --no-deps --user root -v "$BACKUP":/backup:ro \
+  --entrypoint bash odoo \
+  -c 'mkdir -p /var/lib/odoo/filestore/"$1" && tar -C /var/lib/odoo/filestore/"$1" -xf /backup/filestore.tar --strip-components=1 && chown -R odoo:odoo /var/lib/odoo/filestore' \
+  _ "$DB"
+```
+
+`pg_restore` reads the custom dump directly; do not pipe its contents through a text
+tool. Compare the restored files using the same relative-path checksum command as in the
+backup, with `diff -u` against `filestore.sha256`. Start the **recorded old
+source/image** on scratch with cron disabled (for example `--max-cron-threads=0`), or
+use `odoo shell` for verification. Query representative calls, messages, and companies,
+and read a known attachment or recording to prove that its database row and filestore
+content agree. The restore is not ready merely because `pg_restore` exited 0.
+
+### 4. Apply and validate the update
+
+Only after that restore succeeds, bring the Python package up to date in Odoo's
+environment, then restart Odoo and upgrade the modules:
+
+```bash
+pip install --upgrade "voiceml>=0.9.9" packaging
+```
+
+With an older package Odoo stops the upgrade with "External dependency version mismatch"
+and the version it found. Odoo reads the version with the `packaging` package, which the
+official image does not have.
+
 Update the code, restart Odoo with
 `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (leave out the add-ons that are
-not installed), and restart the relay.
+not installed), and restart the relay. Keep the service in maintenance until the upgrade
+log is clean, the module versions are the expected ones, representative records and
+filestore objects open, and signed provider smoke checks pass. Then resume normal Odoo
+workers and the relay and remove the proxy's maintenance response. Stop and roll back on
+a migration exception, unexpected data mismatch, missing filestore content, or failed
+critical call/message check.
+
+### 5. Roll back by restoring the matched backup
+
+After a destructive migration, **rollback means restoring the pre-upgrade backup**. Do
+not start the old code against the new or partially migrated database, and do not try to
+reverse dropped tables with ad-hoc SQL.
+
+1. Stop the relay and every new Odoo worker. Preserve the failed database, filestore,
+   logs, and image references separately for diagnosis.
+2. Restore PostgreSQL into a clean database (or drop/recreate the maintenance database
+   only after the failed copy is preserved), then restore the matching filestore. Both
+   must come from the same backup generation.
+3. Repeat the attachment/recording and record checks. Deploy the exact old source
+   commit, image digests, and Python dependency versions recorded in the manifest.
+4. Start the old stack with cron/public access still disabled, verify its module
+   versions and critical records, then enable workers and provider access. Reconcile
+   provider callbacks received after the maintenance window before treating recovery as
+   complete.
+5. Revert any provider-console routing or TwiML App changes separately. A database and
+   filestore restore does not change provider-side configuration. In particular, the
+   19.0.2.0.0 migration itself leaves provider routing unchanged, but the manual routing
+   actions described below do not.
+
+Keep the known-good backup until the old or replacement release has passed validation.
+Restoring an older filestore over a newer database (or the reverse) can permanently
+orphan recordings and attachments.
 
 ### From Odoo 19
 
