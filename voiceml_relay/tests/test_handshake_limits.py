@@ -10,7 +10,7 @@ import httpx
 import pytest
 from test_relay import KEY, PROFILES, SIGNATURE, FakeOdoo, Rig, idle, stack
 from voiceml_relay.config import Config
-from voiceml_relay.handshake_limits import HandshakeLimits
+from voiceml_relay.handshake_limits import HandshakeLimits, source_address
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import InvalidStatus
 
@@ -18,6 +18,40 @@ from voiceml_relay import handshake_limits, server
 
 CONFIG = Config("127.0.0.1:0", "https://odoo.example.com", "test", KEY, 1, 3.0, 4096)
 UNVERIFIED = "c2lnbmF0dXJlLW9mLXR3ZW50eEE="
+
+
+class HeaderValues:
+    def __init__(self, values: list[str] | None = None) -> None:
+        self.values = values or []
+
+    def get_all(self, name: str) -> list[str]:
+        return self.values if name == "X-Real-IP" else []
+
+
+def test_source_address_trusts_only_the_configured_proxy() -> None:
+    assert (
+        source_address(("127.0.0.1", 5000), HeaderValues(["203.0.113.7"]), "127.0.0.1")
+        == "203.0.113.7"
+    )
+    assert (
+        source_address(("::1", 5000), HeaderValues(["2001:0db8::1"]), "::1")
+        == "2001:db8::1"
+    )
+    for headers in (
+        HeaderValues(),
+        HeaderValues(["203.0.113.7", "203.0.113.8"]),
+        HeaderValues(["not-an-address"]),
+        HeaderValues(["203.0.113.7, 203.0.113.8"]),
+    ):
+        assert source_address(("127.0.0.1", 5000), headers, "127.0.0.1") == "127.0.0.1"
+    assert (
+        source_address(("127.0.0.2", 5000), HeaderValues(["203.0.113.7"]), "127.0.0.1")
+        == "127.0.0.2"
+    )
+    assert (
+        source_address(("127.0.0.1", 5000), HeaderValues(["203.0.113.7"]), "")
+        == "127.0.0.1"
+    )
 
 
 async def open_socket(rig: Rig, peer: str, valid: bool) -> ClientConnection:

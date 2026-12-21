@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import logging
 from collections import Counter, OrderedDict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from http import HTTPStatus
+from ipaddress import ip_address
 from time import monotonic
+from typing import Any
 
 from .config import log
 
@@ -31,6 +34,30 @@ class Bucket:
             return False
         self.tokens -= 1
         return True
+
+
+def source_address(remote: Any, headers: Any, trusted_proxy: str) -> str:
+    """The address used for per-source limits.
+
+    Only a single ``X-Real-IP`` header from the configured proxy transport
+    peer is trusted; anything else falls back to the transport peer.
+    """
+    peer = ""
+    if isinstance(remote, tuple) and remote:
+        raw_peer = str(remote[0])
+        try:
+            peer = str(ip_address(raw_peer))
+        except ValueError:
+            peer = raw_peer
+    if trusted_proxy and peer == trusted_proxy:
+        values: Iterable[str] = headers.get_all("X-Real-IP") if headers else []
+        values = list(values)
+        if len(values) == 1:
+            try:
+                return str(ip_address(values[0].strip()))
+            except ValueError:
+                pass
+    return peer
 
 
 class HandshakeLimits:

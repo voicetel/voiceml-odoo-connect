@@ -12,7 +12,7 @@ from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.http11 import Request, Response
 
 from .config import Config, log, split_bind
-from .handshake_limits import HandshakeLimits
+from .handshake_limits import HandshakeLimits, source_address
 from .odoo import Odoo, OdooError
 from .session import Session
 
@@ -66,8 +66,11 @@ class Relay:
             or not SIGNATURE.fullmatch(signatures[0])
         ):
             return connection.respond(HTTPStatus.FORBIDDEN, "")
-        remote = connection.remote_address
-        source = str(remote[0]) if isinstance(remote, tuple) else ""
+        source = source_address(
+            connection.remote_address,
+            request.headers,
+            getattr(self.config, "trusted_proxy", ""),
+        )
         status = self.handshakes.acquire(source)
         if status != HTTPStatus.OK:
             return connection.respond(status, "")

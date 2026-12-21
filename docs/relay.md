@@ -16,6 +16,7 @@ one line naming every problem and exits with status 2.
 | `RELAY_ODOO_URL`        | required         | Origin of the Odoo instance: scheme and host, no path, query string or fragment. `http` or `https`.     |
 | `RELAY_ODOO_DB`         | empty            | Odoo database name, sent as `X-Odoo-Database`. Needed when Odoo serves more than one database.          |
 | `RELAY_ODOO_API_KEY`    | required         | API key of the relay technical user                                                                     |
+| `RELAY_TRUSTED_PROXY`   | empty            | IP address of the TLS proxy whose single `X-Real-IP` header gives the client address for limits.        |
 | `RELAY_MAX_SESSIONS`    | `100`            | 1 to 100,000. Counts live sessions plus verified handshakes completing the upgrade.                     |
 | `RELAY_IDLE_TIMEOUT`    | `60`             | 1 to 3,600. Seconds without input before the agent ends the call.                                       |
 | `RELAY_MAX_FRAME_BYTES` | `65536`          | 1,024 to 16,777,216 (16 MiB). Largest WebSocket frame accepted.                                         |
@@ -34,6 +35,7 @@ The messages for invalid values:
 | RELAY_BIND must name a port from 1 to 65535    | Port 0                                                       |
 | RELAY_ODOO_URL must be an http(s) origin       | Missing, another scheme, or a path, query string or fragment |
 | RELAY_ODOO_API_KEY is required                 | Missing                                                      |
+| RELAY_TRUSTED_PROXY must be an IP address      | Empty is allowed; anything else must be an address           |
 | _NAME_ must be a number                        | A value that is not a number                                 |
 | _NAME_ must be between _minimum_ and _maximum_ | A number outside its range, or not finite                    |
 
@@ -108,6 +110,7 @@ server {
         proxy_pass http://127.0.0.1:8765;
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_read_timeout 3600s;
@@ -124,9 +127,14 @@ server {
 ```
 
 Keep the plain relay listener on loopback or on a private network reached only by the
-TLS proxy. When nginx is behind a load balancer, configure its real-IP module with only
-that load balancer's addresses before using per-source limits. Untrusted forwarded
-headers must not determine the source address.
+TLS proxy. Set `RELAY_TRUSTED_PROXY` to the proxy's transport address (for example
+`127.0.0.1`) and have the proxy send one `X-Real-IP: $remote_addr` header for `/ws/`
+requests. Only a single valid address in `X-Real-IP`, received from that configured
+transport peer, is used for per-source limits; missing, repeated, malformed or untrusted
+headers fall back to the transport peer. `X-Forwarded-For` is never used. When nginx is
+behind a load balancer, configure its real-IP module with only that load balancer's
+addresses before using per-source limits. Untrusted forwarded headers must not determine
+the source address.
 
 ## Session lifecycle
 
