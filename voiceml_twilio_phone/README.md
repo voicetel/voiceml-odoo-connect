@@ -1,12 +1,13 @@
 # Twilio Browser Phone
 
 This optional Odoo 19 add-on gives a company whose provider is Twilio the VoiceML
-browser phone. It ships Twilio's Voice JavaScript SDK and registers it as the phone's
-SDK for a Twilio company. Everything else (the phone panel, the settings, the access
-token, the dial tickets, hold and transfer, the webhooks and the call log) is
-`voiceml_connector`'s, the same as on VoiceML. The one difference is hold: Twilio's SDK
-has no hold of its own, so on a Twilio company the connector holds a call by moving the
-other party to the user's hold queue through the REST API.
+browser phone. It ships
+[Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) and registers
+it as the phone's SDK for a Twilio company. Everything else (the phone panel, the
+settings, the access token, the dial tickets, hold and transfer, the webhooks and the
+call log) is `voiceml_connector`'s, the same as on VoiceML. The one difference is hold:
+Twilio's SDK has no hold of its own, so on a Twilio company the connector holds a call
+by moving the other party to the user's hold queue through the REST API.
 
 Without this add-on a Twilio company has no browser phone, and the **Call** button on
 phone fields places a click-to-call by callback.
