@@ -4,6 +4,8 @@
 
 This repository connects Odoo 19.0 Community to [VoiceML](https://voiceml.voicetel.com), VoiceTel's Twilio-compatible voice and messaging platform. Calls to your numbers ring a user, a ring group, a spoken menu, a call-flow app or an AI voice agent; every call, recording, voicemail, transcript and text message is logged in Odoo against the contact. The code is written only to Twilio's documented TwiML, REST API and ConversationRelay contract, so the same modules and the same relay run unchanged against Twilio when the provider is switched in the settings. The browser phone runs the provider's own RTC SDK in the browser, the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or Twilio's Voice JavaScript SDK; the optional `voiceml_twilio_phone` add-on ships Twilio's.
 
+Each Odoo version has its own branch: `19.0` for Odoo 19 and `20.0` for Odoo 20. The first two numbers of a module's version are the Odoo version, and the rest is the same release of the connector on both.
+
 ![Odoo](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)
 ![Python](https://img.shields.io/badge/relay-python%20%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
