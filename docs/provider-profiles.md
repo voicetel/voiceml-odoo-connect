@@ -24,7 +24,8 @@ carries Twilio's Voice JavaScript SDK.
     "send_digits": false,
     "language_switch": false,
     "recording_beep": true,
-    "video_calls": true
+    "video_calls": true,
+    "sip_devices": true
   },
   "twilio": {
     "api_host": "api.twilio.com",
@@ -33,13 +34,14 @@ carries Twilio's Voice JavaScript SDK.
     "send_digits": true,
     "language_switch": true,
     "recording_beep": false,
-    "video_calls": false
+    "video_calls": false,
+    "sip_devices": false
   }
 }
 ```
 
 It is checked against `provider_profiles.schema.json` when the module is loaded. The
-schema requires both profiles and all seven keys in each, and allows no others. If the
+schema requires both profiles and all eight keys in each, and allows no others. If the
 file is missing or invalid, every operation that needs a profile fails with "The VoiceML
 provider profile is invalid, calls are blocked", naming the problem. Nothing guesses a
 default.
@@ -55,6 +57,7 @@ default.
 | `language_switch`     | boolean                            | Whether the `switch_language` tool exists and the relay may send `language`                                                                                                                                                                     |
 | `recording_beep`      | boolean                            | Whether a recording the browser phone starts may ask the provider for a tone (`PlayBeep=true`), when the company's **Tone When Recording Starts** is on. The setting is shown under both profiles                                               |
 | `video_calls`         | boolean                            | Whether the provider joins the two browsers of a call directly when the TwiML asks for it, which a [video call between colleagues](browser-phone.md#video-calls) needs. Other providers show no **Video call** button                           |
+| `sip_devices`         | boolean                            | Whether the provider's SIP domains have settings for the devices registered on them. Where they do not, those fields are hidden and never sent. See [SIP](sip.md)                                                                               |
 
 Only `url`, `dtmfDetection` and the `<Connect>` action are emitted whatever the profile
 says. `language`, `voice` and `welcomeGreeting` are emitted under the VoiceML profile

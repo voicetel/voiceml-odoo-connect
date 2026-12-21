@@ -330,7 +330,9 @@ class ResUsers(models.Model):
         )
         if len(partners) == 1:
             return partners
-        return self.env["res.partner"].create({"name": number, "phone": number})
+        return self.env["res.partner"].create(
+            {"name": number, "phone": number, "company_id": self.env.company.id}
+        )
 
     def _voiceml_panel_attachments(self, messages):
         """Attachment metadata the current user may read, grouped by message."""
@@ -561,11 +563,21 @@ class ResUsers(models.Model):
             self.voiceml_dnd_until and self.voiceml_dnd_until > fields.Datetime.now()
         )
 
+    def _voiceml_eligible(self, company):
+        """Whether this user may be routed calls in ``company`` at all.
+
+        A number, ring group or queue can outlive the user's archival or
+        company membership, so routing checks this at call time.
+        """
+        self.ensure_one()
+        return bool(self.active and not self.share and company in self.company_ids)
+
     def _voiceml_reachable(self, company):
         """Whether a call can ring this user in ``company``: phone or browser."""
         self.ensure_one()
         return bool(
-            not self._voiceml_dnd()
+            self._voiceml_eligible(company)
+            and not self._voiceml_dnd()
             and (self.voiceml_phone or self._voiceml_browser_client(company))
         )
 
