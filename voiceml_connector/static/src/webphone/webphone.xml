@@ -10,7 +10,11 @@
                     data-icon="notifications"
                 />
                 <i t-elif="this.state.held" class="oi text-info" data-icon="pause" />
-                <i t-if="this.state.conferenceInvite" class="oi text-info" data-icon="group" />
+                <i
+                    t-if="this.state.conferenceInvite"
+                    class="oi text-info"
+                    data-icon="group"
+                />
                 <span
                     t-if="this.state.practice"
                     class="o_voiceml_practice_badge badge text-bg-warning ms-1"
@@ -39,7 +43,10 @@
                 t-if="this.state.open"
                 class="o_voiceml_webphone_menu dropdown-menu dropdown-menu-end end-0 show p-3"
             >
-                <div t-if="this.state.status === 'unconfigured'" class="text-muted small">
+                <div
+                    t-if="this.state.status === 'unconfigured'"
+                    class="text-muted small"
+                >
                     The browser phone is not set up. Ask an administrator to turn it on.
                     <button
                     t-if="this.state.canPractice"
@@ -216,10 +223,14 @@
                 </div>
                 <t t-else="">
                     <div class="d-flex align-items-center gap-2 mb-2">
-                        <span t-attf-class="o_voiceml_status_dot {{ this.state.status }}" />
+                        <span
+                            t-attf-class="o_voiceml_status_dot {{ this.state.status }}"
+                        />
                         <span class="fw-bold small flex-grow-1">
                             <t t-if="this.state.status === 'registered'">Ready</t>
-                            <t t-elif="this.state.status === 'registering'">Connecting…</t>
+                            <t
+                                t-elif="this.state.status === 'registering'"
+                            >Connecting…</t>
                             <t t-elif="this.state.error">Sign-in refused</t>
                             <t t-elif="this.state.status === 'failed'">Offline</t>
                             <t t-else="">…</t>
@@ -324,7 +335,10 @@
                         class="o_voiceml_calls_from small text-primary mb-2"
                     >Your calls are placed from your phone: it rings first, then the number.</div>
 
-                    <div t-if="this.state.error" class="alert alert-danger small p-2 mb-2">
+                    <div
+                        t-if="this.state.error"
+                        class="alert alert-danger small p-2 mb-2"
+                    >
                         <div t-out="this.state.error" />
                         <button
                             type="button"
@@ -442,7 +456,10 @@
                         class="o_voiceml_reconnecting small text-warning mb-2"
                         role="status"
                     >
-                        <i class="oi me-1" data-icon="refresh" />Connection lost. Reconnecting…
+                        <i
+                        class="oi me-1"
+                        data-icon="refresh"
+                    />Connection lost. Reconnecting…
                     </div>
                     <CallVideo
                         t-if="this.showVideo"
@@ -830,7 +847,10 @@
                         >End</button>
                     </div>
 
-                    <div t-if="this.state.phase === 'incoming'" class="btn-group w-100 mb-2">
+                    <div
+                        t-if="this.state.phase === 'incoming'"
+                        class="btn-group w-100 mb-2"
+                    >
                         <button
                             class="btn btn-success"
                             t-on-click="this.answer"
@@ -1553,7 +1573,9 @@
                         >
                             <i class="oi" data-icon="directions_car" />
                         </button>
-                        <t t-if="this.state.recordingPolicy !== 'off' and this.state.phase">
+                        <t
+                            t-if="this.state.recordingPolicy !== 'off' and this.state.phase"
+                        >
                             <button
                                 t-if="this.state.recording.automatic"
                                 class="btn btn-outline-danger active"
@@ -1586,7 +1608,11 @@
                                     class="oi oi-spin"
                                     data-icon="autorenew"
                                 />
-                                <i t-else="" class="oi oi-filled text-danger" data-icon="circle" />
+                                <i
+                                    t-else=""
+                                    class="oi oi-filled text-danger"
+                                    data-icon="circle"
+                                />
                             </button>
                         </t>
                     </div>
@@ -1626,7 +1652,10 @@
                 >
                     <i class="oi me-1" data-icon="group" />Conference
                 </div>
-                <div t-if="this.state.waiting" class="o_voiceml_mini_waiting small mb-1">
+                <div
+                    t-if="this.state.waiting"
+                    class="o_voiceml_mini_waiting small mb-1"
+                >
                     <i class="oi text-warning me-1" data-icon="notifications" />
                     Also calling: <t t-out="this.state.waiting.label" />
                     <div class="btn-group btn-group-sm w-100 mt-1">
@@ -1893,8 +1922,18 @@
         <div
             t-attf-class="o_voiceml_video rounded mb-2 {{ this.state.remote ? 'o_voiceml_video_remote' : '' }} {{ this.props.camera === 'on' ? 'o_voiceml_video_local' : '' }}"
         >
-            <video t-ref="this.remoteRef" class="o_voiceml_remote" autoplay="" playsinline="" />
-            <video t-ref="this.localRef" class="o_voiceml_local" autoplay="" playsinline="" />
+            <video
+                t-ref="this.remoteRef"
+                class="o_voiceml_remote"
+                autoplay=""
+                playsinline=""
+            />
+            <video
+                t-ref="this.localRef"
+                class="o_voiceml_local"
+                autoplay=""
+                playsinline=""
+            />
             <span
                 t-if="!this.state.remote"
                 class="o_voiceml_no_picture small"

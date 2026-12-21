@@ -1,5 +1,4 @@
 import base64
-import importlib.util
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -8,7 +7,6 @@ from freezegun import freeze_time
 
 from odoo.exceptions import UserError
 from odoo.tests import Form, new_test_user, tagged
-from odoo.tools.misc import file_path
 
 from odoo.addons.sms.tools.sms_api import SmsApi
 

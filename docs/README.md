@@ -3,7 +3,7 @@
 This repository holds three components that work together, and one optional add-on for a
 company whose provider is Twilio:
 
-- **`voiceml_connector`**: an Odoo 19.0 Community module. It routes calls to your
+- **`voiceml_connector`**: an Odoo 20.0 Community module. It routes calls to your
   numbers, logs calls, stores recordings and voicemail, sends and receives SMS, places
   click-to-call and AI-agent calls, runs the browser phone, and holds all configuration.
 - **`voiceml_crm`**: an optional Odoo add-on that depends on `crm` and
@@ -74,9 +74,9 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
   calls reach nobody and are not logged. During a call the panel shrinks to a mini
   phone, in a window of its own where the browser offers Picture-in-Picture. With
   several Odoo tabs open, one holds the phone and the others show and control its call.
-- **Click-to-call.** Every phone field gets a Call button. With a registered browser
-  phone it dials from the browser. Otherwise it rings the user's own phone first, then
-  dials the number with the user's caller ID.
+- **Click-to-call.** Odoo's Call buttons call through VoiceML, and lists get one too.
+  With a registered browser phone it dials from the browser. Otherwise it rings the
+  user's own phone first, then dials the number with the user's caller ID.
 - **Business hours.** A number routed to a user can answer only inside a weekly schedule
   and its holidays, each one date; outside it, play a message or go to voicemail.
 - **Call log.** Every call is a `voiceml.call` record with direction, numbers, contact,
@@ -115,7 +115,7 @@ See [Known limitations](limitations.md) for the full list.
 
 ## Requirements at a glance
 
-- Odoo 19.0 Community (PostgreSQL), with the modules `base`, `mail`, `phone_validation`,
+- Odoo 20.0 Community (PostgreSQL), with the modules `base`, `mail`, `phone_validation`,
   `rpc`, `sms` and `web` (all standard). The CRM add-on also needs `crm`.
 - The Python packages `voiceml` (0.9.9 is the tested version), `phonenumbers` and
   `httpx` in Odoo's environment.

@@ -105,7 +105,6 @@ voiceml_connector/
 │   └── sms.py                 SMS provider hook, tracker, receipt reconciliation,
 │                              a sent text tagged with its number
 ├── wizards/sms_composer.py    Send From in the SMS composer
-├── migrations/                upgrade steps for existing databases
 ├── tools/
 │   ├── client.py              the one place a REST client is made
 │   ├── profile.py             loads and validates the provider profile
@@ -114,9 +113,9 @@ voiceml_connector/
 │   ├── media.py               scoped media downloads and MIME validation
 │   └── sms_api.py             the SMS sender
 ├── data/                      provider profile + schema, technical users, crons, tools
-├── security/                  groups, access rights, record rules
+├── security/                  groups, and access rights with their domains
 ├── views/                     settings, menus, forms, lists
-├── static/src/phone_field/    the Call button on phone fields
+├── static/src/phone_field/    the handler of Odoo's Call buttons, and one for lists
 ├── static/src/webphone/       the browser phone panel and the SDK loader; card.esm.js
 │                              the number card, activities.esm.js the Activities tab,
 │                              tabs.esm.js the phone shared between the browser's tabs

@@ -1,11 +1,4 @@
-import {
-    Component,
-    onWillStart,
-    onWillUpdateProps,
-    proxy,
-    t,
-    useProps,
-} from "@odoo/owl";
+import {Component, onWillStart, onWillUpdateProps, proxy, t, useProps} from "@odoo/owl";
 import {_t} from "@web/core/l10n/translation";
 import {deserializeDateTime} from "@web/core/l10n/dates";
 import {OUTCOMES} from "./recent.esm";

@@ -1,4 +1,4 @@
-1. Install the module in an Odoo 19.0 Community instance with the Python packages
+1. Install the module in an Odoo 20.0 Community instance with the Python packages
    `voiceml`, `phonenumbers` and `httpx` available (the VoiceML RTC SDK is bundled). See
    `requirements.txt`. The module depends on the standard modules `base`, `mail`,
    `phone_validation`, `rpc`, `sms` and `web`.
@@ -17,16 +17,6 @@ VoiceML RTC SDK. On a Twilio company, install the optional `voiceml_twilio_phone
 add-on, which ships Twilio's Voice JavaScript SDK. The browser must allow microphone
 access.
 
-When upgrading an existing database to 19.0.1.1.0, update with
-`-u voiceml_connector,voiceml_crm`: a migration updates the record rule that lets
-ring-group members see the calls that rang them.
-
-When upgrading to 19.0.2.0.0, update with
-`-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the modules installed). The
-SIP extensions and their passwords are dropped and `voiceml_twilio_inbound` is retired;
-a VoiceML company then sets up the browser phone with a signing key and a TwiML App.
-
-When upgrading to 19.0.2.2.0, update with `-u voiceml_connector`: a migration updates
-the record rule so that the colleague an internal call rang can see it. Then press
-**Route Browser Calls to Odoo** again, so that calls between colleagues get their final
-status.
+To move a database from Odoo 19, first update the connector there to its latest version
+from the `19.0` branch: its upgrade steps run on Odoo 19 only. Then upgrade the database
+to Odoo 20 and update the module with the code of the `20.0` branch.

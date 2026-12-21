@@ -4,7 +4,7 @@
 
 | Item                             | Detail                                                                                                                                                               |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Odoo                             | 19.0 Community, PostgreSQL                                                                                                                                           |
+| Odoo                             | 20.0 Community, PostgreSQL                                                                                                                                           |
 | Python packages                  | `voiceml` (0.9.9 is the tested version), `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
 | Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                                                                               |
 | Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                |
@@ -19,7 +19,7 @@ without the relay. Only AI agents need it.
 
 ## Try it locally with Docker Compose
 
-`compose.yaml` at the repository root starts PostgreSQL 16, Odoo 19.0 with the `voiceml`
+`compose.yaml` at the repository root starts PostgreSQL 16, Odoo 20.0 with the `voiceml`
 package, and the relay.
 
 ```bash
@@ -47,12 +47,12 @@ stack can only receive calls through a tunnel or a reverse proxy.
    pip install voiceml==0.9.9 phonenumbers httpx
    ```
 
-   `requirements.txt` at the repository root lists them. On the official `odoo:19.0`
+   `requirements.txt` at the repository root lists them. On the official `odoo:20.0`
    image, Debian's `typing_extensions` is too old and cannot be removed by pip;
    `docker/odoo/Dockerfile` shows the working install:
 
    ```dockerfile
-   FROM odoo:19.0
+   FROM odoo:20.0
    USER root
    RUN pip install --no-cache-dir --break-system-packages --ignore-installed \
            "typing_extensions>=4.16" \
@@ -200,6 +200,29 @@ Account**, route the numbers, set each user's phone, and set up the browser phon
 Update the code, restart Odoo with
 `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (leave out the add-ons that are
 not installed), and restart the relay.
+
+### From Odoo 19
+
+The connector for Odoo 20 has no steps for databases of earlier connector versions:
+
+1. On Odoo 19, update the connector to its latest version from the `19.0` branch, and
+   follow the notes below for the versions you pass.
+2. Upgrade the database to Odoo 20 with Odoo's upgrade service, as for any Odoo
+   database. This step has not been tried with the connector yet: test it on a copy.
+3. Run the connector from the `20.0` branch, with
+   `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the add-ons installed).
+
+What is different on Odoo 20:
+
+- Odoo's own **Call** button on a phone field calls through VoiceML for VoiceML users,
+  where Odoo 19 had a second button beside it. Everyone else's still opens the device's
+  phone.
+- The access rights and the rules on which records a user sees are one list,
+  `security/ir.access.csv`. It is updated with the module.
+
+### Upgrading to 19.0.1.1.0
+
+This and the sections below are about updates on Odoo 19.
 
 Upgrading to 19.0.1.1.0 runs a migration that updates the "own calls" record rule on
 existing databases, so that ring-group members can read the calls that rang them. The

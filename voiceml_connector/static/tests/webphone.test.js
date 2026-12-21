@@ -623,6 +623,15 @@ test("a held call shown at sign-in can be ended, and follows the server", async 
     expect.verifySteps(["end:7"]);
 });
 
+test("the panel hangs below its icon, whole", async () => {
+    mockPhone();
+    await mountRegistered();
+    const icon = document.querySelector(`${MENU} > button`).getBoundingClientRect();
+    const menu = document.querySelector(`${MENU}_menu`).getBoundingClientRect();
+    expect(menu.height).toBeGreaterThan(100);
+    expect(menu.top).toBeGreaterThan(icon.top + icon.height / 2);
+});
+
 test("the phone icon is registered only for a user with a token", async () => {
     mockPhone();
     await makeTestApp();
@@ -813,7 +822,9 @@ test("the ringer can be muted, and stays muted for the next device", async () =>
     expect(created[0].ringer).toBe(true);
     await contains(`${MENU} button[title='Mute the ringer']`).click();
     expect(created[0].ringer).toBe(false);
-    expect(`${MENU} button[title='Mute the ringer'] .oi[data-icon='notifications_off']`).toHaveCount(1);
+    expect(
+        `${MENU} button[title='Mute the ringer'] .oi[data-icon='notifications_off']`
+    ).toHaveCount(1);
     created[0].emit("error", {code: 31202});
     await contains(`${MENU} .alert-danger button`).click();
     await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
