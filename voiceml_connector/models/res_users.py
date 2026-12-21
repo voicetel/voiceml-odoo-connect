@@ -12,11 +12,14 @@ from odoo.tools import html2plaintext
 
 from ..tools import media as media_tools
 from .voiceml_number import E164
+from .voiceml_phone import CHECK
 
 # colleagues the panel lists for one search
 MAX_COLLEAGUES = 15
 # calls the panel's recent list shows at most
 MAX_RECENT = 100
+# how long the token of a call check lives, in seconds
+CHECK_TTL = 300
 # the panel's conversations: how many, how many messages each, and how far
 # back the messages are read to find them
 MAX_THREADS = 30
@@ -181,6 +184,27 @@ class ResUsers(models.Model):
         if user._voiceml_dnd():
             answer["dnd_until"] = fields.Datetime.to_string(user.voiceml_dnd_until)
         return answer
+
+    @api.model
+    def voiceml_phone_check(self):
+        """A short-lived token for one test call, or False without a phone.
+
+        The token carries the call's single-use ticket, for the SDK's check
+        places its call without parameters. Its identity is not the user's: the
+        check's own device declines what rings it when it ends.
+        """
+        user = self.env["voiceml.call"]._voiceml_phone_user()
+        company = self.env.company
+        if not company._voiceml_phone_ready():
+            return False
+        ticket = self.env["voiceml.phone.call"].sudo()._issue_check(company, user)
+        return {
+            "token": company._voiceml_phone_token(
+                user._voiceml_phone_identity(company) + CHECK,
+                params={"Ticket": ticket},
+                ttl=CHECK_TTL,
+            )
+        }
 
     @api.model
     def voiceml_phone_held(self):

@@ -703,7 +703,9 @@ company's country. Extensions and feature codes are not dialled.
 
 ### There is no audio
 
-The call connects but nothing is heard, in one or both directions.
+The call connects but nothing is heard, in one or both directions. **Check calls** in
+the audio view (the sliders icon) places a test call and measures it, which tells a
+network problem from a microphone or speaker one.
 
 1. The browser may use the microphone, and the right input and output devices are
    selected: open the audio view (the sliders icon) and use **Test** and **Test the

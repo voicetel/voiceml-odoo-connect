@@ -271,6 +271,9 @@ close the view.
 - **Audio details** (VoiceML) lists what your browser lets the phone do, to read out to
   your administrator.
 
+- **Check calls** places a test call and says whether calls work from your browser. It
+  rings nobody and takes about 20 seconds.
+
 If the lists show "Microphone 1" and so on instead of names, press **Allow the
 microphone** and allow it when the browser asks: the browser names its devices only
 then. Your choices are remembered for you in this browser, and used for every call. A

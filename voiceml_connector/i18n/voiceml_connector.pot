@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 14:43+0000\n"
-"PO-Revision-Date: 2026-12-21 14:43+0000\n"
+"POT-Creation-Date: 2026-12-21 14:53+0000\n"
+"PO-Revision-Date: 2026-12-21 14:53+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -2658,6 +2658,11 @@ msgid "Call"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__is_check
+msgid "Call Check"
+msgstr ""
+
+#. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
 msgid "Call Parking"
 msgstr ""
@@ -2692,6 +2697,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Call back"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Call check"
 msgstr ""
 
 #. module: voiceml_connector
@@ -2806,6 +2817,12 @@ msgid ""
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Calls work from this browser."
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__voiceml_mms_capable
 msgid "Can Send Picture Messages"
 msgstr ""
@@ -2830,6 +2847,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/recent.esm.js:0
 msgid "Cancelled"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Check calls"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3020,6 +3043,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_config
 msgid "Configuration"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Connected: you should hear a message. Measuring the sound…"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3260,6 +3289,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_target_mixin.py:0
 msgid "Default values must be a dict literal."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Delay (round trip)"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4095,6 +4130,12 @@ msgid "Europe/Zurich"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Excellent"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent__extended_relay
 msgid "Extended Relay"
 msgstr ""
@@ -4113,6 +4154,12 @@ msgstr ""
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__state__failed
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_recording_analysis_mixin__analysis_state__failed
 msgid "Failed"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Fair"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4229,6 +4276,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__closed_action__voicemail
 msgid "Go to voicemail"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Good"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4557,6 +4610,12 @@ msgid "Is Host"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Jitter"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference_participant__joined
 msgid "Joined"
 msgstr ""
@@ -4727,6 +4786,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "Long delay"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Lost packets"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5027,7 +5092,7 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
-#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+#: code:addons/voiceml_connector/static/src/webphone/call_errors.esm.js:0
 msgid ""
 "No microphone could be used. Check that one is connected and not used by "
 "another application."
@@ -5117,6 +5182,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_holiday__name
 msgid "Occasion"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Odoo could not prepare the test call. Try again."
 msgstr ""
 
 #. module: voiceml_connector
@@ -5710,7 +5781,19 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Place a test call and measure it"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Place calls from your phone"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Placing a test call…"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5763,6 +5846,12 @@ msgstr ""
 msgid ""
 "Point the TwiML App's Voice URL at this Odoo's /voiceml/webhook/phone/app, "
 "creating the app if there is none"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Poor"
 msgstr ""
 
 #. module: voiceml_connector
@@ -6242,6 +6331,13 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid ""
+"Rings nobody and does not use your microphone. It takes about 20 seconds."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Ringtone"
 msgstr ""
 
@@ -6491,6 +6587,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Sound quality"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Speaker"
@@ -6564,12 +6666,30 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Stop"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Stop recording"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Stop the test call"
 msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call_recording__status__stopped
 msgid "Stopped"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Stopped for a call. Check again after it."
 msgstr ""
 
 #. module: voiceml_connector
@@ -6854,7 +6974,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
-#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+#: code:addons/voiceml_connector/static/src/webphone/call_errors.esm.js:0
 msgid ""
 "The browser refused the microphone. Allow it for this site, then call again."
 msgstr ""
@@ -6916,7 +7036,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
-#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+#: code:addons/voiceml_connector/static/src/webphone/call_errors.esm.js:0
 msgid ""
 "The call's audio could not be connected. The network may block it: check the"
 " firewall."
@@ -7009,7 +7129,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
-#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+#: code:addons/voiceml_connector/static/src/webphone/call_errors.esm.js:0
 msgid ""
 "The connection to the phone server timed out. Check the network or the "
 "firewall."
@@ -7017,7 +7137,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
-#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+#: code:addons/voiceml_connector/static/src/webphone/call_errors.esm.js:0
 msgid ""
 "The connection to the phone server was lost. Check the network or the "
 "firewall."
@@ -7139,6 +7259,22 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "The phone reported a problem with the call."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid ""
+"The phone server did not answer the test call. Ask an administrator to check"
+" the TwiML App."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid ""
+"The phone server refused the sign-in. Ask an administrator to check the "
+"browser phone settings."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7299,6 +7435,30 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_target_mixin.py:0
 msgid "The target model must have a chatter."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "The test call connected, but the network is poor for calls."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "The test call connected. Its sound could not be measured."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "The test call failed. Check the network or the firewall."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "The test call was stopped."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7512,6 +7672,14 @@ msgstr ""
 #: code:addons/voiceml_connector/models/res_users.py:0
 #: code:addons/voiceml_connector/models/sms.py:0
 msgid "This file type cannot be sent as a picture message."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_phone.py:0
+msgid ""
+"This is a test call from Odoo. If you can hear this message, the sound of "
+"your phone reaches you."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7838,6 +8006,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_caller_id_view_form
 msgid "Verify by Call"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
+msgid "Very good"
 msgstr ""
 
 #. module: voiceml_connector
