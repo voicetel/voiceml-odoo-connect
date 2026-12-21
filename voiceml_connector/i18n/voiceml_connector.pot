@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 14:33+0000\n"
-"PO-Revision-Date: 2026-12-21 14:33+0000\n"
+"POT-Creation-Date: 2026-12-21 14:43+0000\n"
+"PO-Revision-Date: 2026-12-21 14:43+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -3082,6 +3082,12 @@ msgid "Contact"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Continue this call in this tab"
+msgstr ""
+
+#. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_agent_view_form
 msgid "Conversation"
 msgstr ""
@@ -4884,6 +4890,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Moving the call…"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Mute"
 msgstr ""
 
@@ -6619,6 +6631,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Take the call here"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Take the call off hold"
 msgstr ""
 
@@ -7061,6 +7079,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "The other party did not accept the hold change."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "The other tab did not hand the call over."
 msgstr ""
 
 #. module: voiceml_connector

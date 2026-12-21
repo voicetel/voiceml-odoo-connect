@@ -27,6 +27,8 @@ const RETRY_MAX = 60000;
 // How long the provider has to end a browser leg whose other party left it
 // (put on hold or transferred) before the phone hangs it up itself.
 const LEAVE_GRACE = 5000;
+// How long another tab may take to hand its call over.
+const HANDOFF_WAIT = 15000;
 const SYSTRAY_KEY = "voiceml_connector.webphone";
 const HELD = "voiceml_phone/held";
 const PARKED = "voiceml_phone/parked";
@@ -224,6 +226,8 @@ export class Webphone extends Component {
             // The phone is in another tab: the call as that tab shows it
             elsewhere: false,
             away: false,
+            // This tab asked the one with the phone for its call
+            taking: false,
             pending: false,
             open: false,
         });
@@ -236,6 +240,8 @@ export class Webphone extends Component {
         // The call that consults the colleague or number a call goes to
         this.consultCall = null;
         this.device = null;
+        // A call another tab handed over, until this one has resumed it
+        this.handoff = null;
         this.conferenceCall = null;
         this.conferenceOperation = null;
         this.conferenceRefresh = null;
@@ -705,6 +711,7 @@ export class Webphone extends Component {
                 if (live()) {
                     this.state.error = "";
                     this.state.status = "registered";
+                    this.finishHandoff();
                 }
             });
             device.on("unregistered", () => live() && this.setOffline());
@@ -840,6 +847,7 @@ export class Webphone extends Component {
 
     stop() {
         this.stopped = true;
+        clearTimeout(this.handoffTimer);
         clearTimeout(this.leaveTimer);
         clearTimeout(this.searchTimer);
         this.releaseDevice();
@@ -2442,7 +2450,8 @@ export class Webphone extends Component {
     becomePhone() {
         this.state.elsewhere = false;
         this.state.away = false;
-        this.start();
+        // Taking a call over, the held call has to be the server's, as of now
+        this.start({refresh: Boolean(this.handoff)});
     }
 
     /** Another tab holds the phone: this one lets the device go and follows. */
@@ -2478,6 +2487,7 @@ export class Webphone extends Component {
                 muted,
                 onHold,
                 reconnecting: this.state.reconnecting,
+                canHandOver: this.canHandOver,
                 canControl: this.canControl,
                 secondLineDisabled: this.secondLineDisabled,
                 practice: this.state.practice,
@@ -2498,7 +2508,13 @@ export class Webphone extends Component {
                 this.tellTabs();
             } else if (message?.type === "command") {
                 this.runCommand(message);
+            } else if (message?.type === "handoff") {
+                this.handOver(message.id);
             }
+            return;
+        }
+        if (message?.type === "handoff-ready" || message?.type === "handoff-refused") {
+            this.onHandoffAnswer(message);
             return;
         }
         if (message?.type === "state") {
@@ -2580,6 +2596,124 @@ export class Webphone extends Component {
             return;
         }
         this.tabs.takeOver();
+    }
+
+    // Taking a call over: the call on screen in another tab continues in this one.
+    //
+    // The SDK's own take-over (a call's connectToken) starts a new call and ends
+    // the first, other party included. So Odoo moves the other party, as for a
+    // hold on Twilio: into the user's hold queue, and out of it to this tab's
+    // browser with a resume ticket. No credential goes from tab to tab.
+
+    /** One connected call and nothing beside it. */
+    get canHandOver() {
+        return (
+            this.canControl &&
+            !this.state.otherLine &&
+            !this.state.waiting &&
+            !this.state.held &&
+            !this.state.practice
+        );
+    }
+
+    /** Ask the tab with the phone for its call. */
+    takeCall() {
+        if (this.state.taking || !this.state.away?.canHandOver) {
+            return;
+        }
+        const id = `${Date.now()}-${Math.random()}`;
+        this.taking = id;
+        this.state.taking = true;
+        this.tabs.post({type: "handoff", id});
+        clearTimeout(this.handoffTimer);
+        this.handoffTimer = setTimeout(
+            () => this.onHandoffAnswer({type: "handoff-refused", id}),
+            HANDOFF_WAIT
+        );
+    }
+
+    /** The tab with the phone: the other party goes to the hold queue. */
+    async handOver(id) {
+        const call = this.session;
+        const refuse = (reason) =>
+            this.tabs.post({type: "handoff-refused", id, reason});
+        if (!this.canHandOver) {
+            // Also a second tab asking while the first is being served
+            refuse();
+            return;
+        }
+        const {muted, onHold} = this.state;
+        this.state.pending = true;
+        let held = false;
+        try {
+            held = await this.orm.call("voiceml.call", "action_browser_hold", [
+                this.state.callSid,
+            ]);
+        } catch (error) {
+            refuse(error?.data?.message);
+            return;
+        } finally {
+            this.state.pending = false;
+        }
+        this.state.held = held;
+        call.disconnect();
+        this.clearCall(call);
+        this.forgetFeedback?.();
+        this.tabs.post({type: "handoff-ready", id, muted, onHold, held});
+    }
+
+    onHandoffAnswer({type, id, reason, held, muted, onHold}) {
+        if (!id || this.taking !== id) {
+            return;
+        }
+        clearTimeout(this.handoffTimer);
+        this.taking = null;
+        this.state.taking = false;
+        if (type === "handoff-refused") {
+            this.notification.add(
+                reason || _t("The other tab did not hand the call over."),
+                {type: "warning"}
+            );
+            return;
+        }
+        this.handoff = {held, muted, onHold};
+        this.tabs.takeOver();
+    }
+
+    /** This tab has the phone now: bring the other party back to it. */
+    async finishHandoff() {
+        const handoff = this.handoff;
+        if (!handoff) {
+            return;
+        }
+        this.handoff = null;
+        this.state.held = handoff.held;
+        this.state.open = true;
+        try {
+            await this.resume();
+        } catch {
+            // Refused: the notice below, and Resume, are what is left
+        }
+        const call = this.session;
+        if (!call) {
+            this.notification.add(
+                _t("The call on hold could not be resumed: press Resume."),
+                {type: "warning"}
+            );
+            return;
+        }
+        // As it was in the other tab, before the user is heard
+        call.on("accept", () => {
+            if (this.session !== call) {
+                return;
+            }
+            if (handoff.muted && !this.state.muted) {
+                this.toggleMute();
+            }
+            if (handoff.onHold && typeof call.hold === "function") {
+                this.holdInCall(call);
+            }
+        });
     }
 
     get awayLabel() {

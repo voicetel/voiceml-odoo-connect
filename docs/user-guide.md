@@ -679,6 +679,9 @@ tabs the dialer says "The phone is in another tab."
 - **Use this tab**, between calls, moves the phone to the tab you are in, and ends the
   other tab's practice. During a call, a practice call too, the dialer says "Finish the
   current call before switching."
+- **Take the call here**, during a call, brings the call to the tab you are in, with its
+  sound and your microphone. The other person hears "Please hold." for a moment. It is
+  offered while you are on one call, with nobody waiting or on hold.
 - **Closing a tab** without the phone leaves the call running. Closing or reloading the
   tab with the phone ends its call, after the browser asks; another open tab then takes
   the phone.

@@ -1551,12 +1551,40 @@ a phone of its own.
   and the other tab releases its `Device` and follows. During a call, a practice call
   included, it is refused: "Finish the current call before switching." Taken from a tab
   in [practice](#practice-mode), the phone ends that tab's practice.
+- **Take the call here**, in a following tab during a call, brings the call along; see
+  [Taking a call to another tab](#taking-a-call-to-another-tab).
 - **Closing a following tab** changes nothing for the call.
 
 A browser without BroadcastChannel or Web Locks (`navigator.locks`, which browsers offer
 in a secure context) shares nothing: every tab registers its own phone and rings, as
 before 19.0.2.13.0. [Practice](#practice-mode) runs in the tab with the phone only; the
 other tabs are told of it.
+
+### Taking a call to another tab
+
+**Take the call here** ("Continue this call in this tab") is offered in a following tab
+while the other one has a single connected call: no second line, no call waiting or in
+the hold queue, no conference and no practice. It works the same on both providers:
+
+1. The tab with the phone asks Odoo to move the other party to the user's
+   [hold queue](#hold-queue-twilio) (`action_browser_hold`), on VoiceML too, and lets
+   its browser leg go.
+2. The asking tab takes the lock and registers, so that one tab has the audio.
+3. It resumes the call with a single-use ticket (`action_browser_resume`). A call that
+   was muted is muted again as soon as it connects, and one that was on hold on VoiceML
+   goes back on hold.
+
+The other party hears "Please hold." in between. Their leg, the call log entry and the
+rights on the call stay the same; only the browser leg is new, so the panel's timer
+starts again and a [recording](#recording) made by the user ends.
+
+If Odoo refuses the hold, or the other tab does not answer within 15 seconds, the call
+stays where it is. If the call cannot be resumed in the new tab, it waits in the hold
+queue with **Resume**. Of two tabs asking at once, one gets the call.
+
+The RTC SDK's own `handoffCall()` and `connectToken` are not used: the platform ends the
+first call, the other party with it, and runs the TwiML App for a new one. No reconnect
+credential is therefore read, stored or sent between tabs.
 
 ### A following tab
 
@@ -1969,10 +1997,11 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
   consult, park, recording, the mini phone and the panel's tabs are in that tab; another
   tab shows the call, answers, rejects, mutes, holds, switches lines and hangs up there,
   and resumes or ends a call in the hold queue. **Use this tab** moves the phone between
-  calls only. Closing the tab with the phone ends its call, and the next tab takes the
-  phone. A browser without BroadcastChannel or Web Locks registers the phone in every
-  tab, which all ring. Other browsers of the user register their own phone and ring as
-  well. See [Several tabs](#several-tabs).
+  calls, and **Take the call here** a single connected call. Closing the tab with the
+  phone ends its call, and the next tab takes the phone. A browser without
+  BroadcastChannel or Web Locks registers the phone in every tab, which all ring. Other
+  browsers of the user register their own phone and ring as well. See
+  [Several tabs](#several-tabs).
 - **Hold on Twilio:** one call on hold per user and company, for at most 15 minutes.
   **Consult** is therefore not offered while a call is in the hold queue.
 - **Two calls at most in the panel:** the call on screen and one other, waiting or on
