@@ -157,6 +157,10 @@ class VoiceMLWebhooks(http.Controller):
             )
         if number.user_id:
             user = number.user_id
+            if not user.sudo()._voiceml_eligible(company):
+                return hangup(
+                    env, env._("Sorry, this number cannot take calls right now.")
+                )
             log(user_id=user.id)
             return self._dial_user(
                 env, company, user, record=number.record_calls, number=number
@@ -173,12 +177,15 @@ class VoiceMLWebhooks(http.Controller):
         if number.menu_id:
             log()
             return number.menu_id._voiceml_document(company)
-        members = number.sudo().ring_user_ids
-        if members:
+        configured = number.sudo().with_context(active_test=False).ring_user_ids
+        if configured:
+            members = configured.filtered(
+                lambda member: member._voiceml_reachable(company.sudo())
+            )
             # the members are kept on the call: each may see it and its voicemail
             # (the webhook user has no access to res.users)
             call = log().sudo()
-            if call and not call.ring_user_ids:
+            if call and not call.ring_user_ids and members:
                 call.ring_user_ids = [Command.set(members.ids)]
             return self._dial_group(env, company, number)
         return hangup(env, env._("Sorry, this number cannot take calls right now."))
@@ -207,6 +214,8 @@ class VoiceMLWebhooks(http.Controller):
         directly: it must not be recorded.
         """
         user = user.sudo()  # the webhook user has no access to res.users
+        if not user._voiceml_eligible(company):
+            return hangup(env, env._("Sorry, this number cannot take calls right now."))
         # the schedule first: a closed number plays its message to everyone
         if number and not number._voiceml_open():
             return self._voiceml_closed(env, company, user, number)
@@ -401,10 +410,14 @@ class VoiceMLWebhooks(http.Controller):
         missed = params.get("DialCallStatus") in ("no-answer", "busy", "failed")
         if missed or params.get("DialBridged") == "false":
             user = env["res.users"].sudo().browse(user_id).exists()
-            if user and company in user.company_ids:
+            if user and user._voiceml_eligible(company):
                 if missed:  # a declined screening is not a miss
                     _call(env, params.get("CallSid"))._voiceml_notify_missed(user)
                 return self._voicemail(env, company, user)
+            call = _call(env, params.get("CallSid"))
+            if missed and call:
+                call.missed = True
+            return hangup(env, env._("Sorry, this number cannot take calls right now."))
         return hangup(env)
 
     @webhook("/voiceml/webhook/ring/dial/<int:number_id>")
@@ -442,6 +455,8 @@ class VoiceMLWebhooks(http.Controller):
     def _menu_destination(self, env, company, option, params):
         option = option.sudo()  # user_id is a res.users link
         if option.user_id:
+            if not option.user_id._voiceml_eligible(company):
+                return hangup(env, env._("Sorry, this option is not available."))
             call = _call(env, params.get("CallSid"))
             if call:
                 # the call is now this user's: to see, and to be told about
