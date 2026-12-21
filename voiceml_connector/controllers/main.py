@@ -412,7 +412,9 @@ class VoiceMLWebhooks(http.Controller):
             user = env["res.users"].sudo().browse(user_id).exists()
             if user and user._voiceml_eligible(company):
                 if missed:  # a declined screening is not a miss
-                    _call(env, params.get("CallSid"))._voiceml_notify_missed(user)
+                    call = _call(env, params.get("CallSid"))
+                    if call:
+                        call._voiceml_notify_missed(user)
                 return self._voicemail(env, company, user)
             call = _call(env, params.get("CallSid"))
             if missed and call:
