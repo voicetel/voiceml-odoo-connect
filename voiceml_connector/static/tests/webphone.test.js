@@ -240,6 +240,36 @@ test("the bundled VoiceML RTC SDK has the Device the phone drives", async () => 
     }
 });
 
+test("the real VoiceML Device accepts a replacement token after expiry", async () => {
+    const {Device} = await loadVoiceML();
+    const transport = Object.assign(new Endpoint(), {
+        identity: "odoo-test",
+        register: async () => {
+            // A successful transport registration needs no network here.
+        },
+        updateToken: (token) => expect.step(`transport:${token}`),
+        destroy: () => {
+            // This transport owns no resources.
+        },
+    });
+    const device = new Device("initial", {transport});
+    try {
+        await device.register();
+        device.on("error", ({code}) => {
+            expect.step(`error:${code}`);
+            device.updateToken("renewed");
+        });
+        transport.emit("unregistered");
+        transport.emit("error", {code: 31205});
+        transport.emit("registered");
+        expect(device.state).toBe("registered");
+        expect(device.token).toBe("renewed");
+        expect.verifySteps(["transport:initial", "error:31205", "transport:renewed"]);
+    } finally {
+        device.destroy();
+    }
+});
+
 test("the phone registers with the token and dials through the device", async () => {
     mockPhone({token: "signed-token"});
     const phone = await mountRegistered();
@@ -381,12 +411,63 @@ test("a refused sign-in waits for the user to retry", async () => {
 test("an expiring or expired token is renewed without a new device", async () => {
     mockPhone();
     const phone = await mountRegistered();
-    created[0].emit("tokenWillExpire", created[0]);
+    const device = created[0];
+    device.emit("tokenWillExpire", device);
+    device.emit("error", {code: 31205, message: "VoiceML token expired"});
     await expect.waitForSteps(["registration", "token:tok"]);
-    created[0].emit("error", {code: 20104, message: "expired"});
+    device.emit("error", {code: 20104, message: "Twilio token expired"});
     await expect.waitForSteps(["registration", "token:tok"]);
     expect(phone.state.error).toBe("");
     expect(created).toHaveLength(1);
+});
+
+test("a transient renewal failure keeps the registered device and retries", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    let fail = true;
+    onRpc("res.users", "voiceml_phone_registration", () => {
+        if (fail) {
+            fail = false;
+            expect.step("renewal failed");
+            throw new Error("server restarting");
+        }
+        expect.step("renewal succeeded");
+        return {sdk: "fake", token: "renewed", held: false};
+    });
+    const device = created[0];
+    device.emit("tokenWillExpire", device);
+    await expect.waitForSteps(["renewal failed"]);
+    expect(phone.state.status).toBe("registered");
+    expect(device.token).toBe("tok");
+    await advanceTime(2000);
+    await expect.waitForSteps(["renewal succeeded", "token:renewed"]);
+    expect(created).toHaveLength(1);
+});
+
+test("a renewal response cannot update a replaced device", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    let reply = null;
+    const pending = new Promise((resolve) => {
+        reply = resolve;
+    });
+    let requests = 0;
+    onRpc("res.users", "voiceml_phone_registration", () => {
+        expect.step("registration requested");
+        return requests++ === 0 ? pending : {sdk: "fake", token: "replacement"};
+    });
+    const device = created[0];
+    const renewal = phone.refreshToken(device);
+    await expect.waitForSteps(["registration requested"]);
+    phone.reconnect();
+    await expect.waitForSteps(["registration requested"]);
+    await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
+    reply({sdk: "fake", token: "obsolete"});
+    await renewal;
+    expect(device.destroyed).toBe(true);
+    expect(device.token).toBe("tok");
+    expect(created[1].token).toBe("replacement");
+    expect.verifySteps([]);
 });
 
 test("an incoming call rings, is answered, and a waiting one rings when it ends", async () => {

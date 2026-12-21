@@ -34,7 +34,9 @@ const QUEUE = "voiceml_phone/queue";
 const SMS = "voiceml_phone/sms";
 const CONFERENCE = "voiceml_phone/conference";
 // Errors after which the device stays signed out until it gets a new token.
-const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31207]);
+const SIGN_IN_REFUSED = new Set([20101, 31201, 31202, 31203, 31207]);
+// Twilio and VoiceML respectively.
+const TOKEN_EXPIRED = new Set([20104, 31205]);
 // How long the dial field waits for more typing before it searches.
 const SEARCH_DELAY = 250;
 const MATCHES = 8;
@@ -670,7 +672,7 @@ export class Webphone extends Component {
     }
 
     onDeviceError(error) {
-        if (error?.code === 20104) {
+        if (TOKEN_EXPIRED.has(error?.code)) {
             // Expired, for example while the computer slept: sign in again.
             this.refreshToken(this.device);
             return;
@@ -685,7 +687,22 @@ export class Webphone extends Component {
         this.setOffline();
     }
 
-    async refreshToken(device) {
+    refreshToken(device) {
+        if (!device || this.stopped || this.device !== device) {
+            return;
+        }
+        if (!this.tokenRefresh) {
+            const renewal = this.renewToken(device).finally(() => {
+                if (this.tokenRefresh === renewal) {
+                    this.tokenRefresh = null;
+                }
+            });
+            this.tokenRefresh = renewal;
+        }
+        return this.tokenRefresh;
+    }
+
+    async renewToken(device) {
         try {
             const registration = await this.phone.refresh();
             if (this.stopped || this.device !== device) {
@@ -742,6 +759,7 @@ export class Webphone extends Component {
     releaseDevice() {
         const device = this.device;
         this.device = null;
+        this.tokenRefresh = null;
         this.clearWaiting(this.waiting);
         if (this.other) {
             this.clearCall(this.other.call);
@@ -3480,12 +3498,10 @@ export const webphoneService = {
     dependencies: ["orm"],
     start(env, {orm}) {
         let pending = null;
-        let timer = null;
         let generation = 0;
 
         function load() {
             const current = ++generation;
-            clearTimeout(timer);
             let delay = RETRY_MIN;
             return new Promise((resolve) => {
                 const attempt = async () => {
@@ -3495,15 +3511,18 @@ export const webphoneService = {
                         return;
                     }
                     try {
-                        resolve(
-                            await orm.silent.call(
-                                "res.users",
-                                "voiceml_phone_registration",
-                                []
-                            )
+                        const registration = await orm.silent.call(
+                            "res.users",
+                            "voiceml_phone_registration",
+                            []
                         );
+                        resolve(current === generation ? registration : pending);
                     } catch {
-                        timer = setTimeout(attempt, delay);
+                        if (current !== generation) {
+                            resolve(pending);
+                            return;
+                        }
+                        setTimeout(attempt, delay);
                         delay = Math.min(RETRY_MAX, delay * 2);
                     }
                 };
