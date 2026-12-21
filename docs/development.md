@@ -32,7 +32,8 @@ unmodified, and excluded from formatting and linting (pre-commit skips `static/l
 
 ```
 voiceml_connector/static/lib/voiceml-rtc/
-├── voiceml-rtc.min.js      the VoiceML RTC SDK 0.4.1 browser bundle (sip.js 0.21.2 inside)
+├── voiceml-rtc.min.js      the VoiceML RTC SDK browser bundle (sip.js inside)
+├── VERSION                 the bundled npm release
 └── LICENSE                 MIT with the Commons Clause restriction, VoiceTel
 voiceml_twilio_phone/static/lib/twilio-voice/
 ├── twilio.min.js           Twilio's Voice JavaScript SDK 2.19.1
@@ -45,30 +46,20 @@ asset bundle: `static/src/webphone/sdk.esm.js` in the connector, and
 register the loader under the provider's name (`voiceml`, `twilio`). The provider name
 is the only thing that decides which SDK a company's phone loads.
 
-`voiceml-rtc.min.js` and its `LICENSE` were taken from the published npm package
-`@voicetel.com/voiceml-rtc` 0.4.1 (source: https://github.com/voicetel/voiceml-rtc-sdk):
-the tarball's SHA-512 was checked against the `dist.integrity` the registry publishes,
-and `package/dist/browser/voiceml-rtc.min.js` and `package/LICENSE` were copied as they
-are. To update it, in an empty directory outside the repository:
+Before releasing the connector, sync the bundle from the npm `latest` tag of
+`@voicetel.com/voiceml-rtc`. From the repository root:
 
 ```bash
-npm pack @voicetel.com/voiceml-rtc@<version>
-npm view @voicetel.com/voiceml-rtc@<version> dist.integrity
-echo "sha512-$(openssl dgst -sha512 -binary voicetel.com-voiceml-rtc-<version>.tgz | base64 -w0)"
+bash scripts/update-voiceml-rtc.sh --update
+bash scripts/update-voiceml-rtc.sh --check
 ```
 
-The last two lines must print the same value. Then extract the tarball and copy the two
-files over the ones in `voiceml_connector/static/lib/voiceml-rtc/`, without changing
-them:
-
-```bash
-tar -xzf voicetel.com-voiceml-rtc-<version>.tgz
-cp package/dist/browser/voiceml-rtc.min.js package/LICENSE \
-  <repository>/voiceml_connector/static/lib/voiceml-rtc/
-```
-
-Update the version named in this section, and run the browser tests: one of them checks
-that the bundle provides the `Device` the phone drives, with the methods the phone uses.
+The script verifies the tarball against npm's SHA-512 integrity value, copies the
+browser bundle and license byte for byte, and records the version in `VERSION`. The
+**VoiceML RTC SDK** workflow runs the updater's offline tests and checks all three
+against npm `latest` on pull requests and pushes to `19.0`, and daily. Review the
+upstream release notes and run the browser tests before releasing: one of them checks
+that the bundle provides the `Device` and methods the phone uses.
 
 ## Conventions
 

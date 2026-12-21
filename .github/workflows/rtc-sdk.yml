@@ -1,0 +1,26 @@
+name: VoiceML RTC SDK
+
+on:
+  pull_request:
+    branches: ["19.0"]
+  push:
+    branches: ["19.0"]
+  schedule:
+    - cron: "23 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  freshness:
+    name: Check bundled RTC SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the SDK updater
+        run: python3 scripts/test_update_voiceml_rtc.py
+      - name: Compare the bundle with npm latest
+        run: bash scripts/update-voiceml-rtc.sh --check
