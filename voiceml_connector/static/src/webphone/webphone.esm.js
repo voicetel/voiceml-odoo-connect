@@ -58,6 +58,7 @@ const LINE_FIELDS = [
     "recording",
     "recordingPending",
     "reconnecting",
+    "warnings",
 ];
 const NO_CALL = {
     phase: null,
@@ -76,11 +77,25 @@ const NO_CALL = {
     recording: false,
     recordingPending: false,
     reconnecting: false,
+    warnings: [],
     parkOpen: false,
     messagesOpen: false,
     mini: false,
     miniKeys: false,
 };
+// The SDKs' quality warnings that say the user is not heard at all; every other
+// one is about the network. The level of the other party's sound is theirs.
+const SILENT_MICROPHONE = "constant-audio-input-level";
+const IGNORED_WARNINGS = new Set(["constant-audio-output-level"]);
+// What a user can say was wrong, by the names both SDKs take.
+const SOUND_PROBLEMS = [
+    ["choppy-audio", _t("Choppy sound")],
+    ["one-way-audio", _t("One side heard nothing")],
+    ["audio-latency", _t("Long delay")],
+    ["noisy-call", _t("Noise")],
+    ["echo", _t("Echo")],
+    ["dropped-call", _t("The call dropped")],
+];
 // How long the panel's Do Not Disturb lasts, in minutes.
 const DND_MINUTES = 60;
 // What went wrong with a call, said so that the user knows what to do.
@@ -163,6 +178,10 @@ export class Webphone extends Component {
             recordingPending: false,
             // The call on screen lost its connection, and the SDK restores it
             reconnecting: false,
+            // The SDK's quality warnings in force for the call on screen
+            warnings: [],
+            // The last call can be rated: false, "ask", or "problem"
+            feedback: false,
             colleaguesOpen: false,
             colleagueQuery: "",
             colleagues: [],
@@ -209,6 +228,8 @@ export class Webphone extends Component {
             open: false,
         });
         this.session = null;
+        // The calls that had a conversation: only those can be rated
+        this.answered = new WeakSet();
         // The other line: {call, started, fields}; the waiting call
         this.other = null;
         this.waiting = null;
@@ -421,6 +442,25 @@ export class Webphone extends Component {
     /** Whether ordinary call controls must stay out of a room operation. */
     get conferencing() {
         return Boolean(this.state.conference || this.state.conferencePending);
+    }
+
+    /** What the user should know of the sound of the call on screen, or "". */
+    get qualityNotice() {
+        const {phase, warnings, reconnecting, onHold} = this.state;
+        if (phase !== "active" || reconnecting || onHold || !warnings.length) {
+            return "";
+        }
+        if (warnings.some((name) => name !== SILENT_MICROPHONE)) {
+            return _t("The network is poor: the sound may break up.");
+        }
+        // Muted, the microphone is silent because the user wants it so
+        return this.state.muted
+            ? ""
+            : _t("Your microphone sends no sound. Check that it is not muted.");
+    }
+
+    get soundProblems() {
+        return SOUND_PROBLEMS.map(([issue, label]) => ({issue, label}));
     }
 
     /** A call on screen, whatever its phase: the systray can hang it up. */
@@ -917,6 +957,7 @@ export class Webphone extends Component {
 
     track(call, phase, remote) {
         this.session = call;
+        this.forgetFeedback();
         Object.assign(this.state, {
             phase,
             remote,
@@ -925,6 +966,7 @@ export class Webphone extends Component {
             canHoldInCall: typeof call.hold === "function",
         });
         call.on("accept", () => {
+            this.answered.add(call);
             if (this.session === call) {
                 this.closeAlert();
                 this.state.callSid = call.parameters?.CallSid || "";
@@ -954,6 +996,8 @@ export class Webphone extends Component {
                 this.state.muted = Boolean(muted);
             }
         });
+        call.on("warning", (name) => this.setWarning(call, name, true));
+        call.on("warning-cleared", (name) => this.setWarning(call, name, false));
         call.on("reconnecting", () => this.setReconnecting(call, true));
         call.on("reconnected", () => this.setReconnecting(call, false));
         call.on("error", (error) => this.onCallError(call, error));
@@ -995,6 +1039,63 @@ export class Webphone extends Component {
         }
         if (over) {
             this.clearCall(call);
+        }
+    }
+
+    /**
+     * A quality warning of the SDK starts or ends for one of the calls. Only
+     * its name is used: the samples and addresses behind it are not kept.
+     */
+    setWarning(call, name, inForce) {
+        const line =
+            this.session === call
+                ? this.state
+                : this.other?.call === call
+                  ? this.other.fields
+                  : null;
+        if (!line || typeof name !== "string" || IGNORED_WARNINGS.has(name)) {
+            return;
+        }
+        const others = line.warnings.filter((warning) => warning !== name);
+        line.warnings = inForce ? [...others, name] : others;
+    }
+
+    /** Rate the last call, when its SDK can take it. Nothing is sent unasked. */
+    offerFeedback(call) {
+        if (
+            this.answered.has(call) &&
+            typeof call.postFeedback === "function" &&
+            !this.state.conference
+        ) {
+            this.rated = call;
+            this.state.feedback = "ask";
+        }
+    }
+
+    forgetFeedback() {
+        this.rated = null;
+        this.state.feedback = false;
+    }
+
+    askProblem() {
+        this.state.feedback = "problem";
+    }
+
+    /** The user's answer: a good call (5), or a bad one (1) and why. */
+    async sendFeedback(ev) {
+        const issue = ev.currentTarget.dataset.issue;
+        const call = this.rated;
+        this.forgetFeedback();
+        if (!call) {
+            return;
+        }
+        try {
+            await (issue ? call.postFeedback(1, issue) : call.postFeedback(5));
+            this.notification.add(_t("Thank you."), {type: "success"});
+        } catch {
+            this.notification.add(_t("The rating could not be sent."), {
+                type: "warning",
+            });
         }
     }
 
@@ -1114,6 +1215,9 @@ export class Webphone extends Component {
         }
         const conferenceCall = this.conferenceCall === call;
         const conferenceHost = this.state.conferenceHost;
+        if (!preserveConference && !this.stopped) {
+            this.offerFeedback(call);
+        }
         clearTimeout(this.leaveTimer);
         clearInterval(this.timer);
         this.closeAlert();
