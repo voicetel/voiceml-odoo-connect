@@ -80,6 +80,7 @@ class TestPhoneRegistration(VoiceMLCase):
                 "token",
                 "held",
                 "recording",
+                "video",
                 "park_slots",
                 "own_phone",
                 "practice",
@@ -2837,6 +2838,95 @@ class TestPhoneCalls(VoiceMLHttpCase):
             (inbound.sid, inbound.automatic, inbound.leg_sid),
             (sid("RE", 313), True, child),
         )
+
+    def _video_colleague(self, **values):
+        colleague = self._colleague(
+            "vml_video_peer",
+            name="Ada",
+            voiceml_phone=OTHER_NUMBER,
+            voiceml_screen=False,
+            **values,
+        )
+        colleague.voiceml_ring_browser = True
+        return colleague
+
+    def test_a_video_call_rings_the_browser_and_asks_for_direct_media(self):
+        colleague = self._video_colleague()
+        self.company.write(
+            {"voiceml_phone_video": True, "voiceml_browser_recording": "choice"}
+        )
+        calls = self.Call.with_user(self.user)
+        listed = self.env["res.users"].with_user(self.user).voiceml_phone_colleagues
+        registration = (
+            self.env["res.users"].with_user(self.user).voiceml_phone_registration()
+        )
+        if PROVIDER != "voiceml":
+            self.assertFalse(registration["video"])
+            self.assertFalse(listed("Ada")[0]["video"])
+            with self.assertRaises(UserError):
+                calls.action_browser_call(False, False, colleague.id, True)
+            return
+        self.assertTrue(registration["video"])
+        self.assertTrue(listed("Ada")[0]["video"])
+        ticket = calls.action_browser_call(False, False, colleague.id, True)
+        self.assertTrue(ticket["video"])
+        app = {"From": f"client:{self.identity()}", "To": "colleague"}
+        (dial,) = ET.fromstring(
+            self.post(APP, {"CallSid": BROWSER, "Ticket": ticket["ticket"], **app}).text
+        )
+        (leg,) = dial  # their phone has no picture
+        self.assertEqual(leg.tag, "Client")
+        self.assertEqual(leg.findtext("Identity"), self.identity(colleague))
+        self.assertEqual(
+            {item.get("name"): item.get("value") for item in leg.iter("Parameter")},
+            {"BypassMedia": "true", "Video": "true"},
+        )
+        self.assertEqual(dial.get("answerOnBridge"), "true")
+        self.assertIsNone(dial.get("record"))
+        # the sound does not pass the recorder: neither side may record
+        self._event("in-progress", call=LEG, From=f"client:{self.identity()}")
+        called = {
+            "account_sid": ACCOUNT_SID,
+            "to": f"client:{self.identity(colleague)}",
+            "status": "in-progress",
+            "parent_call_sid": BROWSER,
+        }
+        for user, browser in ((self.user, BROWSER), (colleague, LEG)):
+            controls = self.Call.with_user(user)
+            api, updates = self._api({LEG: called})
+            with self.subTest(user=user.login), api:
+                state = controls.action_browser_recording(browser)
+                self.assertFalse(state["can_record"])
+                with self.assertRaises(UserError):
+                    controls.action_browser_record(browser)
+                self.assertFalse(updates)
+        # any other call is dialed as before
+        ticket = calls.action_browser_call(False, False, colleague.id)
+        self.assertFalse(ticket["video"])
+        (dial,) = ET.fromstring(
+            self.post(APP, {"CallSid": CONSULT, "Ticket": ticket["ticket"], **app}).text
+        )
+        self.assertEqual([leg.tag for leg in dial], ["Client", "Number"])
+        self.assertFalse(list(dial.iter("Parameter")))
+        self.assertIsNone(dial.get("answerOnBridge"))
+
+    def test_no_video_call_where_it_cannot_be_one(self):
+        colleague = self._video_colleague()
+        calls = self.Call.with_user(self.user)
+        with self.assertRaises(UserError):  # off until the company turns it on
+            calls.action_browser_call(False, False, colleague.id, True)
+        self.company.voiceml_phone_video = True
+        with self.assertRaises(UserError):  # not to a number
+            calls.action_browser_call(DESTINATION, False, False, True)
+        self.company.voiceml_browser_recording = "always"
+        self.assertFalse(self.company._voiceml_phone_video())
+        with self.assertRaises(UserError):  # every call is recorded
+            calls.action_browser_call(False, False, colleague.id, True)
+        self.company.voiceml_browser_recording = "off"
+        colleague.voiceml_ring_browser = False
+        with self.assertRaises(UserError):  # their phone alone rings
+            calls.action_browser_call(False, False, colleague.id, True)
+        self.assertFalse(self.Phone.search_count([("video", "=", True)]))
 
     def test_always_survives_hold_and_records_an_internal_call_once(self):
         self.company.voiceml_browser_recording = "always"
