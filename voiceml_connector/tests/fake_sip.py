@@ -9,6 +9,11 @@ from .common import ACCOUNT_SID, json_response, sid
 ID = "[A-Z]{2}[0-9a-f]{32}"
 # collection path: (the list's member, the SID's prefix)
 COLLECTIONS = {
+    "v1/IpRecords": ("ip_records", "IL"),
+    "v1/SourceIpMappings": ("source_ip_mappings", "IB"),
+    "v1/ConnectionPolicies": ("connection_policies", "NY"),
+    "v1/ConnectionPolicies/*/Targets": ("targets", "NE"),
+    "v1/ByocTrunks": ("byoc_trunks", "BY"),
     "SIP/Domains": ("domains", "SD"),
     "SIP/Domains/*/CredentialListMappings": ("credential_list_mappings", ""),
     "SIP/Domains/*/IpAccessControlListMappings": (
@@ -30,6 +35,7 @@ class FakeSip:
         self.page_size = page_size
         self.count = 0
         self.registrations = []
+        self.hosts = set()  # {(a v1 resource, the host it was asked of)}
         self.recording = {}  # {domain path: setting}
         self.items = {}  # {collection path: {sid: resource}}
         self.sent = []  # (method, path, form) of everything but a GET
@@ -63,6 +69,7 @@ class FakeSip:
         return values
 
     def __call__(self, request):
+        self.hosts.add((request.url.path.startswith("/v1/"), request.url.host))
         path = request.url.path.split(f"/Accounts/{ACCOUNT_SID}/", 1)[-1]
         path = path.removesuffix(".json").strip("/")
         form = self._form(request) if request.method == "POST" else {}

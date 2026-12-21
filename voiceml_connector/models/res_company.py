@@ -5,8 +5,10 @@ import logging
 import re
 import secrets
 import time
+from datetime import timedelta
 from urllib.parse import urlsplit
 
+import voiceml
 from voiceml.webhooks import validate_request
 
 from odoo import api, fields, models
@@ -91,6 +93,17 @@ class ResCompany(models.Model):
     voiceml_sms = fields.Boolean("Send SMS via VoiceML")
     voiceml_sms_number_id = fields.Many2one(
         "voiceml.number", "Default SMS Number", check_company=True
+    )
+
+    voiceml_sip_sync = fields.Selection(
+        [("off", "Off"), ("hourly", "Every Hour"), ("daily", "Every Day")],
+        "Load SIP Configuration",
+        default="off",
+        required=True,
+        help="Bring what changed at the provider into Odoo by itself.",
+    )
+    voiceml_sip_synced_at = fields.Datetime(
+        "SIP Configuration Loaded", readonly=True, copy=False
     )
 
     voiceml_phone_enabled = fields.Boolean(
@@ -307,7 +320,7 @@ class ResCompany(models.Model):
         return self._voiceml_notify(self.env._("Balance: %s", self.voiceml_balance))
 
     def action_voiceml_sync(self):
-        """Apps, then numbers, then caller IDs; idempotent, never pushes back."""
+        """Apps, numbers, caller IDs, then SIP; idempotent, never pushes back."""
         self.ensure_one()
         self._voiceml_check_admin()
         env = self.with_context(voiceml_sync=True).with_company(self).env
@@ -338,7 +351,11 @@ class ResCompany(models.Model):
                 "Removed numbers no longer on the account: %s", ", ".join(removed)
             )
         sticky = bool(removed)
-        return self._voiceml_notify(message, sticky=sticky)
+        try:
+            summary, failed = self._voiceml_sip_summary(self._voiceml_load_sip())
+        except UserError as exc:
+            summary, failed = exc.args[0], True
+        return self._voiceml_notify(f"{message}\n{summary}", sticky=sticky or failed)
 
     @api.model
     def _voiceml_sip_kinds(self):
@@ -349,6 +366,11 @@ class ResCompany(models.Model):
             "voiceml.sip.ip.list",
             "voiceml.sip.ip.address",
             "voiceml.sip.domain",
+            "voiceml.sip.ip.record",
+            "voiceml.sip.source.mapping",
+            "voiceml.connection.policy",
+            "voiceml.connection.policy.target",
+            "voiceml.byoc.trunk",
         ]
 
     def _voiceml_sync_lock(self):
@@ -367,25 +389,86 @@ class ResCompany(models.Model):
         self.ensure_one()
         self._voiceml_check_admin()
         self.check_access("read")
-        self._voiceml_sync_lock()
-        added = changed = removed = 0
-        with client.client(self) as sdk:
-            for kind in self._voiceml_sip_kinds():
-                counts = self.env[kind]._voiceml_load(self, sdk)
-                added += counts[0]
-                changed += counts[1]
-                removed += counts[2]
-        action = self._voiceml_notify(
-            self.env._(
-                "SIP configuration loaded: %(added)s added, %(changed)s changed, "
-                "%(removed)s removed.",
-                added=added,
-                changed=changed,
-                removed=removed,
-            )
-        )
+        message, failed = self._voiceml_sip_summary(self._voiceml_load_sip())
+        action = self._voiceml_notify(message, sticky=failed)
+        if failed:
+            action["params"]["type"] = "warning"
         action["params"]["next"] = {"type": "ir.actions.client", "tag": "soft_reload"}
         return action
+
+    def _voiceml_load_sip(self):
+        """Load every kind, and note how it went; return the report's lines.
+
+        A kind that cannot be loaded keeps what Odoo has of it and does not stop the
+        others, unless the account cannot be asked at all.
+        """
+        self.ensure_one()
+        self._voiceml_sync_lock()
+        Sync = self.env["voiceml.sip.sync"].sudo()
+        lines = Sync
+        for sequence, kind in enumerate(self._voiceml_sip_kinds()):
+            Kind, counts, error = self.env[kind], (0, 0, 0), False
+            try:
+                with (
+                    self.env.cr.savepoint(),
+                    client.client(self, voice=Kind._voiceml_voice) as sdk,
+                ):
+                    counts = Kind._voiceml_load(self, sdk)
+            except UserError as exc:
+                if isinstance(
+                    exc.__cause__,
+                    (voiceml.AuthenticationError, voiceml.APIConnectionError),
+                ):
+                    raise
+                error = exc.args[0]
+            lines |= Sync._note(self, kind, sequence, counts, error)
+        # found by SID, and the trunks came after the domains
+        self.env["voiceml.sip.domain"].invalidate_model(["byoc_trunk_id"])
+        self.sudo().voiceml_sip_synced_at = fields.Datetime.now()
+        return lines
+
+    def _voiceml_sip_summary(self, lines):
+        """What to tell the user of a load, and whether some of it failed."""
+        message = self.env._(
+            "SIP configuration loaded: %(added)s added, %(changed)s changed, "
+            "%(removed)s removed.",
+            added=sum(lines.mapped("added")),
+            changed=sum(lines.mapped("changed")),
+            removed=sum(lines.mapped("removed")),
+        )
+        failed = lines.filtered("error")
+        for line in failed:
+            message += "\n" + self.env._(
+                "Not loaded: %(kind)s. %(error)s", kind=line.name, error=line.error
+            )
+        return message, bool(failed)
+
+    @api.model
+    def _cron_voiceml_load_sip(self):
+        """Load the companies that asked for it. A company that fails is noted in
+        its report and does not stop the next one."""
+        yesterday = fields.Datetime.now() - timedelta(hours=23)
+        for company in self.search(
+            [
+                ("voiceml_account_sid", "!=", False),
+                "|",
+                ("voiceml_sip_sync", "=", "hourly"),
+                "&",
+                ("voiceml_sip_sync", "=", "daily"),
+                "|",
+                ("voiceml_sip_synced_at", "=", False),
+                ("voiceml_sip_synced_at", "<", yesterday),
+            ]
+        ):
+            try:
+                with self.env.cr.savepoint():
+                    company.with_company(company)._voiceml_load_sip()
+            except UserError as exc:
+                _logger.info("SIP configuration of company %s: %s", company.id, exc)
+                for sequence, kind in enumerate(company._voiceml_sip_kinds()):
+                    self.env["voiceml.sip.sync"]._note(
+                        company, kind, sequence, (0, 0, 0), exc.args[0]
+                    )
 
     def action_voiceml_extensions(self, quiet=True):
         """The extensions, with who is registered now where the provider says it."""

@@ -1,16 +1,17 @@
 import logging
 from ast import literal_eval
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from psycopg2 import IntegrityError
 
+from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form, new_test_user, tagged
 from odoo.tools import SQL, mute_logger
 
 from ..models import voiceml_sync_mixin
 from ..tools import profile
-from .common import PROVIDER, VoiceMLCase, sid
+from .common import PROVIDER, FakeApi, VoiceMLCase, sid
 from .fake_sip import FakeSip
 
 DOMAINS = "SIP/Domains"
@@ -100,13 +101,13 @@ class TestSipDomains(SipCase):
         self.api.add(DOMAINS, domain_name="a.example.com")
         self.counts(added=1)
         self.api.refuse("GET", DOMAINS, status=500)
-        self.refused("failed to answer", self.load)
+        self.assertIn("SIP Domain. The provider failed to answer", self.load())
         self.assertEqual(len(self.domains), 1)
         self.api.refusals.clear()
         self.patch(voiceml_sync_mixin, "MAX_PAGES", 1)
         for number in range(3):
             self.api.add(DOMAINS, domain_name=f"d{number}.example.com")
-        self.refused("does not end", self.load)
+        self.assertIn("SIP Domain. The provider's list does not end", self.load())
         self.assertEqual(len(self.domains), 1, "part of a list removes nothing")
 
     def test_one_load_at_a_time(self):
@@ -832,3 +833,235 @@ class TestSipExtensions(SipCase):
         self.api.refuse("GET", "SIP/Registrations", status=500)
         self.assertEqual(len(self.extensions), 2)
         self.refused("failed to answer", second.action_refresh_registrations)
+
+
+@tagged("post_install", "-at_install")
+class TestSipTrunks(SipCase):
+    def test_load(self):
+        """All kinds, in one load, whatever points at what; from the right hosts."""
+        domain = self.api.add(DOMAINS, domain_name="a.example.com")
+        record = self.api.add(
+            "v1/IpRecords", ip_address="192.0.2.1", cidr_prefix_length=32
+        )
+        self.api.add(
+            "v1/SourceIpMappings",
+            ip_record_sid=record["sid"],
+            sip_domain_sid=domain["sid"],
+        )
+        policy = self.api.add("v1/ConnectionPolicies", friendly_name="Carrier")
+        for number in range(3):  # two pages
+            self.api.add(
+                f"v1/ConnectionPolicies/{policy['sid']}/Targets",
+                target=f"sip:gw{number}.example.com",
+                priority=number,
+                weight=5,
+                enabled=number != 1,
+            )
+        trunk = self.api.add(
+            "v1/ByocTrunks",
+            friendly_name="Trunk",
+            connection_policy_sid=policy["sid"],
+            from_domain_sid=domain["sid"],
+            cnam_lookup_enabled=True,
+        )
+        domain["byoc_trunk_sid"] = trunk["sid"]
+        self.counts(added=8)
+        self.counts()
+        self.assertFalse(self.api.sent)
+        here = self.env["voiceml.sip.domain"].search([])
+        self.assertEqual(here.source_mapping_ids.ip_record_id.ip_address, "192.0.2.1")
+        trunk = here.byoc_trunk_id
+        self.assertEqual((trunk.friendly_name, trunk.from_domain_id), ("Trunk", here))
+        self.assertEqual(
+            trunk.policy_id.target_ids.mapped("enabled"), [True, False, True]
+        )
+        hosts = profile.get(self.env, PROVIDER)
+        self.assertEqual(
+            self.api.hosts, {(False, hosts["api_host"]), (True, hosts["voice_host"])}
+        )
+
+    def test_another_api_host_serves_everything(self):
+        self.company.voiceml_api_host = "api.example.com"
+        self.load()
+        self.assertEqual({host for _voice, host in self.api.hosts}, {"api.example.com"})
+
+    def test_ip_records(self):
+        domain = self.env["voiceml.sip.domain"].create({"domain_name": "a.example.com"})
+        record = self.env["voiceml.sip.ip.record"].create(
+            {
+                "ip_address": "192.0.2.1",
+                "mapping_ids": [Command.create({"domain_id": domain.id})],
+            }
+        )
+        self.assertEqual(
+            self.api.sent[-1],
+            (
+                "POST",
+                "v1/SourceIpMappings",
+                {"ip_record_sid": record.sid, "sip_domain_sid": domain.sid},
+            ),
+        )
+        self.assertEqual(domain.source_mapping_ids, record.mapping_ids)
+        self.refused("new record", record.write, {"ip_address": "192.0.2.2"})
+        other = self.env["voiceml.sip.domain"].create({"domain_name": "b.example.com"})
+        record.mapping_ids.domain_id = other
+        self.assertEqual(self.api.sent[-1][2], {"sip_domain_sid": other.sid})
+        # VoiceML assigns addresses itself, and refuses them here
+        self.api.refuse("POST", "v1/IpRecords", "Not authorized", status=403)
+        self.refused(
+            "has not assigned 192.0.2.9",
+            self.env["voiceml.sip.ip.record"].create,
+            {"ip_address": "192.0.2.9"},
+        )
+
+    def test_connection_policies(self):
+        policy = self.env["voiceml.connection.policy"].create(
+            {
+                "friendly_name": "Carrier",
+                "target_ids": [
+                    Command.create({"target": "sip:a.example.com"}),
+                    Command.create({"target": "sip:b@example.com", "priority": 1}),
+                ],
+            }
+        )
+        path = f"v1/ConnectionPolicies/{policy.sid}"
+        self.assertEqual(
+            [sent[:2] for sent in self.api.sent],
+            [("POST", "v1/ConnectionPolicies")] + [("POST", f"{path}/Targets")] * 2,
+        )
+        self.assertEqual(policy.target_ids.sorted()[0].target, "sip:b@example.com")
+        target = policy.target_ids[0]
+        self.api.sent.clear()
+        target.enabled = False
+        self.assertEqual(
+            self.api.sent,
+            [("POST", f"{path}/Targets/{target.sid}", {"enabled": False})],
+        )
+        for values in (
+            {"target": "https://a.example.com"},
+            {"target": "sip:"},
+            {"weight": 0},
+            {"priority": -1},
+        ):
+            with self.assertRaises(ValidationError), self.env.cr.savepoint():
+                target.write(values)
+
+    def test_trunks(self):
+        policy = self.env["voiceml.connection.policy"].create({"friendly_name": "C"})
+        trunk = self.env["voiceml.byoc.trunk"].create(
+            {"friendly_name": "T", "policy_id": policy.id}
+        )
+        self.assertEqual(
+            self.api.sent[-1][2]["connection_policy_sid"],
+            policy.sid,
+        )
+        with Form(
+            self.env["voiceml.sip.domain"].create({"domain_name": "a.example.com"})
+        ) as form:
+            form.byoc_trunk_id = trunk
+        self.assertEqual(self.api.sent[-1][2], {"byoc_trunk_sid": trunk.sid})
+        domain = form.record
+        trunk.write({"policy_id": False, "from_domain_id": domain.id})
+        self.assertEqual(
+            self.api.sent[-1][2],
+            {"connection_policy_sid": "", "from_domain_sid": domain.sid},
+        )
+        domain.byoc_trunk_id = False
+        self.assertEqual(self.api.sent[-1][2], {"byoc_trunk_sid": ""})
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            trunk.voice_url = "ftp://example.com"
+        self.counts()
+
+
+@tagged("post_install", "-at_install")
+class TestSipSync(SipCase):
+    def _lines(self, company=None):
+        company = company or self.company
+        lines = self.env["voiceml.sip.sync"].search([("company_id", "=", company.id)])
+        return {line.kind: line for line in lines}
+
+    def _cron(self):
+        self.env["res.company"]._cron_voiceml_load_sip()
+
+    def test_a_failing_kind_does_not_stop_the_others(self):
+        self.api.add(DOMAINS, domain_name="a.example.com")
+        self.api.add("SIP/CredentialLists", friendly_name="Office")
+        self.counts(added=2)
+        self.api.add(DOMAINS, domain_name="b.example.com")
+        self.api.add("SIP/CredentialLists", friendly_name="Home")
+        self.api.refuse("GET", DOMAINS, status=500)
+        action = self.company.action_voiceml_load_sip()
+        self.assertEqual(
+            (action["params"]["type"], action["params"]["sticky"]), ("warning", True)
+        )
+        self.assertIn("1 added", action["params"]["message"])
+        lines = self._lines()
+        self.assertEqual(
+            list(lines), self.company._voiceml_sip_kinds(), "in the order they load"
+        )
+        domains = lines["voiceml.sip.domain"]
+        self.assertEqual(domains.name, "SIP Domain")
+        self.assertIn("failed to answer", domains.error)
+        self.assertEqual(domains.added, 0)
+        lists = lines["voiceml.sip.credential.list"]
+        self.assertEqual((lists.added, lists.error), (1, False))
+        self.api.refusals.clear()
+        self.counts(added=1)
+        self.assertFalse(domains.error)
+
+    def test_an_account_that_cannot_be_asked(self):
+        self.api.refuse("GET", "SIP/CredentialLists", status=401)
+        self.refused("rejected the Account SID", self.load)
+        self.assertFalse(self._lines(), "nothing was loaded, nothing is reported")
+        self.company.voiceml_sip_sync = "hourly"
+        self._cron()
+        errors = [line.error for line in self._lines().values()]
+        self.assertTrue(all("rejected the Account SID" in error for error in errors))
+        self.assertEqual(len(errors), len(self.company._voiceml_sip_kinds()))
+        self.assertFalse(self.company.voiceml_sip_synced_at)
+
+    def test_schedule(self):
+        domain = self.api.add(DOMAINS, domain_name="a.example.com")
+        self._cron()
+        self.assertFalse(self.api.hosts, "off until it is switched on")
+        other = self.env["res.company"].create(
+            {
+                "name": "Other",
+                "voiceml_provider": PROVIDER,
+                "voiceml_account_sid": "AC" + "b" * 32,
+                "voiceml_sip_sync": "hourly",  # but it has no key
+            }
+        )
+        self.company.voiceml_sip_sync = "daily"
+        self._cron()
+        Domain = self.env["voiceml.sip.domain"]
+        self.assertEqual(Domain.search([]).sid, domain["sid"])
+        self.assertIn("API key first", self._lines(other)["voiceml.sip.domain"].error)
+        domain["friendly_name"] = "Changed there"
+        self._cron()
+        self.assertFalse(Domain.search([]).friendly_name, "once a day")
+        self.company.voiceml_sip_synced_at -= timedelta(days=1)
+        self._cron()
+        self.assertEqual(Domain.search([]).friendly_name, "Changed there")
+        self.api.items[DOMAINS].clear()
+        self.company.voiceml_sip_sync = "hourly"
+        self._cron()
+        self.assertFalse(Domain.search([]))
+        self.assertEqual(self._lines()["voiceml.sip.domain"].removed, 1)
+
+    def test_sync_account_loads_it_too(self):
+        self.api.add(DOMAINS, domain_name="a.example.com")
+        numbers = FakeApi()
+
+        def both(request):
+            sip = "/SIP/" in request.url.path or request.url.path.startswith("/v1/")
+            return (self.api if sip else numbers)(request)
+
+        with self.mock_api(both):
+            message = self.company.action_voiceml_sync()["params"]["message"]
+        self.assertIn("SIP configuration loaded: 1 added", message)
+        self.api.refuse("GET", "SIP/CredentialLists", status=401)
+        with self.mock_api(both):
+            action = self.company.action_voiceml_sync()
+        self.assertIn("rejected the Account SID", action["params"]["message"])
+        self.assertTrue(action["params"]["sticky"])

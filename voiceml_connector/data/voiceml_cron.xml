@@ -44,4 +44,11 @@
         <field name="interval_number">1</field>
         <field name="interval_type">minutes</field>
     </record>
+    <record id="cron_load_sip" model="ir.cron">
+        <field name="name">VoiceML: load SIP configurations</field>
+        <field name="model_id" ref="base.model_res_company" />
+        <field name="code">model._cron_voiceml_load_sip()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+    </record>
 </odoo>

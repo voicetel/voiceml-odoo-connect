@@ -169,13 +169,43 @@ class VoiceMLSipDomain(models.Model):
         "Emergency Caller SID",
         help="The number (PN…) presented to the emergency services.",
     )
+    # the SID is what is synced: a trunk and a domain may point at each other,
+    # and one of them has to be loaded first
     byoc_trunk_sid = fields.Char("BYOC Trunk SID")
+    byoc_trunk_id = fields.Many2one(
+        "voiceml.byoc.trunk",
+        "BYOC Trunk",
+        compute="_compute_byoc_trunk_id",
+        inverse="_inverse_byoc_trunk_id",
+        check_company=True,
+        help="Calls into the domain are taken as calls of this trunk.",
+    )
+    source_mapping_ids = fields.One2many(
+        "voiceml.sip.source.mapping", "domain_id", "Addresses Sent Here"
+    )
     has_device_settings = fields.Boolean(compute="_compute_has_device_settings")
 
     @api.depends("company_id")
     def _compute_has_device_settings(self):
         for domain in self:
             domain.has_device_settings = domain._voiceml_profile()["sip_devices"]
+
+    @api.depends("byoc_trunk_sid", "company_id")
+    def _compute_byoc_trunk_id(self):
+        for domain in self:
+            domain.byoc_trunk_id = bool(domain.byoc_trunk_sid) and self.env[
+                "voiceml.byoc.trunk"
+            ].search(
+                [
+                    ("sid", "=", domain.byoc_trunk_sid),
+                    ("company_id", "=", domain.company_id.id),
+                ],
+                limit=1,
+            )
+
+    def _inverse_byoc_trunk_id(self):
+        for domain in self:
+            domain.byoc_trunk_sid = domain.byoc_trunk_id.sid
 
     @api.depends(
         "sip_registration", "register_credential_list_ids", "call_credential_list_ids"

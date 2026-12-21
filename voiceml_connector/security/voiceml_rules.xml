@@ -113,4 +113,34 @@
         <field name="model_id" ref="model_voiceml_sip_ip_address" />
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="rule_sip_ip_record_company" model="ir.rule">
+        <field name="name">VoiceML SIP IP record: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_ip_record" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_source_mapping_company" model="ir.rule">
+        <field name="name">VoiceML SIP source mapping: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_source_mapping" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_connection_policy_company" model="ir.rule">
+        <field name="name">VoiceML connection policy: multi-company</field>
+        <field name="model_id" ref="model_voiceml_connection_policy" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_connection_policy_target_company" model="ir.rule">
+        <field name="name">VoiceML connection policy target: multi-company</field>
+        <field name="model_id" ref="model_voiceml_connection_policy_target" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_byoc_trunk_company" model="ir.rule">
+        <field name="name">VoiceML BYOC trunk: multi-company</field>
+        <field name="model_id" ref="model_voiceml_byoc_trunk" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_sync_company" model="ir.rule">
+        <field name="name">VoiceML SIP sync report: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_sync" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>

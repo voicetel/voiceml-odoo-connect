@@ -35,6 +35,7 @@ class VoiceMLSyncMixin(models.AbstractModel):
     _voiceml_items = ""  # the member of a list page that holds the resources
     _voiceml_map = {}  # {Odoo field: the SDK's name}
     _voiceml_fixed = ()  # fields the provider takes at creation only
+    _voiceml_voice = False  # whether it is one of the v1 Voice resources
     _voiceml_children = ()  # one2many fields whose records are created with this one
     _voiceml_parent = None  # the field of the resource this one belongs to
     # fields that are read and sent with requests of their own: see
@@ -254,7 +255,7 @@ class VoiceMLSyncMixin(models.AbstractModel):
         done = 0
         try:
             for company in {company for company, _job in jobs}:
-                with client.client(company) as sdk:
+                with client.client(company, voice=self._voiceml_voice) as sdk:
                     for owner, job in jobs:
                         if owner == company:
                             for _accepted in job(sdk):
@@ -283,16 +284,23 @@ class VoiceMLSyncMixin(models.AbstractModel):
             # constraints first: the provider is not asked for what Odoo refuses
             records.flush_recordset()
 
-            parent = self._voiceml_parent
             self._voiceml_push(
                 [
                     (record.company_id, record._voiceml_create_job)
                     for record in records
                     # one made together with its parent is sent by the parent
-                    if not parent or record[parent].sid
+                    if not record._voiceml_waits()
                 ]
             )
         return records
+
+    def _voiceml_waits(self):
+        """Whether the record points at one the provider does not have yet."""
+        self.ensure_one()
+        return any(
+            self._fields[name].type == "many2one" and self[name] and not self[name].sid
+            for name in filter(None, (*self._voiceml_map, self._voiceml_parent))
+        )
 
     def _voiceml_create_job(self, sdk):
         """Send a new record, with all that was entered with it, or none of it."""
