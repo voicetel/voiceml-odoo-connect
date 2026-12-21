@@ -41,3 +41,19 @@ A domain is where SIP devices sign in and where SIP calls arrive.
 | **BYOC Trunk SID**                                    | The trunk of your own carrier for the domain                                                                                                                                                                               |
 
 Deleting a domain signs its devices out for good.
+
+## Credential lists
+
+A credential is a user name and password that a device signs in or calls with.
+Credentials are kept in lists, and a list is what a domain accepts.
+
+- **New Credential** on a list asks for the user name. Odoo makes the password, gives it
+  to the provider and shows it **once**, with a button to copy it. It is not stored in
+  Odoo and the provider does not return it. If it is lost, use **New Password**: the
+  phones that use the credential are signed out until they have the new one.
+- A user name has 1 to 32 characters and cannot be changed. Create another credential.
+- **On VoiceML the name of a list can be its caller ID.** When the name is a phone
+  number, the list's devices present that number when they call. The form says so, and
+  warns when the number is not one of the company's validated caller IDs. Any other name
+  is only a name.
+- Deleting a list deletes its credentials.

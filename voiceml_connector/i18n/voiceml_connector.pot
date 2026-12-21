@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 19:28+0000\n"
-"PO-Revision-Date: 2026-12-21 19:28+0000\n"
+"POT-Creation-Date: 2026-12-21 19:41+0000\n"
+"PO-Revision-Date: 2026-12-21 19:41+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -255,6 +255,13 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_phone_call_ticket_uniq
 msgid "A ticket is issued once."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip_credential.py:0
+msgid ""
+"A user name has 1 to 32 characters, without spaces or any of @ : ; < > \"."
 msgstr ""
 
 #. module: voiceml_connector
@@ -2847,6 +2854,11 @@ msgid "Caller IDs"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__caller_id_state
+msgid "Caller Id State"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__state__pending
 msgid "Calling"
 msgstr ""
@@ -2905,6 +2917,7 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/card.xml:0
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_wizard_view_form
 msgid "Cancel"
 msgstr ""
 
@@ -3013,6 +3026,11 @@ msgid "Choppy sound"
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_password_view_form
+msgid "Close"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/card.xml:0
 msgid "Close the number card"
@@ -3054,6 +3072,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue_call__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sync_mixin__company_id
@@ -3236,6 +3256,11 @@ msgid "Could not send the text."
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_wizard_view_form
+msgid "Create"
+msgstr ""
+
+#. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_call_view_form
 msgid "Create Record"
 msgstr ""
@@ -3273,7 +3298,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference_participant__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue_call__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__create_uid
 msgid "Created by"
 msgstr ""
@@ -3294,9 +3323,29 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference_participant__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue_call__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__create_date
 msgid "Created on"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__credential_list_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__credential_list_id
+msgid "Credential List"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_sip_credential_list
+msgid "Credential Lists"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__credential_ids
+msgid "Credentials"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3460,7 +3509,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue_call__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_recording_analysis_mixin__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sync_mixin__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__display_name
@@ -3640,6 +3693,13 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "Enter a phone number."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_password_view_form
+msgid ""
+"Enter it in the phone now. Odoo does not keep it and the provider\n"
+"                    does not show it: if it is lost, make a new one."
 msgstr ""
 
 #. module: voiceml_connector
@@ -4583,7 +4643,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue_call__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_recording_analysis_mixin__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sync_mixin__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__id
@@ -4810,6 +4874,11 @@ msgid "Kind"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_credential_list__caller_id_state__known
+msgid "Known"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_llm_key
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_llm_key
 msgid "LLM API Key"
@@ -4858,7 +4927,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference_participant__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue_call__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__write_uid
 msgid "Last Updated by"
 msgstr ""
@@ -4879,7 +4952,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference_participant__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue_call__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__write_date
 msgid "Last Updated on"
 msgstr ""
@@ -4934,6 +5011,7 @@ msgid "Listening: say something…"
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_list
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_domain_view_list
 msgid "Load From Provider"
 msgstr ""
@@ -5205,6 +5283,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference__name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__friendly_name
 msgid "Name"
 msgstr ""
 
@@ -5223,6 +5302,23 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_caller_id__state__new
 msgid "New"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip_credential.py:0
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_form
+msgid "New Credential"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_form
+msgid "New Password"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sip_credential_wizard
+msgid "New SIP Credential"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5421,6 +5517,13 @@ msgid "Odoo could not prepare the test call. Try again."
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_wizard_view_form
+msgid ""
+"Odoo makes a password, gives it to the provider and shows it to\n"
+"                    you once."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/sms.py:0
 #: code:addons/voiceml_connector/tools/sms_api.py:0
@@ -5466,6 +5569,11 @@ msgid ""
 "Off: the browser phone records nothing. User's Choice: a button starts and "
 "stops a recording. Always: every call placed or answered in the browser is "
 "recorded from the answer, and cannot be stopped."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_form
+msgid "Office phones"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5996,6 +6104,17 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__partner_id
 msgid "Partner"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__password
+msgid "Password"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip_credential.py:0
+msgid "Password of %s"
 msgstr ""
 
 #. module: voiceml_connector
@@ -6623,6 +6742,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call_recording__sid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__sid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__sid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__sid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sync_mixin__sid
 msgid "SID"
@@ -6634,8 +6755,18 @@ msgid "SIP"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_sip_credential_list
+msgid "SIP Credential Lists"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_sip_domain
 msgid "SIP Domains"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sip_password
+msgid "SIP Password"
 msgstr ""
 
 #. module: voiceml_connector
@@ -6697,6 +6828,13 @@ msgstr ""
 msgid ""
 "Saving changes the domain at the provider at once, and\n"
 "                        deleting it here deletes it there."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_form
+msgid ""
+"Saving changes the list at the provider at once, and\n"
+"                        deleting it here deletes it there, with its credentials."
 msgstr ""
 
 #. module: voiceml_connector
@@ -6784,6 +6922,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_agent.py:0
 msgid "Set the company's public relay URL first."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_sip_credential_list__caller_id_state
+msgid ""
+"Set when the name is a phone number, which VoiceML presents as the caller ID"
+" of the list's devices."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7525,6 +7670,18 @@ msgid "The key is one of 0-9, * or #."
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_form
+msgid ""
+"The list's devices present this number when they call, but\n"
+"                        it is not one of the company's validated caller IDs."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_form
+msgid "The list's devices present this number when they call."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "The message could not be sent."
@@ -7663,6 +7820,13 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "The phone went offline. It reconnects by itself."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_form
+msgid ""
+"The phones that use this credential are signed out until they have the new "
+"password. Go on?"
 msgstr ""
 
 #. module: voiceml_connector
@@ -8128,6 +8292,8 @@ msgid "This recording is too large to play here."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_credential_list_sid_uniq
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_credential_sid_uniq
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_domain_sid_uniq
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sync_mixin_sid_uniq
 msgid "This resource is already loaded."
@@ -8369,6 +8535,11 @@ msgid "UTC"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_credential_list__caller_id_state__unknown
+msgid "Unknown"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/tools/profile.py:0
 msgid "Unknown VoiceML provider %s."
@@ -8433,6 +8604,13 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__user_id
 #: model:res.groups,name:voiceml_connector.group_voiceml_user
 msgid "User"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__username
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__username
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__username
+msgid "User Name"
 msgstr ""
 
 #. module: voiceml_connector
@@ -8598,6 +8776,16 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_sms_tracker__voiceml_sid
 msgid "VoiceML SID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sip_credential
+msgid "VoiceML SIP Credential"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sip_credential_list
+msgid "VoiceML SIP Credential List"
 msgstr ""
 
 #. module: voiceml_connector

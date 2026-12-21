@@ -10,6 +10,8 @@ ID = "[A-Z]{2}[0-9a-f]{32}"
 # collection path: (the list's member, the SID's prefix)
 COLLECTIONS = {
     "SIP/Domains": ("domains", "SD"),
+    "SIP/CredentialLists": ("credential_lists", "CL"),
+    "SIP/CredentialLists/*/Credentials": ("credentials", "CR"),
 }
 
 
@@ -63,7 +65,9 @@ class FakeSip:
         if self._collection(path):
             if request.method == "GET":
                 return self._list(request, path)
-            return json_response(self.add(path, **form), 201)
+            item = self.add(path, **form)
+            answer = {key: item[key] for key in item if key != "password"}
+            return json_response(answer, 201)
         parent, _slash, key = path.rpartition("/")
         if key == "Recording":  # a setting of the domain, never created
             setting = self.recording.setdefault(
@@ -80,7 +84,7 @@ class FakeSip:
                 del self.items[path]
             return httpx.Response(204)
         item.update(form)
-        return json_response(item)
+        return json_response({key: item[key] for key in item if key != "password"})
 
     def _list(self, request, path):
         member = self._collection(path)[0]

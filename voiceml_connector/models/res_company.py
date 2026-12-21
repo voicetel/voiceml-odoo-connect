@@ -343,7 +343,11 @@ class ResCompany(models.Model):
     @api.model
     def _voiceml_sip_kinds(self):
         """The synced SIP models, each after those its records point at."""
-        return ["voiceml.sip.domain"]
+        return [
+            "voiceml.sip.domain",
+            "voiceml.sip.credential.list",
+            "voiceml.sip.credential",
+        ]
 
     def _voiceml_sync_lock(self):
         """One load of an account at a time; two would create everything twice."""

@@ -1,8 +1,10 @@
+import logging
+
 from psycopg2 import IntegrityError
 
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form, new_test_user, tagged
-from odoo.tools import mute_logger
+from odoo.tools import SQL, mute_logger
 
 from ..models import voiceml_sync_mixin
 from ..tools import profile
@@ -318,3 +320,156 @@ class TestSipDomains(SipCase):
                     self.assertIn(target, kinds[:number], f"{name}.{field}")
         for provider in profile.PROFILES.values():
             self.assertIn("sip_devices", provider)
+
+
+@tagged("post_install", "-at_install")
+class TestSipCredentials(SipCase):
+    LISTS = "SIP/CredentialLists"
+
+    def _list(self, name="Office"):
+        item = self.env["voiceml.sip.credential.list"].create({"friendly_name": name})
+        return item, f"{self.LISTS}/{item.sid}"
+
+    def _stored(self, text):
+        """The columns of this module's tables, and the messages, that hold ``text``."""
+        self.env.flush_all()
+        self.env.cr.execute(
+            """
+            SELECT table_name, column_name FROM information_schema.columns
+             WHERE table_schema = current_schema()
+               AND (table_name LIKE 'voiceml%%' OR table_name IN
+                    ('mail_message', 'mail_tracking_value', 'ir_logging'))
+               AND data_type IN ('character varying', 'text', 'jsonb')
+            """
+        )
+        found = []
+        for table, column in self.env.cr.fetchall():
+            self.env.cr.execute(
+                SQL(
+                    "SELECT 1 FROM %s WHERE strpos(%s::text, %s) > 0 LIMIT 1",
+                    SQL.identifier(table),
+                    SQL.identifier(column),
+                    text,
+                )
+            )
+            if self.env.cr.fetchone():
+                found.append((table, column))
+        return found
+
+    def test_load(self):
+        for number in range(3):
+            there = self.api.add(self.LISTS, friendly_name=f"List {number}")
+            for name in ("101", "102", "103"):
+                self.api.add(f"{self.LISTS}/{there['sid']}/Credentials", username=name)
+        self.counts(added=12)
+        self.counts()
+        lists = self.env["voiceml.sip.credential.list"].search([])
+        self.assertEqual(lists.mapped("friendly_name"), ["List 0", "List 1", "List 2"])
+        for item in lists:
+            self.assertEqual(
+                item.credential_ids.mapped("username"), ["101", "102", "103"]
+            )
+            self.assertEqual(item.credential_ids.company_id, self.company)
+        self.api.items[self.LISTS].pop(lists[0].sid)  # with its credentials
+        self.counts(removed=1)
+        self.assertEqual(self.env["voiceml.sip.credential"].search_count([]), 6)
+
+    def test_the_password_is_shown_once_and_kept_nowhere(self):
+        # as an administrator and not as the superuser: a dialog that may not be
+        # opened would lose a password the provider already has
+        self.env = self.env(
+            user=new_test_user(
+                self.env,
+                "vml_sip_boss",
+                groups="base.group_user,voiceml_connector.group_voiceml_admin",
+            )
+        )
+        item, path = self._list()
+        action = item.action_new_credential()
+        wizard = Form(self.env[action["res_model"]].with_context(**action["context"]))
+        wizard.username = "101"
+        with self.assertLogs(level="DEBUG") as logs:
+            shown = wizard.save().action_create()
+            logging.getLogger("test").debug("at least one line")
+        credential = item.credential_ids
+        self.assertEqual(credential.username, "101")
+        sent = self.api.sent[-1]
+        self.assertEqual(sent[:2], ("POST", f"{path}/Credentials"))
+        password = sent[2]["password"]
+        self.assertRegex(
+            password, r"^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[a-zA-Z0-9]{20}$"
+        )
+        dialog = Form(self.env[shown["res_model"]].with_context(**shown["context"]))
+        self.assertEqual((dialog.username, dialog.password), ("101", password))
+        dialog.save()  # nothing in the dialog does; the password is not kept
+
+        shown = credential.action_set_password()
+        method, where, form = self.api.sent[-1]
+        self.assertEqual(
+            (method, where), ("POST", f"{path}/Credentials/{credential.sid}")
+        )
+        self.assertEqual(shown["context"]["default_password"], form["password"])
+        self.assertNotEqual(form["password"], password)
+        self.assertEqual(self._stored(password) + self._stored(form["password"]), [])
+        self.assertTrue(self._stored(credential.sid), "the search does find things")
+        self.assertNotIn(password, "\n".join(logs.output))
+        self.counts()  # and a load does not bring it either
+
+    def test_refused_password(self):
+        item, path = self._list()
+        self.api.refuse("POST", f"{path}/Credentials", "exists already in list")
+        self.refused(
+            "exists already",
+            self.env["voiceml.sip.credential"].create,
+            {"credential_list_id": item.id, "username": "101"},
+        )
+        self.assertFalse(item.credential_ids)
+
+    def test_change_and_delete(self):
+        item, path = self._list()
+        credentials = self.env["voiceml.sip.credential"].create(
+            [{"credential_list_id": item.id, "username": name} for name in "abc"]
+        )
+        self.api.sent.clear()
+        item.friendly_name = "Reception"
+        self.assertEqual(
+            self.api.sent, [("POST", path, {"friendly_name": "Reception"})]
+        )
+        self.refused("new record", credentials[0].write, {"username": "z"})
+        other, _path = self._list("Other")
+        self.refused(
+            "new record", credentials[0].write, {"credential_list_id": other.id}
+        )
+        self.api.sent.clear()
+        gone = f"{path}/Credentials/{credentials[0].sid}"
+        with Form(item) as form:
+            form.credential_ids.remove(index=0)
+        self.assertEqual(self.api.sent, [("DELETE", gone, {})])
+        self.api.sent.clear()
+        item.unlink()  # the provider deletes what is in it
+        self.assertEqual(self.api.sent, [("DELETE", path, {})])
+        self.assertFalse(credentials.exists())
+
+    def test_user_names(self):
+        item, _path = self._list()
+        for name in ("a b", "a@b", "x" * 33, "a:b"):
+            with self.assertRaises(ValidationError), self.env.cr.savepoint():
+                self.env["voiceml.sip.credential"].create(
+                    {"credential_list_id": item.id, "username": name}
+                )
+
+    def test_a_name_that_is_a_number_is_the_caller_id(self):
+        self.env["voiceml.caller.id"].create(
+            {"phone": "+15005550006", "state": "validated"}
+        )
+        voiceml = PROVIDER == "voiceml"
+        for name, expected in (
+            ("+1 (500) 555-0006", "known"),
+            ("5005550006", "known"),
+            ("+15005550007", "unknown"),
+            ("Floor 2", False),
+            ("102", False),
+            ("", False),
+        ):
+            item = self.env["voiceml.sip.credential.list"].new({"friendly_name": name})
+            self.assertEqual(item.caller_id_state, voiceml and expected, name)
