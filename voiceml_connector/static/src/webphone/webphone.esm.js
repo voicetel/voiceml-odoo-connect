@@ -313,6 +313,7 @@ export class Webphone extends Component {
             onLeader: () => this.becomePhone(),
             onFollower: () => this.followPhone(),
             onMessage: (message) => this.onTabMessage(message),
+            onAsk: (name, args) => name === "dial" && this.dialForTab(args),
         });
         // The tab with the phone tells the others what its call is doing
         useEffect(
@@ -2941,7 +2942,7 @@ export class Webphone extends Component {
     }
 
     /** A command from another tab, for the call in this one. */
-    runCommand({name, args = {}}) {
+    runCommand({name}) {
         const commands = {
             answer: () => this.answer(),
             reject: () => this.reject(),
@@ -2953,7 +2954,6 @@ export class Webphone extends Component {
             declineWaiting: () => this.declineWaiting(),
             resume: () => this.resume(),
             hangupHeld: () => this.hangupHeld(),
-            dial: () => this.dialFromField(args.number, args.leadId || false),
         };
         commands[name]?.();
     }
@@ -2961,18 +2961,11 @@ export class Webphone extends Component {
     /**
      * A Call button in this tab: the tab with the phone dials it, when it is
      * ready, on no call, not practising and not placing calls from the
-     * user's phone; otherwise the button places its own callback.
+     * user's phone; otherwise the button places its own callback. That tab
+     * has the last word, for its phone may be busy by the time it is asked.
      */
     async dialElsewhere(value, leadId) {
-        const away = this.state.away;
-        if (
-            away?.status !== "registered" ||
-            away.phase ||
-            away.practice ||
-            away.conference ||
-            away.conferencePending ||
-            away.callsFromPhone
-        ) {
+        if (!this.state.away || !this.canDialForTab(this.state.away)) {
             return false;
         }
         let number = false;
@@ -2984,12 +2977,32 @@ export class Webphone extends Component {
         if (!number) {
             return false;
         }
-        this.sendCommand("dial", {number, leadId});
+        return this.tabs.ask("dial", {number, leadId});
+    }
+
+    /** Whether a phone, here or as its tab tells it, is free for that call. */
+    canDialForTab({status, busy, practice, callsFromPhone}) {
+        return status === "registered" && !busy && !practice && !callsFromPhone;
+    }
+
+    /** Another tab's Call button: true once this phone takes the call on. */
+    dialForTab({number, leadId}) {
+        const {status, practice} = this.state;
+        const {phoneBusy: busy, callsFromPhone} = this;
+        if (
+            this.stopped ||
+            !this.device ||
+            this.idleHandoffTimer ||
+            !this.canDialForTab({status, busy, practice, callsFromPhone})
+        ) {
+            return false;
+        }
+        this.dial(number, leadId || false);
         return true;
     }
 
-    sendCommand(name, args = {}) {
-        this.tabs.post({type: "command", name, args});
+    sendCommand(name) {
+        this.tabs.post({type: "command", name});
     }
 
     remote(ev) {
