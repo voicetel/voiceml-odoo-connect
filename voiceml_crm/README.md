@@ -28,7 +28,7 @@ the phone provider when available. Otherwise it sends the saved WAV recording (u
 MB) to the model API. It sends the transcript for summarization and stores both results
 on the call. This feature belongs to VoiceML Connector and works without this add-on;
 its settings and limits are described in
-[Recorded-call analysis](../docs/configuration.md#10-recorded-call-analysis).
+[Recorded-call analysis](../docs/configuration.md#11-recorded-call-analysis).
 
 The **VoiceML** tab on a lead shows the latest processed call summary that the current
 user has permission to read. **VoiceML Calls** opens the history and the full
