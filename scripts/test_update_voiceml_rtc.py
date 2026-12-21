@@ -12,17 +12,10 @@ import unittest
 from pathlib import Path
 
 UPDATE_SCRIPT = Path(__file__).with_name("update-voiceml-rtc.sh")
-ARCHIVE_NAME = "voicetel.com-voiceml-rtc-9.8.7.tgz"
-FILES = {
-    "voiceml-rtc.min.js": b"published bundle\n",
-    "LICENSE": b"published license\n",
-    "VERSION": b"9.8.7\n",
-}
-
 FAKE_NPM = """#!/usr/bin/env bash
 set -eu
 registry='--registry https://registry.npmjs.org/'
-package=@voicetel.com/voiceml-rtc
+package=$TEST_PACKAGE
 pack="pack $registry --pack-destination ${5-} --ignore-scripts --silent"
 case "$*" in
     "view --prefer-online $registry $package@latest version")
@@ -30,7 +23,8 @@ case "$*" in
     "view $registry $package@9.8.7 dist.integrity")
         printf '%s\\n' "$TEST_INTEGRITY" ;;
     "$pack $package@9.8.7")
-        cp "$TEST_ARCHIVE" "$5/" ;;
+        cp "$TEST_ARCHIVE" "$5/"
+        basename "$TEST_ARCHIVE" ;;
     *)
         printf 'Unexpected npm invocation: %s\\n' "$*" >&2
         exit 1 ;;
@@ -39,12 +33,18 @@ esac
 
 
 class TestUpdateVoiceMLRTC(unittest.TestCase):
+    provider = "voiceml"
+    package = "@voicetel.com/voiceml-rtc"
+    bundle_dir = "voiceml_connector/static/lib/voiceml-rtc"
+    bundle_member = "dist/browser/voiceml-rtc.min.js"
+    license = "LICENSE"
+
     def setUp(self):
         super().setUp()
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         workspace = Path(temporary.name)
-        self.bundle = workspace / "voiceml_connector/static/lib/voiceml-rtc"
+        self.bundle = workspace / self.bundle_dir
         self.bundle.mkdir(parents=True)
         scripts = workspace / "scripts"
         scripts.mkdir()
@@ -52,28 +52,31 @@ class TestUpdateVoiceMLRTC(unittest.TestCase):
         npm = workspace / "npm"
         npm.write_text(FAKE_NPM)
         npm.chmod(0o755)
-        archive = workspace / ARCHIVE_NAME
+        archive = workspace / f"{self.package[1:].replace('/', '-')}-9.8.7.tgz"
+        self.files = {
+            Path(self.bundle_member).name: b"published bundle\n",
+            self.license: b"published license\n",
+            "VERSION": b"9.8.7\n",
+        }
         with tarfile.open(archive, "w:gz") as package:
-            for member, filename in (
-                ("package/dist/browser/voiceml-rtc.min.js", "voiceml-rtc.min.js"),
-                ("package/LICENSE", "LICENSE"),
-            ):
-                content = FILES[filename]
-                info = tarfile.TarInfo(member)
+            for member in (self.bundle_member, self.license):
+                content = self.files[Path(member).name]
+                info = tarfile.TarInfo(f"package/{member}")
                 info.size = len(content)
                 package.addfile(info, io.BytesIO(content))
         digest = hashlib.sha512(archive.read_bytes()).digest()
         self.env = {
             **os.environ,
             "PATH": f"{workspace}{os.pathsep}{os.environ['PATH']}",
+            "TEST_PACKAGE": self.package,
             "TEST_LATEST": "9.8.7",
             "TEST_INTEGRITY": "sha512-" + base64.b64encode(digest).decode("ascii"),
             "TEST_ARCHIVE": str(archive),
         }
 
-    def run_updater(self, *args, error=None):
+    def run_updater(self, mode, error=None):
         result = subprocess.run(
-            ["bash", self.script, *args],
+            ["bash", self.script, mode, self.provider],
             env=self.env,
             capture_output=True,
             text=True,
@@ -87,20 +90,29 @@ class TestUpdateVoiceMLRTC(unittest.TestCase):
 
     def test_update_pins_latest_and_writes_published_files(self):
         self.run_updater("--update")
-        for filename, content in FILES.items():
+        for filename, content in self.files.items():
             self.assertEqual((self.bundle / filename).read_bytes(), content)
-        self.run_updater()
+        self.run_updater("--check")
 
-    def test_check_rejects_each_mismatched_file_without_changing_it(self):
-        for filename, content in FILES.items():
+    def test_verify_rejects_each_mismatched_file_without_changing_it(self):
+        for filename, content in self.files.items():
             (self.bundle / filename).write_bytes(content)
-        for filename, content in FILES.items():
+        for filename, content in self.files.items():
             with self.subTest(filename=filename):
                 path = self.bundle / filename
-                path.write_bytes(b"stale\n")
-                self.run_updater("--check", error=f"{filename} does not match")
-                self.assertEqual(path.read_bytes(), b"stale\n")
+                changed = content + b"\n"
+                path.write_bytes(changed)
+                self.run_updater("--verify", error=f"{filename} does not match")
+                self.assertEqual(path.read_bytes(), changed)
                 path.write_bytes(content)
+
+    def test_latest_check_leaves_pin_unchanged(self):
+        self.run_updater("--update")
+        self.env["TEST_LATEST"] = "9.8.8"
+        self.run_updater("--verify")
+        self.run_updater("--check", error=f"{self.package}@9.8.8")
+        for filename, content in self.files.items():
+            self.assertEqual((self.bundle / filename).read_bytes(), content)
 
     def test_update_rejects_bad_integrity_before_writing(self):
         self.env["TEST_INTEGRITY"] = "sha512-invalid"
@@ -111,6 +123,14 @@ class TestUpdateVoiceMLRTC(unittest.TestCase):
         self.env["TEST_LATEST"] = "9.8.7-rc.1"
         self.run_updater("--update", error="Expected a stable RTC SDK version")
         self.assertEqual(list(self.bundle.iterdir()), [])
+
+
+class TestUpdateTwilioVoice(TestUpdateVoiceMLRTC):
+    provider = "twilio"
+    package = "@twilio/voice-sdk"
+    bundle_dir = "voiceml_twilio_phone/static/lib/twilio-voice"
+    bundle_member = "dist/twilio.min.js"
+    license = "LICENSE.md"
 
 
 if __name__ == "__main__":

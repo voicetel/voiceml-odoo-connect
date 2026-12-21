@@ -25,16 +25,25 @@ The whole setup, how calls flow, hold and blind transfer, and the webhooks are i
 
 ## What it contains
 
-- **The SDK.** Twilio's Voice JavaScript SDK 2.19.1, taken unmodified from the published
+- **The SDK.** Twilio's Voice JavaScript SDK, taken unmodified from the published
   `@twilio/voice-sdk` package, in `static/lib/twilio-voice/twilio.min.js`. The upstream
   licence is in `static/lib/twilio-voice/LICENSE.md`. It is loaded on demand, when the
-  phone registers.
+  phone registers. `static/lib/twilio-voice/VERSION` pins the npm release.
 - **The loader**, `static/src/sdk.esm.js`, which adds the SDK to the connector's phone
   SDKs for the provider `twilio`.
 - **One legacy route**, `POST /voiceml/webhook/twilio/app`: the TwiML App's Voice URL
   before 19.0.2.0.0. It answers like the connector's `/voiceml/webhook/phone/app`, so a
   TwiML App that still points at it keeps working. Pressing **Route Browser Calls to
   Odoo** moves the app to the new address.
+
+## Updating the SDK
+
+From the repository root, run `bash scripts/update-voiceml-rtc.sh --update twilio` to
+vendor the latest stable npm release. Review the release notes and run the browser tests
+before releasing. To verify the pinned files against npm without updating them, run
+`bash scripts/update-voiceml-rtc.sh --verify twilio`. CI verifies both providers' pinned
+releases on pull requests; the scheduled check reports when npm `latest` differs without
+changing the files.
 
 ## Upgrading to 19.0.2.0.0
 

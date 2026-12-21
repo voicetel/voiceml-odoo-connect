@@ -5,15 +5,13 @@ on:
     branches: ["19.0"]
   push:
     branches: ["19.0"]
-  schedule:
-    - cron: "23 8 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  freshness:
+  integrity:
     name: Check bundled RTC SDK
     runs-on: ubuntu-latest
     steps:
@@ -22,5 +20,7 @@ jobs:
           persist-credentials: false
       - name: Test the SDK updater
         run: python3 scripts/test_update_voiceml_rtc.py
-      - name: Compare the bundle with npm latest
-        run: bash scripts/update-voiceml-rtc.sh --check
+      - name: Verify pinned VoiceML RTC SDK
+        run: bash scripts/update-voiceml-rtc.sh --verify voiceml
+      - name: Verify pinned Twilio Voice SDK
+        run: bash scripts/update-voiceml-rtc.sh --verify twilio
