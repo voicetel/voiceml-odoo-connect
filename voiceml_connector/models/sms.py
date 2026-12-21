@@ -105,7 +105,13 @@ class SmsSms(models.Model):
             self.sudo().mapped("voiceml_attachment_ids").filtered("voiceml_sms_uuid")
         )
         if snapshots:
-            snapshots.sudo().write({"res_model": False, "res_id": 0})
+            snapshots.sudo().write(
+                {
+                    "res_model": False,
+                    "res_id": 0,
+                    "voiceml_detached_at": fields.Datetime.now(),
+                }
+            )
         return super().unlink()
 
     @api.model_create_multi
