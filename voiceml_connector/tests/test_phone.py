@@ -556,15 +556,17 @@ class TestPhoneCalls(VoiceMLHttpCase):
             )
             calls.action_browser_hold(RESUMED)
             # the first queue reports that the update took the party out of it
-            for result in ("redirected-from-bridged", "redirected"):
+            # (VoiceML and Twilio name it differently)
+            for result in ("bridged", "redirected-from-bridged", "redirected"):
                 left = self.post(held, {"CallSid": LEG, "QueueResult": result})
-                self.assertEqual(tags(left), [])
+                self.assertEqual(tags(left), ["Hangup"] if result == "bridged" else [])
                 self.assertEqual(row.state, "held", result)
             self.assertTrue(calls.action_browser_resume(row.id)["ticket"])
             row.write({"state": "parked", "ticket": False})
             for url in (held, unparked):
-                self.post(url, {"CallSid": LEG, "QueueResult": "redirected"})
-                self.assertEqual(row.state, "parked", url)
+                for result in ("bridged", "redirected"):
+                    self.post(url, {"CallSid": LEG, "QueueResult": result})
+                    self.assertEqual(row.state, "parked", (url, result))
         # a party that hung up is gone
         self.post(held, {"CallSid": LEG, "QueueResult": "hangup"})
         self.assertEqual(row.state, "done")

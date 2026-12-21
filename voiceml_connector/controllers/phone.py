@@ -150,6 +150,10 @@ class VoiceMLPhone(http.Controller):
         if result in MOVED_ON:
             # what moved the party has set the state: held again, parked, over
             return response()
+        if result == "bridged":
+            # The word on a hold that was resumed, which can come once the call
+            # is held again. The browser leg's own <Dial> action ends the row.
+            return hangup(env)
         was_held = item.state == "held"
         item._end()
         if result == "leave" and was_held and item.direction == "inbound":
@@ -190,6 +194,8 @@ class VoiceMLPhone(http.Controller):
             return hangup(env)
         if params.get("QueueResult") in MOVED_ON:
             return response()  # as for the hold queue: it may be parked again
+        if params.get("QueueResult") == "bridged":
+            return hangup(env)
         was_parked = item.state == "parked"
         parker = item.parked_by_id
         if was_parked:
