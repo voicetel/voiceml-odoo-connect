@@ -1,6 +1,7 @@
 import {advanceTime, describe, expect, test, waitFor, waitUntil} from "@odoo/hoot";
 import {
     contains,
+    makeServerError,
     mountView,
     onRpc,
     patchWithCleanup,
@@ -2418,6 +2419,141 @@ test("a call that rings in the tab with the phone is answered from another", asy
     await contains(".o_voiceml_elsewhere button[title='Answer']").click();
     await until(() => first.state.phase === "active");
     expect.verifySteps(["registration", "accept"]);
+});
+
+/** Two tabs, the first with an answered call, for the second to take over. */
+async function twoTabsWithCall() {
+    mockPhone();
+    const holding = {refused: false};
+    onRpc("voiceml.call", "action_browser_hold", ({args}) => {
+        expect.step(`hold:${args[0]}`);
+        if (holding.refused) {
+            throw makeServerError({message: "You already have a call on hold."});
+        }
+        return {id: 7, remote: DESTINATION};
+    });
+    onRpc("voiceml.call", "action_browser_resume", ({args}) => {
+        expect.step(`resume:${args[0]}`);
+        return {ticket: RESUME};
+    });
+    patchWithCleanup(navigator, {locks: fakeLocks()});
+    const first = await mountWithCleanup(Webphone);
+    await until(() => first.state.status === "registered");
+    const second = await mountWithCleanup(Webphone);
+    await until(() => second.state.away?.status === "registered");
+    first.state.entry = DESTINATION;
+    await first.dialEntry();
+    await until(() => Boolean(first.session));
+    const call = first.session;
+    call.answered();
+    second.state.open = true;
+    await until(() => second.state.away?.canHandOver === true);
+    expect.verifySteps([
+        "registration",
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+    ]);
+    return {first, second, call, holding};
+}
+
+const TAKE = ".o_voiceml_elsewhere button[title='Continue this call in this tab']";
+
+test("a call continues in another tab, muted as it was", async () => {
+    const {first, second} = await twoTabsWithCall();
+    first.toggleMute();
+    await until(() => second.state.away.muted);
+    await contains(TAKE).click();
+    await until(() => Boolean(second.session) && first.state.elsewhere);
+    expect(created).toHaveLength(2);
+    // One tab has the audio: the first let its call and its device go
+    expect(first.session).toBe(null);
+    expect(created[0].destroyed).toBe(true);
+    second.session.answered();
+    await until(() => second.canControl);
+    expect(second.state.remote).toBe(DESTINATION);
+    expect(second.state.muted).toBe(true);
+    expect(second.state.held).toBe(false);
+    expect(second.state.taking).toBe(false);
+    expect.verifySteps([
+        "mute:true",
+        `hold:${LEG}`,
+        "disconnect",
+        "registration",
+        "resume:7",
+        `connect:${RESUME}`,
+        "mute:true",
+    ]);
+});
+
+test("a call that cannot be moved stays where it is", async () => {
+    const {first, second, call, holding} = await twoTabsWithCall();
+    mockNotifications(second);
+    holding.refused = true;
+    await contains(TAKE).click();
+    await until(() => second.state.taking === false);
+    expect(first.session).toBe(call);
+    expect(first.canControl).toBe(true);
+    expect(second.state.elsewhere).toBe(true);
+    // A second line is not left behind: the button goes
+    holding.refused = false;
+    const waiting = new FakeCall({From: CALLER});
+    created[0].emit("incoming", waiting);
+    await until(() => second.state.away.canHandOver === false);
+    await until(gone(TAKE));
+    second.takeCall();
+    expect.verifySteps([`hold:${LEG}`, "notify:warning"]);
+});
+
+test("two tabs asking at once: one gets the call", async () => {
+    const {first} = await twoTabsWithCall();
+    const answers = [];
+    patchWithCleanup(first.tabs, {post: (message) => answers.push(message)});
+    const serving = first.handOver("a");
+    await first.handOver("b");
+    await serving;
+    expect(
+        answers
+            .filter(({type}) => type.startsWith("handoff"))
+            .map(({type, id}) => `${type}:${id}`)
+    ).toEqual(["handoff-refused:b", "handoff-ready:a"]);
+    // An answer to another tab, or a late one, is not this tab's
+    first.onHandoffAnswer({type: "handoff-ready", id: "a"});
+    expect(first.handoff).toBe(null);
+    expect.verifySteps([`hold:${LEG}`, "disconnect"]);
+});
+
+test("the tab with the phone closes while asked: the asking tab is told", async () => {
+    const {second} = await twoTabsWithCall();
+    mockNotifications(second);
+    patchWithCleanup(second.tabs, {post: () => undefined});
+    second.takeCall();
+    expect(second.state.taking).toBe(true);
+    await advanceTime(16000);
+    expect(second.state.taking).toBe(false);
+    expect.verifySteps(["notify:warning"]);
+});
+
+test("a call that cannot be resumed here waits with Resume", async () => {
+    const {first, second} = await twoTabsWithCall();
+    mockNotifications(second);
+    onRpc("voiceml.call", "action_browser_resume", () => {
+        expect.step("resume refused");
+        throw makeServerError({message: "refused"});
+    });
+    onRpc("res.users", "voiceml_phone_held", () => ({id: 7, remote: DESTINATION}));
+    await contains(TAKE).click();
+    await until(() => first.state.elsewhere && second.state.held?.id === 7);
+    await waitFor(HELD);
+    expect(second.session).toBe(null);
+    await until(() => !second.dialing);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect.verifySteps([
+        `hold:${LEG}`,
+        "disconnect",
+        "registration",
+        "resume refused",
+        "notify:warning",
+    ]);
 });
 
 // Conferences: host rooms, participant controls, and colleague invitations
