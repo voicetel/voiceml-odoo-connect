@@ -12,6 +12,7 @@ import {_t} from "@web/core/l10n/translation";
 import {browser} from "@web/core/browser/browser";
 import {deserializeDateTime} from "@web/core/l10n/dates";
 import {AudioSettings, applyAudioChoices} from "./audio.esm";
+import {MAX_MEDIA_COUNT, mediaFits} from "./attachments.esm";
 import {CALL_ERRORS} from "./call_errors.esm";
 import {CallActivities} from "./activities.esm";
 import {CallCheck} from "./call_check.esm";
@@ -2699,6 +2700,10 @@ export class Webphone extends Component {
             this.notification.add(_t("Practice: files are not uploaded."));
             return;
         }
+        // By their sizes, before any of them is read into memory
+        if (this.attachmentsTooLarge(files)) {
+            return;
+        }
         const generation = this.textThreadGeneration;
         for (const file of files) {
             if (this.attachmentsFull()) {
@@ -2707,6 +2712,10 @@ export class Webphone extends Component {
             try {
                 const bytes = new Uint8Array(await file.arrayBuffer());
                 if (!this.isCurrentTextThread(generation) || this.attachmentsFull()) {
+                    return;
+                }
+                // Files chosen meanwhile count too
+                if (this.attachmentsTooLarge([{size: bytes.length}])) {
                     return;
                 }
                 this.state.attachments.push(this.textAttachment(file, bytes));
@@ -2733,13 +2742,27 @@ export class Webphone extends Component {
             name: file.name || "attachment",
             mimetype,
             image: mimetype.startsWith("image/"),
+            size: bytes.length,
             data: btoa(binary),
         };
     }
 
+    attachmentsTooLarge(files) {
+        if (mediaFits(this.state.attachments, files)) {
+            return false;
+        }
+        this.notification.add(
+            _t("A picture message can carry at most 5 MB of media."),
+            {type: "warning"}
+        );
+        return true;
+    }
+
     attachmentsFull() {
-        if (this.state.attachments.length >= 10) {
-            this.notification.add(_t("A picture message can carry at most 10 files."));
+        if (this.state.attachments.length >= MAX_MEDIA_COUNT) {
+            this.notification.add(
+                _t("A picture message can carry at most %s files.", MAX_MEDIA_COUNT)
+            );
             return true;
         }
         return false;
