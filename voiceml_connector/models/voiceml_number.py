@@ -277,7 +277,7 @@ class VoiceMLNumber(models.Model):
             return
         # the webhook user may not read or post on the target records; the
         # target is chosen below from data this method validates itself
-        env = self.sudo().env
+        env = self.sudo().with_company(company).env
         message_id = f"<voiceml-{sid}@{company.id}>"
         if self._voiceml_sms_seen(message_id):
             return
@@ -290,7 +290,7 @@ class VoiceMLNumber(models.Model):
         )
         if not target:
             target = partner or env["res.partner"].create(
-                {"name": sender, "phone": sender}
+                {"name": sender, "phone": sender, "company_id": company.id}
             )
             partner = target
         body = plaintext2html(params.get("Body", ""))
@@ -351,7 +351,13 @@ class VoiceMLNumber(models.Model):
         if message.model and message.res_id and message.model in env:
             record = env[message.model].browse(message.res_id).exists()
             if record and "message_post" in dir(record):
-                return record
+                # The notification's company describes the original send. A
+                # shared target is valid, but one since moved elsewhere isn't.
+                record_company = (
+                    record.company_id if "company_id" in record._fields else False
+                )
+                if not record_company or record_company == company:
+                    return record
         number = env["voiceml.number"].search_fetch(
             [("phone", "=", line), ("company_id", "=", company.id)],
             ["target_model_id", "target_defaults"],
