@@ -278,16 +278,23 @@ If a microphone or speaker you are using is unplugged during a call, the dialer 
 microphone or speaker in use was disconnected. The phone uses the browser's default
 device."
 
+### If the connection drops during a call
+
+The dialer says "Connection lost. Reconnecting…" and brings the call back by itself.
+Stay on the line: you can still mute or hang up, and the other buttons return with the
+call. If the call cannot be saved, the dialer ends it and says why.
+
 ### If a call fails
 
-| Message                                                                                       | What to do                                                            |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| The browser refused the microphone. Allow it for this site, then call again.                  | Allow the microphone in the browser's site settings                   |
-| No microphone could be used. Check that one is connected and not used by another application. | Connect a headset, or close the application that holds the microphone |
-| The connection to the phone server timed out. Check the network or the firewall.              | Check your network connection; if it persists, ask your administrator |
-| The connection to the phone server was lost. Check the network or the firewall.               | The same                                                              |
-| The call's audio could not be connected. The network may block it: check the firewall.        | Ask your administrator: the network may block the call's audio        |
-| The phone could not complete the call.                                                        | Call again; if it persists, ask your administrator                    |
+| Message                                                                                       | What to do                                                              |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| The browser refused the microphone. Allow it for this site, then call again.                  | Allow the microphone in the browser's site settings                     |
+| No microphone could be used. Check that one is connected and not used by another application. | Connect a headset, or close the application that holds the microphone   |
+| The connection to the phone server timed out. Check the network or the firewall.              | Check your network connection; if it persists, ask your administrator   |
+| The connection to the phone server was lost. Check the network or the firewall.               | The same                                                                |
+| The call's audio could not be connected. The network may block it: check the firewall.        | Ask your administrator: the network may block the call's audio          |
+| The phone could not complete the call.                                                        | Call again; if it persists, ask your administrator                      |
+| The phone reported a problem with the call.                                                   | The call goes on; if you cannot hear each other, hang up and call again |
 
 ### Hold
 

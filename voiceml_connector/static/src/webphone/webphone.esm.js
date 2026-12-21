@@ -57,6 +57,7 @@ const LINE_FIELDS = [
     "canHoldInCall",
     "recording",
     "recordingPending",
+    "reconnecting",
 ];
 const NO_CALL = {
     phase: null,
@@ -74,6 +75,7 @@ const NO_CALL = {
     canHoldInCall: false,
     recording: false,
     recordingPending: false,
+    reconnecting: false,
     parkOpen: false,
     messagesOpen: false,
     mini: false,
@@ -159,6 +161,8 @@ export class Webphone extends Component {
             recordingPolicy: "off",
             recording: false,
             recordingPending: false,
+            // The call on screen lost its connection, and the SDK restores it
+            reconnecting: false,
             colleaguesOpen: false,
             colleagueQuery: "",
             colleagues: [],
@@ -259,6 +263,7 @@ export class Webphone extends Component {
                 this.state.elapsed,
                 this.state.muted,
                 this.state.onHold,
+                this.state.reconnecting,
                 this.state.otherLine,
                 this.state.waiting,
                 this.state.held,
@@ -298,6 +303,7 @@ export class Webphone extends Component {
             this.state.phase === "active" &&
             Boolean(this.state.callSid) &&
             !this.state.pending &&
+            !this.state.reconnecting &&
             !this.state.conferencePending &&
             !this.state.conference
         );
@@ -476,11 +482,15 @@ export class Webphone extends Component {
     }
 
     get secondLineDisabled() {
-        return this.state.pending || this.conferencing;
+        return this.state.pending || this.state.reconnecting || this.conferencing;
     }
 
     get switchLinesDisabled() {
-        return this.secondLineDisabled || this.state.phase !== "active";
+        return (
+            this.secondLineDisabled ||
+            this.state.phase !== "active" ||
+            Boolean(this.state.otherLine.reconnecting)
+        );
     }
 
     /** A consultation takes the second line: it must be free. */
@@ -921,19 +931,75 @@ export class Webphone extends Component {
                 this.state.callSid = call.parameters.CallSid;
             }
         });
-        call.on("disconnect", () => this.clearCall(call));
-        call.on("cancel", () => this.clearCall(call));
-        call.on("reject", () => this.clearCall(call));
-        call.on("error", (error) => {
-            if (this.session === call && this.state.phase !== "ending") {
-                this.notification.add(
-                    CALL_ERRORS[error?.code] ||
-                        _t("The phone could not complete the call."),
-                    {type: "warning"}
-                );
-            }
+        call.on("disconnect", () => {
+            // An SDK may say why only after the end: when the media failed
+            this.unexplained = this.isWanted(call) ? call : null;
             this.clearCall(call);
         });
+        call.on("cancel", () => this.clearCall(call));
+        call.on("reject", () => this.clearCall(call));
+        call.on("reconnecting", () => this.setReconnecting(call, true));
+        call.on("reconnected", () => this.setReconnecting(call, false));
+        call.on("error", (error) => this.onCallError(call, error));
+    }
+
+    /** One of the panel's calls that the user is not ending. */
+    isWanted(call) {
+        return Boolean(
+            call &&
+                (this.other?.call === call ||
+                    (this.session === call && this.state.phase !== "ending"))
+        );
+    }
+
+    /**
+     * Not every error ends a call: a tone that was not sent leaves it up, and
+     * the call must stay on screen to be hung up. The SDK's status says
+     * which, once it has finished telling.
+     */
+    async onCallError(call, error) {
+        const told = this.unexplained === call;
+        if (told) {
+            this.unexplained = null;
+        }
+        const wanted = !this.stopped && (told || this.isWanted(call));
+        const reports = typeof call.status === "function";
+        if (reports) {
+            await Promise.resolve();
+        }
+        const over = !reports || call.status() === "closed";
+        if (wanted) {
+            this.notification.add(
+                CALL_ERRORS[error?.code] ||
+                    (over
+                        ? _t("The phone could not complete the call.")
+                        : _t("The phone reported a problem with the call.")),
+                {type: "warning"}
+            );
+        }
+        if (over) {
+            this.clearCall(call);
+        }
+    }
+
+    /**
+     * The connection of a call was lost, or is back. The call stays on its
+     * line meanwhile; Mute and Hang up go on working, and what needs the
+     * other party waits. A call the panel has let go changes nothing.
+     */
+    setReconnecting(call, lost) {
+        if (this.session === call) {
+            this.state.reconnecting = lost;
+            if (!lost) {
+                this.syncHold();
+                if (typeof call.isMuted === "function") {
+                    this.state.muted = call.isMuted();
+                }
+            }
+        } else if (this.other?.call === call) {
+            this.other.fields.reconnecting = lost;
+            this.setOther(this.other);
+        }
     }
 
     /**
@@ -969,6 +1035,7 @@ export class Webphone extends Component {
             Boolean(this.state.callSid) &&
             !this.state.conference &&
             !this.state.recordingPending &&
+            !this.state.reconnecting &&
             Boolean(this.state.recording?.can_record)
         );
     }
@@ -1111,6 +1178,7 @@ export class Webphone extends Component {
         this.state.otherLine = line && {
             label: line.fields.callerName || line.fields.remote,
             remote: line.fields.remote,
+            reconnecting: line.fields.reconnecting,
         };
     }
 
@@ -1186,7 +1254,7 @@ export class Webphone extends Component {
     async holdAndAnswer() {
         const waiting = this.waiting;
         const current = this.session;
-        if (!waiting || !current || this.state.pending) {
+        if (!waiting || !current || this.secondLineDisabled) {
             return;
         }
         if (!(await this.holdForSecondLine(current))) {
@@ -1269,13 +1337,7 @@ export class Webphone extends Component {
     async switchLines() {
         const current = this.session;
         const other = this.other;
-        if (
-            !current ||
-            !other ||
-            this.state.pending ||
-            this.state.conference ||
-            this.state.conferencePending
-        ) {
+        if (!current || !other || this.switchLinesDisabled) {
             return;
         }
         this.state.pending = true;
@@ -2295,6 +2357,7 @@ export class Webphone extends Component {
                 elapsed,
                 muted,
                 onHold,
+                reconnecting: this.state.reconnecting,
                 canControl: this.canControl,
                 secondLineDisabled: this.secondLineDisabled,
                 practice: this.state.practice,
