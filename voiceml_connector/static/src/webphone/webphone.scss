@@ -30,6 +30,11 @@
     gap: map-get($spacers, 1);
 }
 
+.o_voiceml_chat_list {
+    max-height: 10rem;
+    overflow-y: auto;
+}
+
 .o_voiceml_level {
     height: 0.375rem;
 }

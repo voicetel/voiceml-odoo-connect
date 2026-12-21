@@ -751,6 +751,16 @@ class VoiceMLCall(models.Model):
             return result
 
     @api.model
+    def action_browser_messages(self, call_sid):
+        """Let the browser leg ``call_sid`` exchange messages with a colleague's."""
+        user = self._voiceml_phone_user()
+        Phone = self.env["voiceml.phone.call"].sudo()
+        with client.client(self.env.company) as sdk:
+            item = Phone._for_control(self.env.company, user, call_sid, sdk)
+            item._open_messages(sdk)
+        return True
+
+    @api.model
     def action_browser_resume(self, session_id):
         """A ticket that brings the held party back to this browser."""
         user = self._voiceml_phone_user()
