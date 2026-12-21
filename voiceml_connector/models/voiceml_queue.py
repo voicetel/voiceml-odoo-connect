@@ -122,7 +122,7 @@ class VoiceMLQueue(models.Model):
         if entry.fallback_document:
             return entry.fallback_document.encode()
         user = self.fallback_user_id
-        if user:
+        if user and user.sudo()._voiceml_eligible(company):
             entry.call_id.user_id = user.id
             document = VoiceMLWebhooks()._dial_user(
                 env, company, user, number=entry.number_id
