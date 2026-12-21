@@ -330,7 +330,9 @@ class ResUsers(models.Model):
         )
         if len(partners) == 1:
             return partners
-        return self.env["res.partner"].create({"name": number, "phone": number})
+        return self.env["res.partner"].create(
+            {"name": number, "phone": number, "company_id": self.env.company.id}
+        )
 
     def _voiceml_panel_attachments(self, messages):
         """Attachment metadata the current user may read, grouped by message."""
