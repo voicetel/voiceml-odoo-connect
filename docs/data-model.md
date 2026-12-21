@@ -438,6 +438,7 @@ order they are loaded.
 ## `voiceml.sip.domain`: SIP domains
 
 Synced, see above and [SIP](sip.md#domains). `domain_name` is set at creation only.
+`recording_mode` and `recording_trim` are read and sent with requests of their own.
 `has_device_settings` says whether the company's provider has the transfer settings.
 
 ## `voiceml.target.mixin`

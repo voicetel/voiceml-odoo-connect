@@ -8,6 +8,13 @@ from odoo.exceptions import ValidationError
 from .res_company import HOSTNAME
 
 METHODS = [("POST", "POST"), ("GET", "GET")]
+RECORDING_MODES = [
+    ("do-not-record", "Off"),
+    ("record-from-ringing", "From the First Ring"),
+    ("record-from-answer", "From the Answer"),
+    ("record-from-ringing-dual", "From the First Ring, Two Channels"),
+    ("record-from-answer-dual", "From the Answer, Two Channels"),
+]
 URLS = ("voice_url", "voice_fallback_url", "status_callback_url")
 
 
@@ -43,6 +50,7 @@ class VoiceMLSipDomain(models.Model):
         "byoc_trunk_sid": "byoc_trunk_sid",
     }
     _voiceml_fixed = ("domain_name",)
+    _voiceml_extras = ("recording_mode", "recording_trim")
 
     domain_name = fields.Char("Domain", required=True)
     friendly_name = fields.Char("Description")
@@ -80,6 +88,20 @@ class VoiceMLSipDomain(models.Model):
         "Transfer Caller ID",
         default="from-transferee",
     )
+    recording_mode = fields.Selection(
+        RECORDING_MODES,
+        "Record Device Calls",
+        default="do-not-record",
+        required=True,
+        help="Whether the provider records the calls that the domain's devices "
+        "place. Two channels keep the voices apart.",
+    )
+    recording_trim = fields.Selection(
+        [("do-not-trim", "Keep"), ("trim-silence", "Cut")],
+        "Silence at Start and End",
+        default="do-not-trim",
+        required=True,
+    )
     emergency_calling_enabled = fields.Boolean("Emergency Calls")
     emergency_caller_sid = fields.Char(
         "Emergency Caller SID",
@@ -101,6 +123,28 @@ class VoiceMLSipDomain(models.Model):
         if not self._voiceml_profile()["sip_devices"]:
             names = [name for name in names if not name.startswith("transfer_")]
         return super()._voiceml_params(names, creating)
+
+    def _voiceml_read_extras(self, sdk, sid, links):
+        if not self._voiceml_profile()["sip_devices"]:
+            return {}
+        recording = sdk.sip.domains.recording(sid).fetch()
+        return {
+            "recording_mode": self._voiceml_choice("recording_mode", recording.mode)
+            or "do-not-record",
+            "recording_trim": self._voiceml_choice("recording_trim", recording.trim)
+            or "do-not-trim",
+        }
+
+    def _voiceml_send_extras(self, sdk, old):
+        yield from super()._voiceml_send_extras(sdk, old)
+        recording = {
+            remote: self[name]
+            for name, remote in (("recording_mode", "mode"), ("recording_trim", "trim"))
+            if name in old and self[name] != old[name]
+        }
+        if recording and self._voiceml_profile()["sip_devices"]:
+            sdk.sip.domains.recording(self.sid).update(**recording)
+            yield
 
     @api.constrains("domain_name", *URLS)
     def _check_domain(self):

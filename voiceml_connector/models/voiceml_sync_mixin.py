@@ -1,6 +1,7 @@
 """Records that mirror a resource of the provider's account."""
 
 import re
+from contextlib import suppress
 from urllib.parse import parse_qs, urlsplit
 
 import voiceml
@@ -33,6 +34,9 @@ class VoiceMLSyncMixin(models.AbstractModel):
     _voiceml_map = {}  # {Odoo field: the SDK's name}
     _voiceml_fixed = ()  # fields the provider takes at creation only
     _voiceml_parent = None  # the field of the resource this one belongs to
+    # fields that are read and sent with requests of their own: see
+    # _voiceml_read_extras and _voiceml_send_extras
+    _voiceml_extras = ()
 
     sid = fields.Char("SID", readonly=True, copy=False, index=True)
     company_id = fields.Many2one(
@@ -75,6 +79,14 @@ class VoiceMLSyncMixin(models.AbstractModel):
         raise UserError(self.env._("The provider's list does not end."))
 
     @api.model
+    def _voiceml_choice(self, name, value):
+        """The option of the selection ``name`` that the provider calls ``value``."""
+        options = self._fields[name].get_values(self.env)
+        return {key.lower(): key for key in options}.get(
+            str(value or "").lower(), False
+        )
+
+    @api.model
     def _voiceml_values(self, item, links):
         """Odoo's values for the provider's ``item``."""
         values = {}
@@ -83,9 +95,7 @@ class VoiceMLSyncMixin(models.AbstractModel):
             if field.type == "many2one":
                 value = links[name].get(value, False)
             elif field.type == "selection":
-                value = str(value or "").lower()
-                known = {key.lower(): key for key in field.get_values(self.env)}
-                value = known.get(value, False)
+                value = self._voiceml_choice(name, value)
             elif field.type == "boolean":
                 value = bool(value)
             elif field.type == "integer":
@@ -94,6 +104,11 @@ class VoiceMLSyncMixin(models.AbstractModel):
                 value = value or False
             values[name] = value
         return values
+
+    @api.model
+    def _voiceml_read_extras(self, sdk, sid, links):
+        """Odoo's values for the fields in ``_voiceml_extras``, asked for apart."""
+        return {}
 
     @api.model
     def _voiceml_load(self, company, sdk):
@@ -126,6 +141,7 @@ class VoiceMLSyncMixin(models.AbstractModel):
                 if sid.fullmatch(item.sid or ""):
                     remote[item.sid] = {
                         **Kind._voiceml_values(item, links),
+                        **Kind._voiceml_read_extras(sdk, item.sid, links),
                         **belongs,
                     }
         # everything was read: only now is anything written
@@ -185,23 +201,35 @@ class VoiceMLSyncMixin(models.AbstractModel):
         )
 
     def _voiceml_update_remote(self, sdk, names):
+        """Send the fields ``names``; False when the provider has none of them."""
         params = self._voiceml_params(names)
         if params:
             self._voiceml_resource(sdk, self._voiceml_parent_sid()).update(
                 self.sid, **params
             )
+        return bool(params)
+
+    def _voiceml_send_extras(self, sdk, old):
+        """Send the fields of ``_voiceml_extras`` that ``old`` has other values for.
+
+        Yields after each request the provider accepted.
+        """
+        yield from ()
 
     @api.model
     def _voiceml_push(self, jobs):
-        """Run ``jobs``, a list of (company, function of the SDK's client)."""
+        """Run ``jobs``, a list of (company, function of the SDK's client).
+
+        A job yields after each request the provider accepted.
+        """
         done = 0
         try:
             for company in {company for company, _job in jobs}:
                 with client.client(company) as sdk:
                     for owner, job in jobs:
                         if owner == company:
-                            job(sdk)
-                            done += 1
+                            for _accepted in job(sdk):
+                                done += 1
         except UserError as exc:
             if not done:
                 raise
@@ -232,6 +260,19 @@ class VoiceMLSyncMixin(models.AbstractModel):
                     if not sid:
                         raise UserError(self.env._("The provider returned no SID."))
                     record.with_context(voiceml_sync=True).sid = sid
+                    blank = self.new({"company_id": record.company_id.id})
+                    old = {name: blank[name] for name in self._voiceml_extras}
+                    try:
+                        for _accepted in record._voiceml_send_extras(sdk, old):
+                            pass
+                    except voiceml.VoiceMLError:
+                        # not half a resource: take back the one just made
+                        with suppress(voiceml.VoiceMLError):
+                            self._voiceml_resource(
+                                sdk, record._voiceml_parent_sid()
+                            ).delete(sid)
+                        raise
+                    yield
 
                 return run
 
@@ -241,7 +282,9 @@ class VoiceMLSyncMixin(models.AbstractModel):
     def write(self, vals):
         if self._voiceml_silent():
             return super().write(vals)
-        watched = [name for name in self._voiceml_map if name in vals]
+        watched = [
+            name for name in (*self._voiceml_map, *self._voiceml_extras) if name in vals
+        ]
         fixed = {"company_id", self._voiceml_parent, *self._voiceml_fixed} & set(vals)
         before = {
             record: {name: record[name] for name in (*watched, *fixed)}
@@ -257,20 +300,24 @@ class VoiceMLSyncMixin(models.AbstractModel):
                         "record instead, and delete this one."
                     )
                 )
-            names = [name for name in watched if record[name] != old[name]]
-            if names:
-                jobs.append(
-                    (
-                        record.company_id,
-                        lambda sdk, record=record, names=names: (
-                            record._voiceml_update_remote(sdk, names)
-                        ),
-                    )
-                )
+            changed = {name: old[name] for name in watched if record[name] != old[name]}
+            if changed:
+                jobs.append((record.company_id, record._voiceml_change_job(changed)))
         if jobs:
             self.flush_recordset()
             self._voiceml_push(jobs)
         return result
+
+    def _voiceml_change_job(self, old):
+        def run(sdk):
+            names = [name for name in old if name in self._voiceml_map]
+            if names and self._voiceml_update_remote(sdk, names):
+                yield
+            extras = {name: old[name] for name in old if name in self._voiceml_extras}
+            if extras:
+                yield from self._voiceml_send_extras(sdk, extras)
+
+        return run
 
     def unlink(self):
         if self._voiceml_silent():
@@ -284,10 +331,10 @@ class VoiceMLSyncMixin(models.AbstractModel):
 
         def job(sid, parent_sid):
             def run(sdk):
-                try:
+                # it may have been deleted there already
+                with suppress(voiceml.NotFoundError, voiceml.GoneError):
                     self._voiceml_resource(sdk, parent_sid).delete(sid)
-                except (voiceml.NotFoundError, voiceml.GoneError):
-                    return  # deleted there already
+                yield
 
             return run
 

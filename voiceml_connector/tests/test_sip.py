@@ -251,6 +251,60 @@ class TestSipDomains(SipCase):
             menu.id, self.env["ir.ui.menu"].with_user(user)._visible_menu_ids()
         )
 
+    def test_recording_setting(self):
+        there = self.api.add(DOMAINS, domain_name="a.example.com")
+        path = f"{DOMAINS}/{there['sid']}"
+        self.api.recording[path] = {
+            "mode": "record-from-answer-dual",
+            "trim": "trim-silence",
+        }
+        self.counts(added=1)
+        domain = self.domains
+        if PROVIDER == "twilio":  # no such setting: not asked for, not sent
+            self.assertEqual(domain.recording_mode, "do-not-record")
+            domain.recording_mode = "record-from-answer"
+            self.assertFalse(self.api.sent)
+            return
+        self.assertEqual(
+            (domain.recording_mode, domain.recording_trim),
+            ("record-from-answer-dual", "trim-silence"),
+        )
+        self.counts()
+        domain.write({"recording_mode": "do-not-record", "friendly_name": "A"})
+        self.assertEqual(
+            self.api.sent,
+            [
+                ("POST", path, {"friendly_name": "A"}),
+                ("POST", f"{path}/Recording", {"mode": "do-not-record"}),
+            ],
+        )
+        self.api.refuse("POST", f"{path}/Recording", "not this")
+        self.refused(
+            "already made 1 of",
+            domain.write,
+            {"recording_trim": "do-not-trim", "friendly_name": "B"},
+        )
+
+    def test_a_domain_is_created_whole_or_not(self):
+        values = {
+            "domain_name": "a.example.com",
+            "recording_mode": "record-from-answer",
+        }
+        if PROVIDER == "twilio":
+            self.env["voiceml.sip.domain"].create(values)
+            self.assertEqual(len(self.api.sent), 1)
+            return
+        path = f"{DOMAINS}/{sid('SD', 1)}"
+        self.api.refuse("POST", f"{path}/Recording", "not this")
+        self.refused("not this$", self.env["voiceml.sip.domain"].create, values)
+        self.assertEqual(self.api.sent[-1], ("DELETE", path, {}))
+        self.assertFalse(self.api.items[DOMAINS])
+        self.api.refusals.clear()
+        domain = self.env["voiceml.sip.domain"].create(values)
+        self.assertEqual(
+            self.api.recording[f"{DOMAINS}/{domain.sid}"]["mode"], "record-from-answer"
+        )
+
     def test_every_kind_is_declared(self):
         """Each kind names real fields, and is loaded after what it points at."""
         kinds = self.env["res.company"]._voiceml_sip_kinds()

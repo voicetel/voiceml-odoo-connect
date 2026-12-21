@@ -19,6 +19,7 @@ class FakeSip:
     def __init__(self, page_size=2):
         self.page_size = page_size
         self.count = 0
+        self.recording = {}  # {domain path: setting}
         self.items = {}  # {collection path: {sid: resource}}
         self.sent = []  # (method, path, form) of everything but a GET
         self.refusals = {}  # {(method, path): (status, body)}
@@ -64,6 +65,12 @@ class FakeSip:
                 return self._list(request, path)
             return json_response(self.add(path, **form), 201)
         parent, _slash, key = path.rpartition("/")
+        if key == "Recording":  # a setting of the domain, never created
+            setting = self.recording.setdefault(
+                parent, {"mode": "do-not-record", "trim": "do-not-trim"}
+            )
+            setting.update(form)
+            return json_response(setting)
         item = self.items.get(parent, {}).get(key)
         if not item:
             return json_response({"message": "not found", "code": 20404}, 404)

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 19:25+0000\n"
-"PO-Revision-Date: 2026-12-21 19:25+0000\n"
+"POT-Creation-Date: 2026-12-21 19:28+0000\n"
+"PO-Revision-Date: 2026-12-21 19:28+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -3300,6 +3300,11 @@ msgid "Created on"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__recording_trim__trim-silence
+msgid "Cut"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__interruptible__dtmf
 msgid "DTMF"
 msgstr ""
@@ -4376,6 +4381,26 @@ msgid "From"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__recording_mode__record-from-answer
+msgid "From the Answer"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__recording_mode__record-from-answer-dual
+msgid "From the Answer, Two Channels"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__recording_mode__record-from-ringing
+msgid "From the First Ring"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__recording_mode__record-from-ringing-dual
+msgid "From the First Ring, Two Channels"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__status_callback_method__get
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__voice_fallback_method__get
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__voice_method__get
@@ -4761,6 +4786,11 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Joined as a guest."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__recording_trim__do-not-trim
+msgid "Keep"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5416,6 +5446,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__res_company__voiceml_browser_recording__off
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_sip_domain__recording_mode__do-not-record
 msgid "Off"
 msgstr ""
 
@@ -6305,6 +6336,11 @@ msgid "Record Calls"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__recording_mode
+msgid "Record Device Calls"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__record_res_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__record_res_id
 msgid "Record ID"
@@ -6352,6 +6388,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__recording_id
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call_recording__status__in-progress
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_domain_view_form
 msgid "Recording"
 msgstr ""
 
@@ -6801,6 +6838,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_signing_key_secret
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_signing_key_secret
 msgid "Signing Key Secret"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__recording_trim
+msgid "Silence at Start and End"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7865,6 +7907,15 @@ msgid "There was a sound problem"
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_domain_view_form
+msgid ""
+"These are calls Odoo does not place: they are\n"
+"                                recorded whatever the company's own recording\n"
+"                                settings say, and the recordings stay at the\n"
+"                                provider. Check the law where the callers are."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
 msgid "This agent call cannot start a session."
@@ -8748,6 +8799,13 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,help:voiceml_connector.field_voiceml_sip_domain__transfer_mode
 msgid "Whether the domain's devices may transfer a call."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_sip_domain__recording_mode
+msgid ""
+"Whether the provider records the calls that the domain's devices place. Two "
+"channels keep the voices apart."
 msgstr ""
 
 #. module: voiceml_connector

@@ -68,6 +68,27 @@
                                 invisible="not status_callback_url"
                             />
                         </group>
+                        <group
+                            string="Recording"
+                            name="recording"
+                            invisible="not has_device_settings"
+                        >
+                            <field name="recording_mode" />
+                            <field
+                                name="recording_trim"
+                                invisible="recording_mode == 'do-not-record'"
+                            />
+                            <div
+                                class="text-muted"
+                                colspan="2"
+                                invisible="recording_mode == 'do-not-record'"
+                            >
+                                These are calls Odoo does not place: they are
+                                recorded whatever the company's own recording
+                                settings say, and the recordings stay at the
+                                provider. Check the law where the callers are.
+                            </div>
+                        </group>
                         <group string="Other" name="other">
                             <field name="emergency_calling_enabled" />
                             <field
