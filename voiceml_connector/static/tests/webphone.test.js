@@ -1,4 +1,12 @@
-import {advanceTime, describe, expect, test, waitFor, waitUntil} from "@odoo/hoot";
+import {
+    advanceTime,
+    describe,
+    destroy,
+    expect,
+    test,
+    waitFor,
+    waitUntil,
+} from "@odoo/hoot";
 import {
     contains,
     makeServerError,
@@ -2306,6 +2314,128 @@ test("a browser with Picture-in-Picture gives the mini phone its own window", as
         "window:280x160",
         "window closed",
     ]);
+});
+
+function fakePipWindow() {
+    const pipDocument = document.implementation.createHTMLDocument("pip");
+    return {
+        document: pipDocument,
+        listeners: {},
+        closed: 0,
+        addEventListener(type, listener) {
+            this.listeners[type] = listener;
+        },
+        close() {
+            this.closed++;
+            this.listeners.pagehide?.();
+        },
+    };
+}
+
+test("a Picture-in-Picture window answered after the call ends is closed", async () => {
+    mockPhone();
+    let answer = null;
+    let requested = 0;
+    const pipWindow = fakePipWindow();
+    patchWithCleanup(globalThis, {
+        documentPictureInPicture: {
+            requestWindow() {
+                requested++;
+                return new Promise((resolve) => {
+                    answer = resolve;
+                });
+            },
+        },
+    });
+    const phone = await mountRegistered();
+    const call = await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => requested === 1);
+    call.emit("disconnect");
+    await until(() => phone.session === null);
+    answer(pipWindow);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(pipWindow.closed).toBe(1);
+    expect(phone.pipWindow).toBe(null);
+    expect(phone.state.mini).toBe(false);
+    expect(MINI).toHaveCount(0);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+test("a Picture-in-Picture window answered after the phone is destroyed is closed", async () => {
+    mockPhone();
+    let answer = null;
+    let requested = 0;
+    const pipWindow = fakePipWindow();
+    patchWithCleanup(globalThis, {
+        documentPictureInPicture: {
+            requestWindow() {
+                requested++;
+                return new Promise((resolve) => {
+                    answer = resolve;
+                });
+            },
+        },
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => requested === 1);
+    destroy(phone);
+    answer(pipWindow);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(pipWindow.closed).toBe(1);
+    expect(phone.state.mini).toBe(false);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+test("only the latest concurrent Picture-in-Picture request opens a window", async () => {
+    mockPhone();
+    const pending = [];
+    patchWithCleanup(globalThis, {
+        documentPictureInPicture: {
+            requestWindow() {
+                return new Promise((resolve) => pending.push(resolve));
+            },
+        },
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => pending.length === 1);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => pending.length === 2);
+    const first = fakePipWindow();
+    const second = fakePipWindow();
+    pending[1](second);
+    await until(() => Boolean(second.document.querySelector(MINI)));
+    expect(phone.state.mini).toBe(true);
+    pending[0](first);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(first.closed).toBe(1);
+    expect(second.closed).toBe(0);
+    expect(phone.pipWindow).toBe(second);
+    expect(second.document.querySelector(MINI)).not.toBe(null);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+test("a valid Picture-in-Picture window closes when the phone is destroyed", async () => {
+    mockPhone();
+    const pipWindow = fakePipWindow();
+    patchWithCleanup(globalThis, {
+        documentPictureInPicture: {
+            async requestWindow() {
+                return pipWindow;
+            },
+        },
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => Boolean(pipWindow.document.querySelector(MINI)));
+    destroy(phone);
+    expect(pipWindow.closed).toBe(1);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
 });
 
 // Tabs: one holds the phone, the others follow
