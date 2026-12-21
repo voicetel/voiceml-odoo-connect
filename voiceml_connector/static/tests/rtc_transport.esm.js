@@ -122,9 +122,9 @@ function makeClasses(VoiceML) {
             return call;
         }
         /** A call arrives at the device. */
-        ring(from) {
+        ring(from, customParameters) {
             const sid = `CA${String(++calls).padStart(32, "0")}`;
-            const call = new ContractCall({From: from, CallSid: sid});
+            const call = new ContractCall({From: from, CallSid: sid}, customParameters);
             this.calls.push(call);
             this.emit("incoming", call);
             return call;

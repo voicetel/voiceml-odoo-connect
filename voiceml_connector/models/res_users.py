@@ -171,6 +171,7 @@ class ResUsers(models.Model):
         )
         answer["held"] = self.env["voiceml.phone.call"].sudo()._held_for(user, company)
         answer["recording"] = company.sudo().voiceml_browser_recording or "off"
+        answer["video"] = company._voiceml_phone_video()
         answer["park_slots"] = company.sudo().voiceml_park_slots
         # the user's own phone, which may place their calls by callback instead
         answer["own_phone"] = bool(user.sudo().voiceml_phone)
@@ -591,7 +592,8 @@ class ResUsers(models.Model):
 
         Each comes with a status: ``available`` and ``busy`` (on a call) can
         be called or sent a call; ``dnd`` and ``unreachable`` (no phone and no
-        browser phone) cannot. ``presence`` is Odoo's, a label only.
+        browser phone) cannot. ``presence`` is Odoo's, a label only. ``video``
+        says whether a video call would ring their browser.
         """
         user = self.env.user
         if not user.has_group("voiceml_connector.group_voiceml_user"):
@@ -619,6 +621,7 @@ class ResUsers(models.Model):
             domain.append(("name", "ilike", query))
         colleagues = self.sudo().search(domain, order="name, id", limit=MAX_COLLEAGUES)
         busy = colleagues._voiceml_on_a_call(company)
+        video = company._voiceml_phone_video()
         return [
             {
                 "id": colleague.id,
@@ -631,6 +634,7 @@ class ResUsers(models.Model):
                 if colleague in busy
                 else "available",
                 "presence": colleague.im_status if "im_status" in colleague else "",
+                "video": bool(video and colleague._voiceml_browser_client(company)),
             }
             for colleague in colleagues
         ]

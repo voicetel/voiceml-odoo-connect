@@ -68,6 +68,9 @@ class ResConfigSettings(models.TransientModel):
     voiceml_park_slots = fields.Integer(
         related="company_id.voiceml_park_slots", readonly=False
     )
+    voiceml_phone_video = fields.Boolean(
+        related="company_id.voiceml_phone_video", readonly=False
+    )
     voiceml_recording_beep = fields.Boolean(
         related="company_id.voiceml_recording_beep", readonly=False
     )

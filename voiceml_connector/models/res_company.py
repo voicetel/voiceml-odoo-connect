@@ -120,6 +120,12 @@ class ResCompany(models.Model):
         "starts and stops a recording. Always: every call placed or answered in "
         "the browser is recorded from the answer, and cannot be stopped.",
     )
+    voiceml_phone_video = fields.Boolean(
+        "Video Calls Between Colleagues",
+        help="A Video call button beside a colleague in the browser phone. The "
+        "two browsers exchange picture and sound directly, so a video call cannot "
+        "be recorded. VoiceML only; not offered to a company that always records.",
+    )
     voiceml_recording_beep = fields.Boolean(
         "Tone When Recording Starts",
         default=True,
@@ -441,6 +447,16 @@ class ResCompany(models.Model):
             and self.sudo().voiceml_provider in self._voiceml_phone_sdks()
             and self._voiceml_phone_configured()
             and self._voiceml_signed_url(APP_PATH)
+        )
+
+    def _voiceml_phone_video(self):
+        """Whether colleagues may place video calls. A recorded call has no video."""
+        company = self.ensure_one().sudo()
+        return bool(
+            company.voiceml_phone_video
+            and profile.get(self.env, company.voiceml_provider)["video_calls"]
+            and company.voiceml_browser_recording != "always"
+            and company._voiceml_phone_ready()
         )
 
     def _voiceml_phone_token(self, identity, params=None, ttl=TOKEN_TTL):

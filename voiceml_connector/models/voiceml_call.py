@@ -653,13 +653,13 @@ class VoiceMLCall(models.Model):
         return destination
 
     @api.model
-    def action_browser_call(self, number, lead_id=False, user_id=False):
+    def action_browser_call(self, number, lead_id=False, user_id=False, video=False):
         """Authorize one browser call. The browser gets a ticket, nothing else.
 
         To a phone ``number``, or to a colleague (``user_id``), who is rung
         like any call to them. The provider sends the ticket back when the
         browser calls, so the destination is read from Odoo, never from the
-        browser's request.
+        browser's request. A ``video`` call rings a colleague's browser only.
         """
         user = self._voiceml_phone_user()
         company = self.env.company
@@ -671,6 +671,12 @@ class VoiceMLCall(models.Model):
             colleague = user._voiceml_transfer_target(user_id, company)
         else:
             destination = self._voiceml_destination(number)
+        if video and not (
+            colleague
+            and company._voiceml_phone_video()
+            and colleague._voiceml_browser_client(company)
+        ):
+            raise UserError(self.env._("This colleague cannot take a video call."))
         caller_id = user.sudo().voiceml_caller_id_id
         if not _validated_in(caller_id, company):
             # the preference is the user's own to write, so it is not trusted
@@ -696,13 +702,22 @@ class VoiceMLCall(models.Model):
         ticket = (
             self.env["voiceml.phone.call"]
             .sudo()
-            ._issue(company, user, destination, caller_id, record, colleague)
+            ._issue(
+                company,
+                user,
+                destination,
+                caller_id,
+                record,
+                colleague,
+                video=bool(video),
+            )
         )
         if colleague:
             return {
                 "ticket": ticket,
                 "to": colleague.name,
                 "colleague_id": colleague.id,
+                "video": bool(video),
             }
         return {"ticket": ticket, "to": destination}
 
@@ -718,6 +733,7 @@ class VoiceMLCall(models.Model):
                 state["policy"] == "always"
                 and item.direction == "inbound"
                 and not state["recording"]
+                and not item._is_video()
             ):
                 # every call answered in the browser is recorded, from now
                 item._start_recording(sdk, call_sid, automatic=True)

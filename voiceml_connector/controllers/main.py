@@ -194,6 +194,7 @@ class VoiceMLWebhooks(http.Controller):
         caller_id=None,
         events=None,
         recording_url=None,
+        video=False,
     ):
         """Ring ``user``: browser phone and phone, screening, voicemail.
 
@@ -201,7 +202,9 @@ class VoiceMLWebhooks(http.Controller):
         ``transfer_recording`` for the part after a transfer. ``caller_id``
         is what the user's phone is shown, for a call that has no number of
         its own (an internal call from a browser). ``events`` receives the
-        legs' progress, which such a call has no other source of.
+        legs' progress, which such a call has no other source of. ``video``
+        rings the browser alone, and has the provider join the two browsers
+        directly: it must not be recorded.
         """
         user = user.sudo()  # the webhook user has no access to res.users
         # the schedule first: a closed number plays its message to everyone
@@ -209,7 +212,7 @@ class VoiceMLWebhooks(http.Controller):
             return self._voiceml_closed(env, company, user, number)
         if user._voiceml_dnd():  # nothing rings a user who asked for quiet
             return self._voicemail(env, company, user)
-        phone = user.voiceml_phone
+        phone = not video and user.voiceml_phone
         identity = user._voiceml_browser_client(company.sudo())
         if not (phone or identity):
             return self._voicemail(env, company, user)
@@ -227,6 +230,10 @@ class VoiceMLWebhooks(http.Controller):
             dial["recordingStatusCallback"] = recording_url or recording_callback(
                 company, recording
             )
+        if video:
+            # the caller's camera starts once they are answered, which without
+            # this is as soon as the colleague's browser rings
+            dial["answerOnBridge"] = True
         # the browser and the phone ring together; the first to answer takes it
         legs = []
         progress = (
@@ -234,7 +241,20 @@ class VoiceMLWebhooks(http.Controller):
             if events
             else {}
         )
-        if identity:
+        if identity and video:
+            legs.append(
+                E(
+                    "Client",
+                    E("Identity", identity),
+                    # VoiceML leaves the media to the two browsers on this one
+                    E("Parameter", name="BypassMedia", value="true"),
+                    # and this one tells the colleague's panel
+                    E("Parameter", name="Video", value="true"),
+                    url=screen or None,
+                    **progress,
+                )
+            )
+        elif identity:
             legs.append(E("Client", identity, url=screen or None, **progress))
         if phone:
             legs.append(E("Number", phone, url=screen or None, **progress))

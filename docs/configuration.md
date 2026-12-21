@@ -370,6 +370,18 @@ its number's **Record User Calls** shows as recorded by the company, and its use
 start a second recording or stop it. Users reload the page after a change. See
 [Recording](browser-phone.md#recording).
 
+### Video calls
+
+**Settings › VoiceML › Browser Phone › Video Calls Between Colleagues**, per company,
+for system administrators. Off by default, and on VoiceML only. It adds a **Video call**
+button beside a colleague in the browser phone. A video call cannot be recorded, so none
+is offered while **Record Browser Calls** is **Always**.
+
+Your VoiceML service must act on the `BypassMedia` parameter Odoo sends with such a
+call. Where it does not, the call is connected with sound only, and the panel says that
+the camera could not be added. Users reload the page after a change. See
+[Video calls](browser-phone.md#video-calls).
+
 ### Inbound queues
 
 **VoiceML › Configuration › Queues** administers company queues. Each has a name,

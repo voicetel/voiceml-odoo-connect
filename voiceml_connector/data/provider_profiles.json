@@ -5,7 +5,8 @@
     "provider_attributes": "account",
     "send_digits": false,
     "language_switch": false,
-    "recording_beep": true
+    "recording_beep": true,
+    "video_calls": true
   },
   "twilio": {
     "api_host": "api.twilio.com",
@@ -13,6 +14,7 @@
     "provider_attributes": "per_call",
     "send_digits": true,
     "language_switch": true,
-    "recording_beep": false
+    "recording_beep": false,
+    "video_calls": false
   }
 }

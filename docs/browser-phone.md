@@ -638,6 +638,48 @@ it.
 A colleague's call reaches the colleague's panel as a call from `client:<identity>`; the
 [caller card](#the-caller-card) names them.
 
+### Video calls
+
+A company that switches on **Video Calls Between Colleagues** (see
+[Configuration](configuration.md#video-calls)) gets a camera button beside a colleague
+in the search and the favourites, on VoiceML. The caller chooses a video call when
+placing it. Every other call is dialled as before and cannot become a video call.
+
+1. `action_browser_call(False, False, user_id, True)` also checks that the company has
+   video calls and that the colleague's **browser** can be rung; otherwise it answers
+   "This colleague cannot take a video call." The ticket's row is marked **Video Call**.
+2. The TwiML rings the colleague's browser alone, never their phone:
+
+   ```xml
+   <Dial answerOnBridge="true" ...>
+     <Client ...>
+       <Identity>odoo_...</Identity>
+       <Parameter name="BypassMedia" value="true"/>
+       <Parameter name="Video" value="true"/>
+     </Client>
+   </Dial>
+   ```
+
+   `BypassMedia` asks VoiceML to join the two browsers directly once they are connected,
+   for its media servers carry sound only. `Video` tells the colleague's panel what kind
+   of call it is. With `answerOnBridge` the caller is answered when the colleague is,
+   not when their browser rings.
+
+3. The call starts with sound. The caller's camera is added a moment after the answer
+   (`device.meeting.startVideo()`), tried up to three times while the browsers are being
+   joined. The colleague is not filmed unasked: they press **Turn on your camera**.
+
+The panel shows the other party's picture with the user's own in its corner. Both
+pictures are silent, for the SDK plays the sound. Closing the panel hides the pictures;
+the camera stays on until the user turns it off, holds the call or the call ends. Hold,
+**Hold and answer** and switching lines turn it off first. A call brought back from a
+queue, taken over in another tab, transferred or moved to a conference is an ordinary
+call from then on. If the camera is blocked, missing or refused, the panel says so and
+the call goes on with its sound.
+
+A video call has no Record button and refuses a recording on either side ("A video call
+cannot be recorded."), because its sound does not pass the provider's recorder.
+
 ## Calls to a user
 
 A number routed to a user, a menu option that dials a user, an agent's transfer, a
@@ -2118,6 +2160,10 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 - **The mini phone's window takes no keyboard tones.** Keys pressed in it do not reach
   the Odoo page; its keypad sends tones. The mini phone shows the call on screen only,
   with mute, hold, tones and hang-up; everything else is in the panel.
+- **Video is for colleagues, on VoiceML, and chosen at the start.** It needs a VoiceML
+  service that acts on `BypassMedia`; there is no screen sharing, and no choice of
+  camera in the panel: the browser's own setting decides. See
+  [Video calls](#video-calls).
 - **Conferences hold ten participants at most**, including the host. A host who never
   confirms a join is cleaned up after five minutes; an ignored browser invitation
   expires after two minutes. A guest leaves with **Hang up**, while **Leave conference**
@@ -2243,6 +2289,12 @@ old-leg event, explicit hang-up cancellation, a failed rejoin keeping room-level
 controls, participant refresh and removal, number and colleague invites, leaving,
 registration invitations and second-line guards, guest snapshots and cleanup, and
 practice refusal.
+
+Video calls are covered by server tests for who may place one, the TwiML and the refused
+recording, and by browser tests on the bundled SDK with a stand-in for the wire and the
+camera: start after the answer, retry, refusal, a blocked camera, hold, the end of the
+call and the called side. No picture has been exchanged through a live VoiceML service
+yet.
 
 Inbound queues are covered by tests for enqueue and position, timeout, abandon, full and
 no-agent fallback, call-specific pickup and retry races, control-before-callback

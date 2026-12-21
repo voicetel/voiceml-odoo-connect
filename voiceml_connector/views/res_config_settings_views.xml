@@ -120,6 +120,12 @@
                         </setting>
                         <setting
                             company_dependent="1"
+                            help="A Video call button beside a colleague in the browser phone. The two browsers exchange picture and sound directly, so a video call cannot be recorded, and none is offered while Recording is Always. VoiceML only, and your VoiceML service must support it."
+                        >
+                            <field name="voiceml_phone_video" />
+                        </setting>
+                        <setting
+                            company_dependent="1"
                             string="Call Parking"
                             help="Slots any browser phone user of the company can park a call in, for another to pick it up. A parked call nobody picks up within three minutes rings the user who parked it. 0 turns parking off."
                         >

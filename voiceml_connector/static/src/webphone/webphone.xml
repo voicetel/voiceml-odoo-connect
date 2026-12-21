@@ -378,6 +378,9 @@
                                     t-esc="state.remote"
                                 />
                                 <t t-if="state.callerColleague">Colleague</t>
+                                <t t-if="state.video"> · <i
+                                    class="fa fa-video-camera me-1"
+                                />Video call</t>
                                 <t t-if="state.phase === 'active'">· <t
                                     t-esc="elapsedLabel"
                                 /></t>
@@ -437,6 +440,26 @@
                     >
                         <i class="fa fa-refresh me-1" />Connection lost. Reconnecting…
                     </div>
+                    <CallVideo
+                        t-if="showVideo"
+                        call="session"
+                        meeting="device.meeting"
+                        camera="state.camera"
+                    />
+                    <button
+                        t-if="showVideo"
+                        t-attf-class="o_voiceml_camera btn btn-sm btn-outline-secondary w-100 mb-2 {{ state.camera === 'on' ? 'active' : '' }}"
+                        t-on-click="toggleCamera"
+                        t-att-disabled="cameraDisabled"
+                        t-att-aria-pressed="state.camera === 'on' ? 'true' : 'false'"
+                    >
+                        <i class="fa fa-video-camera me-1" />
+                        <t t-if="state.camera === 'on'">Turn off your camera</t>
+                        <t
+                            t-elif="state.camera === 'starting'"
+                        >Starting your camera…</t>
+                        <t t-else="">Turn on your camera</t>
+                    </button>
                     <section
                         t-if="canChat and state.chatOpen"
                         class="o_voiceml_chat border rounded p-2 mb-2 small"
@@ -1049,6 +1072,15 @@
                                     <t t-call="voiceml_connector.ColleagueStatus" />
                                 </button>
                                 <button
+                                    t-if="canVideoCall(colleague)"
+                                    class="btn btn-sm"
+                                    t-on-click="videoCallColleague"
+                                    t-att-data-user-id="colleague.id"
+                                    title="Video call"
+                                >
+                                    <i class="fa fa-video-camera" />
+                                </button>
+                                <button
                                     class="btn btn-sm"
                                     t-on-click="toggleFavoriteColleague"
                                     t-att-data-user-id="colleague.id"
@@ -1412,6 +1444,15 @@
                                     t-att-data-number="entry.number"
                                 >
                                     <t t-esc="entry.label" />
+                                </button>
+                                <button
+                                    t-if="canVideoCall(entry.colleague)"
+                                    class="btn btn-sm"
+                                    t-on-click="videoCallColleague"
+                                    t-att-data-user-id="entry.colleagueId"
+                                    title="Video call"
+                                >
+                                    <i class="fa fa-video-camera" />
                                 </button>
                                 <button
                                     class="btn btn-sm"
@@ -1840,6 +1881,19 @@
                 </li>
             </ul>
         </section>
+    </t>
+
+    <t t-name="voiceml_connector.CallVideo">
+        <div
+            t-attf-class="o_voiceml_video rounded mb-2 {{ state.remote ? 'o_voiceml_video_remote' : '' }} {{ props.camera === 'on' ? 'o_voiceml_video_local' : '' }}"
+        >
+            <video t-ref="remote" class="o_voiceml_remote" autoplay="" playsinline="" />
+            <video t-ref="local" class="o_voiceml_local" autoplay="" playsinline="" />
+            <span
+                t-if="!state.remote"
+                class="o_voiceml_no_picture small"
+            >Your colleague's camera is off</span>
+        </div>
     </t>
 
     <t t-name="voiceml_connector.CallCheck">

@@ -444,30 +444,31 @@ values are plain: text, numbers, booleans or `None`.
 
 ### `res.company`
 
-| Field                          | Type                             | Notes                                                                                    |
-| ------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------- |
-| `voiceml_provider`             | Selection, required              | `voiceml` or `twilio`. Default `voiceml`. Changed by system administrators only.         |
-| `voiceml_api_host`             | Char, computed, stored, editable | From the profile. Changed by system administrators only.                                 |
-| `voiceml_account_sid`          | Char, unique                     |                                                                                          |
-| `voiceml_api_key`              | Char                             | System administrators only                                                               |
-| `voiceml_relay_url`            | Char                             | `wss://`. Changed by system administrators only.                                         |
-| `voiceml_llm_url`              | Char                             | `https://`. Changed by system administrators only.                                       |
-| `voiceml_llm_model`            | Char                             |                                                                                          |
-| `voiceml_llm_key`              | Char                             | System administrators only                                                               |
-| `voiceml_analyze_calls`        | Boolean                          | Transcribe and Summarize Recorded Calls                                                  |
-| `voiceml_speech_model`         | Char                             | Speech-to-Text Model                                                                     |
-| `voiceml_fetch_prices`         | Boolean                          |                                                                                          |
-| `voiceml_balance`              | Char                             | Read-only                                                                                |
-| `voiceml_transcribe_voicemail` | Boolean                          | Transcribe Voicemail                                                                     |
-| `voiceml_sms`                  | Boolean                          | Send SMS via VoiceML                                                                     |
-| `voiceml_sms_number_id`        | Many2one voiceml.number          | Default SMS Number                                                                       |
-| `voiceml_phone_enabled`        | Boolean                          | Browser Phone. System administrators only                                                |
-| `voiceml_signing_key_sid`      | Char                             | Signing Key SID, `SK` and 32 hexadecimal digits. System administrators only              |
-| `voiceml_signing_key_secret`   | Char                             | Signing Key Secret, not copied when a company is duplicated. System administrators only  |
-| `voiceml_phone_app_sid`        | Char                             | TwiML App SID, `AP` and 32 hexadecimal digits. System administrators only                |
-| `voiceml_browser_recording`    | Selection, required              | Record Browser Calls: `off`, `choice` (User's Choice), `always`. Default `off`           |
-| `voiceml_recording_beep`       | Boolean                          | Tone When Recording Starts. Default on; sent only where the profile has `recording_beep` |
-| `voiceml_park_slots`           | Integer                          | Parking Slots: 0 (parking off) to 20. Default 6                                          |
+| Field                          | Type                             | Notes                                                                                         |
+| ------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `voiceml_provider`             | Selection, required              | `voiceml` or `twilio`. Default `voiceml`. Changed by system administrators only.              |
+| `voiceml_api_host`             | Char, computed, stored, editable | From the profile. Changed by system administrators only.                                      |
+| `voiceml_account_sid`          | Char, unique                     |                                                                                               |
+| `voiceml_api_key`              | Char                             | System administrators only                                                                    |
+| `voiceml_relay_url`            | Char                             | `wss://`. Changed by system administrators only.                                              |
+| `voiceml_llm_url`              | Char                             | `https://`. Changed by system administrators only.                                            |
+| `voiceml_llm_model`            | Char                             |                                                                                               |
+| `voiceml_llm_key`              | Char                             | System administrators only                                                                    |
+| `voiceml_analyze_calls`        | Boolean                          | Transcribe and Summarize Recorded Calls                                                       |
+| `voiceml_speech_model`         | Char                             | Speech-to-Text Model                                                                          |
+| `voiceml_fetch_prices`         | Boolean                          |                                                                                               |
+| `voiceml_balance`              | Char                             | Read-only                                                                                     |
+| `voiceml_transcribe_voicemail` | Boolean                          | Transcribe Voicemail                                                                          |
+| `voiceml_sms`                  | Boolean                          | Send SMS via VoiceML                                                                          |
+| `voiceml_sms_number_id`        | Many2one voiceml.number          | Default SMS Number                                                                            |
+| `voiceml_phone_enabled`        | Boolean                          | Browser Phone. System administrators only                                                     |
+| `voiceml_signing_key_sid`      | Char                             | Signing Key SID, `SK` and 32 hexadecimal digits. System administrators only                   |
+| `voiceml_signing_key_secret`   | Char                             | Signing Key Secret, not copied when a company is duplicated. System administrators only       |
+| `voiceml_phone_app_sid`        | Char                             | TwiML App SID, `AP` and 32 hexadecimal digits. System administrators only                     |
+| `voiceml_browser_recording`    | Selection, required              | Record Browser Calls: `off`, `choice` (User's Choice), `always`. Default `off`                |
+| `voiceml_recording_beep`       | Boolean                          | Tone When Recording Starts. Default on; sent only where the profile has `recording_beep`      |
+| `voiceml_phone_video`          | Boolean                          | Video Calls Between Colleagues. Default off; offered only where the profile has `video_calls` |
+| `voiceml_park_slots`           | Integer                          | Parking Slots: 0 (parking off) to 20. Default 6                                               |
 
 Each has a related field of the same name on `res.config.settings`.
 

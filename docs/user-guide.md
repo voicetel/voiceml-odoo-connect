@@ -366,6 +366,21 @@ With a call shown as "On hold" on VoiceML:
 VoiceML, so do the mute and hang-up keys of your headset, when your browser supports
 them. You can have two calls in the dialer at most: the one you are on and one other.
 
+### Video calls with a colleague
+
+If your company uses video calls, a camera button stands beside each colleague who can
+take one, in the search and in your favourites. Press it instead of the name. Your
+colleague's browser rings, not their phone, and shows **Video call**.
+
+- Your camera starts by itself shortly after your colleague answers. Your colleague
+  presses **Turn on your camera** to be seen; you see the same button, and turn your own
+  camera off with it.
+- Holding the call turns your camera off. Turn it on again afterwards.
+- A video call cannot be recorded, and an ordinary call cannot become a video call: hang
+  up and place a video call instead.
+- "The browser blocks the camera for this site." means you must allow the camera in the
+  browser's settings for this site. The call itself goes on.
+
 ### Messages during a call with a colleague
 
 On a call with a colleague, press the speech bubble next to their name to write to each
