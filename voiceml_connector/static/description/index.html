@@ -411,10 +411,11 @@ provider is switched.</p>
 <h1><a class="toc-backref" href="#toc-entry-1">Installation</a></h1>
 <ol class="arabic simple">
 <li>Install the module in an Odoo 20.0 Community instance with the Python
-packages <tt class="docutils literal">voiceml</tt>, <tt class="docutils literal">phonenumbers</tt> and <tt class="docutils literal">httpx</tt> available (the
-VoiceML RTC SDK is bundled). See <tt class="docutils literal">requirements.txt</tt>. The module
-depends on the standard modules <tt class="docutils literal">base</tt>, <tt class="docutils literal">mail</tt>,
-<tt class="docutils literal">phone_validation</tt>, <tt class="docutils literal">rpc</tt>, <tt class="docutils literal">sms</tt> and <tt class="docutils literal">web</tt>.</li>
+packages <tt class="docutils literal">voiceml</tt> (0.9.9 or later), <tt class="docutils literal">packaging</tt>,
+<tt class="docutils literal">phonenumbers</tt> and <tt class="docutils literal">httpx</tt> available (the VoiceML RTC SDK is
+bundled). See <tt class="docutils literal">requirements.txt</tt>. The module depends on the
+standard modules <tt class="docutils literal">base</tt>, <tt class="docutils literal">mail</tt>, <tt class="docutils literal">phone_validation</tt>, <tt class="docutils literal">rpc</tt>,
+<tt class="docutils literal">sms</tt> and <tt class="docutils literal">web</tt>.</li>
 <li>Optionally install <tt class="docutils literal">voiceml_crm</tt> as well, to link calls to CRM
 leads and opportunities. It depends on <tt class="docutils literal">crm</tt> and on this module.</li>
 <li>Deploy <tt class="docutils literal">voiceml_relay</tt> alongside Odoo so the module’s public
@@ -431,6 +432,9 @@ companies through untouched.</li>
 ships the VoiceML RTC SDK. On a Twilio company, install the optional
 <tt class="docutils literal">voiceml_twilio_phone</tt> add-on, which ships Twilio’s Voice JavaScript
 SDK. The browser must allow microphone access.</p>
+<p>Before any upgrade, bring the Python package up to date:
+<tt class="docutils literal">pip install <span class="pre">--upgrade</span> <span class="pre">&quot;voiceml&gt;=0.9.9&quot;</span> packaging</tt>. Odoo refuses to
+upgrade the module with an older one.</p>
 <p>To move a database from Odoo 19, first update the connector there to its
 latest version from the <tt class="docutils literal">19.0</tt> branch: its upgrade steps run on Odoo
 19 only. Then upgrade the database to Odoo 20 and update the module with
