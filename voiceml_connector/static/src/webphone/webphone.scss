@@ -1,6 +1,10 @@
 .o_voiceml_webphone_menu {
+    // Below the icon, whatever the bar around it aligns to; a small screen scrolls
+    top: 100%;
     min-width: 17rem;
     max-width: 22rem;
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
 }
 
 .o_voiceml_status_dot {

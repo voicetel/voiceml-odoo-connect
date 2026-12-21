@@ -612,6 +612,15 @@ test("a held call shown at sign-in can be ended, and follows the server", async 
     expect.verifySteps(["end:7"]);
 });
 
+test("the panel hangs below its icon, whole", async () => {
+    mockPhone();
+    await mountRegistered();
+    const icon = document.querySelector(`${MENU} > button`).getBoundingClientRect();
+    const menu = document.querySelector(`${MENU}_menu`).getBoundingClientRect();
+    expect(menu.height).toBeGreaterThan(100);
+    expect(menu.top).toBeGreaterThan(icon.top + icon.height / 2);
+});
+
 test("the phone icon is registered only for a user with a token", async () => {
     mockPhone();
     await makeMockEnv();
