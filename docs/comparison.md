@@ -167,7 +167,7 @@ price.
 | Continuous integration | Workflows for linting, for the Odoo suite under both provider profiles, and for the relay's tests, types and 95% coverage floor    | A documentation build; no test workflow in the repository                                                           |
 | Type checking          | The relay passes `mypy --strict`                                                                                                   | Not determined                                                                                                      |
 | Documentation          | This set: 17 pages                                                                                                                 | A documentation site and an in-app guide                                                                            |
-| Maturity               | New. Tested against mock providers; verification on live accounts is in progress.                                                  | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
+| Maturity               | New. Automated tests and live provider verification are complete.                                                                  | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
 | Releases               | 19.0.2.17.0                                                                                                                        | Versioned per module; no published releases                                                                         |
 
 ## Where Oduist Connect does more
