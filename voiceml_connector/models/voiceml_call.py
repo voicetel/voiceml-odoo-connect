@@ -639,6 +639,9 @@ class VoiceMLCall(models.Model):
         user = self.env.user
         if not user.has_group("voiceml_connector.group_voiceml_user"):
             raise AccessError(self.env._("Only VoiceML users can place calls."))
+        # Read here, as the user: Odoo refuses a company they do not belong to,
+        # which it does not check in the sudo environments used from here on.
+        self.env.company.ensure_one()
         return user
 
     @api.model

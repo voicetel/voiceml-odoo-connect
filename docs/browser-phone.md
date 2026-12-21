@@ -979,10 +979,11 @@ recording. Otherwise the room is not recorded; a [browser recording](#recording)
 with its browser leg.
 
 **The hold queue's action on Twilio.** A caller the transfer moves out of the hold queue
-leaves the `<Enqueue>`, and Twilio requests its action URL; Odoo answers `<Hangup/>`,
-since the call is no longer on hold. Twilio documents the request, not what it does with
-the answer for a call that was redirected. A blind transfer of a held call works the
-same way. _Unverified live._
+leaves the `<Enqueue>`, and Twilio requests its action URL with the `QueueResult`
+`redirected` or `redirected-from-bridged`; Odoo answers an empty `<Response/>` and
+leaves the call's state alone, since the call may be on hold or parked again by then.
+Twilio documents the request, not what it does with the answer for a call that was
+redirected. A blind transfer of a held call works the same way. _Unverified live._
 
 ## Call parking
 
@@ -1913,8 +1914,8 @@ it as the browser phone's SDK for a Twilio company, and the route
 else (the settings, the token, the tickets, the hold queue, transfer and parking, the
 webhooks) is the connector's and is described above. Twilio's SDK has no hold of its
 own, so a Twilio company holds calls in the [hold queue](#hold-queue-twilio). Without
-the add-on a Twilio company has no browser phone, and **Call** places a click-to-call by
-callback.
+the add-on a Twilio company has no browser phone: **Call** places a click-to-call by
+callback, and calls to a user do not ring their browser.
 
 The signing key is a Twilio API key (Standard or Main) of the company's Twilio account.
 

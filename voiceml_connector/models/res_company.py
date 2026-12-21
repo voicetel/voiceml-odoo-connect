@@ -428,11 +428,17 @@ class ResCompany(models.Model):
             and APP_SID.fullmatch(company.voiceml_phone_app_sid or "")
         )
 
+    @api.model
+    def _voiceml_phone_sdks(self):
+        """The providers whose browser SDK is installed; add-ons add theirs."""
+        return {"voiceml"}
+
     def _voiceml_phone_ready(self):
         """Whether this company's users register a browser phone."""
         self.ensure_one()
         return bool(
             self.sudo().voiceml_phone_enabled
+            and self.sudo().voiceml_provider in self._voiceml_phone_sdks()
             and self._voiceml_phone_configured()
             and self._voiceml_signed_url(APP_PATH)
         )
