@@ -1626,6 +1626,12 @@ a phone of its own.
 - **Take the call here**, in a following tab during a call, brings the call along; see
   [Taking a call to another tab](#taking-a-call-to-another-tab).
 - **Closing a following tab** changes nothing for the call.
+- **The Call button on phone fields**, in a following tab, asks the tab with the phone
+  to dial. The button leaves the call to it only once that tab has answered that it
+  dials; a tab whose phone is busy, in practice or not registered by then refuses, and
+  the button places its callback. Without an answer within four seconds (the tab was
+  closed, or is stuck) the callback is placed too. A tab carries out no request older
+  than three seconds, so the number is not called twice.
 
 A browser without BroadcastChannel or Web Locks (`navigator.locks`, which browsers offer
 in a secure context) shares nothing: every tab registers its own phone and rings, as
