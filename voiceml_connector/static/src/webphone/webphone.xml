@@ -392,6 +392,20 @@
                             <i class="fa fa-id-card-o" />
                         </button>
                         <button
+                            t-if="canChat"
+                            t-attf-class="btn btn-sm btn-outline-secondary {{ state.chatOpen ? 'active' : '' }}"
+                            t-on-click="toggleChat"
+                            t-att-aria-expanded="state.chatOpen ? 'true' : 'false'"
+                            title="Messages on this call"
+                        >
+                            <i class="fa fa-commenting-o" />
+                            <span
+                                t-if="state.chatUnread"
+                                class="o_voiceml_chat_unread badge text-bg-danger ms-1"
+                                t-esc="state.chatUnread"
+                            />
+                        </button>
+                        <button
                             t-if="canTextCaller"
                             class="btn btn-sm btn-outline-secondary"
                             t-on-click="textCaller"
@@ -423,6 +437,60 @@
                     >
                         <i class="fa fa-refresh me-1" />Connection lost. Reconnecting…
                     </div>
+                    <section
+                        t-if="canChat and state.chatOpen"
+                        class="o_voiceml_chat border rounded p-2 mb-2 small"
+                    >
+                        <div
+                            t-if="!state.chat.length"
+                            class="text-muted mb-1"
+                        >Only for this call: messages are not kept.</div>
+                        <ul
+                            class="o_voiceml_chat_list list-unstyled mb-1"
+                            aria-live="polite"
+                        >
+                            <li
+                                t-foreach="state.chat"
+                                t-as="item"
+                                t-key="item.id"
+                                t-attf-class="mb-1 {{ item.mine ? 'text-end' : '' }}"
+                            >
+                                <span class="text-break" t-esc="item.text" />
+                                <span
+                                    t-if="item.status === 'failed'"
+                                    class="text-danger ms-1"
+                                >Not sent</span>
+                                <span
+                                    t-elif="item.status === 'sending'"
+                                    class="text-muted ms-1"
+                                >Sending…</span>
+                                <span
+                                    t-elif="item.status === 'sent'"
+                                    class="text-muted ms-1"
+                                >Sent</span>
+                            </li>
+                        </ul>
+                        <form
+                            class="input-group input-group-sm"
+                            t-on-submit.prevent="sendCallMessage"
+                        >
+                            <input
+                                class="form-control"
+                                maxlength="1000"
+                                t-model="state.chatDraft"
+                                placeholder="Message your colleague"
+                                aria-label="Message your colleague"
+                            />
+                            <button
+                                class="btn btn-outline-primary"
+                                type="submit"
+                                t-att-disabled="chatDisabled"
+                                title="Send the message"
+                            >
+                                <i class="fa fa-paper-plane-o" />
+                            </button>
+                        </form>
+                    </section>
                     <div
                         t-if="qualityNotice"
                         class="o_voiceml_quality small text-warning mb-2"

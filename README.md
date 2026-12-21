@@ -198,7 +198,7 @@ Read these before deploying. The full list is in [`docs/limitations.md`](docs/li
 ### Odoo
 
 - Odoo **19.0 Community** on PostgreSQL, with the standard modules `base`, `mail`, `phone_validation`, `rpc`, `sms` and `web` (and `crm` for the CRM add-on).
-- The [`voiceml`](https://github.com/voicetel/voiceml-python-sdk) Python package in Odoo's environment; **0.9.5** is the tested version. It brings `httpx`; `phonenumbers` comes with Odoo's `phone_validation`.
+- The [`voiceml`](https://github.com/voicetel/voiceml-python-sdk) Python package in Odoo's environment; **0.9.9** is the tested version. It brings `httpx`; `phonenumbers` comes with Odoo's `phone_validation`.
 - A public `https://` URL for Odoo, with `web.base.url` set to it and frozen. Webhooks are signed against that URL.
 
 ### Provider
@@ -265,7 +265,7 @@ Webhooks need a public `https://` URL, so a local stack receives calls only thro
 2. Install the SDK in the environment Odoo runs in:
 
    ```bash
-   pip install voiceml==0.9.5
+   pip install voiceml==0.9.9
    ```
 
    On the official `odoo:19.0` image Debian's `typing_extensions` is too old; [`docker/odoo/Dockerfile`](docker/odoo/Dockerfile) shows the working install.

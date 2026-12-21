@@ -366,6 +366,12 @@ With a call shown as "On hold" on VoiceML:
 VoiceML, so do the mute and hang-up keys of your headset, when your browser supports
 them. You can have two calls in the dialer at most: the one you are on and one other.
 
+### Messages during a call with a colleague
+
+On a call with a colleague, press the speech bubble next to their name to write to each
+other, for a number or a name that is hard to spell out. The messages are only for that
+call: they disappear when it ends. Your colleague must be on the call in their browser.
+
 ### If the sound is bad
 
 When the network is poor, or your microphone sends no sound, the dialer says so during

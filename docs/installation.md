@@ -5,7 +5,7 @@
 | Item                             | Detail                                                                                                                                                               |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Odoo                             | 19.0 Community, PostgreSQL                                                                                                                                           |
-| Python packages                  | `voiceml` (0.9.5 is the tested version), `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
+| Python packages                  | `voiceml` (0.9.9 is the tested version), `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
 | Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                                                                               |
 | Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                |
 | For the browser phone on VoiceML | A signing key and a TwiML App on the account; browsers that may use the microphone, reach the VoiceML edge over secure WebSocket on TCP port 8443 and send UDP media |
@@ -44,7 +44,7 @@ stack can only receive calls through a tunnel or a reverse proxy.
 2. Install the Python dependencies in the environment Odoo runs in:
 
    ```bash
-   pip install voiceml==0.9.5 phonenumbers httpx
+   pip install voiceml==0.9.9 phonenumbers httpx
    ```
 
    `requirements.txt` at the repository root lists them. On the official `odoo:19.0`
@@ -56,7 +56,7 @@ stack can only receive calls through a tunnel or a reverse proxy.
    USER root
    RUN pip install --no-cache-dir --break-system-packages --ignore-installed \
            "typing_extensions>=4.16" \
-       && pip install --no-cache-dir --break-system-packages voiceml==0.9.5
+       && pip install --no-cache-dir --break-system-packages voiceml==0.9.9
    USER odoo
    ```
 
