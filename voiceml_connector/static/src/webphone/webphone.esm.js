@@ -296,6 +296,7 @@ export class Webphone extends Component {
         this.onQueueChanged = () => this.refreshQueues();
         this.onText = (payload) => this.onTextReceived(payload);
         this.messagesNeedRefresh = false;
+        this.textThreadGeneration = 0;
         useEffect(
             (visible) => {
                 if (visible && this.messagesNeedRefresh) {
@@ -2585,6 +2586,18 @@ export class Webphone extends Component {
         };
     }
 
+    resetTextComposer() {
+        this.state.thread = null;
+        this.state.draft = "";
+        this.state.attachments = [];
+        this.state.sending = false;
+        return ++this.textThreadGeneration;
+    }
+
+    isCurrentTextThread(generation) {
+        return !this.stopped && generation === this.textThreadGeneration;
+    }
+
     /** Open the conversation with a number: on its tab, or beside the call. */
     async openThread(number) {
         if (!number) {
@@ -2595,12 +2608,11 @@ export class Webphone extends Component {
         } else {
             this.state.tab = "messages";
         }
-        this.state.draft = "";
-        this.state.attachments = [];
+        const generation = this.resetTextComposer();
         const thread = await this.orm.call("res.users", "voiceml_phone_thread", [
             number,
         ]);
-        if (thread && !this.stopped) {
+        if (thread && this.isCurrentTextThread(generation)) {
             this.showThread(thread);
             this.refreshUnread();
         }
@@ -2611,8 +2623,7 @@ export class Webphone extends Component {
     }
 
     closeThread() {
-        this.state.thread = null;
-        this.state.attachments = [];
+        this.resetTextComposer();
         this.refreshThreads();
     }
 
@@ -2648,42 +2659,57 @@ export class Webphone extends Component {
         if (input) {
             input.value = "";
         }
-        if (!files.length) {
+        if (!files.length || !this.state.thread) {
             return;
         }
         if (this.state.practice) {
             this.notification.add(_t("Practice: files are not uploaded."));
             return;
         }
+        const generation = this.textThreadGeneration;
         for (const file of files) {
-            if (this.state.attachments.length >= 10) {
-                this.notification.add(
-                    _t("A picture message can carry at most 10 files.")
-                );
-                break;
+            if (this.attachmentsFull()) {
+                return;
             }
             try {
                 const bytes = new Uint8Array(await file.arrayBuffer());
-                let binary = "";
-                for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-                    binary += String.fromCharCode(
-                        ...bytes.subarray(offset, offset + 0x8000)
-                    );
+                if (!this.isCurrentTextThread(generation) || this.attachmentsFull()) {
+                    return;
                 }
-                this.attachmentKey = (this.attachmentKey || 0) + 1;
-                this.state.attachments.push({
-                    id: this.attachmentKey,
-                    name: file.name || "attachment",
-                    mimetype: file.type || "",
-                    image: (file.type || "").startsWith("image/"),
-                    data: btoa(binary),
-                });
+                this.state.attachments.push(this.textAttachment(file, bytes));
             } catch {
+                if (!this.isCurrentTextThread(generation)) {
+                    return;
+                }
                 this.notification.add(_t("Could not read that file."), {
                     type: "warning",
                 });
             }
         }
+    }
+
+    textAttachment(file, bytes) {
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        const mimetype = file.type || "";
+        this.attachmentKey = (this.attachmentKey || 0) + 1;
+        return {
+            id: this.attachmentKey,
+            name: file.name || "attachment",
+            mimetype,
+            image: mimetype.startsWith("image/"),
+            data: btoa(binary),
+        };
+    }
+
+    attachmentsFull() {
+        if (this.state.attachments.length >= 10) {
+            this.notification.add(_t("A picture message can carry at most 10 files."));
+            return true;
+        }
+        return false;
     }
 
     removeAttachment(ev) {
@@ -2695,8 +2721,9 @@ export class Webphone extends Component {
 
     async sendText() {
         const thread = this.state.thread;
-        const body = this.state.draft.trim();
-        const attachments = this.state.attachments;
+        const draft = this.state.draft;
+        const body = draft.trim();
+        const attachments = [...this.state.attachments];
         if (!thread || (!body && !attachments.length) || this.state.sending) {
             return;
         }
@@ -2707,6 +2734,8 @@ export class Webphone extends Component {
             this.state.attachments = [];
             return;
         }
+        const generation = this.textThreadGeneration;
+        const sentIds = new Set(attachments.map(({id}) => id));
         this.state.sending = true;
         try {
             const payload = attachments.map(({name, mimetype, data}) => ({
@@ -2723,18 +2752,26 @@ export class Webphone extends Component {
                 "voiceml_phone_text",
                 args
             );
-            this.state.draft = "";
-            this.state.attachments = [];
-            if (this.state.thread?.number === thread.number) {
+            if (this.isCurrentTextThread(generation)) {
+                if (this.state.draft === draft) {
+                    this.state.draft = "";
+                }
+                this.state.attachments = this.state.attachments.filter(
+                    ({id}) => !sentIds.has(id)
+                );
                 this.showThread(updated);
             }
         } catch (error) {
-            this.notification.add(
-                error?.data?.message || _t("Could not send the text."),
-                {type: "warning"}
-            );
+            if (!this.stopped) {
+                this.notification.add(
+                    error?.data?.message || _t("Could not send the text."),
+                    {type: "warning"}
+                );
+            }
         } finally {
-            this.state.sending = false;
+            if (this.isCurrentTextThread(generation)) {
+                this.state.sending = false;
+            }
         }
     }
 
@@ -2745,17 +2782,20 @@ export class Webphone extends Component {
             await this.refreshThreads();
             return;
         }
+        const generation = this.textThreadGeneration;
         try {
             const thread = await this.orm.silent.call(
                 "res.users",
                 "voiceml_phone_thread",
                 [number]
             );
-            if (thread && !this.stopped && this.state.thread?.number === number) {
+            if (thread && this.isCurrentTextThread(generation)) {
                 this.showThread(thread);
             }
         } catch {
-            this.messagesNeedRefresh = true;
+            if (this.isCurrentTextThread(generation)) {
+                this.messagesNeedRefresh = true;
+            }
         }
     }
 
