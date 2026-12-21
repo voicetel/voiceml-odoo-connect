@@ -30,7 +30,7 @@ from voiceml_relay.config import (
     split_bind,
 )
 from voiceml_relay.llm import LLM
-from voiceml_relay.odoo import Odoo
+from voiceml_relay.odoo import Odoo, OdooError
 from voiceml_relay.server import Relay
 from voiceml_relay.session import MAX_CALLS, QUEUE, ROUNDS, SORRY, Session
 from websockets.asyncio.client import ClientConnection
@@ -825,6 +825,15 @@ def test_config() -> None:
         ("RELAY_BIND", "::1:8765"),
         ("RELAY_BIND", "[::1]:port"),
         ("RELAY_BIND", "[]:8765"),
+        ("RELAY_ODOO_URL", "http://odoo:bad"),
+        ("RELAY_ODOO_URL", "http://odoo:65536"),
+        ("RELAY_ODOO_URL", "http://odoo:0"),
+        ("RELAY_ODOO_URL", "http://odoo:"),
+        ("RELAY_ODOO_URL", "http://[::1"),
+        ("RELAY_ODOO_URL", "http://user:pw@odoo"),
+        ("RELAY_ODOO_URL", "//odoo"),
+        ("RELAY_ODOO_URL", "http://?x"),
+        ("RELAY_ODOO_URL", "http://odoo:12x"),
     ):
         with pytest.raises(ConfigError, match=field):
             load({**ENV, field: value})
@@ -840,6 +849,24 @@ def test_config() -> None:
     assert (config.timeout, tuned.timeout) == (20.0, 7.0)
     assert split_bind(load({**ENV, "RELAY_BIND": "[::1]:8765"}).bind) == ("::1", 8765)
     assert split_bind("0.0.0.0:8765") == ("0.0.0.0", 8765)
+    for origin in (
+        "http://odoo",
+        "https://odoo.example.com:8069",
+        "http://127.0.0.1:8069",
+        "http://[::1]:8069",
+        "https://[2001:db8::1]",
+    ):
+        assert load({**ENV, "RELAY_ODOO_URL": origin}).odoo_url == origin
+
+
+async def test_a_malformed_odoo_url_is_an_odoo_error(rig: Rig) -> None:
+    client = Odoo(dataclasses.replace(rig.config, odoo_url="http://odoo:bad"))
+    try:
+        with pytest.raises(OdooError) as caught:
+            await client.call("voiceml_relay_verify", {})
+        assert caught.value.status == 0
+    finally:
+        await client.aclose()
 
 
 def test_log_is_one_json_object() -> None:

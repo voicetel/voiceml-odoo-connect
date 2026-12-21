@@ -45,14 +45,18 @@ def error_message(env, exc):
 
 
 @contextmanager
-def client(company):
-    """A voiceml.Client for ``company``; SDK errors become UserErrors."""
+def client(company, voice=False):
+    """A voiceml.Client for ``company``; SDK errors become UserErrors.
+
+    ``voice`` is for the v1 Voice resources (``sdk.voice_v1``), which the provider
+    may serve from a host of their own.
+    """
     company.ensure_one()
     settings = company.sudo()
-    host = (
-        settings.voiceml_api_host
-        or profile.get(company.env, settings.voiceml_provider)["api_host"]
-    )
+    current = profile.get(company.env, settings.voiceml_provider)
+    host = settings.voiceml_api_host or current["api_host"]
+    if voice and host == current["api_host"]:  # another host serves everything
+        host = current["voice_host"]
     if not settings.voiceml_account_sid or not settings.voiceml_api_key:
         raise UserError(company.env._("Set the VoiceML Account SID and API key first."))
     try:

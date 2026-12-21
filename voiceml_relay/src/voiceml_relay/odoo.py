@@ -78,7 +78,8 @@ class Odoo:
                 json=payload,
                 headers=headers,
             )
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
+            # a URL checked at load time still cannot be told at request time
             raise OdooError(
                 method,
                 0,
