@@ -1,8 +1,13 @@
+// How long the tab with the phone may take to accept a request, and how much
+// longer its answer is waited for. The tabs share one clock.
+const ASK_WAIT = 3000;
+const ANSWER_GRACE = 1000;
+
 /**
  * One Odoo tab holds the browser phone: its SDK device and the audio. The
  * others show the call and send it commands. A Web Lock per user elects the
- * tab; a BroadcastChannel carries the call's state one way and the commands
- * the other. Where a browser has neither, every tab registers, as before.
+ * tab; a BroadcastChannel carries the call's state one way, and the commands
+ * and requests the other. Where a browser has neither, every tab registers, as before.
  */
 export class PhoneTabs {
     static supported() {
@@ -11,8 +16,13 @@ export class PhoneTabs {
         );
     }
 
-    constructor(name, {onLeader, onFollower, onMessage}) {
+    constructor(name, {onLeader, onFollower, onMessage, onAsk = () => false}) {
         this.name = name;
+        this.id = `${Date.now()}-${Math.random()}`;
+        this.onAsk = onAsk;
+        // The tab whose phone this one shows, and what it was asked
+        this.phone = null;
+        this.asked = new Map();
         this.onLeader = onLeader;
         this.onFollower = onFollower;
         this.onMessage = onMessage;
@@ -28,7 +38,7 @@ export class PhoneTabs {
             return;
         }
         this.channel = new BroadcastChannel(this.name);
-        this.channel.onmessage = (ev) => !this.stopped && this.onMessage(ev.data);
+        this.channel.onmessage = (ev) => !this.stopped && this.receive(ev.data);
         // The phone at once when no tab holds it; else follow, and queue
         this.request({ifAvailable: true}, () => {
             this.onFollower();
@@ -86,7 +96,60 @@ export class PhoneTabs {
     }
 
     post(message) {
-        this.channel?.postMessage(message);
+        this.channel?.postMessage({...message, from: this.id});
+    }
+
+    receive(message) {
+        if (message?.type === "ask") {
+            this.answer(message);
+        } else if (message?.type === "answer") {
+            // Also when this tab got the phone meanwhile: the other one acted
+            this.asked.get(message.id)?.(message.accepted === true);
+        } else {
+            if (message?.type === "state") {
+                this.phone = message.from;
+            }
+            this.onMessage(message);
+        }
+    }
+
+    /**
+     * Ask the tab with the phone to do something, and learn whether it does.
+     *
+     * It answers at once, and refuses a request it reads too late. So when no
+     * answer comes (the tab was closed, or lost the phone), nothing was done
+     * and nothing will be: the asker is free to do it another way.
+     *
+     * @param {String} name
+     * @param {Object} args
+     * @returns {Promise<Boolean>}
+     */
+    ask(name, args) {
+        if (!this.phone || this.stopped) {
+            return Promise.resolve(false);
+        }
+        this.asks = (this.asks || 0) + 1;
+        const id = `${this.id}:${this.asks}`;
+        return new Promise((resolve) => {
+            // The first of the answer and the end of the wait counts
+            const settle = (accepted) => {
+                this.asked.delete(id);
+                resolve(accepted);
+            };
+            this.asked.set(id, settle);
+            setTimeout(settle, ASK_WAIT + ANSWER_GRACE, false);
+            const until = Date.now() + ASK_WAIT;
+            this.post({type: "ask", id, to: this.phone, name, args, until});
+        });
+    }
+
+    answer({id, to, name, args, until}) {
+        // Only the tab that was asked: while the phone moves, two may hold it
+        if (!this.leader || to !== this.id) {
+            return;
+        }
+        const accepted = Date.now() <= until && this.onAsk(name, args) === true;
+        this.post({type: "answer", id, accepted});
     }
 
     stop() {
