@@ -50,6 +50,11 @@ class ResConfigSettings(models.TransientModel):
         related="company_id.voiceml_sms_number_id", readonly=False
     )
 
+    voiceml_sip_sync = fields.Selection(
+        related="company_id.voiceml_sip_sync", readonly=False, required=True
+    )
+    voiceml_sip_synced_at = fields.Datetime(related="company_id.voiceml_sip_synced_at")
+
     voiceml_phone_enabled = fields.Boolean(
         related="company_id.voiceml_phone_enabled", readonly=False
     )
