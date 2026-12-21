@@ -113,9 +113,22 @@ docker run -d --name voiceml-relay --stop-timeout 120 -p 127.0.0.1:8765:8765 \
 ```
 
 The image runs as a non-root user, listens on `0.0.0.0:8765` and has a health check on
-`/health`. The health check follows the port of `RELAY_BIND`. `--stop-timeout 120` gives
-the relay time to deliver the transcripts of live calls when it is stopped; see
-[Operating it](relay.md#operating-it).
+`/health`. `--stop-timeout 120` gives the relay time to deliver the transcripts of live
+calls when it is stopped; see [Operating it](relay.md#operating-it).
+
+The health check asks the address in `RELAY_BIND`, so another bind needs no other change
+than publishing its port:
+
+| `RELAY_BIND`                                     | The check asks      |
+| ------------------------------------------------ | ------------------- |
+| `0.0.0.0:8765`, every IPv4 address (the default) | `127.0.0.1:8765`    |
+| `[::]:8765`, every IPv6 address                  | `[::1]:8765`        |
+| `127.0.0.1:8765`, `[::1]:8765`, `10.0.0.5:8765`  | that address, only  |
+| `relay:8765`, a name                             | what it resolves to |
+
+`[::]` takes IPv6 connections only, not IPv4 ones as well. For both, keep an IPv4 bind
+and let the reverse proxy take the IPv6 clients. An IPv6 bind needs a container network
+with IPv6. Proxy settings (`HTTP_PROXY`) do not apply to the check.
 
 ### Without Docker
 
