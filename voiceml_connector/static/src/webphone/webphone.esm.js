@@ -12,7 +12,9 @@ import {_t} from "@web/core/l10n/translation";
 import {browser} from "@web/core/browser/browser";
 import {deserializeDateTime} from "@web/core/l10n/dates";
 import {AudioSettings, applyAudioChoices} from "./audio.esm";
+import {CALL_ERRORS} from "./call_errors.esm";
 import {CallActivities} from "./activities.esm";
+import {CallCheck} from "./call_check.esm";
 import {NumberCard} from "./card.esm";
 import {RecentCalls} from "./recent.esm";
 import {PRACTICE_REGISTRATION, PRACTICE_TICKET} from "./practice.esm";
@@ -100,24 +102,6 @@ const SOUND_PROBLEMS = [
 ];
 // How long the panel's Do Not Disturb lasts, in minutes.
 const DND_MINUTES = 60;
-// What went wrong with a call, said so that the user knows what to do.
-const CALL_ERRORS = {
-    31401: _t(
-        "The browser refused the microphone. Allow it for this site, then call again."
-    ),
-    31402: _t(
-        "No microphone could be used. Check that one is connected and not used by another application."
-    ),
-    31003: _t(
-        "The connection to the phone server timed out. Check the network or the firewall."
-    ),
-    31005: _t(
-        "The connection to the phone server was lost. Check the network or the firewall."
-    ),
-    53405: _t(
-        "The call's audio could not be connected. The network may block it: check the firewall."
-    ),
-};
 
 /**
  * The browser phone in the systray. It runs the provider's RTC SDK: Odoo
@@ -127,7 +111,13 @@ const CALL_ERRORS = {
  */
 export class Webphone extends Component {
     static template = "voiceml_connector.Webphone";
-    static components = {AudioSettings, CallActivities, NumberCard, RecentCalls};
+    static components = {
+        AudioSettings,
+        CallActivities,
+        CallCheck,
+        NumberCard,
+        RecentCalls,
+    };
     static props = ["*"];
 
     setup() {
@@ -469,6 +459,15 @@ export class Webphone extends Component {
         return SOUND_PROBLEMS.map(([issue, label]) => ({issue, label}));
     }
 
+    /** The SDK can place a test call, and this is a phone that has a provider. */
+    get canCheckCalls() {
+        return (
+            !this.state.practice &&
+            this.state.status !== "loading" &&
+            typeof this.SDK?.Device?.runPreflight === "function"
+        );
+    }
+
     /** A call on screen, whatever its phase: the systray can hang it up. */
     get hasCall() {
         return Boolean(this.state.phase);
@@ -689,7 +688,7 @@ export class Webphone extends Component {
             }
             this.applyRegistration(registration);
             this.state.status = "registering";
-            const {Device} = await load();
+            const {Device} = (this.SDK = await load());
             if (!current()) {
                 return;
             }

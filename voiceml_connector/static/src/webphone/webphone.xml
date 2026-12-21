@@ -285,6 +285,11 @@
                         inCall="hasCall"
                         onReconnect.bind="reconnect"
                     />
+                    <CallCheck
+                        t-if="state.audioOpen and canCheckCalls"
+                        Device="SDK.Device"
+                        inCall="hasCall"
+                    />
                     <div
                         t-if="dndActive"
                         class="o_voiceml_dnd small text-danger mb-2"
@@ -1764,6 +1769,61 @@
                         t-att-class="{'text-danger': !check.ok}"
                         t-esc="check.value"
                     />
+                </li>
+            </ul>
+        </section>
+    </t>
+
+    <t t-name="voiceml_connector.CallCheck">
+        <section class="o_voiceml_call_check border rounded p-2 mb-2 small">
+            <div class="d-flex align-items-center gap-2">
+                <span class="flex-grow-1">Call check</span>
+                <button
+                    t-if="!state.running"
+                    class="btn btn-sm btn-outline-secondary"
+                    t-on-click="start"
+                    t-att-disabled="props.inCall"
+                    title="Place a test call and measure it"
+                >Check calls</button>
+                <button
+                    t-else=""
+                    class="btn btn-sm btn-outline-secondary"
+                    t-on-click="cancel"
+                    title="Stop the test call"
+                >Stop</button>
+            </div>
+            <div
+                t-if="state.running"
+                class="o_voiceml_check_progress text-info mt-1"
+                role="status"
+            >
+                <t
+                    t-if="state.connected"
+                >Connected: you should hear a message. Measuring the sound…</t>
+                <t t-else="">Placing a test call…</t>
+            </div>
+            <div
+                t-elif="state.result"
+                t-attf-class="o_voiceml_check_result mt-1 {{ state.result.ok ? 'text-success' : 'text-danger' }}"
+                role="status"
+                t-esc="state.result.text"
+            />
+            <div
+                t-else=""
+                class="text-muted mt-1"
+            >Rings nobody and does not use your microphone. It takes about 20 seconds.</div>
+            <ul
+                t-if="state.result and state.result.details.length"
+                class="list-unstyled mb-0 mt-1"
+            >
+                <li
+                    t-foreach="state.result.details"
+                    t-as="detail"
+                    t-key="detail.name"
+                    class="d-flex gap-2"
+                >
+                    <span class="flex-grow-1" t-esc="detail.name" />
+                    <span t-esc="detail.value" />
                 </li>
             </ul>
         </section>

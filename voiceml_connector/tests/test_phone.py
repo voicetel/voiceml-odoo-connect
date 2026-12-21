@@ -348,6 +348,55 @@ class TestPhoneCalls(VoiceMLHttpCase):
             403,
         )
 
+    # the call check
+
+    def _check(self, user=None):
+        user = user or self.user
+        users = self.env["res.users"].with_user(user).with_company(self.company)
+        return users.voiceml_phone_check()
+
+    def test_call_check_answers_its_own_ticket_and_logs_nothing(self):
+        token = self._check()["token"]
+        claims = json.loads(decode(token.split(".")[1]))
+        identity = f"{self.identity()}_check"
+        self.assertEqual(claims["grants"]["identity"], identity)
+        self.assertEqual(claims["exp"] - claims["iat"], 300)
+        outgoing = claims["grants"]["voice"]["outgoing"]
+        self.assertEqual(outgoing["application_sid"], SETTINGS["voiceml_phone_app_sid"])
+        ticket = outgoing["params"]["Ticket"]
+        params = {"CallSid": BROWSER, "From": f"client:{identity}", "Ticket": ticket}
+        # the user's phone may not redeem it, nor a call without the ticket
+        for wrong in (
+            {"From": f"client:{self.identity()}"},
+            {"From": "+12165280911"},
+            {"Ticket": "x" * 32},
+        ):
+            with self.assertLogs(CONTROLLER, "WARNING"):
+                response = self.post(APP, {**params, **wrong})
+            self.assertNotIn("Pause", tags(response))
+        response = self.post(APP, params)
+        self.assertEqual(tags(response), ["Pause", "Say", "Pause", "Hangup"])
+        row = self.Phone.search([("browser_sid", "=", BROWSER)])
+        self.assertEqual((row.state, row.is_check, row.ticket), ("done", True, False))
+        self.assertFalse(self.Call.sudo().search([("sid", "=", BROWSER)]))
+        # once
+        with self.assertLogs(CONTROLLER, "WARNING"):
+            response = self.post(APP, {**params, "CallSid": RESUMED})
+        self.assertNotIn("Say", tags(response))
+
+    def test_call_check_needs_the_phone(self):
+        outsider = new_test_user(self.env, "vml_check_out", groups="base.group_user")
+        with self.assertRaises(AccessError):
+            self._check(outsider)
+        # its identity cannot use the ticket of a real call
+        with self.assertLogs(CONTROLLER, "WARNING"):
+            response = self.post(
+                APP, self._browser(From=f"client:{self.identity()}_check")
+            )
+        self.assertNotIn("Dial", tags(response))
+        self.company.voiceml_phone_enabled = False
+        self.assertFalse(self._check())
+
     def test_ticket_is_used_once_and_expires(self):
         params = self._browser()
         self.assertEqual(tags(self.post(APP, params)), ["Dial"])
