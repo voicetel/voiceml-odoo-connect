@@ -46,8 +46,9 @@ def test_odoo_image_uses_locked_inputs() -> None:
         pytest.skip("the Odoo Dockerfile is not beside the relay in this checkout")
     dockerfile = (root / "docker" / "odoo" / "Dockerfile").read_text()
     assert re.search(r"^FROM odoo:19\.0@sha256:[0-9a-f]{64}$", dockerfile, re.M)
+    assert "COPY odoo-requirements.txt" in dockerfile
     assert "--require-hashes -r /tmp/odoo-requirements.txt" in dockerfile
-    text = (root / "docker" / "odoo-requirements.txt").read_text()
+    text = (root / "docker" / "odoo" / "odoo-requirements.txt").read_text()
     assert "voiceml==0.9.9" in text
     assert "typing_extensions==" in text
     assert "setuptools==68.2.2" in text
