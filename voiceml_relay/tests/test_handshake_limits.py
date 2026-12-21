@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 from http import HTTPStatus
 
@@ -54,12 +55,22 @@ def test_source_address_trusts_only_the_configured_proxy() -> None:
     )
 
 
-async def open_socket(rig: Rig, peer: str, valid: bool) -> ClientConnection:
+async def open_socket(
+    rig: Rig, peer: str, valid: bool, headers: dict[str, str] | None = None
+) -> ClientConnection:
     return await connect(
         f"ws://{rig.base}/ws/1",
-        additional_headers={"X-Twilio-Signature": SIGNATURE if valid else UNVERIFIED},
+        additional_headers={
+            "X-Twilio-Signature": SIGNATURE if valid else UNVERIFIED,
+            **(headers or {}),
+        },
         local_addr=(peer, 0),
     )
+
+
+@dataclasses.dataclass(frozen=True)
+class ProxiedConfig(Config):
+    trusted_proxy: str = "127.0.0.1"
 
 
 async def rejected(rig: Rig, peer: str, valid: bool = False) -> int:
@@ -112,6 +123,55 @@ async def test_verifications_expire_without_occupying_the_call_slot(
         # A retry from the previously busy source is admitted once capacity frees.
         retry = await open_socket(rig, "127.0.0.1", valid=True)
         await retry.close()
+
+
+async def test_trusted_proxy_real_ip_selects_the_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(handshake_limits, "SOURCE_BURST", 1)
+    monkeypatch.setattr(handshake_limits, "SOURCE_RATE", 0.001)
+    monkeypatch.setattr(handshake_limits, "GLOBAL_BURST", 100)
+    proxied = ProxiedConfig(
+        "127.0.0.1:0", "https://odoo.example.com", "test", KEY, 2, 3.0, 4096
+    )
+    async with stack(proxied, PROFILES["voiceml"]) as rig:
+        first = await open_socket(
+            rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"}
+        )
+        async with first:
+            with pytest.raises(InvalidStatus) as caught:
+                await open_socket(
+                    rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"}
+                )
+            assert caught.value.response.status_code == 429
+            second = await open_socket(
+                rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.8"}
+            )
+            async with second:
+                assert rig.relay.live == 2
+                assert len(rig.relay.handshakes.sources) == 2
+
+
+async def test_untrusted_real_ip_header_is_ignored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(handshake_limits, "SOURCE_BURST", 1)
+    monkeypatch.setattr(handshake_limits, "SOURCE_RATE", 0.001)
+    monkeypatch.setattr(handshake_limits, "GLOBAL_BURST", 100)
+    plain = Config(
+        "127.0.0.1:0", "https://odoo.example.com", "test", KEY, 2, 3.0, 4096
+    )
+    async with stack(plain, PROFILES["voiceml"]) as rig:
+        first = await open_socket(
+            rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"}
+        )
+        async with first:
+            with pytest.raises(InvalidStatus) as caught:
+                await open_socket(
+                    rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.8"}
+                )
+            assert caught.value.response.status_code == 429
+            assert list(rig.relay.handshakes.sources) == ["127.0.0.1"]
 
 
 async def test_concurrent_verified_upgrades_recheck_call_capacity(
