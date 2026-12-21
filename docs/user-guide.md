@@ -264,9 +264,12 @@ close the view.
 - **Speaker** and **Ringtone**: pick where you hear calls and where the phone rings, or
   **Browser default**. They are shown where the browser can choose an audio output;
   otherwise the dialer says "This browser plays calls on its default speaker."
-- **Test** next to the microphone: speak for three seconds and watch the bar move. The
-  level is measured in your browser; nothing is recorded or sent.
+- **Test** next to the microphone: speak for three seconds. The dialer says whether it
+  heard you or, on Twilio, shows a bar that moves with your voice. Nothing is recorded
+  or sent.
 - **Test the speaker** plays a short tone on the chosen speaker.
+- **Audio details** (VoiceML) lists what your browser lets the phone do, to read out to
+  your administrator.
 
 If the lists show "Microphone 1" and so on instead of names, press **Allow the
 microphone** and allow it when the browser asks: the browser names its devices only
