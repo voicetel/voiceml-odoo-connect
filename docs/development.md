@@ -122,6 +122,14 @@ installs the oldest `voiceml` package the connector declares (`requirements.txt`
 the manifest); the others take the latest. Raise the minimum in the manifest when the
 code needs a newer one.
 
+The `production images` workflow also builds the actual Odoo production image and its
+derived browser-test image, then runs both provider profiles from that artifact. It
+checks production dependency imports, the declared VoiceML Python SDK and non-root
+execution. A second job builds the relay image and checks its imports, runtime user,
+HTTP health endpoint and Docker healthcheck, and validates `docker compose config`.
+These gates catch image-only dependency, entrypoint and health-check regressions that
+the OCA and hosted-Python jobs cannot see.
+
 To check coexistence with Odoo's Twilio SMS module, install both:
 `-i voiceml_connector,sms_twilio`.
 
