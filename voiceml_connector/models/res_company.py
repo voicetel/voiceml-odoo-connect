@@ -464,12 +464,17 @@ class ResCompany(models.Model):
             try:
                 with self.env.cr.savepoint():
                     company.with_company(company)._voiceml_load_sip()
+                continue
             except UserError as exc:
                 _logger.info("SIP configuration of company %s: %s", company.id, exc)
-                for sequence, kind in enumerate(company._voiceml_sip_kinds()):
-                    self.env["voiceml.sip.sync"]._note(
-                        company, kind, sequence, (0, 0, 0), exc.args[0]
-                    )
+                error = exc.args[0]
+            except Exception:
+                _logger.exception("SIP configuration of company %s", company.id)
+                error = self.env._("Something went wrong; the server's log says what.")
+            for sequence, kind in enumerate(company._voiceml_sip_kinds()):
+                self.env["voiceml.sip.sync"]._note(
+                    company, kind, sequence, (0, 0, 0), error
+                )
 
     def action_voiceml_extensions(self, quiet=True):
         """The extensions, with who is registered now where the provider says it."""

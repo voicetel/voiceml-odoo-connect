@@ -2110,8 +2110,11 @@ class TestPhoneCalls(VoiceMLHttpCase):
     def test_favorites_of_the_sip_phone_are_named_once_per_user(self):
         users = self.env["res.users"].with_user(self.user)
         self.assertNotIn("favorites_from", users.voiceml_phone_registration())
-        legacy = "voiceml.phone.favorites:sip.example.com:101"
-        self.user.sudo().voiceml_phone_favorites_from = legacy
+        legacy = [
+            "voiceml.phone.favorites:one.example.com:101",
+            "voiceml.phone.favorites:two.example.com:202",
+        ]
+        self.user.sudo().voiceml_phone_favorites_from = "\n".join(legacy)
         self.assertEqual(users.voiceml_phone_registration()["favorites_from"], legacy)
         with self.assertRaises(AccessError):
             self.user.with_user(self.user).read(["voiceml_phone_favorites_from"])
