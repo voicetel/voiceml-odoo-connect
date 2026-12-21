@@ -59,7 +59,9 @@ Failed messages stay in Odoo's SMS queue with their reason and can be resent.
   paths. Both paths accept at most ten non-empty passive files (JPEG, PNG, GIF, WebP,
   PDF, plain text, MP3, Ogg, WAV, MP4 or WebM) totaling 5 MB, must be readable by the
   user, and must belong to the message's company. Active formats such as HTML and SVG
-  are refused.
+  are refused. The browser phone checks the size of the chosen files before it reads
+  them: files that would take the message over 5 MB are not attached, and those already
+  attached stay.
 - **Queued delivery.** An MMS is stored as outgoing `sms.sms` rows with immutable
   snapshots of its attachments and its originating company (the target message's record
   company, or the target record's company for a message-less mass send, otherwise the
