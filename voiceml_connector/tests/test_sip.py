@@ -1,4 +1,6 @@
 import logging
+from ast import literal_eval
+from datetime import datetime
 
 from psycopg2 import IntegrityError
 
@@ -73,7 +75,9 @@ class TestSipDomains(SipCase):
                     "secure": True,
                     "voice_url": "https://example.com/voice",
                     "voice_method": "GET",
-                    "transfer_mode": "sip-only",
+                    "transfer_mode": "sip-only"
+                    if PROVIDER == "voiceml"
+                    else "enable-all",
                     "emergency_calling_enabled": False,
                     "company_id": self.company.id,
                 }
@@ -673,3 +677,158 @@ class TestSipMappings(SipCase):
             {"call_credential_list_ids": theirs.ids},
         )
         self.assertFalse(self.api.sent)
+
+
+@tagged("post_install", "-at_install")
+class TestSipExtensions(SipCase):
+    def setUp(self):
+        super().setUp()
+        self.boss = new_test_user(
+            self.env,
+            "vml_ext_boss",
+            groups="base.group_user,voiceml_connector.group_voiceml_admin",
+        )
+        self.env = self.env(user=self.boss)
+        self.domain = self.env["voiceml.sip.domain"].create(
+            {"domain_name": "a.example.com", "sip_registration": True}
+        )
+        self.path = f"{DOMAINS}/{self.domain.sid}"
+        self.api.sent.clear()
+
+    def _new(self, name, user=None):
+        """As in the dialog; what the password dialog is opened with."""
+        action = self.env["voiceml.sip.credential"].action_new_extension()
+        form = Form(self.env[action["res_model"]])
+        self.assertEqual(form.domain_id, self.domain)
+        form.username = name
+        if user:
+            form.user_id = user
+        return form.save().action_create()["context"]
+
+    @property
+    def extensions(self):
+        action = self.env.ref("voiceml_connector.action_voiceml_open_extensions").run()
+        self.assertEqual(
+            action["context"]["voiceml_registrations"], PROVIDER == "voiceml"
+        )
+        return self.env[action["res_model"]].search(literal_eval(action["domain"]))
+
+    def test_a_phone_for_a_user_in_one_step(self):
+        shown = self._new("101", self.boss)
+        made = self.domain.register_credential_list_ids
+        self.assertEqual(
+            [(method, path) for method, path, _form in self.api.sent],
+            [
+                ("POST", "SIP/CredentialLists"),
+                ("POST", f"{self.path}/CredentialListMappings"),
+                ("POST", f"{self.path}/Auth/Registrations/CredentialListMappings"),
+                ("POST", f"SIP/CredentialLists/{made.sid}/Credentials"),
+            ],
+        )
+        self.assertEqual(shown["default_password"], self.api.sent[-1][2]["password"])
+        self.assertEqual(shown["default_server"], "a.example.com")
+        self.assertFalse(self.domain.registration_state, "it can be rung, and calls")
+        extension = self.extensions
+        self.assertEqual((extension.username, extension.user_id), ("101", self.boss))
+        self.assertEqual(self.boss.voiceml_extension_ids, extension)
+
+        self.api.sent.clear()
+        self._new("102")
+        self.assertEqual(len(self.api.sent), 1, "the domain's list takes the next one")
+        self.assertEqual(self.extensions.mapped("username"), ["101", "102"])
+        mute = self.env["voiceml.sip.credential.list"].create({"friendly_name": "A"})
+        self.domain.register_credential_list_ids += mute
+        self.assertEqual(self.domain.registration_state, "no_calls")
+        self._new("103")
+        self.assertFalse(mute.credential_ids, "a list that can call comes first")
+
+    def test_what_a_load_brings_and_leaves(self):
+        """Credentials of a registration list are extensions; the user is kept."""
+        there = self.api.add("SIP/CredentialLists", friendly_name="Phones")
+        self.api.add(f"SIP/CredentialLists/{there['sid']}/Credentials", username="201")
+        self.counts(added=2)
+        self.assertFalse(self.extensions, "nobody registers with it yet")
+        path = f"{self.path}/Auth/Registrations/CredentialListMappings"
+        self.api.items[path] = {there["sid"]: {"sid": there["sid"]}}
+        self.counts(changed=1)
+        extension = self.extensions
+        self.api.sent.clear()
+        extension.user_id = self.boss
+        self.assertFalse(self.api.sent, "whose phone it is, is Odoo's own business")
+        there["friendly_name"] = "Desk phones"
+        self.counts(changed=1)
+        self.assertEqual(extension.user_id, self.boss)
+
+    def test_refusals(self):
+        self._new("101")
+        for name, message in (
+            ("101", "already has an extension"),
+            ("6313530000", "at most 6 digits"),
+            ("a b", "without spaces"),
+        ):
+            self.refused(message, self._new, name)
+        self.domain.sip_registration = False
+        wizard = self.env["voiceml.sip.extension.wizard"].create(
+            {"domain_id": self.domain.id, "username": "103"}
+        )
+        self.refused("do not register", wizard.action_create)
+        self.domain.sip_registration = True
+        other = self.env["voiceml.sip.credential.list"].create({"friendly_name": "X"})
+        wizard.credential_list_id = other
+        self.refused("by that list", wizard.action_create)
+
+    def test_a_refused_extension_leaves_no_list(self):
+        self.api.refuse(
+            "POST",
+            f"{self.path}/Auth/Registrations/CredentialListMappings",
+            "not this",
+        )
+        self.refused("not this", self._new, "101")
+        self.assertFalse(self.api.items["SIP/CredentialLists"])
+
+    def test_a_user_of_another_company(self):
+        self._new("101")
+        other = self.env["res.company"].sudo().create({"name": "Other"})
+        user = new_test_user(
+            self.env(su=True),
+            "vml_ext_other",
+            groups="base.group_user",
+            company_id=other.id,
+            company_ids=[other.id],
+        )
+        with self.assertRaises(ValidationError):
+            self.extensions.user_id = user
+
+    def test_who_is_registered(self):
+        self._new("101")
+        self._new("102")
+        first, second = self.extensions
+        self.assertFalse(first.registered or second.registered)
+        self.api.registrations = [
+            {
+                "username": "101",
+                "domain_sid": self.domain.sid,
+                "status": "registered",
+                "user_agent": "Yealink T54W",
+                "last_registered": "Mon, 21 Dec 2026 14:00:00 -0500",
+                "contacts": [{"contact": "sip:101@192.0.2.7", "registered": True}],
+            },
+            {"username": "102", "domain_sid": sid("SD", 99), "status": "registered"},
+        ]
+        found = self.extensions
+        if PROVIDER == "twilio":  # does not say: not asked, not shown
+            self.assertFalse(any(found.mapped("registered")))
+            return
+        self.assertEqual(found.mapped("registered"), [True, False])
+        self.assertEqual(
+            (first.device, first.last_registered),
+            ("Yealink T54W", datetime(2026, 12, 21, 19)),
+        )
+        self.api.registrations[0].update(status="expired", last_registered="?")
+        second.action_refresh_registrations()
+        self.assertFalse(first.registered)
+        self.assertEqual(first.last_registered, datetime(2026, 12, 21, 19))
+        # the list opens without the provider; the button says what is wrong
+        self.api.refuse("GET", "SIP/Registrations", status=500)
+        self.assertEqual(len(self.extensions), 2)
+        self.refused("failed to answer", second.action_refresh_registrations)

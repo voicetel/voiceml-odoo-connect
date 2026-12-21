@@ -450,6 +450,10 @@ creation only, and its list. No field holds a password: `action_set_password` an
 `_voiceml_create_shown(vals)` make one, send it and hand it to their caller. Creating a
 credential by other means works, but nobody learns its password.
 
+A credential of a list in some domain's `register_credential_list_ids` is an extension.
+Odoo's own fields on it are never sent: `user_id`, and `registered`, `device` and
+`last_registered` as `action_voiceml_extensions()` of the company last read them.
+
 ## `voiceml.sip.ip.list` and `voiceml.sip.ip.address`
 
 Synced, see [SIP](sip.md#ip-access-lists). Addresses entered with a new list are sent
@@ -507,14 +511,15 @@ Each has a related field of the same name on `res.config.settings`.
 
 Readable and writable by the user themselves.
 
-| Field                  | Type                       | Default |
-| ---------------------- | -------------------------- | ------- |
-| `voiceml_phone`        | Char                       |         |
-| `voiceml_ring_timeout` | Integer                    | 20      |
-| `voiceml_caller_id_id` | Many2one voiceml.caller.id |         |
-| `voiceml_greeting`     | Text                       |         |
-| `voiceml_screen`       | Boolean                    | True    |
-| `voiceml_dnd_until`    | Datetime                   |         |
+| Field                   | Type                            | Default                                                |
+| ----------------------- | ------------------------------- | ------------------------------------------------------ |
+| `voiceml_phone`         | Char                            |                                                        |
+| `voiceml_extension_ids` | One2many voiceml.sip.credential | The user's SIP extensions. VoiceML administrators only |
+| `voiceml_ring_timeout`  | Integer                         | 20                                                     |
+| `voiceml_caller_id_id`  | Many2one voiceml.caller.id      |                                                        |
+| `voiceml_greeting`      | Text                            |                                                        |
+| `voiceml_screen`        | Boolean                         | True                                                   |
+| `voiceml_dnd_until`     | Datetime                        |                                                        |
 
 `voiceml_caller_id_id` accepts only a validated caller ID of one of the user's
 companies.

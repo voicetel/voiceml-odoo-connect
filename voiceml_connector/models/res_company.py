@@ -387,6 +387,27 @@ class ResCompany(models.Model):
         action["params"]["next"] = {"type": "ir.actions.client", "tag": "soft_reload"}
         return action
 
+    def action_voiceml_extensions(self, quiet=True):
+        """The extensions, with who is registered now where the provider says it."""
+        self.ensure_one()
+        self._voiceml_check_admin()
+        self.check_access("read")
+        shown = profile.get(self.env, self.sudo().voiceml_provider)["sip_devices"]
+        if shown:
+            try:
+                with client.client(self) as sdk:
+                    self.env["voiceml.sip.credential"]._voiceml_refresh(self, sdk)
+            except UserError:
+                # the list is of use without it; the button says what is wrong
+                if not quiet:
+                    raise
+        action = self.env["ir.actions.act_window"]._for_xml_id(
+            "voiceml_connector.action_voiceml_sip_extension"
+        )
+        action["context"] = {"voiceml_registrations": shown}
+        action["target"] = "main"
+        return action
+
     def _voiceml_sync_numbers(self, env, remote):
         local = env["voiceml.number"].search([("company_id", "=", self.id)])
         gone = local.filtered(lambda n: not n.ignored and n.sid not in remote)

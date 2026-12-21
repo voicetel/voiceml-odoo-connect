@@ -24,6 +24,30 @@ The provider is the source of truth, and Odoo a remote control for it.
 Two companies never see each other's configuration, and each account belongs to one
 company.
 
+## Extensions
+
+**VoiceML › Configuration › SIP › Extensions** is where a user gets a desk phone or a
+softphone. An extension is a credential that devices register with: every credential of
+a list that a domain accepts for registration is shown here, also one made elsewhere.
+
+**New Extension** asks for the extension, the user, and the domain, and does the rest.
+It makes the password and shows it once with the domain: enter both in the phone. If the
+domain accepts no list for registration yet, it makes one and lets it register and call.
+
+- An extension of digits has at most six: a longer one can be taken for a phone number.
+- **User** says whose phone it is. It is kept in Odoo only, and a load leaves it alone.
+  The user's extensions are shown on the user's form.
+- **New Password** signs the phones out until they have the new one. Deleting an
+  extension deletes its credential.
+
+On VoiceML the list also says whether a device is **Registered** now, what it calls
+itself and when it last registered. That is read when the page is opened and with
+**Refresh**; only the latest is kept. Twilio does not say it, and the columns are not
+shown.
+
+An extension is not yet rung by calls to its user in Odoo, and its own calls are not in
+Odoo's call log.
+
 ## Domains
 
 A domain is where SIP devices sign in and where SIP calls arrive.

@@ -29,6 +29,7 @@ class FakeSip:
     def __init__(self, page_size=2):
         self.page_size = page_size
         self.count = 0
+        self.registrations = []
         self.recording = {}  # {domain path: setting}
         self.items = {}  # {collection path: {sid: resource}}
         self.sent = []  # (method, path, form) of everything but a GET
@@ -70,6 +71,8 @@ class FakeSip:
         if (request.method, path) in self.refusals:
             status, body = self.refusals[request.method, path]
             return json_response(body, status)
+        if path == "SIP/Registrations":
+            return json_response({"registrations": self.registrations})
         if self._collection(path):
             if request.method == "GET":
                 return self._list(request, path)

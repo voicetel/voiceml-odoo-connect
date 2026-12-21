@@ -276,6 +276,7 @@
             <form edit="0">
                 <group>
                     <field name="username" />
+                    <field name="server" invisible="not server" />
                     <field name="password" widget="CopyClipboardChar" />
                 </group>
                 <p class="text-muted">
@@ -356,6 +357,172 @@
         <field name="res_model">voiceml.sip.ip.list</field>
         <field name="view_mode">list,form</field>
     </record>
+    <record id="voiceml_sip_extension_view_list" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.list.extension</field>
+        <field name="model">voiceml.sip.credential</field>
+        <field name="priority">10</field>
+        <field name="arch" type="xml">
+            <list create="0" editable="bottom" open_form_view="1">
+                <header>
+                    <button
+                        name="action_new_extension"
+                        type="object"
+                        string="New Extension"
+                        class="btn-primary"
+                        display="always"
+                    />
+                    <button
+                        name="action_refresh_registrations"
+                        type="object"
+                        string="Refresh"
+                        display="always"
+                        invisible="not context.get('voiceml_registrations')"
+                    />
+                </header>
+                <field name="username" string="Extension" readonly="1" />
+                <field name="user_id" widget="many2one_avatar_user" />
+                <field name="register_domain_ids" widget="many2many_tags" />
+                <field name="credential_list_id" readonly="1" optional="show" />
+                <field
+                    name="registered"
+                    column_invisible="not context.get('voiceml_registrations')"
+                />
+                <field
+                    name="device"
+                    column_invisible="not context.get('voiceml_registrations')"
+                />
+                <field
+                    name="last_registered"
+                    column_invisible="not context.get('voiceml_registrations')"
+                />
+                <field name="company_id" column_invisible="1" />
+                <button
+                    name="action_set_password"
+                    type="object"
+                    string="New Password"
+                    confirm="The phones that use this extension are signed out until they have the new password. Go on?"
+                />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_sip_extension_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.form.extension</field>
+        <field name="model">voiceml.sip.credential</field>
+        <field name="arch" type="xml">
+            <form create="0">
+                <header>
+                    <button
+                        name="action_set_password"
+                        type="object"
+                        string="New Password"
+                        confirm="The phones that use this extension are signed out until they have the new password. Go on?"
+                    />
+                </header>
+                <sheet>
+                    <label for="username" string="Extension" />
+                    <h1>
+                        <field name="username" readonly="1" />
+                    </h1>
+                    <group>
+                        <group>
+                            <field name="user_id" />
+                            <field name="register_domain_ids" widget="many2many_tags" />
+                            <field name="credential_list_id" readonly="1" />
+                        </group>
+                        <group>
+                            <field name="registered" />
+                            <field name="device" />
+                            <field name="last_registered" />
+                            <field name="sid" />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                            />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="voiceml_sip_extension_view_search" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.search.extension</field>
+        <field name="model">voiceml.sip.credential</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="username" string="Extension" />
+                <field name="user_id" />
+                <field name="credential_list_id" />
+                <filter
+                    name="registered"
+                    string="Registered"
+                    domain="[('registered', '=', True)]"
+                />
+                <filter
+                    name="no_user"
+                    string="Without a User"
+                    domain="[('user_id', '=', False)]"
+                />
+            </search>
+        </field>
+    </record>
+    <record id="voiceml_sip_extension_wizard_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.extension.wizard.form</field>
+        <field name="model">voiceml.sip.extension.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="company_id" invisible="1" />
+                <div class="alert alert-info" role="status" invisible="domain_id">
+                    Devices register with a SIP domain. Create one with Devices
+                    Register switched on first, or load the SIP configuration.
+                </div>
+                <group>
+                    <field name="username" placeholder="101" />
+                    <field name="user_id" />
+                    <field name="domain_id" options="{'no_create': True}" />
+                    <field
+                        name="credential_list_id"
+                        options="{'no_create': True}"
+                        placeholder="A new list for this domain"
+                    />
+                </group>
+                <p class="text-muted">
+                    Odoo makes a password, gives it to the provider and shows it to
+                    you once.
+                </p>
+                <footer>
+                    <button
+                        name="action_create"
+                        type="object"
+                        string="Create"
+                        class="btn-primary"
+                        data-hotkey="q"
+                    />
+                    <button string="Cancel" special="cancel" data-hotkey="x" />
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_voiceml_sip_extension" model="ir.actions.act_window">
+        <field name="name">Extensions</field>
+        <field name="res_model">voiceml.sip.credential</field>
+        <field name="view_mode">list,form</field>
+        <field
+            name="domain"
+        >[('credential_list_id.register_domain_ids.sip_registration', '=', True)]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No extension here yet</p>
+            <p>
+                An extension is what a desk phone or softphone signs in with.
+            </p>
+        </field>
+    </record>
+    <record id="action_voiceml_open_extensions" model="ir.actions.server">
+        <field name="name">Extensions</field>
+        <field name="model_id" ref="base.model_res_company" />
+        <field name="group_ids" eval="[Command.link(ref('group_voiceml_admin'))]" />
+        <field name="state">code</field>
+        <field name="code">action = env.company.action_voiceml_extensions()</field>
+    </record>
     <record id="action_voiceml_load_sip" model="ir.actions.server">
         <field name="name">Load SIP Configuration</field>
         <field name="model_id" ref="base.model_res_company" />
@@ -369,6 +536,12 @@
         parent="menu_voiceml_config"
         sequence="50"
         groups="group_voiceml_admin"
+    />
+    <menuitem
+        id="menu_voiceml_sip_extension"
+        action="action_voiceml_open_extensions"
+        parent="menu_voiceml_sip"
+        sequence="5"
     />
     <menuitem
         id="menu_voiceml_sip_domain"
