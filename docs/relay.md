@@ -77,12 +77,13 @@ Before it accepts an upgrade, the relay:
 Odoo accepts only the exact URL `<company relay URL>/ws/<company id>` with a valid
 signature. The account's API key stays in Odoo.
 
-The relay accepts up to two simultaneous verifications per source, and four to 32 in
-total depending on `RELAY_MAX_SESSIONS`. Each source can start eight per second with a
-burst of 12. The process-wide limit is 40 per second with a burst of 64. Established
-calls do not use these allowances. During overload, some new attempts can be refused
-even if they are signed; retry with backoff. The relay does not accept a handshake if
-Odoo cannot validate it.
+The relay makes four to 32 verifications at the same time, twice `RELAY_MAX_SESSIONS`
+within those bounds. One source gets at most half of them, so that calls a provider's
+node starts together are served and the other half stays free for other sources. Each
+source can start eight per second with a burst of 12. The process-wide limit is 40 per
+second with a burst of 64. Established calls do not use these allowances. During
+overload, some new attempts can be refused even if they are signed; retry with backoff.
+The relay does not accept a handshake if Odoo cannot validate it.
 
 ### Edge limits for WebSocket upgrades
 
