@@ -18,7 +18,6 @@ SOURCE_BURST = 12
 SOURCE_RATE = 8.0
 GLOBAL_BURST = 64
 GLOBAL_RATE = 40.0
-SOURCE_CONCURRENT = 2
 REPORT_INTERVAL = 30.0
 
 
@@ -63,6 +62,10 @@ def source_address(remote: Any, headers: Any, trusted_proxy: str) -> str:
 class HandshakeLimits:
     def __init__(self, max_sessions: int) -> None:
         self.max_pending = max(4, min(32, max_sessions * 2))
+        # A provider's node, or a proxy, is one source that starts many calls at
+        # once. Nobody retries a refused one: a source may fill half of the pool,
+        # and always leaves the other half to the rest.
+        self.max_per_source = self.max_pending // 2
         self.pending = 0
         self.pending_by_source: Counter[str] = Counter()
         self.sources: OrderedDict[str, Bucket] = OrderedDict()
@@ -74,7 +77,7 @@ class HandshakeLimits:
         now = monotonic()
         if (
             self.pending >= self.max_pending
-            or self.pending_by_source[source] >= SOURCE_CONCURRENT
+            or self.pending_by_source[source] >= self.max_per_source
         ):
             self._report(now)
             return HTTPStatus.SERVICE_UNAVAILABLE
