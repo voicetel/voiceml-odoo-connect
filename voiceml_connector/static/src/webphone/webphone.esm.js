@@ -295,6 +295,15 @@ export class Webphone extends Component {
         this.onParkedChanged = () => this.refreshParked();
         this.onQueueChanged = () => this.refreshQueues();
         this.onText = (payload) => this.onTextReceived(payload);
+        this.messagesNeedRefresh = false;
+        useEffect(
+            (visible) => {
+                if (visible && this.messagesNeedRefresh) {
+                    this.refreshVisibleMessages().then(() => this.refreshUnread());
+                }
+            },
+            () => [this.showMessages]
+        );
         this.onConferenceChanged = (payload) => this.onConferenceEvent(payload);
         useExternalListener(browser, "keydown", (ev) => this.onKeydown(ev));
         // One tab holds the phone; the others show its call and control it
@@ -644,7 +653,7 @@ export class Webphone extends Component {
 
     /** Conversations show on their tab, or during a call once Messages is pressed. */
     get showMessages() {
-        if (this.state.status !== "registered") {
+        if (!this.state.open || this.state.mini || this.state.status !== "registered") {
             return false;
         }
         return this.state.phase
@@ -2729,27 +2738,39 @@ export class Webphone extends Component {
         }
     }
 
-    /**
-     * A text came in for the company: the open conversation follows, and the
-     * user is told when one of the texts they may read is new.
-     */
-    async onTextReceived() {
+    async refreshVisibleMessages() {
+        this.messagesNeedRefresh = false;
         const number = this.state.thread?.number;
-        if (number && this.showMessages) {
+        if (!number) {
+            await this.refreshThreads();
+            return;
+        }
+        try {
             const thread = await this.orm.silent.call(
                 "res.users",
                 "voiceml_phone_thread",
                 [number]
             );
-            if (thread && this.state.thread?.number === number) {
+            if (thread && !this.stopped && this.state.thread?.number === number) {
                 this.showThread(thread);
             }
+        } catch {
+            this.messagesNeedRefresh = true;
         }
+    }
+
+    /**
+     * Loading a thread marks it read. A hidden conversation stays unread
+     * until it is visible again.
+     */
+    async onTextReceived() {
         const before = this.state.unread;
-        await this.refreshUnread();
-        if (this.showMessages && !this.state.thread) {
-            this.refreshThreads();
+        if (this.showMessages) {
+            await this.refreshVisibleMessages();
+        } else {
+            this.messagesNeedRefresh = true;
         }
+        await this.refreshUnread();
         if (this.state.unread > before) {
             this.notification.add(_t("New text."));
         }
