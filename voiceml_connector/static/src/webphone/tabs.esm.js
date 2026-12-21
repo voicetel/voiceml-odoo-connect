@@ -131,13 +131,13 @@ export class PhoneTabs {
         this.asks = (this.asks || 0) + 1;
         const id = `${this.id}:${this.asks}`;
         return new Promise((resolve) => {
+            // The first of the answer and the end of the wait counts
             const settle = (accepted) => {
-                clearTimeout(timer);
                 this.asked.delete(id);
                 resolve(accepted);
             };
-            const timer = setTimeout(settle, ASK_WAIT + ANSWER_GRACE, false);
             this.asked.set(id, settle);
+            setTimeout(settle, ASK_WAIT + ANSWER_GRACE, false);
             const until = Date.now() + ASK_WAIT;
             this.post({type: "ask", id, to: this.phone, name, args, until});
         });

@@ -11,7 +11,7 @@ import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers"
 describe.current.tags("desktop");
 defineMailModels();
 
-/** Web Locks with one holder; the others wait. `lose` ends the holder's. */
+/** Web Locks with one holder; the others wait. */
 function fakeLocks() {
     let held = false;
     return {
@@ -30,7 +30,8 @@ function fakeLocks() {
 /** Two tabs over one channel: the first has the phone and answers `accept`. */
 function twoTabs(accept) {
     patchWithCleanup(navigator, {locks: fakeLocks()});
-    const callbacks = {onLeader() {}, onFollower() {}, onMessage() {}};
+    const ignore = () => undefined;
+    const callbacks = {onLeader: ignore, onFollower: ignore, onMessage: ignore};
     const name = `voiceml.test:${Math.random()}`;
     const phone = new PhoneTabs(name, {...callbacks, onAsk: accept});
     const tab = new PhoneTabs(name, callbacks);
@@ -137,13 +138,13 @@ test("a phone that became busy meanwhile leaves the call to the callback", async
     const {first, second, transport} = await twoPhones();
     // The first tab is on a call when the request reaches it
     const checked = Promise.withResolvers();
+    const busy = Promise.withResolvers();
     const normalize = second.normalize.bind(second);
     second.normalize = async (value) => {
         checked.resolve();
         await busy.promise;
         return normalize(value);
     };
-    const busy = Promise.withResolvers();
     await contains(CALL).click();
     await checked.promise;
     await first.dial("+12165285911");
