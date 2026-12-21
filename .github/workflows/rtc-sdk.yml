@@ -13,8 +13,9 @@ permissions:
   contents: read
 
 jobs:
-  freshness:
+  integrity:
     name: Check bundled RTC SDK
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,5 +23,23 @@ jobs:
           persist-credentials: false
       - name: Test the SDK updater
         run: python3 scripts/test_update_voiceml_rtc.py
-      - name: Compare the bundle with npm latest
-        run: bash scripts/update-voiceml-rtc.sh --check
+      - name: Verify pinned VoiceML RTC SDK
+        run: bash scripts/update-voiceml-rtc.sh --verify voiceml
+      - name: Verify pinned Twilio Voice SDK
+        run: bash scripts/update-voiceml-rtc.sh --verify twilio
+
+  freshness:
+    name: Check ${{ matrix.provider }} against npm latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [voiceml, twilio]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/update-voiceml-rtc.sh --check "$PROVIDER"
+        env:
+          PROVIDER: ${{ matrix.provider }}
