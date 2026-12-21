@@ -10,7 +10,7 @@ COMPANY_COLUMNS = {
 }
 MERGED = "voiceml_twilio_inbound"
 # the tables of the models the browser phone no longer has. Models of the same
-# names came back in 19.0.2.33.0 with other columns, so the old tables go before
+# names came back later with other columns, so the old tables go before
 # the new ones are made; the credentials held SIP passwords in clear
 GONE = (
     "voiceml_sip_credential",
@@ -101,10 +101,11 @@ def _merge_inbound_module(cr):
 
 
 def _keep_favorites(cr):
-    """Set aside the browser key of each user's favorites on the SIP phone.
+    """Set aside the browser keys of each user's favorites on the SIP phone.
 
     The SIP phone stored them as voiceml.phone.favorites:<domain>:<extension>;
-    the browser phone moves them under its own key the next time it signs in.
+    the browser phone moves them under its own key the next time it signs in. A
+    user had one for each extension, so for each company: all are kept, one a line.
     The column they go to is made later in the upgrade: post-migrate fills it.
     """
     if not column_exists(cr, "voiceml_sip_credential", "password"):
@@ -112,13 +113,15 @@ def _keep_favorites(cr):
     cr.execute(
         """
         CREATE TABLE voiceml_old_favorites AS
-        SELECT DISTINCT ON (c.user_id)
-               c.user_id,
-               'voiceml.phone.favorites:' || d.domain_name || ':' || c.username
-                   AS key
+        SELECT c.user_id,
+               string_agg(
+                   DISTINCT 'voiceml.phone.favorites:' || d.domain_name || ':'
+                            || c.username,
+                   E'\\n'
+               ) AS keys
           FROM voiceml_sip_credential AS c
           JOIN voiceml_sip_domain AS d ON d.id = c.domain_id
          WHERE c.user_id IS NOT NULL AND c.password IS NOT NULL
-      ORDER BY c.user_id, c.id
+      GROUP BY c.user_id
         """
     )

@@ -126,6 +126,6 @@ both.
 
 ## Where the providers are known to differ
 
-The profile records differences in _configuration_. A difference in _behaviour_ found
-during live testing is recorded as a parity gap with the provider, and the code stays on
-the documented contract.
+The profile records differences in _configuration_. A difference in _behaviour_ is
+recorded as a parity gap with the provider, and the code stays on the documented
+contract.

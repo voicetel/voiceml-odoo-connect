@@ -554,9 +554,13 @@ and through a colleague's transfer or call from the browser phone. It defaults t
 and does not ring while Do Not Disturb is in force.
 
 `voiceml_phone_favorites_from` (system administrators only) is set by the upgrade to
-19.0.2.0.0: the browser storage key under which the SIP phone kept the user's
-favourites. The registration passes it to the browser, which moves those favourites
-once.
+19.0.2.0.0: the browser storage keys under which the SIP phone kept the user's
+favourites, one a line and one for each extension the user had. The registration passes
+them to the browser, which moves those favourites once. An upgrade to a version between
+19.0.2.0.0 and 19.0.2.36.0 kept one key only. The others are not in the database any
+more, but the favourites may still be in the browser: add the missing lines,
+`voiceml.phone.favorites:<SIP domain>:<extension>`, and they are moved the next time the
+user opens Odoo in it.
 
 Public methods, all for the browser phone and all limited to VoiceML users; the two
 activity actions act only on the current user's own call activities:
