@@ -124,6 +124,10 @@ token, and for each call a ticket.
   It allows receiving calls for that identity and placing calls through the TwiML App,
   nothing else. Because the identity names the database, two databases on one account
   never ring each other's users. The panel renews the token before it expires.
+- **The call check's token** (`voiceml_phone_check()`) is for one test call: it lives
+  five minutes, and its ticket is single-use, names no number and only ever answers
+  Odoo's own message. Its identity is the user's with `_check` added: it cannot redeem
+  the ticket of a real call, and the user's own token cannot redeem its ticket.
 - **Call tickets.** Odoo authorizes each call from the browser with a ticket of 32
   random characters, stored on `voiceml.phone.call`, used once and valid for two
   minutes. It names the user, the destination and the caller ID, which Odoo checks when

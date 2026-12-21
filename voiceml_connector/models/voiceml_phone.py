@@ -37,6 +37,8 @@ MAX_HOLD = timedelta(minutes=15)
 # how long a parked party waits before it rings the user who parked it
 MAX_PARK = timedelta(minutes=3)
 TICKET = re.compile(r"^[A-Za-z0-9_-]{32}$")
+# what the call check's identity adds to the user's: nothing ever rings it
+CHECK = "_check"
 
 
 def _twiml(*verbs):
@@ -101,6 +103,9 @@ class VoiceMLPhoneCall(models.Model):
         "voiceml.queue.call", readonly=True, ondelete="set null"
     )
 
+    # the call check: a test call with Odoo's own message, which rings nobody
+    is_check = fields.Boolean("Call Check", readonly=True)
+
     _ticket_uniq = models.Constraint("UNIQUE (ticket)", "A ticket is issued once.")
     _parent_uniq = models.Constraint(
         "UNIQUE (parent_sid)", "A browser leg dials one destination."
@@ -139,6 +144,23 @@ class VoiceMLPhoneCall(models.Model):
         )
         return ticket
 
+    @api.model
+    def _issue_check(self, company, user):
+        """A ticket for the call check. It names no number and nobody to ring."""
+        self.search([("create_date", "<", fields.Datetime.now() - KEEP)]).unlink()
+        ticket = secrets.token_urlsafe(24)
+        self.create(
+            {
+                "company_id": company.id,
+                "user_id": user.id,
+                "direction": "outbound",
+                "ticket": ticket,
+                "ticket_date": fields.Datetime.now(),
+                "is_check": True,
+            }
+        )
+        return ticket
+
     def _reissue(self):
         self.ensure_one()
         ticket = secrets.token_urlsafe(24)
@@ -171,6 +193,8 @@ class VoiceMLPhoneCall(models.Model):
         self.invalidate_recordset()
         self.ensure_one()
         identity = self.user_id._voiceml_phone_identity(self.company_id)
+        if self.is_check:
+            identity += CHECK
         allowed = bool(
             CALL_SID.fullmatch(sid)
             and self._fresh()
@@ -188,11 +212,16 @@ class VoiceMLPhoneCall(models.Model):
         elif not conference or self.state == "ticket":
             # A host keeps the first leg as parent; an invite is a new call.
             values["parent_sid"] = sid
+        if self.is_check:
+            # over as soon as it is answered: there is nothing to control or log
+            values["state"] = "done"
         try:
             with env.cr.savepoint():
                 self.write(values)
         except UniqueViolation:  # the same leg reached Odoo twice
             return None
+        if self.is_check:
+            return self._check_document()
         if conference:
             conference._browser_joined(self, sid)
             return conference._browser_document(self).encode()
@@ -236,6 +265,22 @@ class VoiceMLPhoneCall(models.Model):
                 answerOnBridge=True,
                 **self._always_recorded(),
             )
+        )
+
+    def _check_document(self):
+        """What the call check hears. The SDK measures the call meanwhile."""
+        env = self.with_context(lang=self.user_id.lang).env
+        return response(
+            E("Pause", length=1),
+            E(
+                "Say",
+                env._(
+                    "This is a test call from Odoo. If you can hear this message, "
+                    "the sound of your phone reaches you."
+                ),
+            ),
+            E("Pause", length=6),
+            E("Hangup"),
         )
 
     def _dial_colleague(self, env, sid):

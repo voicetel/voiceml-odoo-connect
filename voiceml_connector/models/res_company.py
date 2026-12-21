@@ -443,8 +443,12 @@ class ResCompany(models.Model):
             and self._voiceml_signed_url(APP_PATH)
         )
 
-    def _voiceml_phone_token(self, identity):
-        """An access token for ``identity``, signed with the company's signing key."""
+    def _voiceml_phone_token(self, identity, params=None, ttl=TOKEN_TTL):
+        """An access token for ``identity``, signed with the company's signing key.
+
+        ``params`` reach the TwiML App with every call placed with the token, and
+        win over what the browser sends under the same names.
+        """
         self.ensure_one()
         company = self.sudo()
         key = company.voiceml_signing_key_sid
@@ -455,13 +459,16 @@ class ResCompany(models.Model):
                 "iss": key,
                 "sub": company.voiceml_account_sid,
                 "iat": now,
-                "exp": now + TOKEN_TTL,
+                "exp": now + ttl,
                 "jti": f"{key}-{secrets.token_hex(16)}",
                 "grants": {
                     "identity": identity,
                     "voice": {
                         "incoming": {"allow": True},
-                        "outgoing": {"application_sid": company.voiceml_phone_app_sid},
+                        "outgoing": {
+                            "application_sid": company.voiceml_phone_app_sid,
+                            **({"params": params} if params else {}),
+                        },
                     },
                 },
             },

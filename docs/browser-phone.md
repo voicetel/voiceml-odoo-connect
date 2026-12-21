@@ -395,6 +395,24 @@ the microphone once, closes it at once, and lists the devices again with their n
 refused permission says that the browser blocks the microphone, as above; on Twilio,
 "The browser refused the microphone. Allow it for this site, then try again."
 
+**Call check.** **Check calls** places a real test call from this browser and measures
+it: the sign-in, the network, and the sound in both directions. It rings nobody, uses a
+tone instead of the microphone, and takes about 20 seconds. The user hears a short
+message from Odoo.
+
+- It runs the SDK's `Device.runPreflight()` with a device of its own. Odoo issues the
+  token (`res.users.voiceml_phone_check`), which lives five minutes, carries a
+  single-use ticket as a parameter of the TwiML App, and has the user's identity with
+  `_check` added. That identity is never rung: the SDK's check declines what rings its
+  device.
+- Odoo answers the ticket with a `<Say>` and hangs up. The call is in no call log; the
+  provider bills it as any browser call.
+- It does not start during a call, and a call that rings or is placed stops it. **Stop**
+  and closing the audio view end it.
+- The result says whether calls work, with the delay, jitter, lost packets and quality,
+  or what failed: the sign-in, the TwiML App, or the network. On Twilio, the SDK
+  downloads the tone from Twilio.
+
 The choices are kept per user in this browser's local storage
 (`voiceml.phone.audio:<user id>`), and applied to every `Device` the phone signs in
 with. A speaker or ringtone device the browser no longer has is left at the default. The
@@ -2021,7 +2039,7 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
   choose an audio output, calls and the ringtone play on its default speaker, and only
   the microphone can be chosen.
 - **The microphone test tests the microphone only**: its level in the browser, not the
-  network or the call's audio path.
+  network or the call's audio path. The **Call check** tests those.
 - **Desktop alerts** need the browser's permission, and appear only for a call that
   rings while the Odoo page is hidden.
 - **On a call is best effort.** It is read from the call log, and a call whose last
