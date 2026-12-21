@@ -309,8 +309,9 @@ does not settle.
   parameter. A call in which the caller never spoke has no summary.
 - **At most 64 caller events wait** for their turn in one session; further ones are
   dropped and logged.
-- **A handshake with a well-formed but wrong signature costs one request to Odoo**, and
-  holds a session slot while Odoo is asked. Rate-limit `/ws/` at the proxy.
+- **Signature verification still needs Odoo.** Verification has a separate rate-limited
+  pool so it cannot reserve live call slots. Rate-limit `/ws/` at the proxy as well; see
+  [Edge limits for WebSocket upgrades](relay.md#edge-limits-for-websocket-upgrades).
 - **The fixed apology** spoken after a failure is English.
 
 ## Provider differences
