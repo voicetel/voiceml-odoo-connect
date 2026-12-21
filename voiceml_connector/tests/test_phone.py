@@ -537,6 +537,68 @@ class TestPhoneCalls(VoiceMLHttpCase):
         self.assertEqual(self.Call.search([("sid", "=", LEG)]).duration, 300)
         self.assertEqual(row.state, "done")
 
+    def test_a_late_queue_result_does_not_end_a_call_held_again(self):
+        row = self._connected()
+        calls = self.Call.with_user(self.user)
+        held = f"/voiceml/webhook/phone/held/{row.id}"
+        unparked = f"/voiceml/webhook/phone/unparked/{row.id}"
+        api, _updates = self._api()
+        with api:
+            calls.action_browser_hold(BROWSER)
+            ticket = calls.action_browser_resume(row.id)["ticket"]
+            self.post(
+                APP,
+                {
+                    "CallSid": RESUMED,
+                    "From": f"client:{self.identity()}",
+                    "Ticket": ticket,
+                },
+            )
+            calls.action_browser_hold(RESUMED)
+            # the first queue reports that the update took the party out of it
+            for result in ("redirected-from-bridged", "redirected"):
+                left = self.post(held, {"CallSid": LEG, "QueueResult": result})
+                self.assertEqual(tags(left), [])
+                self.assertEqual(row.state, "held", result)
+            self.assertTrue(calls.action_browser_resume(row.id)["ticket"])
+            row.write({"state": "parked", "ticket": False})
+            for url in (held, unparked):
+                self.post(url, {"CallSid": LEG, "QueueResult": "redirected"})
+                self.assertEqual(row.state, "parked", url)
+        # a party that hung up is gone
+        self.post(held, {"CallSid": LEG, "QueueResult": "hangup"})
+        self.assertEqual(row.state, "done")
+
+    def test_no_control_of_a_held_call_in_a_company_the_user_left(self):
+        other = self.env["res.company"].create({"name": "Left"})
+        row = self.Phone.create(
+            {
+                "company_id": other.id,
+                "user_id": self.user.id,
+                "direction": "inbound",
+                "state": "held",
+                "held_since": fields.Datetime.now(),
+            }
+        )
+        calls = self.Call.with_user(self.user).with_context(
+            allowed_company_ids=other.ids
+        )
+        with self.assertRaises(AccessError):
+            calls.action_browser_resume(row.id)
+        self.assertFalse(row.ticket)
+        self.user.company_ids += other
+        self.assertTrue(calls.action_browser_resume(row.id)["ticket"])
+
+    def test_no_browser_phone_without_the_provider_sdk(self):
+        self.user.with_company(self.company).voiceml_ring_browser = True
+        self.assertTrue(self.company._voiceml_phone_ready())
+        self.assertTrue(self.user._voiceml_browser_client(self.company))
+        with patch.object(
+            type(self.company), "_voiceml_phone_sdks", return_value=set()
+        ):
+            self.assertFalse(self.company._voiceml_phone_ready())
+            self.assertFalse(self.user._voiceml_browser_client(self.company))
+
     def test_a_hold_that_lasts_too_long_lets_the_party_go(self):
         row = self._connected()
         api, _updates = self._api()

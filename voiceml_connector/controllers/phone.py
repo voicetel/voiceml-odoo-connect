@@ -8,6 +8,9 @@ from .main import VoiceMLWebhooks, hangup, recording_callback, webhook
 
 _logger = logging.getLogger(__name__)
 
+# why a party left a queue: Odoo moved it on itself, with a call update
+MOVED_ON = ("redirected", "redirected-from-bridged")
+
 
 class VoiceMLPhone(http.Controller):
     """The requests of browser calls: dialing, progress, and the hold queue."""
@@ -144,6 +147,9 @@ class VoiceMLPhone(http.Controller):
         if not item or item.other_sid != params.get("CallSid"):
             return hangup(env)
         result = params.get("QueueResult")
+        if result in MOVED_ON:
+            # what moved the party has set the state: held again, parked, over
+            return response()
         was_held = item.state == "held"
         item._end()
         if result == "leave" and was_held and item.direction == "inbound":
@@ -182,6 +188,8 @@ class VoiceMLPhone(http.Controller):
         item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
         if not item or item.other_sid != params.get("CallSid"):
             return hangup(env)
+        if params.get("QueueResult") in MOVED_ON:
+            return response()  # as for the hold queue: it may be parked again
         was_parked = item.state == "parked"
         parker = item.parked_by_id
         if was_parked:
