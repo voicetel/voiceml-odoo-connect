@@ -12,6 +12,7 @@ from odoo.tools.misc import file_path
 
 from odoo.addons.sms.tools.sms_api import SmsApi
 
+from ..models.res_company import MMS_MEDIA_TTL
 from .common import (
     ACCOUNT_SID,
     API_KEY,
@@ -592,19 +593,77 @@ class TestSms(VoiceMLHttpCase):
         self.assertFalse(message(66).attachment_ids)
 
     def test_inbound_threads_on_last_outbound(self):
-        record = self.env["res.partner"].create({"name": "Deal"})
-        self.send(record=record)
-        self.inbound()
-        inbound = record.message_ids.filtered(
-            lambda m: m.message_type == "sms"
-            and (m.message_id or "").startswith("<voiceml-")
-        )
-        self.assertEqual(inbound.mapped("author_id"), self.partner)
-        record.unlink()
-        self.inbound(2)
+        for number, company in enumerate((self.company.id, False), 1):
+            with self.subTest(company=company):
+                record = self.env["res.partner"].create(
+                    {"name": "Deal", "company_id": company}
+                )
+                self.send(record=record)
+                self.assertEqual(
+                    self.notification().mail_message_id.record_company_id,
+                    self.company,
+                )
+                self.inbound(number)
+                inbound = record.message_ids.filtered(
+                    lambda m: m.message_type == "sms"
+                    and (m.message_id or "").startswith("<voiceml-")
+                )
+                self.assertEqual(inbound.mapped("author_id"), self.partner)
+                record.unlink()
+        self.inbound(3)
         self.assertTrue(
             self.partner.message_ids.filtered(lambda m: m.message_type == "sms")
         )
+
+    def test_inbound_does_not_follow_outbound_target_to_another_company(self):
+        far = self.env["res.company"].create({"name": "Far"})
+        self.partner.company_id = self.company
+        self.send()
+        outbound = self.notification().mail_message_id
+        self.partner.company_id = far
+        self.assertEqual(outbound.record_company_id, self.company)
+        users = new_test_user(
+            self.env,
+            "far_texter",
+            groups="base.group_user,base.group_partner_manager",
+            company_id=far.id,
+            company_ids=[(6, 0, far.ids)],
+        )
+        local = self.texter()
+        Message = self.env["mail.message"]
+        before = self.partner.message_ids
+        for number, configured in enumerate((False, True), 1):
+            with self.subTest(configured=configured):
+                if configured:
+                    self.line.target_model_id = self.env.ref("base.model_res_partner")
+                params = self.media_params([(self.media_url(number, 1), "image/jpeg")])
+                with self.mock_api(
+                    lambda request: httpx.Response(
+                        200, content=b"image", headers={"Content-Type": "image/jpeg"}
+                    )
+                ):
+                    self.inbound(number, Body="Reply for this company", **params)
+                domain = [
+                    (
+                        "message_id",
+                        "=",
+                        f"<voiceml-{sid('SM', number)}@{self.company.id}>",
+                    )
+                ]
+                inbound = Message.with_user(local).search(domain)
+                self.assertIn("Reply for this company", inbound.body)
+                self.assertFalse(Message.with_user(users).search(domain))
+                self.assertEqual(inbound.record_company_id, self.company)
+                self.assertEqual(inbound.model, "res.partner")
+                self.assertNotEqual(inbound.res_id, self.partner.id)
+                target = self.env["res.partner"].browse(inbound.res_id)
+                self.assertEqual(target.company_id, self.company)
+                self.assertEqual(
+                    target.name, f"SMS from {CUSTOMER}" if configured else CUSTOMER
+                )
+                self.assertEqual(inbound.attachment_ids.raw, b"image")
+                self.assertEqual(inbound.attachment_ids.res_id, target.id)
+        self.assertEqual(self.partner.message_ids, before)
 
     def test_inbound_ignores_other_companies_outbound(self):
         far = self.env["res.company"].create({"name": "Far"})
@@ -662,6 +721,167 @@ class TestSms(VoiceMLHttpCase):
         linked = self.env["res.partner"].search([("parent_id", "=", self.partner.id)])
         self.assertEqual(linked.name, f"SMS from {CUSTOMER}")
         self.assertTrue(self.env["mail.notification"]._fields["sms_number"].index)
+
+    def test_unknown_sms_partners_are_company_private(self):
+        local = self.texter("vml_sms_local")
+        far = self.env["res.company"].create(
+            {
+                "name": "Far SMS",
+                "voiceml_provider": PROVIDER,
+                "voiceml_account_sid": "AC" + "e" * 32,
+                "voiceml_api_key": "far-sms-key",
+            }
+        )
+        far_line = (
+            self.env["voiceml.number"]
+            .with_context(voiceml_sync=True)
+            .create(
+                {
+                    "phone": "+15005550008",
+                    "sid": sid("PN", 80),
+                    "company_id": far.id,
+                }
+            )
+        )
+        far_line.write(
+            {
+                "voiceml_sms_capable": True,
+                "voiceml_capabilities_synced": True,
+            }
+        )
+        far.write({"voiceml_sms": True, "voiceml_sms_number_id": far_line.id})
+        far_user = new_test_user(
+            self.env,
+            "vml_sms_far",
+            groups="base.group_user,base.group_partner_manager,"
+            "voiceml_connector.group_voiceml_user",
+            company_id=far.id,
+            company_ids=[(6, 0, far.ids)],
+        )
+        Users = self.env["res.users"].with_user(local)
+        FarUsers = self.env["res.users"].with_user(far_user).with_company(far)
+
+        # Inbound unknown sender: a company-A partner, private to company A.
+        with patch.object(type(self.env["bus.bus"]), "_sendone"):
+            self.inbound(42, sender="+15005550188", Body="Private inbound")
+        inbound_partner = self.env["res.partner"].search(
+            [("phone_sanitized", "=", "+15005550188")]
+        )
+        self.assertEqual(len(inbound_partner), 1)
+        self.assertEqual(inbound_partner.company_id, self.company)
+        inbound_message = self.env["mail.message"].search(
+            [
+                (
+                    "message_id",
+                    "=",
+                    f"<voiceml-{sid('SM', 42)}@{self.company.id}>",
+                )
+            ]
+        )
+        self.assertTrue(inbound_message)
+        self.assertFalse(
+            self.env["mail.message"]
+            .with_user(far_user)
+            .search([("id", "=", inbound_message.id)])
+        )
+
+        # Panel text to an unknown number in each company: separate partners
+        # and messages, neither company able to read the other's.
+        number = "+15005550199"
+        sent = []
+
+        def handler(request):
+            sent.append(dict(httpx.QueryParams(request.content.decode())))
+            return message_response(sent[-1], len(sent))
+
+        with self.mock_api(handler):
+            Users.voiceml_phone_text(number, "From A")
+            FarUsers.voiceml_phone_text(number, "From B")
+        partners = (
+            self.env["res.partner"].sudo().search([("phone_sanitized", "=", number)])
+        )
+        self.assertEqual(len(partners), 2)
+        by_company = {partner.company_id: partner for partner in partners}
+        self.assertEqual(set(by_company), {self.company, far})
+        partner_a, partner_b = by_company[self.company], by_company[far]
+        messages = {
+            partner: self.env["mail.message"].search(
+                [
+                    ("model", "=", "res.partner"),
+                    ("res_id", "=", partner.id),
+                    ("message_type", "=", "sms"),
+                ],
+                order="id desc",
+                limit=1,
+            )
+            for partner in (partner_a, partner_b)
+        }
+        self.assertTrue(all(messages.values()))
+        self.assertIn("From A", messages[partner_a].body)
+        self.assertIn("From B", messages[partner_b].body)
+        self.assertFalse(
+            self.env["res.partner"]
+            .with_user(far_user)
+            .search([("id", "=", partner_a.id)])
+        )
+        self.assertFalse(
+            self.env["mail.message"]
+            .with_user(far_user)
+            .search([("id", "=", messages[partner_a].id)])
+        )
+        self.assertFalse(
+            self.env["mail.message"]
+            .with_user(local)
+            .search([("id", "=", messages[partner_b].id)])
+        )
+
+    def test_upgrade_scopes_legacy_auto_created_sms_partners(self):
+        far = self.env["res.company"].create({"name": "Far migration"})
+        auto = self.env["res.partner"].create(
+            {"name": "+15005550177", "phone": "+15005550177"}
+        )
+        shared = self.env["res.partner"].create(
+            {"name": "Shared Reception", "phone": "+15005550178"}
+        )
+        mixed = self.env["res.partner"].create(
+            {"name": "+15005550179", "phone": "+15005550179"}
+        )
+        for number, (partner, company) in enumerate(
+            (
+                (auto, self.company),
+                (shared, self.company),
+                (mixed, self.company),
+                (mixed, far),
+            ),
+            1,
+        ):
+            self.env["mail.message"].create(
+                {
+                    "model": "res.partner",
+                    "res_id": partner.id,
+                    "body": "Legacy SMS",
+                    "message_type": "sms",
+                    "record_company_id": company.id,
+                    "message_id": f"<voiceml-legacy-{number}@example.com>",
+                }
+            )
+        path = file_path("voiceml_connector/migrations/19.0.2.35.0/pre-migrate.py")
+        spec = importlib.util.spec_from_file_location("voiceml_pre_2_35", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.migrate(self.env.cr, "19.0.2.34.0")
+        for partner in (auto, shared, mixed):
+            partner.invalidate_recordset(["company_id"])
+        self.assertEqual(auto.company_id, self.company)
+        self.assertFalse(shared.company_id, "a named shared contact is untouched")
+        self.assertFalse(mixed.company_id, "a multi-company number is not guessed")
+        module.migrate(self.env.cr, "19.0.2.34.0")
+        for partner in (auto, shared, mixed):
+            partner.invalidate_recordset(["company_id"])
+        self.assertEqual(
+            (auto.company_id.id, shared.company_id.id, mixed.company_id.id),
+            (self.company.id, False, False),
+        )
 
     def test_composer_mms_queues_and_provider_fetches_signed_media(self):
         attachment = self.attachment()
@@ -1060,6 +1280,16 @@ class TestSms(VoiceMLHttpCase):
         self.assertEqual(len(line["attachments"]), 1)
         self.assertTrue(line["attachments"][0]["image"])
         self.assertTrue(line["attachments"][0]["url"].startswith("/web/image/"))
+        self.assertFalse(
+            self.env["ir.attachment"].search(
+                [
+                    ("name", "=", "panel.jpg"),
+                    ("res_model", "=", False),
+                    ("res_id", "=", 0),
+                ]
+            ),
+            "the panel's temporary original is removed after copying",
+        )
         sms = self.latest_sms()
         self.assertEqual(sms.state, "outgoing")
         self.assertEqual(sms.voiceml_attachment_ids.mapped("raw"), [b"panel-image"])
@@ -1104,6 +1334,39 @@ class TestSms(VoiceMLHttpCase):
                 Users.voiceml_phone_text(CUSTOMER, "Hi", payload)
         with self.assertRaisesRegex(UserError, "Write the text"):
             Users.voiceml_phone_text(CUSTOMER, "  ")
+        existing = self.attachment("keep.jpg", b"keep", "image/jpeg")
+        with self.mock_api(lambda request: self.fail("panel MMS sent before commit")):
+            Users.voiceml_phone_text(CUSTOMER, "", [existing.id])
+        self.assertTrue(existing.exists(), "existing attachments are never removed")
+
+    def test_detached_mms_snapshot_cleanup(self):
+        user = self.texter("vml_mms_cleanup")
+        Users = self.env["res.users"].with_user(user)
+        data = base64.b64encode(b"cleanup-image").decode()
+        with self.mock_api(lambda request: self.fail("panel MMS sent before commit")):
+            Users.voiceml_phone_text(
+                CUSTOMER,
+                "",
+                [{"name": "cleanup.jpg", "mimetype": "image/jpeg", "data": data}],
+            )
+        sms = self.latest_sms()
+        snapshot = sms.voiceml_attachment_ids
+        self.assertEqual(len(snapshot), 1)
+        url = self.company._voiceml_mms_media_url(sms.uuid, snapshot.id, ttl=7200)
+        path = url.replace(BASE_URL, "")
+        sms.unlink()
+        snapshot.invalidate_recordset()
+        self.assertEqual((snapshot.res_model, snapshot.res_id), (False, 0))
+        self.assertTrue(snapshot.voiceml_detached_at)
+        cleanup = self.env["ir.attachment"]._voiceml_cleanup_detached_mms
+        self.assertEqual(cleanup(), 0, "a fresh detached snapshot is kept")
+        self.assertEqual(self.url_open(path).status_code, 200)
+        later = snapshot.voiceml_detached_at + timedelta(seconds=MMS_MEDIA_TTL + 1)
+        with freeze_time(later):
+            self.assertEqual(cleanup(), 1)
+            self.assertFalse(snapshot.exists())
+            self.assertEqual(cleanup(), 0, "repeated cleanup is harmless")
+            self.assertEqual(self.url_open(path).status_code, 404)
 
     # the browser phone's conversations
 

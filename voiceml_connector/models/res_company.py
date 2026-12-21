@@ -31,6 +31,7 @@ TOKEN_TTL = 3600
 MMS_MEDIA_TTL = 3600
 SIGNING_KEY_SID = re.compile(r"^SK[0-9a-fA-F]{32}$")
 APP_SID = re.compile(r"^AP[0-9a-fA-F]{32}$")
+MMS_TOKEN = re.compile(r"^[0-9a-f]{64}$")
 APP_PATH = "/voiceml/webhook/phone/app"
 TECHNICAL_USERS = ("user_voiceml_webhook", "user_voiceml_relay")
 # where the API key and the LLM key are sent: as sensitive as the keys
@@ -244,7 +245,7 @@ class ResCompany(models.Model):
             isinstance(sms_uuid, str)
             and sms_uuid
             and isinstance(token, str)
-            and len(token) == 64
+            and MMS_TOKEN.fullmatch(token)
         ):
             return False
         try:

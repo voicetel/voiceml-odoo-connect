@@ -14,7 +14,7 @@ import voiceml
 from voiceml.models import CreateParticipantRequest, UpdateCallRequest
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 from ..tools import client
 from ..tools.markup import E, response
@@ -74,6 +74,12 @@ class VoiceMLPhoneConference(models.Model):
     _name_uniq = models.Constraint(
         "UNIQUE (company_id, name)", "A conference name is used once per company."
     )
+
+    def write(self, vals):
+        company_id = vals.get("company_id")
+        if company_id and not self.env.su and company_id not in self.env.companies.ids:
+            raise AccessError(self.env._("The conference company must be active."))
+        return super().write(vals)
 
     @api.model
     def _for_user(self, company, user, conference_id, active=True):
@@ -186,7 +192,7 @@ class VoiceMLPhoneConference(models.Model):
             "id": self.id,
             "name": self.name,
             "state": self.state,
-            "participants": self._participant_data(),
+            "participants": self._participant_data() if self.state != "done" else [],
         }
 
     def _notify(self):
@@ -342,6 +348,8 @@ class VoiceMLPhoneConference(models.Model):
     def _refresh(self, sdk):
         """Reconcile the local labels with the provider's live participants."""
         self.ensure_one()
+        if self.state == "done":
+            return self._data()
         try:
             sid = self._provider_sid(sdk)
             result = sdk.conferences.list_participants(sid)
@@ -374,6 +382,9 @@ class VoiceMLPhoneConference(models.Model):
                 "hold": bool(remote.hold),
             }
             if participant:
+                participant.lock_for_update()
+                if _finished(participant.status):
+                    continue
                 participant.write(values)
             else:
                 participant = Participant.create(
@@ -572,7 +583,9 @@ class VoiceMLPhoneConference(models.Model):
             if conference.state == "done":
                 continue
             conference.state = "done"
-            conference.participant_ids.write({"status": "completed"})
+            conference.participant_ids.filtered(
+                lambda participant: not _finished(participant.status)
+            ).write({"status": "completed"})
             conference.phone_call_ids._end()
             conference._notify()
 
@@ -687,8 +700,6 @@ class VoiceMLPhoneConference(models.Model):
                 status="connected",
                 joined=True,
             )
-        if participant and call_sid:
-            participant.call_sid = call_sid
         return participant
 
     def _event_values(self, event, params):
@@ -708,7 +719,7 @@ class VoiceMLPhoneConference(models.Model):
         elif event == "participant-unhold":
             values["hold"] = False
             values["status"] = "connected"
-        if params.get("CallStatus"):
+        if params.get("CallStatus") and event != "participant-leave":
             status = params["CallStatus"]
             values["status"] = {
                 "initiated": "ringing",
@@ -718,12 +729,28 @@ class VoiceMLPhoneConference(models.Model):
             }.get(status, _normalized_status(status))
         return values
 
+    def _update_event_call(self, call_sid, params):
+        call = self.env["voiceml.call"].search(
+            [("sid", "=", call_sid), ("company_id", "=", self.company_id.id)],
+            limit=1,
+        )
+        if call:
+            call._voiceml_status(params)
+
     def _event(self, params):
         """Apply one signed conference or participant callback."""
         self.ensure_one()
+        self.lock_for_update()
         event = params.get("StatusCallbackEvent", "")
         call_sid = params.get("CallSid", "")
         marker = params.get("ParticipantLabel", "")
+        call_status = params.get("CallStatus")
+        if self.state == "done":
+            if _finished(call_status) and call_sid in self.participant_ids.mapped(
+                "call_sid"
+            ):
+                self._update_event_call(call_sid, params)
+            return
         if params.get("ConferenceSid"):
             self.sid = params["ConferenceSid"]
         if event in ("conference-end", "end"):
@@ -734,21 +761,18 @@ class VoiceMLPhoneConference(models.Model):
             return
         participant = self._event_participant(event, call_sid, marker)
         if participant:
+            participant.lock_for_update()
+            if _finished(participant.status):
+                if participant.call_sid == call_sid and _finished(call_status):
+                    self._update_event_call(call_sid, params)
+                return
             values = self._event_values(event, params)
+            if call_sid:
+                values["call_sid"] = call_sid
             if values:
                 participant.write(values)
-            if event == "participant-leave":
-                self._mark_left(participant)
-            if params.get("CallStatus"):
-                call = self.env["voiceml.call"].search(
-                    [
-                        ("sid", "=", call_sid),
-                        ("company_id", "=", self.company_id.id),
-                    ],
-                    limit=1,
-                )
-                if call:
-                    call._voiceml_status(params)
+            if call_status:
+                self._update_event_call(call_sid, params)
             if _finished(participant.status):
                 self._end_guest_row(participant)
                 if participant.is_host:
@@ -760,7 +784,4 @@ class VoiceMLPhoneConference(models.Model):
                         with client.client(self.company_id) as sdk:
                             self._leave(sdk)
                     return
-        if event == "participant-leave" and participant and participant.is_host:
-            self._finish()
-            return
         self._notify()

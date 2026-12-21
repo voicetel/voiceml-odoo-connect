@@ -17,6 +17,7 @@ from .session import Session
 
 PATH = re.compile(r"^/ws/([1-9][0-9]{0,8})$")
 SIGNATURE = re.compile(r"^[A-Za-z0-9+/]{27}=$")  # Base64 of an HMAC-SHA1
+MAX_OPEN_SECONDS = 25.0
 
 
 def company_of(path: str) -> int | None:
@@ -36,6 +37,7 @@ class Relay:
     ) -> None:
         self.config, self.odoo, self.llm_transport = config, odoo, llm_transport
         self.live = 0  # sessions being served, for the cap
+        self.finalizing = 0
         # handshakes holding a slot until their session starts or they fail
         self.pending: set[ServerConnection] = set()
         self.watchers: set[asyncio.Task[None]] = set()
@@ -51,7 +53,11 @@ class Relay:
         company_id = company_of(path)
         if company_id is None:
             return connection.respond(HTTPStatus.NOT_FOUND, "")
-        if self.live + len(self.pending) >= self.config.max_sessions:
+        active = self.live + len(self.pending)
+        if (
+            active >= self.config.max_sessions
+            or active + self.finalizing >= 2 * self.config.max_sessions
+        ):
             return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "")
         hosts = request.headers.get_all("Host")
         signatures = request.headers.get_all("X-Twilio-Signature")
@@ -120,12 +126,21 @@ class Relay:
             return  # the handshake was refused for anything but /ws/<id>
         self.pending.discard(connection)  # the session takes the slot over
         self.live += 1
+        session = Session(
+            self.config, self.odoo, connection, company_id, self.llm_transport
+        )
         try:
-            await Session(
-                self.config, self.odoo, connection, company_id, self.llm_transport
-            ).run()
+            try:
+                await session.run()
+            finally:
+                self.live -= 1
+                self.finalizing += 1
+            await session.finish()
         finally:
-            self.live -= 1
+            try:
+                await session.close_model()
+            finally:
+                self.finalizing -= 1
 
     async def serve(self) -> Server:
         """Listen on the configured address; the caller closes the server."""
@@ -136,7 +151,7 @@ class Relay:
             port,
             process_request=self.process_request,
             max_size=self.config.max_frame_bytes,
-            # longer than a verify request, so a slow Odoo is answered with 503
-            open_timeout=self.config.timeout + 5,
+            # Allow time for Odoo verification without delaying shutdown.
+            open_timeout=min(self.config.timeout + 5, MAX_OPEN_SECONDS),
         )
         return self.server

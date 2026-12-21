@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test the translation artifact path checks
+        run: python3 scripts/test_stage_translation_templates.py
       - run: |
           for reqfile in requirements.txt test-requirements.txt ; do
               if [ -f ${reqfile} ] ; then
@@ -44,17 +46,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - container: ghcr.io/oca/oca-ci/py3.10-odoo19.0:latest
+          - container: ghcr.io/oca/oca-ci/py3.10-odoo19.0@sha256:b080a8b8e787a4fc2b9f45740ff0ff772269deb47181d874d73ea6c53123fc14
             name: test with Odoo
-          - container: ghcr.io/oca/oca-ci/py3.10-ocb19.0:latest
+          - container: ghcr.io/oca/oca-ci/py3.10-ocb19.0@sha256:202863a97b1767584c8c769b90889d632cee561dde4620a0925a48725aff2452
             name: test with OCB
             makepot: "true"
-          - container: ghcr.io/oca/oca-ci/py3.10-odoo19.0:latest
+            # the oldest voiceml package the connector declares; the others take the latest
+            oldest: "true"
+          - container: ghcr.io/oca/oca-ci/py3.10-odoo19.0@sha256:b080a8b8e787a4fc2b9f45740ff0ff772269deb47181d874d73ea6c53123fc14
             name: test with Odoo (Twilio profile)
             provider: twilio
     services:
       postgres:
-        image: postgres:13
+        image: postgres:13@sha256:4689940c683801b4ab839ab3b0a0a3555a5fe425371422310944e89eca7d8068
         env:
           POSTGRES_USER: odoo
           POSTGRES_PASSWORD: odoo
@@ -71,6 +75,9 @@ jobs:
           persist-credentials: false
       - name: Install addons and dependencies
         run: oca_install_addons
+      - name: Use the oldest voiceml package supported
+        if: matrix.oldest == 'true'
+        run: pip install "$(sed -n 's/^voiceml>=/voiceml==/p' requirements.txt)"
       - name: Check licenses
         run: manifestoo -d . check-licenses
       - name: Check development status
@@ -83,20 +90,27 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name:
-            Screenshots of failed JS tests - ${{ matrix.name }}${{ join(matrix.include)
-            }}
+          name: Screenshots of failed JS tests - ${{ matrix.name }}
           path: /tmp/odoo_tests/${{ env.PGDATABASE }}
           if-no-files-found: ignore
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-      - name: Update .pot files
-        run:
-          oca_export_and_push_pot
-          "https://x-access-token:${GIT_PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
-        env:
-          GIT_PUSH_TOKEN: ${{ secrets.GIT_PUSH_TOKEN }}
+      - name: Export translation templates
+        if: matrix.makepot == 'true'
+        run: |
+          pip install click-odoo-contrib
+          click-odoo-makepot --addons-dir "$ADDONS_DIR" -d "$PGDATABASE" --no-commit
+          mkdir -p "$RUNNER_TEMP/translation-templates"
+          git config --global --add safe.directory "$PWD"
+          git ls-files -z -- ':(glob)*/i18n/*.pot' |
+            xargs -0 -r cp --parents --target-directory="$RUNNER_TEMP/translation-templates" --
+      - name: Upload translation templates for publishing
         if:
-          matrix.makepot == 'true' && github.event_name == 'push' &&
-          github.repository_owner == 'voicetel' && env.GIT_PUSH_TOKEN != ''
+          matrix.makepot == 'true' && github.event_name == 'push' && github.ref ==
+          'refs/heads/19.0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: translation-templates-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/translation-templates/
+          if-no-files-found: error

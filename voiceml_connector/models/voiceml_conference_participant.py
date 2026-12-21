@@ -29,3 +29,11 @@ class VoiceMLConferenceParticipant(models.Model):
     _marker_uniq = models.Constraint(
         "UNIQUE (conference_id, marker)", "A participant marker is used once."
     )
+
+    def write(self, vals):
+        conference_id = vals.get("conference_id")
+        if conference_id:
+            self.env["voiceml.phone.conference"].browse(conference_id).check_access(
+                "read"
+            )
+        return super().write(vals)

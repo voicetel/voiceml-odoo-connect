@@ -44,6 +44,13 @@
         <field name="interval_number">1</field>
         <field name="interval_type">minutes</field>
     </record>
+    <record id="cron_cleanup_sms_media" model="ir.cron">
+        <field name="name">VoiceML: clean up expired detached SMS media</field>
+        <field name="model_id" ref="base.model_ir_attachment" />
+        <field name="code">model._voiceml_cleanup_detached_mms()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+    </record>
     <record id="cron_load_sip" model="ir.cron">
         <field name="name">VoiceML: load SIP configurations</field>
         <field name="model_id" ref="base.model_res_company" />

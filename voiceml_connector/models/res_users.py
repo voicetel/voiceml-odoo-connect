@@ -336,7 +336,9 @@ class ResUsers(models.Model):
         )
         if len(partners) == 1:
             return partners
-        return self.env["res.partner"].create({"name": number, "phone": number})
+        return self.env["res.partner"].create(
+            {"name": number, "phone": number, "company_id": self.env.company.id}
+        )
 
     def _voiceml_panel_attachments(self, messages):
         """Attachment metadata the current user may read, grouped by message."""
@@ -414,7 +416,7 @@ class ResUsers(models.Model):
     def _voiceml_panel_media(self, attachments, user, company):
         """Create user-owned attachments from validated base64 panel payloads."""
         if not attachments:
-            return self.env["ir.attachment"]
+            return self.env["ir.attachment"], self.env["ir.attachment"]
         if (
             not isinstance(attachments, list)
             or len(attachments) > media_tools.MAX_MEDIA_COUNT
@@ -465,7 +467,7 @@ class ResUsers(models.Model):
             if vals
             else self.env["ir.attachment"]
         )
-        return existing | created
+        return existing | created, created
 
     @api.model
     def voiceml_phone_text(self, number, body, attachments=None):
@@ -480,7 +482,7 @@ class ResUsers(models.Model):
             raise UserError(
                 self.env._("Attachments require VoiceML SMS for this company.")
             )
-        media = self._voiceml_panel_media(attachments, user, company)
+        media, created = self._voiceml_panel_media(attachments, user, company)
         if media:
             media = self.env["sms.sms"]._voiceml_checked_media(media, user, company)
         if not body and not media:
@@ -509,6 +511,8 @@ class ResUsers(models.Model):
             self.env["sms.sms"]._voiceml_link_message_attachments(
                 message, media, user, company
             )
+        if created and message:
+            created.sudo().unlink()
         # its notification is made just before the commit: the conversation
         # takes it now
         message.sudo().voiceml_sms_number = number
@@ -567,11 +571,21 @@ class ResUsers(models.Model):
             self.voiceml_dnd_until and self.voiceml_dnd_until > fields.Datetime.now()
         )
 
+    def _voiceml_eligible(self, company):
+        """Whether this user may be routed calls in ``company`` at all.
+
+        A number, ring group or queue can outlive the user's archival or
+        company membership, so routing checks this at call time.
+        """
+        self.ensure_one()
+        return bool(self.active and not self.share and company in self.company_ids)
+
     def _voiceml_reachable(self, company):
         """Whether a call can ring this user in ``company``: phone or browser."""
         self.ensure_one()
         return bool(
-            not self._voiceml_dnd()
+            self._voiceml_eligible(company)
+            and not self._voiceml_dnd()
             and (self.voiceml_phone or self._voiceml_browser_client(company))
         )
 
