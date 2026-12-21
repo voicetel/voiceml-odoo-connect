@@ -361,28 +361,47 @@ anything; the devices and the tests stay in the browser.
   (`device.audio.isOutputSelectionSupported`). They set the SDK's `speakerDevices` and
   `ringtoneDevices`. A browser that cannot choose an output shows "This browser plays
   calls on its default speaker." instead.
-- **Test** (the microphone): three seconds of the chosen microphone's level, as a bar.
-  The panel opens the microphone, measures its level in the browser with the Web Audio
-  API, and closes it; nothing is recorded or sent. A microphone that cannot be opened
-  says "No microphone could be used. Check that one is connected and not used by another
-  application."
-- **Test the speaker**: the SDK's test tone on the chosen speakers
-  (`speakerDevices.test()`), where outputs can be chosen; otherwise a short tone on the
-  default output, made in the browser. Nothing is downloaded. A sound that cannot be
-  played says "The test sound could not be played."
+- **Test** (the microphone): three seconds of the microphone a call would use. Nothing
+  is recorded or sent. On VoiceML the SDK measures it (`device.audio.testMicrophone()`),
+  and the panel says whether it heard a sound; on Twilio the panel measures it with the
+  Web Audio API and shows the level as a bar.
+- **Test the speaker**: a short tone on the chosen speaker. On VoiceML it is the SDK's
+  (`device.audio.testOutput()`), and the panel says whether the chosen or the default
+  speaker played it; on Twilio it is `speakerDevices.test()` where outputs can be
+  chosen, else a tone made in the browser. Nothing is downloaded.
+- **Audio details** (VoiceML): microphone access, how many microphones and speakers the
+  browser reports, whether it lets a speaker be chosen, and whether it offers mute and
+  hang-up keys. It comes from the SDK's `runDiagnostics()`, opens no microphone, plays
+  nothing, and holds no device identifier.
+
+The result of a test shows in the view:
+
+| Result                                                                                                          | When                                  |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| The microphone works: it heard a sound.                                                                         | VoiceML                               |
+| The microphone is open but heard nothing. Speak during the test, and check that it is not muted or turned down. | VoiceML                               |
+| The browser blocks the microphone for this site. Allow it in the browser's site settings, then try again.       | Permission refused                    |
+| No microphone could be used. Check that one is connected and not used by another application.                   | Any other failure                     |
+| This browser cannot test a microphone. / This browser cannot play a sound on that speaker.                      | The browser lacks what the test needs |
+| The test sound was played on the chosen (default) speaker. / The test sound could not be played.                | The speaker test                      |
+
+A microphone the browser already blocks is said so when the view opens, where the
+browser reports it, without asking for it.
 
 A browser names its devices only once the page may use the microphone. Until then the
 lists show "Microphone 1", "Speaker 1" and so on, with "The browser names its devices
 once the microphone is allowed." and an **Allow the microphone** link. The link asks for
 the microphone once, closes it at once, and lists the devices again with their names. A
-refused permission says "The browser refused the microphone. Allow it for this site,
-then try again."
+refused permission says that the browser blocks the microphone, as above; on Twilio,
+"The browser refused the microphone. Allow it for this site, then try again."
 
 The choices are kept per user in this browser's local storage
 (`voiceml.phone.audio:<user id>`), and applied to every `Device` the phone signs in
-with. A speaker or ringtone device the browser no longer has is left at the default. A
-device that cannot be used when it is chosen says "This device could not be used." and
-the choice is not kept.
+with. A speaker or ringtone device the browser no longer has is left at the default. The
+lists follow devices being plugged in and out, and a chosen device that is not connected
+says so ("The chosen microphone is not connected: the browser's default is used.") until
+it is back. A device that cannot be used when it is chosen says "This device could not
+be used." and the choice is not kept.
 
 When a microphone or speaker in use is unplugged during a call (the SDK's `deviceChange`
 event with the lost devices), the panel says "A microphone or speaker in use was

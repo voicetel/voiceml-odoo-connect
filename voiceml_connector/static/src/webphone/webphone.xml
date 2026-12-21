@@ -1544,6 +1544,11 @@
                     title="Sign the phone in again"
                 >Reconnect</button>
             </div>
+            <div
+                t-if="state.denied and !state.result"
+                class="o_voiceml_mic_denied text-danger mb-2"
+                role="status"
+            >The browser blocks the microphone for this site. Allow it in the browser's site settings.</div>
             <div t-if="!state.named" class="mb-2">
                 <span
                     class="text-muted"
@@ -1581,7 +1586,16 @@
                     title="Test the microphone"
                 >Test</button>
             </div>
-            <div t-if="state.testing" class="o_voiceml_level progress mb-2">
+            <div
+                t-if="inputMissing"
+                class="o_voiceml_input_missing text-warning mb-2"
+            >The chosen microphone is not connected: the browser's default is used.</div>
+            <div
+                t-if="state.testing and sdkChecks"
+                class="o_voiceml_listening text-info mb-2"
+                role="status"
+            >Listening: say something…</div>
+            <div t-elif="state.testing" class="o_voiceml_level progress mb-2">
                 <div
                     class="progress-bar"
                     role="progressbar"
@@ -1612,6 +1626,10 @@
                         t-esc="device.label"
                     />
                 </select>
+                <div
+                    t-if="speakerMissing"
+                    class="o_voiceml_speaker_missing text-warning mb-2"
+                >The chosen speaker is not connected: the browser's default is used.</div>
                 <label class="form-label mb-1" for="o_voiceml_ringtone">Ringtone</label>
                 <select
                     id="o_voiceml_ringtone"
@@ -1632,16 +1650,47 @@
                         t-esc="device.label"
                     />
                 </select>
+                <div
+                    t-if="ringtoneMissing"
+                    class="o_voiceml_ringtone_missing text-warning mb-2"
+                >The chosen ringtone speaker is not connected: the browser's default is used.</div>
             </t>
             <div
                 t-else=""
                 class="text-muted mb-2"
             >This browser plays calls on its default speaker.</div>
+            <div
+                t-if="state.result"
+                t-attf-class="o_voiceml_audio_result mb-2 {{ state.result.ok ? 'text-success' : 'text-danger' }}"
+                role="status"
+                t-esc="state.result.text"
+            />
             <button
                 class="btn btn-sm btn-outline-secondary w-100"
                 t-on-click="testSpeaker"
                 title="Play a test sound"
             >Test the speaker</button>
+            <button
+                t-if="canCheck"
+                class="btn btn-sm btn-link w-100"
+                t-on-click="toggleChecks"
+                t-att-aria-expanded="state.checks ? 'true' : 'false'"
+                title="What this browser lets the phone do"
+            >Audio details</button>
+            <ul t-if="state.checks" class="o_voiceml_checks list-unstyled mb-0">
+                <li
+                    t-foreach="state.checks"
+                    t-as="check"
+                    t-key="check.name"
+                    class="d-flex gap-2"
+                >
+                    <span class="flex-grow-1" t-esc="check.name" />
+                    <span
+                        t-att-class="{'text-danger': !check.ok}"
+                        t-esc="check.value"
+                    />
+                </li>
+            </ul>
         </section>
     </t>
 

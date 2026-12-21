@@ -748,8 +748,10 @@ the link again.
   application."**: the chosen microphone could not be opened. Check that it is
   connected, that no other application holds it, and that the browser may use the
   microphone; or choose **Browser default**.
-- **The bar does not move**: the microphone opens but hears nothing. Check its mute
-  switch and its input level in the operating system.
+- **"The browser blocks the microphone for this site."**: allow it in the browser's site
+  settings. A company policy, or a page not served over `https`, blocks it too.
+- **The microphone "heard nothing", or the bar does not move**: it opens but hears
+  nothing. Check its mute switch and its input level in the operating system.
 - **"The test sound could not be played."**: the browser could not play the tone on the
   chosen speaker. Choose another speaker, or **Browser default**.
 - **The tone plays but nothing is heard**: check the volume, and which output the
