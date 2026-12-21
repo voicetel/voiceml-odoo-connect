@@ -208,12 +208,12 @@ Two rules the hosted jobs enforce:
 
 Four kinds, and none replaces another:
 
-| Kind                   | Where                                                                                   | What runs                                                                                                                        |
-| ---------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Panel tests            | `webphone.test.js`                                                                      | The panel on a stand-in `Device` and `Call`. Fast, but the stand-in has none of the SDK's own rules                              |
-| Panel tests on the SDK | `lines.test.js`, `connectivity.test.js` and `hardware.test.js`, with `rtc_panel.esm.js` | The panel on the bundled SDK over the offline transport, for what depends on the SDK's own rules                                 |
-| SDK contract tests     | `rtc_contract.test.js`, over the offline transport in `rtc_transport.esm.js`            | The bundled VoiceML RTC SDK as shipped: its version against `VERSION`, the API the panel uses, call states, errors and two calls |
-| Live provider testing  | By hand                                                                                 | Real registration, signalling and audio                                                                                          |
+| Kind                   | Where                                                                                                      | What runs                                                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Panel tests            | `webphone.test.js`                                                                                         | The panel on a stand-in `Device` and `Call`. Fast, but the stand-in has none of the SDK's own rules                              |
+| Panel tests on the SDK | `lines.test.js`, `connectivity.test.js`, `hardware.test.js` and `quality.test.js`, with `rtc_panel.esm.js` | The panel on the bundled SDK over the offline transport, for what depends on the SDK's own rules                                 |
+| SDK contract tests     | `rtc_contract.test.js`, over the offline transport in `rtc_transport.esm.js`                               | The bundled VoiceML RTC SDK as shipped: its version against `VERSION`, the API the panel uses, call states, errors and two calls |
+| Live provider testing  | By hand                                                                                                    | Real registration, signalling and audio                                                                                          |
 
 A feature that uses more of the SDK adds a contract test for it. When the panel depends
 on a rule of the SDK (a call on hold still counts as a call, for example), test the

@@ -363,6 +363,13 @@ With a call shown as "On hold" on VoiceML:
 VoiceML, so do the mute and hang-up keys of your headset, when your browser supports
 them. You can have two calls in the dialer at most: the one you are on and one other.
 
+### If the sound is bad
+
+When the network is poor, or your microphone sends no sound, the dialer says so during
+the call. After a call it asks how the sound was. Answering is up to you: press the
+thumb up, or the thumb down and what was wrong. Your answer goes to the phone provider,
+not to Odoo.
+
 ### Transferring
 
 You can transfer during a call (also one on hold on VoiceML), or, on Twilio, the call on
