@@ -3061,15 +3061,17 @@ export class Webphone extends Component {
         this.handoff = null;
         this.state.held = handoff.held;
         this.state.open = true;
+        let call = null;
         try {
-            await this.resume();
+            call = await this.resume();
         } catch {
-            // Refused: the notice below, and Resume, are what is left
+            // Resume has refreshed the queue entry after an RPC refusal.
         }
-        const call = this.session;
         if (!call) {
             this.notification.add(
-                _t("The call on hold could not be resumed: press Resume."),
+                this.state.held
+                    ? _t("The call on hold could not be resumed: press Resume.")
+                    : _t("The call on hold could not be resumed."),
                 {type: "warning"}
             );
             return;
@@ -4188,10 +4190,17 @@ export class Webphone extends Component {
                 "action_browser_resume",
                 [held.id]
             );
-            this.state.held = false;
-            await this.connect(device, ticket, held.remote);
+            const call = await this.connect(device, ticket, held.remote);
+            if (!call || this.session !== call) {
+                await this.refreshHeld();
+                return null;
+            }
+            if (this.state.held?.id === held.id) {
+                this.state.held = false;
+            }
+            return call;
         } catch (error) {
-            this.refreshHeld();
+            await this.refreshHeld();
             throw error;
         } finally {
             this.dialing = false;

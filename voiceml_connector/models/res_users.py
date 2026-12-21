@@ -410,7 +410,7 @@ class ResUsers(models.Model):
     def _voiceml_panel_media(self, attachments, user, company):
         """Create user-owned attachments from validated base64 panel payloads."""
         if not attachments:
-            return self.env["ir.attachment"]
+            return self.env["ir.attachment"], self.env["ir.attachment"]
         if (
             not isinstance(attachments, list)
             or len(attachments) > media_tools.MAX_MEDIA_COUNT
@@ -461,7 +461,7 @@ class ResUsers(models.Model):
             if vals
             else self.env["ir.attachment"]
         )
-        return existing | created
+        return existing | created, created
 
     @api.model
     def voiceml_phone_text(self, number, body, attachments=None):
@@ -476,7 +476,7 @@ class ResUsers(models.Model):
             raise UserError(
                 self.env._("Attachments require VoiceML SMS for this company.")
             )
-        media = self._voiceml_panel_media(attachments, user, company)
+        media, created = self._voiceml_panel_media(attachments, user, company)
         if media:
             media = self.env["sms.sms"]._voiceml_checked_media(media, user, company)
         if not body and not media:
@@ -505,6 +505,8 @@ class ResUsers(models.Model):
             self.env["sms.sms"]._voiceml_link_message_attachments(
                 message, media, user, company
             )
+        if created and message:
+            created.sudo().unlink()
         # its notification is made just before the commit: the conversation
         # takes it now
         message.sudo().voiceml_sms_number = number
