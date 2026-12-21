@@ -78,6 +78,23 @@
         <field name="model_id" ref="model_voiceml_phone_call" />
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="rule_phone_conference_company" model="ir.rule">
+        <field name="name">VoiceML browser phone conference: multi-company</field>
+        <field name="model_id" ref="model_voiceml_phone_conference" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_phone_conference_participant_company" model="ir.rule">
+        <field name="name">VoiceML browser phone participant: multi-company</field>
+        <field name="model_id" ref="model_voiceml_phone_conference_participant" />
+        <field
+            name="domain_force"
+        >[('conference_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sms_read_company" model="ir.rule">
+        <field name="name">VoiceML SMS read position: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sms_read" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
     <record id="rule_queue_company" model="ir.rule">
         <field name="name">VoiceML queue: multi-company</field>
         <field name="model_id" ref="model_voiceml_queue" />

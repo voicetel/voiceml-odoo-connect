@@ -14,7 +14,7 @@ import voiceml
 from voiceml.models import CreateParticipantRequest, UpdateCallRequest
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 from ..tools import client
 from ..tools.markup import E, response
@@ -74,6 +74,12 @@ class VoiceMLPhoneConference(models.Model):
     _name_uniq = models.Constraint(
         "UNIQUE (company_id, name)", "A conference name is used once per company."
     )
+
+    def write(self, vals):
+        company_id = vals.get("company_id")
+        if company_id and not self.env.su and company_id not in self.env.companies.ids:
+            raise AccessError(self.env._("The conference company must be active."))
+        return super().write(vals)
 
     @api.model
     def _for_user(self, company, user, conference_id, active=True):
