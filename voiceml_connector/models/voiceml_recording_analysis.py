@@ -106,7 +106,7 @@ class VoiceMLRecordingAnalysis(models.AbstractModel):
                     result = http.post(
                         f"{company.voiceml_llm_url.rstrip('/')}/audio/transcriptions",
                         headers=headers,
-                        files={"file": ("recording.wav", audio.raw, "audio/wav")},
+                        files={"file": ("recording.wav", audio.raw.content, "audio/wav")},
                         data={"model": company.voiceml_speech_model},
                     )
                     result.raise_for_status()
