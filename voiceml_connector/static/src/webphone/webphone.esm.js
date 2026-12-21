@@ -274,6 +274,16 @@ export class Webphone extends Component {
                 this.state.callFrom,
             ]
         );
+        // A headset's, or the system's, own mute and hang-up keys act on the
+        // call on screen, in the tab that has its audio
+        useEffect(
+            (active) => active && this.useHardwareKeys(),
+            () => [this.hardwareCall]
+        );
+        useEffect(
+            (active, muted) => active && this.hardware?.setMuted?.(muted),
+            () => [this.hardwareCall, this.state.muted]
+        );
         onMounted(() => {
             this.bus.subscribe(HELD, this.onHeldChanged);
             this.bus.subscribe(PARKED, this.onParkedChanged);
@@ -938,6 +948,12 @@ export class Webphone extends Component {
         });
         call.on("cancel", () => this.clearCall(call));
         call.on("reject", () => this.clearCall(call));
+        // Muted elsewhere: by a headset's key, say
+        call.on("mute", (muted) => {
+            if (this.session === call) {
+                this.state.muted = Boolean(muted);
+            }
+        });
         call.on("reconnecting", () => this.setReconnecting(call, true));
         call.on("reconnected", () => this.setReconnecting(call, false));
         call.on("error", (error) => this.onCallError(call, error));
@@ -3420,6 +3436,42 @@ export class Webphone extends Component {
         }
         this.state.muted = !this.state.muted;
         this.session.mute(this.state.muted);
+    }
+
+    // Hardware keys: the browser's Media Session, through the SDK
+
+    /** Whether a connected call has its audio in this tab. */
+    get hardwareCall() {
+        return (
+            this.state.phase === "active" &&
+            !this.state.elsewhere &&
+            !this.state.practice
+        );
+    }
+
+    /**
+     * The SDK hands over the keys the browser offers, and none where it offers
+     * none: the panel's buttons are always there. A key pressed as the call
+     * ends finds no active call, and does nothing.
+     */
+    useHardwareKeys() {
+        const controls = this.device?.audio?.hardwareControls;
+        if (typeof controls?.setHandlers !== "function") {
+            return;
+        }
+        this.hardware = controls;
+        controls.setHandlers({
+            onToggleMute: (muted) => {
+                if (this.hardwareCall && muted !== this.state.muted) {
+                    this.toggleMute();
+                }
+            },
+            onHangUp: () => this.hardwareCall && this.hangup(),
+        });
+        return () => {
+            controls.clear();
+            this.hardware = null;
+        };
     }
 
     // Hold and transfer: the other party's leg is moved by Odoo

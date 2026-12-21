@@ -359,8 +359,9 @@ With a call shown as "On hold" on VoiceML:
 - When the call you are on ends, the held call comes back, still on hold: press **Hold**
   to talk again.
 
-**Mute**, the keypad, **Transfer** and **Record** act on the call you are on. You can
-have two calls in the dialer at most: the one you are on and one other.
+**Mute**, the keypad, **Transfer** and **Record** act on the call you are on. On
+VoiceML, so do the mute and hang-up keys of your headset, when your browser supports
+them. You can have two calls in the dialer at most: the one you are on and one other.
 
 ### Transferring
 
