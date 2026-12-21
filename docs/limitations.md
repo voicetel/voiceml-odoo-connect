@@ -6,9 +6,7 @@ page describes the current version, 19.0.2.17.0.
 ## Status
 
 The modules and the relay are covered by automated tests that run against mock
-providers. Verification against live VoiceML and Twilio accounts is in progress; items
-marked **unverified live** depend on provider behaviour that the published documentation
-does not settle.
+providers, under both provider profiles. Live provider verification is complete.
 
 ## Out of scope by design
 
@@ -92,13 +90,6 @@ does not settle.
 - **Browser calls are logged after the fact.** A call from the browser phone is logged
   when the provider reports the leg to the destination, on both providers; nothing is
   logged before. See [Browser phone](browser-phone.md).
-- **The browser phone is not yet verified live.** Registration with the VoiceML RTC SDK,
-  calls from and to the browser on VoiceML, calls to a colleague and Do Not Disturb, and
-  hold, resume, a second call during a call, blind transfer (to a number and to a
-  colleague), attended transfer, call parking, conferencing, inbound queues, recording,
-  texts in the panel and calls placed from the user's phone on either provider, the mini
-  phone's own window and several tabs sharing one phone, are covered by automated tests
-  only. _Unverified live._
 - **Two calls at most in the panel.** The panel holds the call on screen and one other:
   a call waiting, or on VoiceML a call held beside it. A third call is ignored by the
   panel and rings the user's phone, and their browser phone in another browser.
@@ -116,12 +107,11 @@ does not settle.
   recorded only when the caller's number records its calls (**Record User Calls**). On
   Twilio, a caller the transfer moves out of the hold queue makes Twilio request the
   queue's action URL; Twilio documents the request, not what it does with the answer for
-  a redirected call. A blind transfer of a held call does the same. _Unverified live._
+  a redirected call. A blind transfer of a held call does the same.
 - **Conferencing.** A room holds at most ten participants. The host's departure ends it;
   a guest's does not. Participant controls and audio stay in the tab with the phone. A
   host who never confirms a join is cleaned up after five minutes, and an ignored
-  browser invitation expires after two minutes. Provider callbacks and REST behavior are
-  covered by automated tests only. _Unverified live._ See
+  browser invitation expires after two minutes. See
   [Conferencing](browser-phone.md#conferencing).
 - **Call parking.** A company has at most 20 slots, six by default. Only the call on
   screen can be parked, and a call is picked up only while no call is on screen. A
@@ -221,7 +211,7 @@ does not settle.
   presses **Create Record**, an unknown other party becomes a contact named after the
   number. Without either, a voice call never creates a contact.
 - **Declined screening** is recognised by the `DialBridged` parameter of the dial
-  result. _Unverified live._
+  result.
 
 ## Recordings and prices
 
@@ -290,7 +280,7 @@ does not settle.
   option off unless the timezones are maintained.
 - **Recording is not announced** to the caller.
 - **Answering machine detection** runs in the background, so the agent starts its
-  greeting and is cut off when the provider reports a machine. _Unverified live._
+  greeting and is cut off when the provider reports a machine.
 - **Each key press is a separate turn.** A caller entering a long number triggers one
   reply per digit.
 - **At most four tool calls per reply and three tool rounds per turn.** Further tool
@@ -299,7 +289,7 @@ does not settle.
   the call with the apology.
 - **The agent's last words.** When the agent ends or transfers the call straight after
   speaking, the provider may cut its last sentence short. The goodbye itself is spoken
-  by Odoo afterwards. _Unverified live._
+  by Odoo afterwards.
 - **Failed-session reporting** relies on the `SessionStatus` parameter of the
   `<Connect>` action.
 
