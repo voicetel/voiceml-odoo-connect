@@ -565,6 +565,36 @@ test("a leg the provider is slow to end is hung up", async () => {
     ]);
 });
 
+test("an SDK rejection leaves a held call available for another Resume", async () => {
+    const held = {id: 7, remote: DESTINATION};
+    mockPhone({held});
+    onRpc("res.users", "voiceml_phone_held", () => held);
+    onRpc("voiceml.call", "action_browser_resume", () => {
+        expect.step("resume");
+        return {ticket: RESUME};
+    });
+    const phone = await mountRegistered();
+    mockNotifications(phone);
+    let fail = true;
+    patchWithCleanup(phone.device, {
+        async connect(options) {
+            if (fail) {
+                throw new Error("SDK could not connect");
+            }
+            return super.connect(options);
+        },
+    });
+    await phone.resume();
+    expect(phone.session).toBe(null);
+    expect(phone.state.held).toEqual(held);
+    await until(enabled(RESUME_BUTTON));
+    fail = false;
+    await contains(RESUME_BUTTON).click();
+    await waitFor(REMOTE);
+    expect(HELD).toHaveCount(0);
+    expect.verifySteps(["resume", "notify:warning", "resume", `connect:${RESUME}`]);
+});
+
 test("transfer sends the live call on, then a held one", async () => {
     mockPhone();
     const notifications = {shown: 0};
@@ -2863,6 +2893,40 @@ test("a call that cannot be resumed here waits with Resume", async () => {
         "registration",
         "resume refused",
         "notify:warning",
+    ]);
+});
+
+test("a rejected SDK connection after tab handoff keeps Resume usable", async () => {
+    const {first, second} = await twoTabsWithCall();
+    const notices = [];
+    patchWithCleanup(second.notification, {add: (message) => notices.push(message)});
+    onRpc("voiceml.call", "action_browser_resume", () => ({ticket: RESUME}));
+    onRpc("res.users", "voiceml_phone_held", () => ({id: 7, remote: DESTINATION}));
+    let fail = true;
+    patchWithCleanup(FakeDevice.prototype, {
+        async connect(options) {
+            if (fail && options.params.Ticket === RESUME) {
+                throw new Error("SDK could not connect");
+            }
+            return super.connect(options);
+        },
+    });
+    await contains(TAKE).click();
+    await until(() => notices.some((message) => message.includes("press Resume")));
+    expect(first.state.elsewhere).toBe(true);
+    expect(second.session).toBe(null);
+    expect(second.state.held?.id).toBe(7);
+    await until(enabled(RESUME_BUTTON));
+    fail = false;
+    await contains(RESUME_BUTTON).click();
+    await waitFor(REMOTE);
+    expect(second.session.customParameters.Ticket).toBe(RESUME);
+    expect(HELD).toHaveCount(0);
+    expect.verifySteps([
+        `hold:${LEG}`,
+        "disconnect",
+        "registration",
+        `connect:${RESUME}`,
     ]);
 });
 
