@@ -113,11 +113,14 @@ docker run --rm --network vml-test \
 ```
 
 Run it a second time with `VOICEML_TEST_PROVIDER=twilio`. The variable selects the
-provider profile the whole suite runs under. Each run has 253 tests.
+provider profile the whole suite runs under.
 
 Continuous integration does the same. The `tests` workflow runs the suite on Odoo and on
 OCB under the VoiceML profile, and a third matrix entry sets
-`VOICEML_TEST_PROVIDER=twilio` to run it on Odoo under the Twilio profile.
+`VOICEML_TEST_PROVIDER=twilio` to run it on Odoo under the Twilio profile. The OCB entry
+installs the oldest `voiceml` package the connector declares (`requirements.txt`, from
+the manifest); the others take the latest. Raise the minimum in the manifest when the
+code needs a newer one.
 
 To check coexistence with Odoo's Twilio SMS module, install both:
 `-i voiceml_connector,sms_twilio`.

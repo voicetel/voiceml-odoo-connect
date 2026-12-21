@@ -201,7 +201,7 @@ Read these before deploying. The full list is in [`docs/limitations.md`](docs/li
 ### Odoo
 
 - Odoo **19.0 Community** on PostgreSQL, with the standard modules `base`, `mail`, `phone_validation`, `rpc`, `sms` and `web` (and `crm` for the CRM add-on).
-- The [`voiceml`](https://github.com/voicetel/voiceml-python-sdk) Python package in Odoo's environment; **0.9.9** is the tested version. It brings `httpx`; `phonenumbers` comes with Odoo's `phone_validation`.
+- The [`voiceml`](https://github.com/voicetel/voiceml-python-sdk) Python package in Odoo's environment; **0.9.9** or later: Odoo refuses to install or upgrade the module with an older one. It brings `httpx`; Odoo compares the version with the `packaging` package; `phonenumbers` comes with Odoo's `phone_validation`.
 - A public `https://` URL for Odoo, with `web.base.url` set to it and frozen. Webhooks are signed against that URL.
 
 ### Provider
@@ -268,7 +268,7 @@ Webhooks need a public `https://` URL, so a local stack receives calls only thro
 2. Install the SDK in the environment Odoo runs in:
 
    ```bash
-   pip install voiceml==0.9.9
+   pip install --upgrade "voiceml>=0.9.9" packaging
    ```
 
    On the official `odoo:19.0` image Debian's `typing_extensions` is too old; [`docker/odoo/Dockerfile`](docker/odoo/Dockerfile) shows the working install.
@@ -276,7 +276,7 @@ Webhooks need a public `https://` URL, so a local stack receives calls only thro
 3. Set the system parameter `web.base.url` to the public `https://` address, create `web.base.url.freeze` with value `True`, and run Odoo behind a TLS-terminating proxy with `proxy_mode = True`. The proxy must pass the path and query string through unchanged.
 4. Update the Apps list and install **VoiceML Connector** (and the add-ons you want).
 
-Installing creates four groups, two technical users, the scheduled jobs and the list of agent tools. Upgrade with `-u voiceml_connector,voiceml_crm` (and `voiceml_twilio_phone` when installed); the upgrade applies the module's migrations. The upgrade to 19.0.2.0.0 removes the SIP domains and credentials and retires `voiceml_twilio_inbound`; a VoiceML company then sets up the browser phone again, as described in [Browser phone](docs/browser-phone.md). After the upgrade to 19.0.2.2.0, press **Route Browser Calls to Odoo** again, so that calls between colleagues get their final status. Details and uninstalling are in [`docs/installation.md`](docs/installation.md).
+Installing creates four groups, two technical users, the scheduled jobs and the list of agent tools. To upgrade, first run the `pip install` above again, then use `-u voiceml_connector,voiceml_crm` (and `voiceml_twilio_phone` when installed); the upgrade applies the module's migrations. The upgrade to 19.0.2.0.0 removes the SIP domains and credentials and retires `voiceml_twilio_inbound`; a VoiceML company then sets up the browser phone again, as described in [Browser phone](docs/browser-phone.md). After the upgrade to 19.0.2.2.0, press **Route Browser Calls to Odoo** again, so that calls between colleagues get their final status. Details and uninstalling are in [`docs/installation.md`](docs/installation.md).
 
 <a id="configure-the-connector"></a>
 
