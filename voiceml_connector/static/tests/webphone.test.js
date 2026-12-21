@@ -2734,13 +2734,10 @@ test("one tab holds the phone; another shows its call and controls it", async ()
     expect(created).toHaveLength(1);
     await until(() => second.state.away?.status === "registered");
     // A Call button in the second tab dials through the first
-    const request = {number: DESTINATION, leadId: false, handled: false};
-    second.env.bus.trigger("voiceml:dial", request);
-    expect(await request.handled).toBe(true);
+    // (asked directly: the two share one page here, and so one event bus)
+    expect(await second.dialElsewhere(DESTINATION, false)).toBe(true);
     // A number that cannot be dialed is left to the Call button's callback
-    const refused = {number: "abc", leadId: false, handled: false};
-    second.env.bus.trigger("voiceml:dial", refused);
-    expect(await refused.handled).toBe(false);
+    expect(await second.dialElsewhere("abc", false)).toBe(false);
     await until(() => Boolean(first.session));
     const call = first.session;
     call.answered();
