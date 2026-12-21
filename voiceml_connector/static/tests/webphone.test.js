@@ -1238,16 +1238,11 @@ test("unnamed devices are named once the microphone is allowed", async () => {
 test("a microphone the browser refuses is reported by the test", async () => {
     mockPhone();
     mockMediaDevices({allowed: false});
-    const phone = await mountRegistered();
-    const messages = [];
-    patchWithCleanup(phone.notification, {
-        add: (message) => messages.push(String(message)),
-    });
+    await mountRegistered();
     await contains(`${MENU} button[title='Audio devices and phone checks']`).click();
     await contains(`${MENU} button[title='Test the microphone']`).click();
+    await waitFor(`${MENU} .o_voiceml_audio_result:contains(microphone)`);
     expect.verifySteps(["getUserMedia"]);
-    await until(() => messages.length === 1);
-    expect(messages[0]).toInclude("microphone");
 });
 
 test("reconnect waits for the call to end, and an unplugged device is reported", async () => {
