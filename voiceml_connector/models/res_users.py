@@ -155,7 +155,12 @@ class ResUsers(models.Model):
             return {}
         company = self.env.company
         # practice needs no provider: every VoiceML user may have it
-        answer = {"sdk": company.sudo().voiceml_provider, "practice": True}
+        answer = {
+            "sdk": company.sudo().voiceml_provider,
+            "practice": True,
+            # the user's own phone, which may place their calls by callback instead
+            "own_phone": bool(user.sudo().voiceml_phone),
+        }
         if not company._voiceml_phone_ready():
             return answer
         answer["token"] = company._voiceml_phone_token(
@@ -165,8 +170,6 @@ class ResUsers(models.Model):
         answer["recording"] = company.sudo().voiceml_browser_recording or "off"
         answer["video"] = company._voiceml_phone_video()
         answer["park_slots"] = company.sudo().voiceml_park_slots
-        # the user's own phone, which may place their calls by callback instead
-        answer["own_phone"] = bool(user.sudo().voiceml_phone)
         answer["conference_invite"] = (
             self.env["voiceml.phone.call"].sudo()._conference_invite_for(user, company)
         )

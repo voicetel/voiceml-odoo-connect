@@ -336,7 +336,7 @@ test("with a registered device the Call button dials from the browser", async ()
 });
 
 test("without a token the Call button falls back to click-to-call", async () => {
-    mockPhone({token: false});
+    mockPhone({token: false, own_phone: true});
     onRpc("has_group", () => true);
     onRpc("voiceml.call", "action_click_to_call", ({args}) => {
         expect.step(`callback:${args[0]}`);
