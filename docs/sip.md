@@ -57,3 +57,11 @@ Credentials are kept in lists, and a list is what a domain accepts.
   warns when the number is not one of the company's validated caller IDs. Any other name
   is only a name.
 - Deleting a list deletes its credentials.
+
+## IP access lists
+
+A list of addresses that may call into a domain without a password, for a PBX or a
+session border controller with a fixed address. Each entry has a description, an address
+and a **Prefix Length**: 32 is that one address, 24 its whole `/24` network. A prefix
+length of 0, which would let everyone in, is refused. Deleting a list deletes its
+addresses.

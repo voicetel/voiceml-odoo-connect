@@ -10,6 +10,8 @@ ID = "[A-Z]{2}[0-9a-f]{32}"
 # collection path: (the list's member, the SID's prefix)
 COLLECTIONS = {
     "SIP/Domains": ("domains", "SD"),
+    "SIP/IpAccessControlLists": ("ip_access_control_lists", "AL"),
+    "SIP/IpAccessControlLists/*/IpAddresses": ("ip_addresses", "IP"),
     "SIP/CredentialLists": ("credential_lists", "CL"),
     "SIP/CredentialLists/*/Credentials": ("credentials", "CR"),
 }

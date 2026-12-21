@@ -25,3 +25,4 @@ from . import voiceml_queue
 from . import voiceml_phone
 from . import voiceml_sip
 from . import voiceml_sip_credential
+from . import voiceml_sip_ip

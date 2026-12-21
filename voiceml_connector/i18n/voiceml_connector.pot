@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 19:41+0000\n"
-"PO-Revision-Date: 2026-12-21 19:41+0000\n"
+"POT-Creation-Date: 2026-12-21 19:45+0000\n"
+"PO-Revision-Date: 2026-12-21 19:45+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -48,6 +48,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_call.py:0
 msgid "%s is not a valid phone number."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip_ip.py:0
+msgid "%s is not an IP address."
 msgstr ""
 
 #. module: voiceml_connector
@@ -375,6 +381,11 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/card.xml:0
 msgid "Add the call's summary"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__address_ids
+msgid "Addresses"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3075,6 +3086,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__company_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__company_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sync_mixin__company_id
 msgid "Company"
@@ -3302,6 +3315,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__create_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__create_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__create_uid
 msgid "Created by"
@@ -3327,6 +3342,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__create_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__create_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__create_date
 msgid "Created on"
@@ -3428,6 +3445,7 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_agent_tool__description
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__friendly_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__friendly_name
 msgid "Description"
 msgstr ""
 
@@ -3513,6 +3531,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__display_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__display_name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sync_mixin__display_name
@@ -4611,6 +4631,13 @@ msgid "Hour, 0-24. Equal opening and closing hours close the whole day."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_sip_ip_address__cidr_prefix_length
+msgid ""
+"How many leading bits have to match: 32 is this one address, 24 its whole "
+"/24 network."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "How was the sound of the last call?"
@@ -4647,11 +4674,23 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sync_mixin__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_target_mixin__id
 msgid "ID"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_sip_ip_list
+msgid "IP Access Lists"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__ip_address
+msgid "IP Address"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4831,6 +4870,11 @@ msgid "Invite to conference"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__ip_list_id
+msgid "Ip List"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference_participant__is_host
 msgid "Is Host"
 msgstr ""
@@ -4931,6 +4975,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__write_uid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__write_uid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__write_uid
 msgid "Last Updated by"
@@ -4956,6 +5002,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_wizard__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__write_date
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__write_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sms_read__write_date
 msgid "Last Updated on"
@@ -5013,6 +5061,7 @@ msgstr ""
 #. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_list
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_domain_view_list
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_ip_list_view_list
 msgid "Load From Provider"
 msgstr ""
 
@@ -5284,6 +5333,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference__name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__name
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__friendly_name
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__friendly_name
 msgid "Name"
 msgstr ""
 
@@ -5569,6 +5619,11 @@ msgid ""
 "Off: the browser phone records nothing. User's Choice: a button starts and "
 "stops a recording. Always: every call placed or answered in the browser is "
 "recorded from the answer, and cannot be stopped."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_ip_list_view_form
+msgid "Office PBX"
 msgstr ""
 
 #. module: voiceml_connector
@@ -6284,6 +6339,11 @@ msgid "Practice: the two calls would be joined now."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__cidr_prefix_length
+msgid "Prefix Length"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_call.py:0
 msgid "Press 1 to place your call."
@@ -6745,6 +6805,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential__sid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_credential_list__sid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_address__sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_ip_list__sid
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sync_mixin__sid
 msgid "SID"
 msgstr ""
@@ -6762,6 +6824,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_sip_domain
 msgid "SIP Domains"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.actions.act_window,name:voiceml_connector.action_voiceml_sip_ip_list
+msgid "SIP IP Access Lists"
 msgstr ""
 
 #. module: voiceml_connector
@@ -6828,6 +6895,13 @@ msgstr ""
 msgid ""
 "Saving changes the domain at the provider at once, and\n"
 "                        deleting it here deletes it there."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_ip_list_view_form
+msgid ""
+"Saving changes the list at the provider at once, and\n"
+"                        deleting it here deletes it there, with its addresses."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7831,6 +7905,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_sip_ip.py:0
+msgid "The prefix length of %(address)s is 1 to %(bits)s."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_queue.py:0
 msgid "The provider could not dequeue this call. Retry the pickup."
 msgstr ""
@@ -8295,6 +8375,8 @@ msgstr ""
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_credential_list_sid_uniq
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_credential_sid_uniq
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_domain_sid_uniq
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_ip_address_sid_uniq
+#: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_ip_list_sid_uniq
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sync_mixin_sid_uniq
 msgid "This resource is already loaded."
 msgstr ""
@@ -8791,6 +8873,16 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model,name:voiceml_connector.model_voiceml_sip_domain
 msgid "VoiceML SIP Domain"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sip_ip_list
+msgid "VoiceML SIP IP Access List"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model,name:voiceml_connector.model_voiceml_sip_ip_address
+msgid "VoiceML SIP IP Address"
 msgstr ""
 
 #. module: voiceml_connector

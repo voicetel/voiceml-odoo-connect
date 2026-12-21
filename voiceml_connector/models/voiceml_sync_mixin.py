@@ -33,6 +33,7 @@ class VoiceMLSyncMixin(models.AbstractModel):
     _voiceml_items = ""  # the member of a list page that holds the resources
     _voiceml_map = {}  # {Odoo field: the SDK's name}
     _voiceml_fixed = ()  # fields the provider takes at creation only
+    _voiceml_children = ()  # one2many fields whose records are created with this one
     _voiceml_parent = None  # the field of the resource this one belongs to
     # fields that are read and sent with requests of their own: see
     # _voiceml_read_extras and _voiceml_send_extras
@@ -254,30 +255,38 @@ class VoiceMLSyncMixin(models.AbstractModel):
             # constraints first: the provider is not asked for what Odoo refuses
             records.flush_recordset()
 
-            def job(record):
-                def run(sdk):
-                    sid = record._voiceml_create_remote(sdk).sid
-                    if not sid:
-                        raise UserError(self.env._("The provider returned no SID."))
-                    record.with_context(voiceml_sync=True).sid = sid
-                    blank = self.new({"company_id": record.company_id.id})
-                    old = {name: blank[name] for name in self._voiceml_extras}
-                    try:
-                        for _accepted in record._voiceml_send_extras(sdk, old):
-                            pass
-                    except voiceml.VoiceMLError:
-                        # not half a resource: take back the one just made
-                        with suppress(voiceml.VoiceMLError):
-                            self._voiceml_resource(
-                                sdk, record._voiceml_parent_sid()
-                            ).delete(sid)
-                        raise
-                    yield
-
-                return run
-
-            self._voiceml_push([(record.company_id, job(record)) for record in records])
+            parent = self._voiceml_parent
+            self._voiceml_push(
+                [
+                    (record.company_id, record._voiceml_create_job)
+                    for record in records
+                    # one made together with its parent is sent by the parent
+                    if not parent or record[parent].sid
+                ]
+            )
         return records
+
+    def _voiceml_create_job(self, sdk):
+        """Send a new record, with all that was entered with it, or none of it."""
+        sid = self._voiceml_create_remote(sdk).sid
+        if not sid:
+            raise UserError(self.env._("The provider returned no SID."))
+        self.with_context(voiceml_sync=True).sid = sid
+        blank = self.new({"company_id": self.company_id.id})
+        old = {name: blank[name] for name in self._voiceml_extras}
+        try:
+            for _accepted in self._voiceml_send_extras(sdk, old):
+                pass
+            for name in self._voiceml_children:
+                for child in self[name].filtered(lambda item: not item.sid):
+                    for _accepted in child._voiceml_create_job(sdk):
+                        pass
+        except voiceml.VoiceMLError:
+            # not half a resource: take back the one just made
+            with suppress(voiceml.VoiceMLError):
+                self._voiceml_resource(sdk, self._voiceml_parent_sid()).delete(sid)
+            raise
+        yield
 
     def write(self, vals):
         if self._voiceml_silent():

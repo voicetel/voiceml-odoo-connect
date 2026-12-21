@@ -41,3 +41,5 @@ access_sip_credential_list_admin,sip credential list admin,model_voiceml_sip_cre
 access_sip_credential_admin,sip credential admin,model_voiceml_sip_credential,group_voiceml_admin,1,1,1,1
 access_sip_credential_wizard_admin,sip credential wizard admin,model_voiceml_sip_credential_wizard,group_voiceml_admin,1,1,1,1
 access_sip_password_admin,sip password admin,model_voiceml_sip_password,group_voiceml_admin,1,1,1,1
+access_sip_ip_list_admin,sip ip list admin,model_voiceml_sip_ip_list,group_voiceml_admin,1,1,1,1
+access_sip_ip_address_admin,sip ip address admin,model_voiceml_sip_ip_address,group_voiceml_admin,1,1,1,1

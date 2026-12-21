@@ -347,6 +347,8 @@ class ResCompany(models.Model):
             "voiceml.sip.domain",
             "voiceml.sip.credential.list",
             "voiceml.sip.credential",
+            "voiceml.sip.ip.list",
+            "voiceml.sip.ip.address",
         ]
 
     def _voiceml_sync_lock(self):

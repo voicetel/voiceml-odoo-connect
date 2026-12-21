@@ -448,6 +448,11 @@ creation only, and its list. No field holds a password: `action_set_password` an
 `_voiceml_create_shown(vals)` make one, send it and hand it to their caller. Creating a
 credential by other means works, but nobody learns its password.
 
+## `voiceml.sip.ip.list` and `voiceml.sip.ip.address`
+
+Synced, see [SIP](sip.md#ip-access-lists). Addresses entered with a new list are sent
+with it; when one is refused, the list is taken back.
+
 ## `voiceml.target.mixin`
 
 An abstract model shared by numbers and agents: `target_model_id`, `target_defaults`,

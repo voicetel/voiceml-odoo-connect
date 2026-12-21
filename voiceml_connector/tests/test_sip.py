@@ -473,3 +473,84 @@ class TestSipCredentials(SipCase):
         ):
             item = self.env["voiceml.sip.credential.list"].new({"friendly_name": name})
             self.assertEqual(item.caller_id_state, voiceml and expected, name)
+
+
+@tagged("post_install", "-at_install")
+class TestSipIpLists(SipCase):
+    LISTS = "SIP/IpAccessControlLists"
+
+    def _save(self, *addresses):
+        """A list entered with its addresses, as in the form."""
+        form = Form(self.env["voiceml.sip.ip.list"])
+        form.friendly_name = "PBX"
+        for name, address, bits in addresses:
+            with form.address_ids.new() as line:
+                line.friendly_name = name
+                line.ip_address = address
+                line.cidr_prefix_length = bits
+        return form.save()
+
+    def test_load(self):
+        there = self.api.add(self.LISTS, friendly_name="PBX")
+        self.api.add(
+            f"{self.LISTS}/{there['sid']}/IpAddresses",
+            friendly_name="Edge",
+            ip_address="192.0.2.0",
+            cidr_prefix_length=24,
+        )
+        self.counts(added=2)
+        self.counts()
+        address = self.env["voiceml.sip.ip.list"].search([]).address_ids
+        self.assertEqual(
+            (address.ip_address, address.cidr_prefix_length), ("192.0.2.0", 24)
+        )
+        self.assertEqual(address.company_id, self.company)
+
+    def test_a_list_is_created_with_its_addresses(self):
+        item = self._save(("A", "192.0.2.1", 32), ("B", "2001:db8::", 64))
+        path = f"{self.LISTS}/{item.sid}"
+        self.assertEqual(
+            [sent[:2] for sent in self.api.sent],
+            [("POST", self.LISTS)] + [("POST", f"{path}/IpAddresses")] * 2,
+        )
+        self.assertEqual(
+            self.api.sent[1][2],
+            {
+                "friendly_name": "A",
+                "ip_address": "192.0.2.1",
+                "cidr_prefix_length": "32",
+            },
+        )
+        self.assertEqual(
+            set(item.address_ids.mapped("sid")),
+            set(self.api.items[f"{path}/IpAddresses"]),
+        )
+        self.api.sent.clear()
+        with Form(item) as form:
+            with form.address_ids.edit(0) as line:
+                line.cidr_prefix_length = 24
+            form.address_ids.remove(1)
+            with form.address_ids.new() as line:
+                line.friendly_name, line.ip_address = "C", "192.0.2.9"
+        self.assertCountEqual(
+            [sent[0] for sent in self.api.sent], ["POST", "POST", "DELETE"]
+        )
+        self.assertIn({"cidr_prefix_length": "24"}, [sent[2] for sent in self.api.sent])
+
+    def test_a_refused_address_takes_the_new_list_back(self):
+        self.api.refuse("POST", f"{self.LISTS}/{sid('AL', 1)}/IpAddresses", "not this")
+        self.refused("not this$", self._save, ("A", "192.0.2.1", 32))
+        self.assertFalse(self.api.items[self.LISTS])
+        self.assertFalse(self.env["voiceml.sip.ip.list"].search([]))
+
+    def test_addresses_are_checked(self):
+        for address, bits in (
+            ("192.0.2", 32),
+            ("example.com", 32),
+            ("192.0.2.1", 33),
+            ("0.0.0.0", 0),
+            ("192.0.2.1/24", 32),
+        ):
+            with self.assertRaises(ValidationError), self.env.cr.savepoint():
+                self._save(("A", address, bits))
+        self.assertFalse(self.api.sent)
