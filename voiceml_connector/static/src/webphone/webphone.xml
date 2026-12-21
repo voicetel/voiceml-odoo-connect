@@ -99,6 +99,11 @@
                             class="text-info mb-1"
                         >On hold</div>
                         <div
+                            t-if="state.away.reconnecting"
+                            class="o_voiceml_away_reconnecting text-warning mb-1"
+                            role="status"
+                        >Connection lost. Reconnecting…</div>
+                        <div
                             t-if="state.away.conference"
                             class="o_voiceml_away_conference text-info mb-1"
                         >
@@ -396,6 +401,13 @@
                         </button>
                     </div>
                     <div
+                        t-if="state.reconnecting"
+                        class="o_voiceml_reconnecting small text-warning mb-2"
+                        role="status"
+                    >
+                        <i class="fa fa-refresh me-1" />Connection lost. Reconnecting…
+                    </div>
+                    <div
                         t-if="state.tones"
                         class="o_voiceml_tones small text-muted mb-2"
                     >Tones: <t t-esc="state.tones" /></div>
@@ -611,7 +623,13 @@
                         <i class="fa fa-pause" />
                         <span class="flex-grow-1">On hold: <t
                             t-esc="state.otherLine.label"
-                        /></span>
+                        />
+                            <span
+                            t-if="state.otherLine.reconnecting"
+                            class="o_voiceml_other_reconnecting text-warning"
+                            role="status"
+                        >Reconnecting…</span>
+                        </span>
                         <button
                             t-if="state.phase"
                             type="button"
@@ -1403,6 +1421,11 @@
                     />
                 </div>
                 <div t-if="state.onHold" class="small text-info mb-1">On hold</div>
+                <div
+                    t-if="state.reconnecting"
+                    class="o_voiceml_mini_reconnecting small text-warning mb-1"
+                    role="status"
+                >Reconnecting…</div>
                 <div
                     t-if="state.conference"
                     class="o_voiceml_mini_conference small text-info mb-1"

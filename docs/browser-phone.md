@@ -404,6 +404,28 @@ A call that fails is cleared from the panel with a notice that says what to do:
 A call that the SDK cannot start at all shows "The phone could not complete the call."
 as well.
 
+Not every error ends a call: a tone that could not be sent leaves it up. The panel asks
+the SDK's `call.status()` once it has reported the error. A call that goes on stays on
+screen, with "The phone reported a problem with the call." A call whose audio failed for
+good (53405) ends first and is explained after; the notice is shown all the same.
+
+### A lost connection during a call
+
+When the network drops during a call, both SDKs restore the call by themselves and say
+so (`reconnecting`, `reconnected`). The panel keeps the call meanwhile:
+
+- The panel, the [mini phone](#mini-phone) and the [other tabs](#several-tabs) show
+  "Connection lost. Reconnecting…". [The other line](#the-other-line-voiceml) shows it
+  in its own banner, and the call on screen goes on.
+- **Mute**, the keypad and **Hang up** stay available. Hold, transfer, consult, park,
+  record, conference and the second line wait until the call is back.
+- Once it is back, the notice goes, and mute and hold show what the SDK's call has.
+- When it cannot be restored, the SDK ends the call, and the panel says why, as for any
+  [call error](#call-errors).
+
+The phone's own state in the header is separate: it can show **Offline** while the SDK
+signs in again.
+
 ## Calls from the browser
 
 With a registered phone, the dial field and its contact search, the recent calls, the

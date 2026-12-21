@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 18:25+0000\n"
-"PO-Revision-Date: 2026-12-20 18:25+0000\n"
+"POT-Creation-Date: 2026-12-21 13:52+0000\n"
+"PO-Revision-Date: 2026-12-21 13:52+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -2999,6 +2999,12 @@ msgid "Connecting…"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Connection lost. Reconnecting…"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_partner__voiceml_ai_consent_date
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_ai_consent_date
 msgid "Consent Date"
@@ -5850,6 +5856,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Reconnecting…"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Record"
 msgstr ""
 
@@ -6916,6 +6928,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "The phone is ready."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "The phone reported a problem with the call."
 msgstr ""
 
 #. module: voiceml_connector
