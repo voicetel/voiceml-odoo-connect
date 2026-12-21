@@ -42,21 +42,23 @@ API host, the LLM base URL and the relay URL."
 
 R = read, W = write, C = create, D = delete.
 
-| Model                    | User | Administrator | Webhook | Relay | Settings |
-| ------------------------ | ---- | ------------- | ------- | ----- | -------- |
-| `voiceml.number`         | R    | RWCD          | R       |       |          |
-| `voiceml.holiday`        | R    | RWCD          | R       |       |          |
-| `voiceml.app`            |      | RWCD          | R       |       |          |
-| `voiceml.caller.id`      | R    | RWCD          | RW      |       |          |
-| `voiceml.call`           | R    | RWCD          | RWC     |       |          |
-| `voiceml.agent`          | R    | RWCD          | R       |       |          |
-| `voiceml.agent.tool`     | R    | R             |         |       |          |
-| `voiceml.menu`           | R    | RWCD          | R       |       |          |
-| `voiceml.menu.option`    | R    | RWCD          | R       |       |          |
-| `voiceml.phone.call`     |      |               |         |       | RWCD     |
-| `voiceml.call.recording` | R    | RWCD          | RWC     |       |          |
-| `voiceml.sms.read`       |      |               |         |       | RWCD     |
-| `res.partner`            |      |               | R       |       |          |
+| Model                                                   | User | Administrator | Webhook | Relay | Settings |
+| ------------------------------------------------------- | ---- | ------------- | ------- | ----- | -------- |
+| `voiceml.number`                                        | R    | RWCD          | R       |       |          |
+| `voiceml.holiday`                                       | R    | RWCD          | R       |       |          |
+| `voiceml.app`                                           |      | RWCD          | R       |       |          |
+| `voiceml.caller.id`                                     | R    | RWCD          | RW      |       |          |
+| `voiceml.call`                                          | R    | RWCD          | RWC     |       |          |
+| `voiceml.agent`                                         | R    | RWCD          | R       |       |          |
+| `voiceml.agent.tool`                                    | R    | R             |         |       |          |
+| `voiceml.menu`                                          | R    | RWCD          | R       |       |          |
+| `voiceml.menu.option`                                   | R    | RWCD          | R       |       |          |
+| `voiceml.phone.call`                                    |      |               |         |       | RWCD     |
+| `voiceml.call.recording`                                | R    | RWCD          | RWC     |       |          |
+| `voiceml.sms.read`                                      |      |               |         |       | RWCD     |
+| `voiceml.sip.credential.list`, `voiceml.sip.credential` |      | RWCD          |         |       |          |
+| `voiceml.sip.domain`                                    |      | RWCD          |         |       |          |
+| `res.partner`                                           |      |               | R       |       |          |
 
 The relay user has no access rights on any model. `voiceml.phone.call` holds the tickets
 and legs of browser calls; only the Settings group can open it, and users reach their
@@ -67,14 +69,14 @@ access to contacts their other groups give them.
 
 ## Record rules
 
-| Rule                                                                                                          | Applies to              | Domain                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Multi-company, on numbers, apps, caller IDs, agents, calls, menus, browser phone calls and browser recordings | Everyone                | `company_id in company_ids`                                                                                           |
-| Multi-company, on menu options                                                                                | Everyone                | `menu_id.company_id in company_ids`                                                                                   |
-| Own calls                                                                                                     | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` or `peer_user_id = user.id` or `ring_user_ids` contains the user |
-| All calls                                                                                                     | VoiceML / Administrator | everything                                                                                                            |
-| Browser recordings of own calls                                                                               | VoiceML / User          | the same four clauses, through the recording's call (`call_id.user_id = user.id` …)                                   |
-| All browser recordings                                                                                        | VoiceML / Administrator | everything                                                                                                            |
+| Rule                                                                                                                          | Applies to              | Domain                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Multi-company, on numbers, apps, caller IDs, agents, calls, menus, browser phone calls, the SIP models and browser recordings | Everyone                | `company_id in company_ids`                                                                                           |
+| Multi-company, on menu options                                                                                                | Everyone                | `menu_id.company_id in company_ids`                                                                                   |
+| Own calls                                                                                                                     | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` or `peer_user_id = user.id` or `ring_user_ids` contains the user |
+| All calls                                                                                                                     | VoiceML / Administrator | everything                                                                                                            |
+| Browser recordings of own calls                                                                                               | VoiceML / User          | the same four clauses, through the recording's call (`call_id.user_id = user.id` …)                                   |
+| All browser recordings                                                                                                        | VoiceML / Administrator | everything                                                                                                            |
 
 A user therefore sees the calls where they are the **User**, calls an agent or a
 colleague on the browser phone transferred to them (**Transferred To**), internal calls
@@ -100,12 +102,13 @@ when it is installed and when a company is created.
 
 ## Secrets
 
-| Secret                    | Stored                                   | Readable by            | Leaves Odoo                                                                                                                                |
-| ------------------------- | ---------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Provider API key          | `res.company.voiceml_api_key`            | System administrators  | Only as HTTP Basic authentication to the API host; also HMAC-signs one-hour public MMS media tokens and never leaves Odoo for that purpose |
-| Language model key        | `res.company.voiceml_llm_key`            | System administrators  | To the relay, in `voiceml_relay_start`, for a live session; and as a bearer header to the LLM base URL from the recorded-call analysis job |
-| Browser phone signing key | `res.company.voiceml_signing_key_secret` | System administrators  | Never: it signs the one-hour access tokens of the browser phone                                                                            |
-| Relay's Odoo API key      | The relay's environment                  | Whoever runs the relay | Only as a bearer header to Odoo                                                                                                            |
+| Secret                       | Stored                                                                     | Readable by            | Leaves Odoo                                                                                                                                |
+| ---------------------------- | -------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Provider API key             | `res.company.voiceml_api_key`                                              | System administrators  | Only as HTTP Basic authentication to the API host; also HMAC-signs one-hour public MMS media tokens and never leaves Odoo for that purpose |
+| Language model key           | `res.company.voiceml_llm_key`                                              | System administrators  | To the relay, in `voiceml_relay_start`, for a live session; and as a bearer header to the LLM base URL from the recorded-call analysis job |
+| Browser phone signing key    | `res.company.voiceml_signing_key_secret`                                   | System administrators  | Never: it signs the one-hour access tokens of the browser phone                                                                            |
+| Password of a SIP credential | Nowhere: made in Odoo and shown once to the administrator who asked for it | That administrator     | To the provider, when it is made                                                                                                           |
+| Relay's Odoo API key         | The relay's environment                                                    | Whoever runs the relay | Only as a bearer header to Odoo                                                                                                            |
 
 None of the company keys is copied when a company is duplicated, and none is logged.
 Error messages shown to users never include credentials. The keys are stored as ordinary

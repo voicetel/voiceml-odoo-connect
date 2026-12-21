@@ -392,6 +392,11 @@ menu, app and agent. The provider queue is created on first use, and capacity ed
 applied on the next enqueue. No additional browser-phone setting is needed. See
 [Inbound queues](browser-phone.md#inbound-queues).
 
+### SIP domains and devices
+
+**VoiceML › Configuration › SIP** loads the account's SIP configuration and changes it
+from Odoo. The browser phone does not need it. See [SIP](sip.md).
+
 ### Call parking
 
 **Settings › VoiceML › Browser Phone › Call Parking**, per company, for system
