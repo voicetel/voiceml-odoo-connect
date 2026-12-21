@@ -235,3 +235,48 @@ def test_rate_and_address_state_stay_bounded(
     clock += 1
     assert request("fourth") == 200
     assert not limits.pending and not limits.pending_by_source
+
+
+async def test_a_burst_of_calls_from_one_source_is_served(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A provider's node, or a proxy, is one source and starts calls together."""
+    original = FakeOdoo.__call__
+    burst = handshake_limits.SOURCE_BURST
+    all_verifying = asyncio.Event()
+    started = 0
+
+    async def respond(fake: FakeOdoo, request: httpx.Request) -> httpx.Response:
+        nonlocal started
+        if request.url.path.endswith("/voiceml_relay_verify"):
+            started += 1
+            if started == burst:
+                all_verifying.set()
+            await asyncio.wait_for(all_verifying.wait(), 2)
+        return await original(fake, request)
+
+    monkeypatch.setattr(FakeOdoo, "__call__", respond)
+    default = dataclasses.replace(CONFIG, max_sessions=100)
+    async with stack(default, PROFILES["voiceml"]) as rig:
+        calls = await asyncio.gather(
+            *(open_socket(rig, "127.0.0.1", valid=True) for _ in range(burst))
+        )
+        assert rig.relay.live + len(rig.relay.pending) == burst
+        await asyncio.gather(*(call.close() for call in calls))
+
+
+@pytest.mark.parametrize(
+    ("max_sessions", "share"), [(1, 2), (2, 2), (8, 8), (16, 16), (100, 16)]
+)
+def test_one_source_leaves_half_of_the_pool(
+    max_sessions: int, share: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(handshake_limits, "SOURCE_BURST", 100)
+    monkeypatch.setattr(handshake_limits, "GLOBAL_BURST", 100)
+    limits = HandshakeLimits(max_sessions)
+    for source in ("first", "second"):
+        assert [limits.acquire(source) for _ in range(share)] == [HTTPStatus.OK] * share
+        assert limits.acquire(source) == HTTPStatus.SERVICE_UNAVAILABLE
+    assert limits.pending == limits.max_pending
+    limits.release("first")
+    assert limits.acquire("first") == HTTPStatus.OK
