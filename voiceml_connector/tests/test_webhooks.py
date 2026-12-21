@@ -256,16 +256,21 @@ class TestWebhooks(VoiceMLHttpCase):
     def test_missed_call_notification(self):
         self.inbound()  # log the call, so the missed notice names the caller
         path = f"/voiceml/webhook/dial/{self.user.id}"
-        for status in ("no-answer", "busy", "failed"):
-            self.call(path, CallSid=sid("CA", 1), DialCallStatus=status)
-        notices = self.env["mail.message"].search(
-            [
-                ("partner_ids", "in", self.user.partner_id.ids),
-                ("subject", "=", "Missed call"),
-            ]
-        )
-        self.assertEqual(len(notices), 3)
-        self.assertIn("Caller Co", notices[0].body)
+
+        def missed_notices(user):
+            return self.env["mail.message"].search(
+                [
+                    ("partner_ids", "in", user.partner_id.ids),
+                    ("subject", "=", "Missed call"),
+                ]
+            )
+
+        # Retries of every missed status produce one notice for this call.
+        for status in ("no-answer", "busy", "failed", "no-answer", "failed"):
+            root = self.call(path, CallSid=sid("CA", 1), DialCallStatus=status)
+            self.assertIsNotNone(root.find("Record"))
+        self.assertEqual(len(missed_notices(self.user)), 1)
+        self.assertIn("Caller Co", missed_notices(self.user).body)
         # a declined screening is not a miss, and a bridged call neither
         self.call(
             path, CallSid=sid("CA", 1), DialCallStatus="completed", DialBridged="false"
@@ -273,15 +278,40 @@ class TestWebhooks(VoiceMLHttpCase):
         self.call(
             path, CallSid=sid("CA", 1), DialCallStatus="completed", DialBridged="true"
         )
-        self.assertEqual(
-            self.env["mail.message"].search_count(
-                [
-                    ("partner_ids", "in", self.user.partner_id.ids),
-                    ("subject", "=", "Missed call"),
-                ]
-            ),
-            3,
+        self.assertEqual(len(missed_notices(self.user)), 1)
+
+        # Unknown and deleted calls never notify anyone.
+        self.call(path, CallSid=sid("CA", 99), DialCallStatus="no-answer")
+        self.call(path, CallSid="", DialCallStatus="no-answer")
+        self.inbound(4)
+        self.env["voiceml.call"].search([("sid", "=", sid("CA", 4))]).unlink()
+        self.call(path, CallSid=sid("CA", 4), DialCallStatus="failed")
+        self.assertEqual(len(missed_notices(self.user)), 1)
+
+        # A call routed to another user does not notify the callback user.
+        other = new_test_user(
+            self.env,
+            "vml_missed_other",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            voiceml_phone="+15005550299",
         )
+        self.inbound(5)
+        self.call(
+            f"/voiceml/webhook/dial/{other.id}",
+            CallSid=sid("CA", 5),
+            DialCallStatus="no-answer",
+        )
+        self.assertEqual(len(missed_notices(other)), 0)
+        self.assertEqual(len(missed_notices(self.user)), 1)
+        # The intended user is notified, and a different call notifies again.
+        self.call(path, CallSid=sid("CA", 5), DialCallStatus="busy")
+        self.assertEqual(len(missed_notices(self.user)), 2)
+
+        # Another genuinely different call notifies again.
+        self.inbound(6)
+        self.call(path, CallSid=sid("CA", 6), DialCallStatus="no-answer")
+        self.call(path, CallSid=sid("CA", 6), DialCallStatus="failed")
+        self.assertEqual(len(missed_notices(self.user)), 3)
 
     def test_business_hours_closed(self):
         self.number.with_context(voiceml_sync=True).write(
