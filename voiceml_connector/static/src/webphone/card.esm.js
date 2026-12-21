@@ -1,4 +1,10 @@
-import {Component, onWillStart, onWillUpdateProps, useState} from "@odoo/owl";
+import {
+    Component,
+    onWillStart,
+    onWillUnmount,
+    onWillUpdateProps,
+    useState,
+} from "@odoo/owl";
 import {_t} from "@web/core/l10n/translation";
 import {deserializeDateTime} from "@web/core/l10n/dates";
 import {OUTCOMES} from "./recent.esm";
@@ -37,20 +43,37 @@ export class NumberCard extends Component {
             logOpen: false,
             log: {direction: "outbound", result: "answered", minutes: 0, note: ""},
         });
+        this.loadSequence = 0;
+        this.alive = true;
         onWillStart(() => this.load(this.props.number));
         onWillUpdateProps((next) => {
             if (next.number !== this.props.number) {
-                return this.load(next.number);
+                this.load(next.number);
             }
+        });
+        onWillUnmount(() => {
+            this.alive = false;
+            this.loadSequence++;
         });
     }
 
     async load(number = this.props.number) {
+        if (!this.alive) {
+            return;
+        }
+        const sequence = ++this.loadSequence;
+        const current = () =>
+            this.alive &&
+            sequence === this.loadSequence &&
+            number === this.props.number;
         this.state.loading = true;
         try {
             const card = await this.orm.call("res.users", "voiceml_phone_card", [
                 number,
             ]);
+            if (!current()) {
+                return;
+            }
             this.state.card = card && {
                 ...card,
                 history: card.history.map((line) => ({
@@ -63,12 +86,17 @@ export class NumberCard extends Component {
                 })),
             };
         } catch {
+            if (!current()) {
+                return;
+            }
             this.state.card = null;
             this.notification.add(_t("Could not load the number card."), {
                 type: "warning",
             });
         } finally {
-            this.state.loading = false;
+            if (sequence === this.loadSequence) {
+                this.state.loading = false;
+            }
         }
     }
 

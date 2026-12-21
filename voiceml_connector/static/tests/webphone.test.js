@@ -1,4 +1,12 @@
-import {advanceTime, describe, expect, test, waitFor, waitUntil} from "@odoo/hoot";
+import {
+    advanceTime,
+    describe,
+    destroy,
+    expect,
+    test,
+    waitFor,
+    waitUntil,
+} from "@odoo/hoot";
 import {
     contains,
     makeServerError,
@@ -2308,6 +2316,128 @@ test("a browser with Picture-in-Picture gives the mini phone its own window", as
     ]);
 });
 
+function fakePipWindow() {
+    const pipDocument = document.implementation.createHTMLDocument("pip");
+    return {
+        document: pipDocument,
+        listeners: {},
+        closed: 0,
+        addEventListener(type, listener) {
+            this.listeners[type] = listener;
+        },
+        close() {
+            this.closed++;
+            this.listeners.pagehide?.();
+        },
+    };
+}
+
+test("a Picture-in-Picture window answered after the call ends is closed", async () => {
+    mockPhone();
+    let answer = null;
+    let requested = 0;
+    const pipWindow = fakePipWindow();
+    patchWithCleanup(globalThis, {
+        documentPictureInPicture: {
+            requestWindow() {
+                requested++;
+                return new Promise((resolve) => {
+                    answer = resolve;
+                });
+            },
+        },
+    });
+    const phone = await mountRegistered();
+    const call = await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => requested === 1);
+    call.emit("disconnect");
+    await until(() => phone.session === null);
+    answer(pipWindow);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(pipWindow.closed).toBe(1);
+    expect(phone.pipWindow).toBe(null);
+    expect(phone.state.mini).toBe(false);
+    expect(MINI).toHaveCount(0);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+test("a Picture-in-Picture window answered after the phone is destroyed is closed", async () => {
+    mockPhone();
+    let answer = null;
+    let requested = 0;
+    const pipWindow = fakePipWindow();
+    patchWithCleanup(globalThis, {
+        documentPictureInPicture: {
+            requestWindow() {
+                requested++;
+                return new Promise((resolve) => {
+                    answer = resolve;
+                });
+            },
+        },
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => requested === 1);
+    destroy(phone);
+    answer(pipWindow);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(pipWindow.closed).toBe(1);
+    expect(phone.state.mini).toBe(false);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+test("only the latest concurrent Picture-in-Picture request opens a window", async () => {
+    mockPhone();
+    const pending = [];
+    patchWithCleanup(globalThis, {
+        documentPictureInPicture: {
+            requestWindow() {
+                return new Promise((resolve) => pending.push(resolve));
+            },
+        },
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => pending.length === 1);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => pending.length === 2);
+    const first = fakePipWindow();
+    const second = fakePipWindow();
+    pending[1](second);
+    await until(() => Boolean(second.document.querySelector(MINI)));
+    expect(phone.state.mini).toBe(true);
+    pending[0](first);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(first.closed).toBe(1);
+    expect(second.closed).toBe(0);
+    expect(phone.pipWindow).toBe(second);
+    expect(second.document.querySelector(MINI)).not.toBe(null);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+test("a valid Picture-in-Picture window closes when the phone is destroyed", async () => {
+    mockPhone();
+    const pipWindow = fakePipWindow();
+    patchWithCleanup(globalThis, {
+        documentPictureInPicture: {
+            async requestWindow() {
+                return pipWindow;
+            },
+        },
+    });
+    const phone = await mountRegistered();
+    await activeCall(phone);
+    await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+    await until(() => Boolean(pipWindow.document.querySelector(MINI)));
+    destroy(phone);
+    expect(pipWindow.closed).toBe(1);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
 // Tabs: one holds the phone, the others follow
 
 /** Web Locks as the browser grants them: one holder, a queue, and steal. */
@@ -3202,4 +3332,144 @@ test("queue pickup is disabled for other agents and in practice", async () => {
     expect(notifications.shown).toBe(1);
     expect(phone.canPickUpQueue(queues[0].waiting[0])).toBe(false);
     expect.verifySteps(["notify:info"]);
+});
+
+test("queue pickup admits its incoming call before dequeue and refresh settle", async () => {
+    const queues = queueSnapshot();
+    mockPhone({queues});
+    let holdQueues = false;
+    let refreshStarted = false;
+    let releaseQueues = null;
+    onRpc("res.users", "voiceml_phone_queues", () => {
+        if (!holdQueues) {
+            return queues;
+        }
+        refreshStarted = true;
+        return new Promise((resolve) => {
+            releaseQueues = () => resolve(queues);
+        });
+    });
+    onRpc("voiceml.call", "action_browser_queue_pick_up", ({args}) => {
+        expect.step(`queue pickup:${args[0]}`);
+        return {remote: CALLER, queue_id: 3, entry_id: 7, state: "ringing"};
+    });
+    let dequeueStarted = false;
+    let releaseDequeue = null;
+    onRpc("voiceml.call", "action_browser_queue_dequeue", ({args}) => {
+        expect.step(`queue dequeue:${args[0]}`);
+        dequeueStarted = true;
+        return new Promise((resolve) => {
+            releaseDequeue = () =>
+                resolve({
+                    remote: CALLER,
+                    queue_id: 3,
+                    entry_id: 7,
+                    state: "ringing",
+                });
+        });
+    });
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[data-tab='queues']`).click();
+    await waitFor(`${MENU} .o_voiceml_queue_entry`);
+    holdQueues = true;
+    const picking = phone.pickUpQueue({
+        currentTarget: {dataset: {entryId: "7"}},
+    });
+    await until(() => dequeueStarted);
+
+    // An unrelated incoming call is ignored while the expected call is pending.
+    const extra = new FakeCall({From: "+15005550199", CallSid: `CA${"2".repeat(32)}`});
+    created[0].emit("incoming", extra);
+    // The provider rings the picked caller before the RPCs settle.
+    const incoming = new FakeCall({From: CALLER, CallSid: LEG});
+    created[0].emit("incoming", incoming);
+    await until(() => phone.session === incoming);
+    expect(phone.state.phase).toBe("incoming");
+    // Another excess call during the established incoming call is ignored too.
+    created[0].emit(
+        "incoming",
+        new FakeCall({From: "+15005550198", CallSid: `CA${"3".repeat(32)}`})
+    );
+
+    await waitFor(ANSWER);
+    await contains(ANSWER).click();
+    await until(() => phone.state.phase === "active");
+    expect(phone.session).toBe(incoming);
+
+    releaseDequeue();
+    await until(() => refreshStarted);
+    expect(phone.session).toBe(incoming);
+    expect(phone.state.phase).toBe("active");
+
+    releaseQueues();
+    expect(await picking).toBe(true);
+    expect(phone.session).toBe(incoming);
+    expect(phone.state.phase).toBe("active");
+    expect.verifySteps([
+        "queue pickup:7",
+        "queue dequeue:7",
+        "ignore",
+        "ignore",
+        "accept",
+    ]);
+});
+
+test("a retried queue pickup admits its incoming call before the RPCs settle", async () => {
+    const queues = queueSnapshot("ringing");
+    queues[0].waiting[0].agent_id = user.userId;
+    queues[0].waiting[0].agent_name = "Agent";
+    mockPhone({queues});
+    let holdQueues = false;
+    let refreshStarted = false;
+    let releaseQueues = null;
+    onRpc("res.users", "voiceml_phone_queues", () => {
+        if (!holdQueues) {
+            return queues;
+        }
+        refreshStarted = true;
+        return new Promise((resolve) => {
+            releaseQueues = () => resolve(queues);
+        });
+    });
+    onRpc("voiceml.call", "action_browser_queue_pick_up", () => {
+        expect.step("unexpected queue pickup");
+    });
+    let dequeueStarted = false;
+    let releaseDequeue = null;
+    onRpc("voiceml.call", "action_browser_queue_dequeue", ({args}) => {
+        expect.step(`queue dequeue:${args[0]}`);
+        dequeueStarted = true;
+        return new Promise((resolve) => {
+            releaseDequeue = () =>
+                resolve({
+                    remote: CALLER,
+                    queue_id: 3,
+                    entry_id: 7,
+                    state: "ringing",
+                });
+        });
+    });
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[data-tab='queues']`).click();
+    await waitFor(`${MENU} .o_voiceml_queue_entry`);
+    holdQueues = true;
+    const picking = phone.pickUpQueue({
+        currentTarget: {dataset: {entryId: "7"}},
+    });
+    await until(() => dequeueStarted);
+    const incoming = new FakeCall({From: CALLER, CallSid: LEG});
+    created[0].emit("incoming", incoming);
+    await until(() => phone.session === incoming);
+    await waitFor(ANSWER);
+    await contains(ANSWER).click();
+    await until(() => phone.state.phase === "active");
+
+    releaseDequeue();
+    await until(() => refreshStarted);
+    expect(phone.session).toBe(incoming);
+    releaseQueues();
+    expect(await picking).toBe(true);
+    expect(phone.session).toBe(incoming);
+    expect(phone.state.phase).toBe("active");
+    expect.verifySteps(["queue dequeue:7", "accept"]);
 });
