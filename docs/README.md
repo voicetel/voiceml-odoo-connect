@@ -115,8 +115,9 @@ See [Known limitations](limitations.md) for the full list.
 
 ## Requirements at a glance
 
-- Odoo 20.0 Community (PostgreSQL), with the modules `base`, `mail`, `phone_validation`,
-  `rpc`, `sms` and `web` (all standard). The CRM add-on also needs `crm`.
+- Odoo 20.0 Community (PostgreSQL 16 or later), with the modules `base`, `mail`,
+  `phone_validation`, `rpc`, `sms` and `web` (all standard). The CRM add-on also needs
+  `crm`.
 - The Python packages `voiceml` (0.9.9 is the tested version), `phonenumbers` and
   `httpx` in Odoo's environment.
 - A VoiceML or Twilio account: Account SID and API key (for Twilio, the Auth Token).

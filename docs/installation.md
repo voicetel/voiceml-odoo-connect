@@ -4,7 +4,7 @@
 
 | Item                             | Detail                                                                                                                                                               |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Odoo                             | 20.0 Community, PostgreSQL                                                                                                                                           |
+| Odoo                             | 20.0 Community, PostgreSQL 16 or later                                                                                                                               |
 | Python packages                  | `voiceml` (0.9.9 is the tested version), `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
 | Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                                                                               |
 | Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                |
@@ -214,6 +214,7 @@ The connector for Odoo 20 has no steps for databases of earlier connector versio
 
 What is different on Odoo 20:
 
+- It needs PostgreSQL 16 or later.
 - Odoo's own **Call** button on a phone field calls through VoiceML for VoiceML users,
   where Odoo 19 had a second button beside it. Everyone else's still opens the device's
   phone.

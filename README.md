@@ -200,7 +200,7 @@ Read these before deploying. The full list is in [`docs/limitations.md`](docs/li
 
 ### Odoo
 
-- Odoo **20.0 Community** on PostgreSQL, with the standard modules `base`, `mail`, `phone_validation`, `rpc`, `sms` and `web` (and `crm` for the CRM add-on).
+- Odoo **20.0 Community** on PostgreSQL **16 or later**, with the standard modules `base`, `mail`, `phone_validation`, `rpc`, `sms` and `web` (and `crm` for the CRM add-on).
 - The [`voiceml`](https://github.com/voicetel/voiceml-python-sdk) Python package in Odoo's environment; **0.9.9** is the tested version. It brings `httpx`; `phonenumbers` comes with Odoo's `phone_validation`.
 - A public `https://` URL for Odoo, with `web.base.url` set to it and frozen. Webhooks are signed against that URL.
 
