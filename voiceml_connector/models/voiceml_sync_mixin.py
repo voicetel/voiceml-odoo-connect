@@ -163,6 +163,7 @@ class VoiceMLSyncMixin(models.AbstractModel):
         gone = local.filtered(lambda record: record.sid not in remote)
         kept = {record.sid: record for record in local - gone}
         removed = len(gone)
+        Kind._voiceml_let_go(company, gone)
         gone.unlink()
         changed = 0
         for key, record in kept.items():
@@ -181,6 +182,22 @@ class VoiceMLSyncMixin(models.AbstractModel):
         ]
         Kind.create(new)
         return len(new), changed, removed
+
+    @api.model
+    def _voiceml_let_go(self, company, gone):
+        """Clear the links that forbid to remove ``gone``.
+
+        The kinds that point at this one are loaded after it, and get what they
+        point at now; until then they would hold on to what no longer exists.
+        """
+        for kind in company._voiceml_sip_kinds() if gone else ():
+            for name, field in self.env[kind]._fields.items():
+                if (
+                    field.type == "many2one"
+                    and field.comodel_name == self._name
+                    and field.ondelete == "restrict"
+                ):
+                    self.env[kind].search([(name, "in", gone.ids)]).write({name: False})
 
     def _voiceml_holds(self, name, value):
         """Whether the field already has the ``value`` that was loaded."""
@@ -346,7 +363,8 @@ class VoiceMLSyncMixin(models.AbstractModel):
                     )
                 )
             changed = {name: old[name] for name in watched if record[name] != old[name]}
-            if changed:
+            # one without a SID is being created, and is sent whole after this
+            if changed and record.sid:
                 jobs.append((record.company_id, record._voiceml_change_job(changed)))
         if jobs:
             self.flush_recordset()

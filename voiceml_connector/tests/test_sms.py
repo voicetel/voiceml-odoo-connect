@@ -1,5 +1,6 @@
 import base64
 import importlib.util
+import re
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -13,6 +14,7 @@ from odoo.tools import file_path
 from odoo.addons.sms.tools.sms_api import SmsApi
 
 from ..models.res_company import MMS_MEDIA_TTL
+from ..tools import media as media_tools
 from .common import (
     ACCOUNT_SID,
     API_KEY,
@@ -1338,6 +1340,23 @@ class TestSms(VoiceMLHttpCase):
         with self.mock_api(lambda request: self.fail("panel MMS sent before commit")):
             Users.voiceml_phone_text(CUSTOMER, "", [existing.id])
         self.assertTrue(existing.exists(), "existing attachments are never removed")
+
+    def test_panel_asks_for_the_same_media_limits(self):
+        """The browser phone refuses what the server would, before the upload."""
+        with open(
+            file_path("voiceml_connector/static/src/webphone/attachments.esm.js"),
+            encoding="utf-8",
+        ) as source:
+            limits = dict(
+                re.findall(r"^export const (MAX_\w+) = (\d+);$", source.read(), re.M)
+            )
+        self.assertEqual(
+            limits,
+            {
+                "MAX_MEDIA_BYTES": str(media_tools.MAX_MEDIA_BYTES),
+                "MAX_MEDIA_COUNT": str(media_tools.MAX_MEDIA_COUNT),
+            },
+        )
 
     def test_detached_mms_snapshot_cleanup(self):
         user = self.texter("vml_mms_cleanup")
