@@ -19,27 +19,31 @@ carries Twilio's Voice JavaScript SDK.
 {
   "voiceml": {
     "api_host": "voiceml.voicetel.com",
+    "voice_host": "voiceml.voicetel.com",
     "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
     "provider_attributes": "account",
     "send_digits": false,
     "language_switch": false,
     "recording_beep": true,
-    "video_calls": true
+    "video_calls": true,
+    "sip_devices": true
   },
   "twilio": {
     "api_host": "api.twilio.com",
+    "voice_host": "voice.twilio.com",
     "relay_attributes": "*",
     "provider_attributes": "per_call",
     "send_digits": true,
     "language_switch": true,
     "recording_beep": false,
-    "video_calls": false
+    "video_calls": false,
+    "sip_devices": false
   }
 }
 ```
 
 It is checked against `provider_profiles.schema.json` when the module is loaded. The
-schema requires both profiles and all seven keys in each, and allows no others. If the
+schema requires both profiles and all nine keys in each, and allows no others. If the
 file is missing or invalid, every operation that needs a profile fails with "The VoiceML
 provider profile is invalid, calls are blocked", naming the problem. Nothing guesses a
 default.
@@ -49,12 +53,14 @@ default.
 | Key                   | Values                             | Effect                                                                                                                                                                                                                                          |
 | --------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api_host`            | A bare hostname                    | The default **API Host** when the provider is selected                                                                                                                                                                                          |
+| `voice_host`          | A bare hostname                    | The host of the v1 Voice resources: IP records, connection policies and BYOC trunks. Used while the company keeps the profile's API Host; another API Host serves everything itself                                                             |
 | `relay_attributes`    | `"*"` or a list of attribute names | An allow-list of `<ConversationRelay>` attributes. `"*"`: every attribute the agent sets is sent, and the agent form shows **Interruptible** and **Speech Timeout**. A list: only the named attributes are sent, and the two fields are hidden. |
 | `provider_attributes` | `"account"` or `"per_call"`        | `per_call`: the agent form shows **TTS Provider** and **Transcription Provider**, and the markup carries `ttsProvider` and `transcriptionProvider` (if `relay_attributes` allows them). `account`: the account's own speech providers apply.    |
 | `send_digits`         | boolean                            | Whether the `press_keys` tool exists and the relay may send `sendDigits`                                                                                                                                                                        |
 | `language_switch`     | boolean                            | Whether the `switch_language` tool exists and the relay may send `language`                                                                                                                                                                     |
 | `recording_beep`      | boolean                            | Whether a recording the browser phone starts may ask the provider for a tone (`PlayBeep=true`), when the company's **Tone When Recording Starts** is on. The setting is shown under both profiles                                               |
 | `video_calls`         | boolean                            | Whether the provider joins the two browsers of a call directly when the TwiML asks for it, which a [video call between colleagues](browser-phone.md#video-calls) needs. Other providers show no **Video call** button                           |
+| `sip_devices`         | boolean                            | Whether the provider's SIP domains have settings for the devices registered on them. Where they do not, those fields are hidden and never sent. See [SIP](sip.md)                                                                               |
 
 Only `url`, `dtmfDetection` and the `<Connect>` action are emitted whatever the profile
 says. `language`, `voice` and `welcomeGreeting` are emitted under the VoiceML profile
@@ -120,6 +126,6 @@ both.
 
 ## Where the providers are known to differ
 
-The profile records differences in _configuration_. A difference in _behaviour_ found
-during live testing is recorded as a parity gap with the provider, and the code stays on
-the documented contract.
+The profile records differences in _configuration_. A difference in _behaviour_ is
+recorded as a parity gap with the provider, and the code stays on the documented
+contract.

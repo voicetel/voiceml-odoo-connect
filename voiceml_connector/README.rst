@@ -47,10 +47,11 @@ Installation
 ============
 
 1. Install the module in an Odoo 20.0 Community instance with the Python
-   packages ``voiceml``, ``phonenumbers`` and ``httpx`` available (the
-   VoiceML RTC SDK is bundled). See ``requirements.txt``. The module
-   depends on the standard modules ``base``, ``mail``,
-   ``phone_validation``, ``rpc``, ``sms`` and ``web``.
+   packages ``voiceml`` (0.9.9 or later), ``packaging``,
+   ``phonenumbers`` and ``httpx`` available (the VoiceML RTC SDK is
+   bundled). See ``requirements.txt``. The module depends on the
+   standard modules ``base``, ``mail``, ``phone_validation``, ``rpc``,
+   ``sms`` and ``web``.
 2. Optionally install ``voiceml_crm`` as well, to link calls to CRM
    leads and opportunities. It depends on ``crm`` and on this module.
 3. Deploy ``voiceml_relay`` alongside Odoo so the module's public
@@ -67,6 +68,10 @@ The browser phone needs no extra installation on VoiceML: the connector
 ships the VoiceML RTC SDK. On a Twilio company, install the optional
 ``voiceml_twilio_phone`` add-on, which ships Twilio's Voice JavaScript
 SDK. The browser must allow microphone access.
+
+Before any upgrade, bring the Python package up to date:
+``pip install --upgrade "voiceml>=0.9.9" packaging``. Odoo refuses to
+upgrade the module with an older one.
 
 To move a database from Odoo 19, first update the connector there to its
 latest version from the ``19.0`` branch: its upgrade steps run on Odoo
@@ -328,21 +333,6 @@ Usage
 Known issues / Roadmap
 ======================
 
-- Live verification against a real VoiceML account and a real Twilio
-  account: sync, every routing path (including ring groups, menus and
-  the browser phone), screening, voicemail and its transcription,
-  recordings and their analysis, click-to-call, caller-ID verification,
-  SMS both ways with receipts, the price cron, an inbound agent call
-  using each tool, a transfer, consent-gated outbound calls, and a
-  tampered-callback rejection.
-- Live verification of the rebuilt browser phone on both providers:
-  registration, calls from and to the browser, calls to a colleague, Do
-  Not Disturb, hold, resume, a second call during a call, blind and
-  attended transfer to a number and to a colleague, conferencing with
-  invites and participant cleanup, inbound queues with agent pickup,
-  call parking, and texts in and out in the panel.
-- Live two-provider verification of picture messages in both directions;
-  inbound and outbound media attachments are in this version.
 - A settings button to mint the relay API key (today it is a documented
   provisioning command).
 

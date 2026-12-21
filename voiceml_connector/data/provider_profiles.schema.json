@@ -9,16 +9,23 @@
       "type": "object",
       "required": [
         "api_host",
+        "voice_host",
         "relay_attributes",
         "provider_attributes",
         "send_digits",
         "language_switch",
         "recording_beep",
-        "video_calls"
+        "video_calls",
+        "sip_devices"
       ],
       "additionalProperties": false,
       "properties": {
         "api_host": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+          "maxLength": 253
+        },
+        "voice_host": {
           "type": "string",
           "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
           "maxLength": 253
@@ -51,6 +58,9 @@
           "type": "boolean"
         },
         "video_calls": {
+          "type": "boolean"
+        },
+        "sip_devices": {
           "type": "boolean"
         }
       }
@@ -59,16 +69,23 @@
       "type": "object",
       "required": [
         "api_host",
+        "voice_host",
         "relay_attributes",
         "provider_attributes",
         "send_digits",
         "language_switch",
         "recording_beep",
-        "video_calls"
+        "video_calls",
+        "sip_devices"
       ],
       "additionalProperties": false,
       "properties": {
         "api_host": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+          "maxLength": 253
+        },
+        "voice_host": {
           "type": "string",
           "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
           "maxLength": 253
@@ -101,6 +118,9 @@
           "type": "boolean"
         },
         "video_calls": {
+          "type": "boolean"
+        },
+        "sip_devices": {
           "type": "boolean"
         }
       }
