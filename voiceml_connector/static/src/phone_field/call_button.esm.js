@@ -10,7 +10,8 @@ let calling = false;
 
 /**
  * Odoo's own Call buttons, on phone fields and activities, call through
- * VoiceML for its users. Anyone else's open the device's phone, as before.
+ * VoiceML for its users. The device's phone opens for anyone else, and for a
+ * user who has neither a browser phone nor a VoiceML Phone yet.
  */
 export const voicemlCallHandler = {
     async execute(env, {phoneNumber, resModel, resId}, {fallback}) {
@@ -32,6 +33,11 @@ export const voicemlCallHandler = {
             // when the number can be dialed from it.
             if (await request.handled) {
                 return true;
+            }
+            const phone = await env.services.voiceml_webphone.getRegistration();
+            if (!phone?.token && !phone?.own_phone) {
+                // VoiceML has no phone of this user to call from
+                return fallback();
             }
             const result = await env.services.orm.call(
                 "voiceml.call",
