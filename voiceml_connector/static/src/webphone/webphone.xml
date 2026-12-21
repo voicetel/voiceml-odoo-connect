@@ -189,6 +189,17 @@
                         <div
                             class="text-muted mt-1"
                         >The audio, transfers and the keypad are in the other tab.</div>
+                        <button
+                            t-if="state.away.canHandOver or state.taking"
+                            type="button"
+                            class="btn btn-sm btn-outline-primary mt-1"
+                            t-on-click="takeCall"
+                            t-att-disabled="state.taking"
+                            title="Continue this call in this tab"
+                        >
+                            <t t-if="state.taking">Moving the call…</t>
+                            <t t-else="">Take the call here</t>
+                        </button>
                     </t>
                     <t t-else="">
                         <div
