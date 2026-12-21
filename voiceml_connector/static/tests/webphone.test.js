@@ -1702,9 +1702,10 @@ test("without parking slots the panel has no Parked tab and no Park button", asy
 const MESSAGES = `${MENU} .o_voiceml_messages`;
 const SEND = `${MENU} button[title='Send the text']`;
 
-function mockTexts({threads = [], messages = []} = {}) {
+function mockTexts({threads = [], messages = [], onRead} = {}) {
     onRpc("res.users", "voiceml_phone_threads", () => threads);
     onRpc("res.users", "voiceml_phone_thread", ({args}) => {
+        onRead?.(args[0]);
         expect.step(`thread:${args[0]}`);
         return {number: args[0], name: "Caller Co", partner_id: 1, messages};
     });
@@ -2218,6 +2219,59 @@ test("a phone in a configured company can be swapped for practice and back", asy
 // The mini phone
 
 const MINI = ".o_voiceml_mini";
+
+for (const mini of [false, true]) {
+    test(`a text remains unread while the ${mini ? "mini phone" : "closed panel"} hides it`, async () => {
+        unreadTexts.count = 0;
+        mockPhone();
+        const messages = [];
+        mockTexts({
+            messages,
+            onRead: () => {
+                unreadTexts.count = 0;
+            },
+        });
+        const phone = await mountRegistered();
+        const notifications = mockNotifications(phone);
+        const icon = `${MENU} > button[title='Phone']`;
+        if (mini) {
+            await activeCall(phone);
+            await contains(`${MENU} button[title='Text the caller']`).click();
+            await waitFor(`${MESSAGES} textarea`);
+            await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
+            await waitFor(MINI);
+            expect.verifySteps([
+                `ticket:${DESTINATION}:false`,
+                `connect:${TICKET}`,
+                `thread:${DESTINATION}`,
+            ]);
+        } else {
+            await contains(`${MENU} input`).edit("+1 216 528 5911", {confirm: false});
+            await contains(`${MENU} button[title='Text this number']`).click();
+            await waitFor(`${MESSAGES} textarea`);
+            await contains(icon).click();
+            expect.verifySteps([`thread:${CALLER}`]);
+        }
+        await until(gone(MESSAGES));
+        messages.push({
+            id: 1,
+            body: "New reply",
+            date: "2026-12-20 10:00:00",
+            inbound: true,
+            author: "Caller Co",
+        });
+        unreadTexts.count = 1;
+        await phone.onTextReceived();
+        expect(unreadTexts.count).toBe(1);
+        await waitFor(`${icon} .o_voiceml_unread:contains(1)`);
+        expect(notifications.shown).toBe(1);
+        expect.verifySteps(["notify:info"]);
+        await contains(icon).click();
+        await waitFor(`${MESSAGES} .o_voiceml_text:contains(New reply)`);
+        await until(gone(`${icon} .o_voiceml_unread`));
+        expect.verifySteps([`thread:${mini ? DESTINATION : CALLER}`]);
+    });
+}
 
 test("the mini phone keeps the call in a corner of the page, and back", async () => {
     mockPhone();
