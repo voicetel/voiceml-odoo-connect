@@ -120,6 +120,19 @@ class VoiceMLPhone(http.Controller):
                     item.conference_id._notify()
         return response()
 
+    @webhook("/voiceml/webhook/phone/message/<int:session_id>")
+    def message(self, env, company, params, session_id):
+        """A message a browser leg's SDK sent, for the colleague's browser."""
+        item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
+        if (
+            item
+            and item.state == "active"
+            and item.messages_sid
+            and item.messages_sid == item.browser_sid == params.get("CallSid")
+            and item._colleague()
+        ):
+            item._relay_message(params)
+
     @webhook("/voiceml/webhook/phone/hold/<int:session_id>")
     def hold(self, env, company, params, session_id):
         """The hold queue's wait URL, asked again and again while the party waits."""

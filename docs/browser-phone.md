@@ -1256,9 +1256,21 @@ conversation open beside it stays open, on the **Messages** tab.
 
 ### In-call messages and pictures
 
-- **In-call messages are not used.** The RTC SDK's `call.sendMessage` carries
-  application data between the browser and the platform during a call; it is not a text
-  to the other party, so the panel does not use it.
+- **Messages on a call with a colleague.** While two colleagues are on a call in their
+  browsers, the speech-bubble button on the caller card opens messages between them.
+  They are not texts: they belong to the call, reach only the two browsers, and are gone
+  when it ends. Odoo does not store them.
+  - The browser hands a message to the provider with the SDK's `call.sendMessage()`. The
+    provider reports it to `/voiceml/webhook/phone/message/<id>`, and Odoo has it
+    delivered to the other browser's leg (`UserDefinedMessages`). Odoo asks the provider
+    to report a leg's messages when its user first sends one
+    (`action_browser_messages`).
+  - **Sent** means that the provider has the message, not that the colleague read it.
+    **Not sent** shows when the SDK, Odoo or the provider could not pass it on.
+  - A message has at most 1,000 characters and is shown as plain text.
+  - A colleague who answered on their phone has no messages: "Your colleague is on their
+    phone: it shows no messages." Calls with numbers, conferences and practice have no
+    such button. It needs version 0.9.9 or later of the `voiceml` Python package.
 - **Pictures and attachments.** Received images and supported media are native
   attachments on the conversation's record (see
   [What is posted](sms.md#what-is-posted)). Images show inline; other allowed formats
@@ -1853,6 +1865,7 @@ User Calls), **Recording After Transfer** and **Conference Recording**.
 | `POST /voiceml/webhook/phone/app`                       | The TwiML App's Voice URL, when a browser leg calls                    | `<Dial …><Number …>` for a dial ticket, the colleague's `<Dial>` (as any call to them) for an internal one, `<Dial><Queue>` for a resume or pick-up ticket, or `<Hangup/>` |
 | `POST /voiceml/webhook/phone/status`                    | Call progress events of the leg a browser call dialed                  | `204`, after the call is logged and updated                                                                                                                                |
 | `POST /voiceml/webhook/phone/dial`                      | The `<Dial>` action of a browser leg                                   | An empty `<Response/>`: the browser leg ends                                                                                                                               |
+| `POST /voiceml/webhook/phone/message/<id>`              | What a browser leg's SDK sends (`UserDefinedMessageSubscriptions`)     | Nothing; the message is passed to the colleague's browser leg                                                                                                              |
 | `POST /voiceml/webhook/phone/hold/<id>`                 | The hold queue's wait URL (hold on Twilio)                             | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` once the hold is over                                                                                         |
 | `POST /voiceml/webhook/phone/held/<id>`                 | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                            |
 | `POST /voiceml/webhook/phone/park/<id>`                 | A parking slot's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` after three minutes, for another leg, or for a call that has ended                                            |

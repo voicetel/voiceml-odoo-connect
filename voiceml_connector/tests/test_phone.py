@@ -2295,6 +2295,133 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 calls.action_browser_transfer(False, BROWSER, user_id=refused)
             self.assertFalse(updates, refused)
 
+    def _messages_api(self, legs, refuse=()):
+        """The provider's calls, subscriptions and messages, as one mock."""
+        sent = []
+
+        def handler(request):
+            parts = request.url.path.split("/Calls/", 1)[1].removesuffix(".json")
+            leg, _, resource = parts.partition("/")
+            if request.method == "GET":
+                return json_response({"sid": leg, **legs[leg]})
+            sent.append((leg, resource, form(request)))
+            if (leg, resource) in refuse:
+                return json_response(refuse[leg, resource], 400)
+            answer = {"sid": "KX" + "1" * 32, "call_sid": leg, "uri": "/x.json"}
+            return json_response(
+                {**answer, "account_sid": ACCOUNT_SID, "date_created": None}, 201
+            )
+
+        return self.mock_api(handler), sent
+
+    def _call_between_browsers(self):
+        colleague = self._colleague("vml_chat", name="Ada", voiceml_screen=False)
+        colleague.voiceml_ring_browser = True
+        ticket = self.Call.with_user(self.user).action_browser_call(
+            False, False, colleague.id
+        )["ticket"]
+        me, ada = (f"client:{self.identity(u)}" for u in (self.user, colleague))
+        self.post(APP, {"CallSid": BROWSER, "From": me, "Ticket": ticket})
+        self._event("in-progress", call=LEG, From=me)
+        account = {"account_sid": ACCOUNT_SID, "status": "in-progress"}
+        legs = {
+            BROWSER: {**account, "from": me, "to": "", "parent_call_sid": None},
+            LEG: {**account, "from": me, "to": ada, "parent_call_sid": BROWSER},
+        }
+        return colleague, legs
+
+    def test_colleagues_exchange_messages_during_their_call(self):
+        colleague, legs = self._call_between_browsers()
+        subscribe, send = "UserDefinedMessageSubscriptions", "UserDefinedMessages"
+        api, sent = self._messages_api(legs)
+        with api:
+            for _again in range(2):
+                self.Call.with_user(self.user).action_browser_messages(BROWSER)
+            self.Call.with_user(colleague).action_browser_messages(LEG)
+        rows = [
+            self.Phone.search([("browser_sid", "=", leg)]) for leg in (BROWSER, LEG)
+        ]
+        paths = [f"/voiceml/webhook/phone/message/{row.id}" for row in rows]
+        self.assertEqual(
+            [(leg, what, values["Callback"]) for leg, what, values in sent],
+            [
+                (BROWSER, subscribe, BASE_URL + paths[0]),
+                (LEG, subscribe, BASE_URL + paths[1]),
+            ],
+        )
+        content = {"id": "12345678-a", "text": "<b>Line 2</b> & more"}
+        # each browser's message reaches the other's leg, unchanged
+        for path, own, other in ((paths[0], BROWSER, LEG), (paths[1], LEG, BROWSER)):
+            api, sent = self._messages_api(legs)
+            with api:
+                self.post(path, {"CallSid": own, "Content": json.dumps(content)})
+            ((leg, what, values),) = sent
+            self.assertEqual((leg, what), (other, send))
+            self.assertEqual(json.loads(values["Content"]), content)
+        # nothing else is passed on: another leg, no text, too long, not ours
+        api, sent = self._messages_api(legs)
+        with api:
+            self.post(paths[0], {"CallSid": LEG, "Content": json.dumps(content)})
+            for bad in (
+                "",
+                "[]",
+                "{",
+                json.dumps({"text": "no id"}),
+                json.dumps({**content, "text": ""}),
+                json.dumps({**content, "text": "x" * 1001}),
+                json.dumps({**content, "id": "<script>"}),
+                json.dumps({**content, "text": {"a": 1}}),
+            ):
+                self.post(paths[0], {"CallSid": BROWSER, "Content": bad})
+        self.assertEqual(sent, [])
+        self.assertEqual(
+            self.post(paths[0], {"CallSid": BROWSER}, signature="x").status_code, 403
+        )
+
+    def test_a_message_that_cannot_be_delivered_is_said_so(self):
+        _colleague, legs = self._call_between_browsers()
+        gone = {"message": "Call is not in the expected state", "code": 21220}
+        exists = {"message": "Session already exist with same name", "code": 400}
+        api, sent = self._messages_api(
+            legs,
+            {
+                (LEG, "UserDefinedMessages"): gone,
+                # the page was reloaded: the leg has its subscription
+                (BROWSER, "UserDefinedMessageSubscriptions"): exists,
+            },
+        )
+        with api:
+            self.Call.with_user(self.user).action_browser_messages(BROWSER)
+            row = self.Phone.search([("browser_sid", "=", BROWSER)])
+            self.assertEqual(row.messages_sid, BROWSER)
+            self.post(
+                f"/voiceml/webhook/phone/message/{row.id}",
+                {
+                    "CallSid": BROWSER,
+                    "Content": json.dumps({"id": "12345678-b", "text": "Hi"}),
+                },
+            )
+        self.assertEqual(sent[-1][0], BROWSER)
+        self.assertEqual(json.loads(sent[-1][2]["Content"]), {"failed": "12345678-b"})
+
+    def test_messages_need_two_browsers_and_a_colleague(self):
+        _colleague, legs = self._call_between_browsers()
+        legs[LEG]["to"] = OTHER_NUMBER
+        legs[LEG]["from"] = CALLER
+        api, sent = self._messages_api(legs)
+        calls = self.Call.with_user(self.user)
+        with api, self.assertRaisesRegex(UserError, "on their phone"):
+            calls.action_browser_messages(BROWSER)
+        self.assertEqual(sent, [])
+        self._action(DialCallStatus="completed")
+        other = sid("CA", 151)
+        self.post(APP, self._browser(browser=other))
+        self._event("in-progress", call=sid("CA", 152), browser=other)
+        api, sent = self._messages_api(legs)
+        with api, self.assertRaisesRegex(UserError, "between two colleagues"):
+            calls.action_browser_messages(other)
+        self.assertEqual(sent, [])
+
     def test_call_a_colleague(self):
         colleague = self._colleague(
             "vml_callee", name="Ada", voiceml_phone=OTHER_NUMBER, voiceml_screen=False

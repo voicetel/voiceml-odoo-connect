@@ -7,6 +7,7 @@ other party's leg with the REST API for hold and transfer. No SIP credential
 and no call data ever reach the browser.
 """
 
+import json
 import logging
 import re
 import secrets
@@ -23,7 +24,7 @@ from voiceml.models import (
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
-from ..tools import profile
+from ..tools import client, profile
 from ..tools.markup import E, response
 from .voiceml_call import CALL_SID
 from .voiceml_queue_call import TERMINAL_QUEUE_STATES
@@ -39,6 +40,9 @@ MAX_PARK = timedelta(minutes=3)
 TICKET = re.compile(r"^[A-Za-z0-9_-]{32}$")
 # what the call check's identity adds to the user's: nothing ever rings it
 CHECK = "_check"
+# the longest message two colleagues send each other during a call
+MAX_CALL_MESSAGE = 1000
+CALL_MESSAGE_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
 def _twiml(*verbs):
@@ -103,6 +107,8 @@ class VoiceMLPhoneCall(models.Model):
         "voiceml.queue.call", readonly=True, ondelete="set null"
     )
 
+    # the browser leg whose SDK messages the provider reports to Odoo
+    messages_sid = fields.Char(readonly=True)
     # the call check: a test call with Odoo's own message, which rings nobody
     is_check = fields.Boolean("Call Check", readonly=True)
 
@@ -974,6 +980,73 @@ class VoiceMLPhoneCall(models.Model):
         if call and call.direction == "internal":
             return call.user_id
         return self.env["res.users"]
+
+    # messages during a call between two colleagues' browsers
+
+    def _open_messages(self, sdk):
+        """Have the provider send Odoo what this browser leg's SDK sends.
+
+        Each browser has its own leg to report. Only another browser can show a
+        message: a colleague who answered on their phone cannot.
+        """
+        self.ensure_one()
+        create = getattr(sdk.calls, "create_user_defined_message_subscription", None)
+        callback = self.company_id._voiceml_signed_url(
+            f"/voiceml/webhook/phone/message/{self.id}"
+        )
+        if not (create and callback):
+            raise UserError(self.env._("Messages during a call are not available."))
+        if self.state != "active" or self.conference_id or not self._colleague():
+            raise UserError(
+                self.env._("Messages during a call are between two colleagues.")
+            )
+        if self.messages_sid == self.browser_sid:
+            return
+        other = sdk.calls.get(self.other_sid) if self.other_sid else None
+        # a leg from a browser names it as the caller, one to a browser as the called
+        ends = (other.from_, other.to) if other else ()
+        if not any((end or "").startswith("client:") for end in ends):
+            raise UserError(
+                self.env._("Your colleague is on their phone: it shows no messages.")
+            )
+        try:
+            create(self.browser_sid, callback=callback, method="POST")
+        except voiceml.BadRequestError as exc:
+            # one per leg: the panel was reloaded, or asked twice at once
+            if "already exist" not in str(exc):
+                raise
+        self.messages_sid = self.browser_sid
+
+    def _relay_message(self, params):
+        """Pass a message of this browser on to the other one, or say it failed.
+
+        Nothing is stored: the messages are the call's, and go with it.
+        """
+        self.ensure_one()
+        try:
+            content = json.loads(params.get("Content") or "")
+        except ValueError:
+            return
+        if not isinstance(content, dict):
+            return
+        text, uid = content.get("text"), content.get("id")
+        if not (
+            isinstance(text, str)
+            and 0 < len(text) <= MAX_CALL_MESSAGE
+            and isinstance(uid, str)
+            and CALL_MESSAGE_ID.fullmatch(uid)
+        ):
+            return
+        with client.client(self.company_id) as sdk:
+            send = sdk.calls.send_user_defined_message
+            try:
+                send(self.other_sid, content=json.dumps({"id": uid, "text": text}))
+            except voiceml.VoiceMLError as exc:
+                _logger.info("Call message of %s not passed on: %s", self.id, exc)
+                try:
+                    send(self.browser_sid, content=json.dumps({"failed": uid}))
+                except voiceml.VoiceMLError:
+                    _logger.info("Browser leg of %s is gone", self.id)
 
     def _hand_over(self, consult, colleague):
         """The colleague on the call on screen now has the caller.

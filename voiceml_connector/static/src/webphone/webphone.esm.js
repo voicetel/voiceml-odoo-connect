@@ -63,6 +63,10 @@ const LINE_FIELDS = [
     "recordingPending",
     "reconnecting",
     "warnings",
+    "chat",
+    "chatUnread",
+    "chatOpen",
+    "chatDraft",
 ];
 const NO_CALL = {
     phase: null,
@@ -82,6 +86,10 @@ const NO_CALL = {
     recordingPending: false,
     reconnecting: false,
     warnings: [],
+    chat: [],
+    chatUnread: 0,
+    chatOpen: false,
+    chatDraft: "",
     parkOpen: false,
     messagesOpen: false,
     mini: false,
@@ -172,6 +180,11 @@ export class Webphone extends Component {
             reconnecting: false,
             // The SDK's quality warnings in force for the call on screen
             warnings: [],
+            // Messages with the colleague on this call: they go with the call
+            chat: [],
+            chatUnread: 0,
+            chatOpen: false,
+            chatDraft: "",
             // The last call can be rated: false, "ask", or "problem"
             feedback: false,
             colleaguesOpen: false,
@@ -1003,6 +1016,8 @@ export class Webphone extends Component {
                 this.state.muted = Boolean(muted);
             }
         });
+        call.on("messageReceived", (message) => this.onCallMessage(call, message));
+        call.on("messageSent", (message) => this.onCallMessageSent(call, message));
         call.on("warning", (name) => this.setWarning(call, name, true));
         call.on("warning-cleared", (name) => this.setWarning(call, name, false));
         call.on("reconnecting", () => this.setReconnecting(call, true));
@@ -1046,7 +1061,17 @@ export class Webphone extends Component {
         }
         if (over) {
             this.clearCall(call);
+        } else {
+            this.failCallMessages(call);
         }
+    }
+
+    /** What the panel keeps of a call, on screen or on the other line. */
+    lineOf(call) {
+        if (call && this.session === call) {
+            return this.state;
+        }
+        return call && this.other?.call === call ? this.other.fields : null;
     }
 
     /**
@@ -1054,17 +1079,139 @@ export class Webphone extends Component {
      * its name is used: the samples and addresses behind it are not kept.
      */
     setWarning(call, name, inForce) {
-        const line =
-            this.session === call
-                ? this.state
-                : this.other?.call === call
-                  ? this.other.fields
-                  : null;
+        const line = this.lineOf(call);
         if (!line || typeof name !== "string" || IGNORED_WARNINGS.has(name)) {
             return;
         }
         const others = line.warnings.filter((warning) => warning !== name);
         line.warnings = inForce ? [...others, name] : others;
+    }
+
+    // Messages with the colleague on the call. The SDK sends one to the provider,
+    // which hands it to Odoo, which has it delivered to the other browser's call.
+
+    /** A colleague on a live call, and an SDK that has messages. */
+    get canChat() {
+        return (
+            this.state.phase === "active" &&
+            Boolean(this.state.callerColleague && this.state.callSid) &&
+            !this.state.conference &&
+            !this.state.practice &&
+            typeof this.session?.sendMessage === "function"
+        );
+    }
+
+    get chatDisabled() {
+        return !this.state.chatDraft.trim() || this.state.reconnecting;
+    }
+
+    toggleChat() {
+        this.state.chatOpen = !this.state.chatOpen;
+        if (this.state.chatOpen) {
+            this.state.chatUnread = 0;
+        }
+    }
+
+    /** Ask Odoo, once per call, to pass this browser's messages on. */
+    openCallMessages(call, callSid) {
+        this.chats ??= new WeakMap();
+        if (!this.chats.has(call)) {
+            const opening = this.orm.call("voiceml.call", "action_browser_messages", [
+                callSid,
+            ]);
+            this.chats.set(call, opening);
+            // A refusal is not kept: the next message asks again
+            opening.catch(() => this.chats.delete(call));
+        }
+        return this.chats.get(call);
+    }
+
+    setCallMessage(call, id, status) {
+        const line = this.lineOf(call);
+        if (line) {
+            line.chat = line.chat.map((item) =>
+                item.id === id ? {...item, status} : item
+            );
+        }
+    }
+
+    async sendCallMessage() {
+        const call = this.session;
+        const text = this.state.chatDraft.trim().slice(0, 1000);
+        if (!text || !this.canChat || this.chatDisabled) {
+            return;
+        }
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+        this.state.chat = [
+            ...this.state.chat,
+            {id, text, mine: true, status: "sending"},
+        ];
+        this.state.chatDraft = "";
+        try {
+            await this.openCallMessages(call, this.state.callSid);
+            if (!this.lineOf(call)) {
+                return;
+            }
+            const sid = call.sendMessage({
+                content: {id, text},
+                contentType: "application/json",
+                messageType: "user-defined-message",
+            });
+            this.sentMessages ??= new Map();
+            this.sentMessages.set(sid, id);
+        } catch (error) {
+            this.setCallMessage(call, id, "failed");
+            if (this.lineOf(call)) {
+                this.notification.add(
+                    error?.data?.message || _t("The message could not be sent."),
+                    {type: "warning"}
+                );
+            }
+        }
+    }
+
+    /** The provider has it. That is not yet the colleague's browser. */
+    onCallMessageSent(call, message) {
+        const id = this.sentMessages?.get(message?.voiceEventSid);
+        if (id) {
+            this.sentMessages.delete(message.voiceEventSid);
+            this.setCallMessage(call, id, "sent");
+        }
+    }
+
+    failCallMessages(call) {
+        const line = this.lineOf(call);
+        for (const item of line?.chat || []) {
+            if (item.status === "sending") {
+                this.setCallMessage(call, item.id, "failed");
+            }
+        }
+    }
+
+    onCallMessage(call, message) {
+        const line = this.lineOf(call);
+        const content = message?.content;
+        if (!line || !content || typeof content !== "object") {
+            return;
+        }
+        if (typeof content.failed === "string") {
+            this.setCallMessage(call, content.failed, "failed");
+            return;
+        }
+        const {id, text} = content;
+        if (
+            typeof text !== "string" ||
+            typeof id !== "string" ||
+            !text ||
+            // The provider may deliver one twice
+            line.chat.some((item) => item.id === id)
+        ) {
+            return;
+        }
+        line.chat = [...line.chat, {id, text: text.slice(0, 1000), mine: false}];
+        if (!line.chatOpen || line !== this.state) {
+            line.chatUnread += 1;
+        }
     }
 
     /** Rate the last call, when its SDK can take it. Nothing is sent unasked. */
