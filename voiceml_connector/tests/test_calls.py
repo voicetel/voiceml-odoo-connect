@@ -9,7 +9,7 @@ from odoo.tests import new_test_user, tagged
 
 from ..models.voiceml_call import MAX_PRICE_TRIES
 from ..models.voiceml_recording_analysis import MAX_AGE_DAYS, MAX_ATTEMPTS
-from .common import VoiceMLCase, json_response, sid
+from .common import VoiceMLCase, VoiceMLHttpCase, json_response, sid
 
 ANALYSIS = "odoo.addons.voiceml_connector.models.voiceml_recording_analysis"
 
@@ -675,3 +675,240 @@ class TestCalls(VoiceMLCase):
             self.env.invalidate_all()
             with self.assertQueryCount(count, admin=True):
                 call._voiceml_status({"CallStatus": status, "CallDuration": "5"})
+
+
+ROUTE_CALLER = "+15005550100"
+ROUTE_DIRECT = "+15005550101"
+ROUTE_GROUP = "+15005550102"
+ROUTE_ONLY = "+15005550103"
+ROUTE_MENU = "+15005550104"
+ROUTE_QUEUE = "+15005550105"
+ROUTE_SETTINGS = {
+    "voiceml_phone_enabled": True,
+    "voiceml_signing_key_sid": "SK" + "2" * 32,
+    "voiceml_signing_key_secret": "test-signing-secret",
+    "voiceml_phone_app_sid": "AP" + "3" * 32,
+}
+
+
+@tagged("post_install", "-at_install")
+class TestRoutingEligibility(VoiceMLHttpCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.company.write(ROUTE_SETTINGS)
+        cls.route_call = 0
+        cls.eligible = new_test_user(
+            cls.env,
+            "vml_route_ok",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            voiceml_phone="+15005550200",
+            voiceml_screen=False,
+        )
+        cls.archived = new_test_user(
+            cls.env,
+            "vml_route_archived",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            voiceml_phone="+15005550202",
+            voiceml_screen=False,
+        )
+        cls.removed = new_test_user(
+            cls.env,
+            "vml_route_removed",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            voiceml_phone="+15005550203",
+            voiceml_screen=False,
+        )
+        (cls.eligible | cls.archived | cls.removed).write(
+            {"voiceml_ring_browser": True}
+        )
+        Number = cls.env["voiceml.number"].with_context(voiceml_sync=True)
+        cls.numbers = {
+            phone: Number.create({"phone": phone, "sid": sid("PN", index)})
+            for index, phone in enumerate(
+                (ROUTE_DIRECT, ROUTE_GROUP, ROUTE_ONLY, ROUTE_MENU, ROUTE_QUEUE),
+                60,
+            )
+        }
+        cls.menu = cls.env["voiceml.menu"].create(
+            {
+                "name": "Route menu",
+                "company_id": cls.company.id,
+                "welcome": "Choose.",
+            }
+        )
+        cls.option = cls.env["voiceml.menu.option"].create(
+            {
+                "menu_id": cls.menu.id,
+                "digit": "1",
+                "label": "Team",
+                "user_id": cls.archived.id,
+            }
+        )
+        cls.queue = cls.env["voiceml.queue"].create(
+            {
+                "name": "Route queue",
+                "company_id": cls.company.id,
+                "agent_ids": [Command.set([cls.archived.id])],
+                "fallback_user_id": cls.archived.id,
+            }
+        )
+
+    def _configure_routes(self, user):
+        Number = self.env["voiceml.number"].with_context(voiceml_sync=True)
+        Number.browse(self.numbers[ROUTE_DIRECT].id).write(
+            {
+                "user_id": user.id,
+                "ring_user_ids": [Command.clear()],
+                "menu_id": False,
+                "queue_id": False,
+            }
+        )
+        Number.browse(self.numbers[ROUTE_GROUP].id).write(
+            {
+                "user_id": False,
+                "ring_user_ids": [Command.set([user.id, self.eligible.id])],
+                "ring_timeout": 20,
+                "ring_greeting": "Group unavailable.",
+            }
+        )
+        Number.browse(self.numbers[ROUTE_ONLY].id).write(
+            {
+                "ring_user_ids": [Command.set([user.id])],
+                "ring_greeting": "Group unavailable.",
+            }
+        )
+        Number.browse(self.numbers[ROUTE_MENU].id).write({"menu_id": self.menu.id})
+        Number.browse(self.numbers[ROUTE_QUEUE].id).write({"queue_id": self.queue.id})
+        self.option.write({"user_id": user.id})
+        self.queue.write(
+            {
+                "agent_ids": [Command.set([user.id])],
+                "fallback_user_id": user.id,
+            }
+        )
+
+    def _post_number(self, phone, call_sid):
+        response = self.post(
+            "/voiceml/webhook/number",
+            {
+                "CallSid": call_sid,
+                "From": ROUTE_CALLER,
+                "To": phone,
+                "Direction": "inbound",
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        return ET.fromstring(response.content)
+
+    def _next_call(self):
+        type(self).route_call += 1
+        return sid("CA", 800 + type(self).route_call)
+
+    def _check_ineligible(self, user):
+        self.assertFalse(user._voiceml_eligible(self.company))
+        self.assertFalse(user._voiceml_reachable(self.company))
+        self.assertFalse(user._voiceml_browser_client(self.company))
+        identity = user._voiceml_phone_identity(self.company)
+
+        # Direct number: generic unavailable, before attribution or voicemail.
+        call_sid = self._next_call()
+        root = self._post_number(ROUTE_DIRECT, call_sid)
+        self.assertEqual([element.tag for element in root], ["Say", "Hangup"])
+        self.assertFalse(self.env["voiceml.call"].search([("sid", "=", call_sid)]))
+        missed = self._next_call()
+        response = self.post(
+            f"/voiceml/webhook/dial/{user.id}",
+            {
+                "CallSid": missed,
+                "DialCallStatus": "no-answer",
+                "DialBridged": "false",
+            },
+        )
+        root = ET.fromstring(response.content)
+        self.assertEqual([element.tag for element in root], ["Hangup"])
+
+        # Ring group: only eligible members ring; otherwise the group voicemail.
+        call_sid = self._next_call()
+        root = self._post_number(ROUTE_GROUP, call_sid)
+        dial = root.find("Dial")
+        self.assertIsNotNone(dial)
+        legs = [(leg.tag, leg.text) for leg in dial]
+        self.assertIn(("Number", self.eligible.voiceml_phone), legs)
+        self.assertIn(
+            ("Client", self.eligible._voiceml_phone_identity(self.company)), legs
+        )
+        self.assertNotIn(("Number", user.voiceml_phone), legs)
+        self.assertNotIn(("Client", identity), legs)
+        call = self.env["voiceml.call"].search([("sid", "=", call_sid)])
+        self.assertEqual(call.ring_user_ids, self.eligible)
+        self.assertFalse(call.user_id)
+
+        call_sid = self._next_call()
+        root = self._post_number(ROUTE_ONLY, call_sid)
+        self.assertEqual([element.tag for element in root], ["Say", "Record"])
+        self.assertEqual(root[0].text, "Group unavailable.")
+        call = self.env["voiceml.call"].search([("sid", "=", call_sid)])
+        self.assertFalse(call.ring_user_ids)
+        self.assertFalse(call.user_id)
+        self.post(
+            "/voiceml/webhook/voicemail",
+            {
+                "CallSid": call_sid,
+                "RecordingSid": sid("RE", 700 + type(self).route_call),
+                "RecordingStatus": "completed",
+            },
+        )
+
+        # Menu user option: generic unavailable, no attribution to the user.
+        call_sid = self._next_call()
+        root = self._post_number(ROUTE_MENU, call_sid)
+        self.assertIsNotNone(root.find("Gather"))
+        response = self.post(
+            f"/voiceml/webhook/menu/{self.menu.id}",
+            {"CallSid": call_sid, "Digits": "1"},
+        )
+        root = ET.fromstring(response.content)
+        self.assertEqual([element.tag for element in root], ["Say", "Hangup"])
+        self.assertEqual(root[0].text, "Sorry, this option is not available.")
+        call = self.env["voiceml.call"].search([("sid", "=", call_sid)])
+        self.assertFalse(call.user_id)
+
+        # Queue availability and fallback: the ineligible agent is not counted
+        # and the ineligible fallback does not own or voicemail the call.
+        self.assertFalse(
+            self.queue.agent_ids.filtered(
+                lambda member: member._voiceml_reachable(self.company)
+            )
+        )
+        call_sid = self._next_call()
+        root = self._post_number(ROUTE_QUEUE, call_sid)
+        self.assertEqual([element.tag for element in root], ["Say", "Hangup"])
+        self.assertIn("No agent is available", root[0].text)
+        entry = self.env["voiceml.queue.call"].search([("call_sid", "=", call_sid)])
+        self.assertTrue(entry)
+        self.assertFalse(entry.call_id.user_id)
+
+        notices = self.env["mail.message"].search(
+            [
+                ("partner_ids", "in", user.partner_id.ids),
+                ("subject", "in", ["Missed call", "New voicemail"]),
+            ]
+        )
+        self.assertFalse(notices)
+
+    def test_archived_and_removed_users_are_not_routed(self):
+        self._configure_routes(self.archived)
+        self.archived.active = False
+        self._check_ineligible(self.archived)
+
+        self._configure_routes(self.removed)
+        other_company = self.env["res.company"].create({"name": "Route other"})
+        self.removed.write(
+            {
+                "company_id": other_company.id,
+                "company_ids": [Command.set([other_company.id])],
+            }
+        )
+        self.removed.invalidate_recordset()
+        self._check_ineligible(self.removed)
