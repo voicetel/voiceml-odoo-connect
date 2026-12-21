@@ -1193,12 +1193,27 @@ export class Webphone extends Component {
             return;
         }
         if (this.session !== waiting) {
+            if (this.waiting !== waiting) {
+                // Its caller gave up meanwhile: back to the one on hold
+                await this.returnToCaller();
+                return;
+            }
             // On Twilio, the first call's end already brought it on screen
             this.clearWaiting(waiting);
             this.track(waiting, "incoming", waiting.parameters?.From || "");
             this.identifyCaller(waiting);
         }
-        this.answer();
+        await this.answer();
+    }
+
+    /**
+     * Whether the SDK carries a second call. A Device is for one call unless
+     * asked otherwise: beside a call on hold, `connect()` refuses, and
+     * `accept()` ends the call on hold. An SDK that says it can has controls
+     * that keep the other line.
+     */
+    canCarry(control) {
+        return Boolean(this.device?.capabilities?.[control]?.supported);
     }
 
     /** VoiceML: hold the call on screen in its call, and free the screen. */
@@ -1266,9 +1281,19 @@ export class Webphone extends Component {
         this.state.pending = true;
         let held = false;
         try {
-            await current.hold(true);
-            held = true;
-            await other.call.hold(false);
+            if (this.canCarry("swap")) {
+                // Undoes itself when either party refuses
+                await this.device.swapCall(other.call);
+            } else {
+                await current.hold(true);
+                held = true;
+                await other.call.hold(false);
+            }
+            if (this.session !== current || this.other !== other) {
+                // One of them ended meanwhile: the line left is as it is
+                this.syncHold();
+                return;
+            }
             this.state.onHold = true;
             const line = this.takeLine();
             this.restoreLine({...other, fields: {...other.fields, onHold: false}});
@@ -1280,12 +1305,20 @@ export class Webphone extends Component {
                     this.state.onHold = true;
                 });
             }
+            this.syncHold();
             this.notification.add(
                 _t("The other party did not accept the hold change."),
                 {type: "warning"}
             );
         } finally {
             this.state.pending = false;
+        }
+    }
+
+    /** The hold state of the call on screen, as the SDK has it. */
+    syncHold() {
+        if (typeof this.session?.isOnHold === "function") {
+            this.state.onHold = this.session.isOnHold();
         }
     }
 
@@ -1304,6 +1337,10 @@ export class Webphone extends Component {
         this.state.pending = true;
         try {
             await other.call.hold(false);
+            if (this.other !== other) {
+                // It ended meanwhile
+                return;
+            }
             this.setOther(null);
             this.restoreLine({...other, fields: {...other.fields, onHold: false}});
         } catch {
@@ -3222,11 +3259,20 @@ export class Webphone extends Component {
         if (this.stopped || this.device !== device) {
             return null;
         }
+        const options = {
+            params: {To: colleagueId ? "colleague" : remote, Ticket: ticket},
+        };
         let call = null;
         try {
-            call = await device.connect({
-                params: {To: colleagueId ? "colleague" : remote, Ticket: ticket},
-            });
+            if (this.other && this.canCarry("multiCall")) {
+                const {status, value} = await device.connectAdditional(options);
+                if (status !== "ok") {
+                    throw new Error(status);
+                }
+                call = value;
+            } else {
+                call = await device.connect(options);
+            }
         } catch {
             if (!this.stopped) {
                 this.notification.add(_t("The phone could not complete the call."), {
@@ -3249,10 +3295,32 @@ export class Webphone extends Component {
         return call;
     }
 
-    answer() {
-        if (this.state.phase === "incoming") {
-            this.state.phase = "answering";
-            this.session.accept();
+    async answer() {
+        if (this.state.phase !== "incoming") {
+            return;
+        }
+        const call = this.session;
+        this.state.phase = "answering";
+        if (!this.other || !this.canCarry("callWaiting")) {
+            call.accept();
+            return;
+        }
+        try {
+            const {status} = await this.device.answerWaiting(call);
+            if (status !== "ok") {
+                throw new Error(status);
+            }
+        } catch {
+            // Its caller gave up meanwhile, or the SDK could not take it: the
+            // call on hold is untouched.
+            if (this.session === call) {
+                this.notification.add(_t("The phone could not complete the call."), {
+                    type: "warning",
+                });
+                if (this.state.phase === "answering") {
+                    this.state.phase = "incoming";
+                }
+            }
         }
     }
 
