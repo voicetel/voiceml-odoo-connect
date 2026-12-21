@@ -720,16 +720,16 @@ the SDK's `Device` with `allowIncomingWhileBusy: true`, so that the SDK reports 
 that arrives during another one. Nothing of it is new on the server: the waiting caller
 is named with the caller card's lookups, and a hold on Twilio is the hold queue's.
 
-**The SDK's multi-call controls.** A `Device` is for one call unless asked otherwise, and
-a call on hold is still a call: beside one, `device.connect()` is refused, and
+**The SDK's multi-call controls.** A `Device` is for one call unless asked otherwise,
+and a call on hold is still a call: beside one, `device.connect()` is refused, and
 `call.accept()` ends it. Where `device.capabilities` reports them, the panel therefore
 uses the VoiceML RTC SDK's additional controls:
 
-| Action                                       | Control                           | Capability    |
-| -------------------------------------------- | --------------------------------- | ------------- |
-| A call placed or consulted beside a held one | `device.connectAdditional()`      | `multiCall`   |
-| A call answered beside a held one            | `device.answerWaiting(call)`      | `callWaiting` |
-| **Switch**                                   | `device.swapCall(call)`           | `swap`        |
+| Action                                       | Control                      | Capability    |
+| -------------------------------------------- | ---------------------------- | ------------- |
+| A call placed or consulted beside a held one | `device.connectAdditional()` | `multiCall`   |
+| A call answered beside a held one            | `device.answerWaiting(call)` | `callWaiting` |
+| **Switch**                                   | `device.swapCall(call)`      | `swap`        |
 
 Each call placed this way still needs its own dial ticket. The panel keeps its limit of
 two calls, and Odoo still makes the transfer and the conference: the SDK has neither. An
