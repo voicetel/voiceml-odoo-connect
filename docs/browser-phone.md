@@ -2304,6 +2304,27 @@ a live account yet, the mini phone's window has been tested with a stand-in only
 a browser's own Picture-in-Picture window, and several tabs have been tested in one page
 only, not in real browser tabs.
 
+## SDK features the phone does not use
+
+The panel uses the part of the VoiceML RTC SDK 0.6.0 that fits a phone in an Odoo page.
+What it leaves out, and why:
+
+| SDK feature                                                                                                                     | Instead, or why not                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Text messages: `device.messages`                                                                                                | Texts go through the provider's REST API and Odoo's webhook, which log them in Odoo. See [Messages](#messages)                                                                       |
+| `consult()`, `cancelConsult()`, `completeConsultTransfer()`, `startThreeWay()`                                                  | Odoo moves the other party's leg through the REST API, which keeps the call log and the user's rights. See [Attended transfer](#attended-transfer) and [Conferencing](#conferencing) |
+| `handoffCall()`, `connectToken`, `handoffMedia()`                                                                               | Another tab takes a call over through the hold queue. See [Taking a call to another tab](#taking-a-call-to-another-tab)                                                              |
+| Screen sharing and meeting handoff: `device.meeting`                                                                            | The SDK reports both as unsupported                                                                                                                                                  |
+| Choice of camera: `device.meeting.selectCamera()`                                                                               | The browser's own setting decides. See [Video calls](#video-calls)                                                                                                                   |
+| Push: `handlePushNotification()`, `declinePushCall()`, `incomingPush`                                                           | For mobile and desktop apps. The browser phone rings in an open Odoo page                                                                                                            |
+| Custom transports, credential resolvers and WebRTC overrides                                                                    | The built-in SIP transport and access tokens are used. Only the tests replace the transport                                                                                          |
+| Audio processors: `device.audio.addProcessor()`                                                                                 | The panel does not change the sound                                                                                                                                                  |
+| Low-level WebRTC and network options: `rtcConfiguration`, `iceServers`, `codecPreferences`, `maxAverageBitrate`, `dscp`, `edge` | The SDK's defaults apply. No TURN server can be set in Odoo; see [Network](#network)                                                                                                 |
+| `sample` and `volume` events                                                                                                    | The panel shows the SDK's quality warnings only, and keeps no measurements. See [Call quality](#call-quality)                                                                        |
+
+The [contract tests](development.md) check the features that are used against the
+bundled SDK. Review this list when the bundle is updated.
+
 ## Sources
 
 - [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk), README and CHANGELOG
