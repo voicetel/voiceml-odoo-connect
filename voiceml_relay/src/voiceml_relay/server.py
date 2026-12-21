@@ -12,12 +12,14 @@ from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.http11 import Request, Response
 
 from .config import Config, log, split_bind
+from .handshake_limits import HandshakeLimits, source_address
 from .odoo import Odoo, OdooError
 from .session import Session
 
 PATH = re.compile(r"^/ws/([1-9][0-9]{0,8})$")
 SIGNATURE = re.compile(r"^[A-Za-z0-9+/]{27}=$")  # Base64 of an HMAC-SHA1
 MAX_OPEN_SECONDS = 25.0
+MAX_VERIFY_SECONDS = 20.0
 
 
 def company_of(path: str) -> int | None:
@@ -38,7 +40,8 @@ class Relay:
         self.config, self.odoo, self.llm_transport = config, odoo, llm_transport
         self.live = 0  # sessions being served, for the cap
         self.finalizing = 0
-        # handshakes holding a slot until their session starts or they fail
+        self.handshakes = HandshakeLimits(config.max_sessions)
+        # verified handshakes holding a call slot until the upgrade completes
         self.pending: set[ServerConnection] = set()
         self.watchers: set[asyncio.Task[None]] = set()
         self.server: Server | None = None
@@ -53,11 +56,7 @@ class Relay:
         company_id = company_of(path)
         if company_id is None:
             return connection.respond(HTTPStatus.NOT_FOUND, "")
-        active = self.live + len(self.pending)
-        if (
-            active >= self.config.max_sessions
-            or active + self.finalizing >= 2 * self.config.max_sessions
-        ):
+        if not self._has_call_capacity():
             return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "")
         hosts = request.headers.get_all("Host")
         signatures = request.headers.get_all("X-Twilio-Signature")
@@ -67,16 +66,53 @@ class Relay:
             or not SIGNATURE.fullmatch(signatures[0])
         ):
             return connection.respond(HTTPStatus.FORBIDDEN, "")
-        self._reserve(connection)
-        status = HTTPStatus.FORBIDDEN
+        source = source_address(
+            connection.remote_address, request.headers, self.config.trusted_proxy
+        )
+        status = self.handshakes.acquire(source)
+        if status != HTTPStatus.OK:
+            return connection.respond(status, "")
         try:
-            status = await self._verify(
-                company_id, f"wss://{hosts[0]}{path}", signatures[0]
+            status = await self._verify_until_closed(
+                connection, company_id, f"wss://{hosts[0]}{path}", signatures[0]
             )
         finally:
-            if status != HTTPStatus.OK:
-                self.pending.discard(connection)
-        return None if status == HTTPStatus.OK else connection.respond(status, "")
+            self.handshakes.release(source)
+        if status != HTTPStatus.OK:
+            return connection.respond(status, "")
+        if not self._has_call_capacity():
+            return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "")
+        self._reserve(connection)
+        return None
+
+    def _has_call_capacity(self) -> bool:
+        active = self.live + len(self.pending)
+        return (
+            active < self.config.max_sessions
+            and active + self.finalizing < 2 * self.config.max_sessions
+        )
+
+    async def _verify_until_closed(
+        self, connection: ServerConnection, company_id: int, url: str, signature: str
+    ) -> HTTPStatus:
+        verification = asyncio.create_task(self._verify(company_id, url, signature))
+        closed = asyncio.create_task(connection.wait_closed())
+        try:
+            done, _ = await asyncio.wait(
+                {verification, closed},
+                timeout=min(self.config.timeout + 2, MAX_VERIFY_SECONDS),
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if closed in done:
+                return HTTPStatus.SERVICE_UNAVAILABLE
+            if verification in done:
+                return verification.result()
+            log("verify_unavailable", logging.ERROR, company_id=company_id, status=0)
+            return HTTPStatus.SERVICE_UNAVAILABLE
+        finally:
+            verification.cancel()
+            closed.cancel()
+            await asyncio.gather(verification, closed, return_exceptions=True)
 
     def _reserve(self, connection: ServerConnection) -> None:
         """Hold a slot for the handshake; it is freed if no session follows."""
