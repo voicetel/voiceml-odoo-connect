@@ -67,9 +67,7 @@ class Relay:
         ):
             return connection.respond(HTTPStatus.FORBIDDEN, "")
         source = source_address(
-            connection.remote_address,
-            request.headers,
-            getattr(self.config, "trusted_proxy", ""),
+            connection.remote_address, request.headers, self.config.trusted_proxy
         )
         status = self.handshakes.acquire(source)
         if status != HTTPStatus.OK:

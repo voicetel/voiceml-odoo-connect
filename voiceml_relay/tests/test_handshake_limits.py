@@ -10,7 +10,7 @@ from http import HTTPStatus
 import httpx
 import pytest
 from test_relay import KEY, PROFILES, SIGNATURE, FakeOdoo, Rig, idle, stack
-from voiceml_relay.config import Config
+from voiceml_relay.config import Config, ConfigError, load
 from voiceml_relay.handshake_limits import HandshakeLimits, source_address
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import InvalidStatus
@@ -68,9 +68,22 @@ async def open_socket(
     )
 
 
-@dataclasses.dataclass(frozen=True)
-class ProxiedConfig(Config):
-    trusted_proxy: str = "127.0.0.1"
+def test_trusted_proxy_config() -> None:
+    base = {
+        "RELAY_ODOO_URL": "https://odoo.example.com",
+        "RELAY_ODOO_API_KEY": "key",
+    }
+    assert load(base).trusted_proxy == ""
+    assert (
+        load({**base, "RELAY_TRUSTED_PROXY": "127.0.0.1"}).trusted_proxy == "127.0.0.1"
+    )
+    assert (
+        load({**base, "RELAY_TRUSTED_PROXY": "2001:0db8::1"}).trusted_proxy
+        == "2001:db8::1"
+    )
+    for value in ("localhost", "1.2.3.4/32", "[::1]", "1.2.3.999", " 127.0.0.1"):
+        with pytest.raises(ConfigError, match="RELAY_TRUSTED_PROXY"):
+            load({**base, "RELAY_TRUSTED_PROXY": value})
 
 
 async def rejected(rig: Rig, peer: str, valid: bool = False) -> int:
@@ -131,9 +144,7 @@ async def test_trusted_proxy_real_ip_selects_the_source(
     monkeypatch.setattr(handshake_limits, "SOURCE_BURST", 1)
     monkeypatch.setattr(handshake_limits, "SOURCE_RATE", 0.001)
     monkeypatch.setattr(handshake_limits, "GLOBAL_BURST", 100)
-    proxied = ProxiedConfig(
-        "127.0.0.1:0", "https://odoo.example.com", "test", KEY, 2, 3.0, 4096
-    )
+    proxied = dataclasses.replace(CONFIG, max_sessions=2, trusted_proxy="127.0.0.1")
     async with stack(proxied, PROFILES["voiceml"]) as rig:
         first = await open_socket(
             rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"}
