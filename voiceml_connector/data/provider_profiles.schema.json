@@ -9,6 +9,7 @@
       "type": "object",
       "required": [
         "api_host",
+        "voice_host",
         "relay_attributes",
         "provider_attributes",
         "send_digits",
@@ -20,6 +21,11 @@
       "additionalProperties": false,
       "properties": {
         "api_host": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+          "maxLength": 253
+        },
+        "voice_host": {
           "type": "string",
           "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
           "maxLength": 253
@@ -63,6 +69,7 @@
       "type": "object",
       "required": [
         "api_host",
+        "voice_host",
         "relay_attributes",
         "provider_attributes",
         "send_digits",
@@ -74,6 +81,11 @@
       "additionalProperties": false,
       "properties": {
         "api_host": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+          "maxLength": 253
+        },
+        "voice_host": {
           "type": "string",
           "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
           "maxLength": 253

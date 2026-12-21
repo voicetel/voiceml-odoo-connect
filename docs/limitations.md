@@ -12,12 +12,17 @@ does not settle.
 
 ## Out of scope by design
 
-- **No SIP management.** SIP domains, credentials, desk-phone provisioning, SIP trunking
-  and BYOC are not managed here, and the browser phone uses none of them.
-- **No extensions.** The browser phone dials phone numbers, formatted to E.164 from the
-  company's country, and colleagues by name; there are no internal extensions or feature
-  codes. A user is reached through a number routed to them, a menu option, a ring group,
-  an agent's transfer, or a colleague's call or transfer from the browser phone.
+- **SIP is managed, not used by Odoo's own calls.** Domains, credentials, extensions,
+  trunking and BYOC are loaded and changed in Odoo (see [SIP](sip.md)). Calls to a user
+  do not ring their extension, calls placed from a desk phone are not logged, and Odoo's
+  calls do not go out over a BYOC trunk.
+- **No desk-phone provisioning.** Enter the extension, the domain and the password in
+  the phone. VoiceML's activation codes are made in its portal.
+- **No calls to extensions.** The browser phone dials phone numbers, formatted to E.164
+  from the company's country, and colleagues by name; there are no internal extensions
+  or feature codes. A user is reached through a number routed to them, a menu option, a
+  ring group, an agent's transfer, or a colleague's call or transfer from the browser
+  phone.
 - **Conferences are bounded and host-controlled.** There are at most ten participants.
   The host's departure ends the room; a guest's does not. A host who never confirms a
   join is cleaned up after five minutes, and an ignored browser invitation expires after

@@ -27,4 +27,5 @@ class VoiceMLSipPassword(models.TransientModel):
     _description = "SIP Password"
 
     username = fields.Char("User Name", readonly=True)
+    server = fields.Char(readonly=True, help="The domain to register with.")
     password = fields.Char(readonly=True, store=False)

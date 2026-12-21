@@ -19,6 +19,7 @@ carries Twilio's Voice JavaScript SDK.
 {
   "voiceml": {
     "api_host": "voiceml.voicetel.com",
+    "voice_host": "voiceml.voicetel.com",
     "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
     "provider_attributes": "account",
     "send_digits": false,
@@ -29,6 +30,7 @@ carries Twilio's Voice JavaScript SDK.
   },
   "twilio": {
     "api_host": "api.twilio.com",
+    "voice_host": "voice.twilio.com",
     "relay_attributes": "*",
     "provider_attributes": "per_call",
     "send_digits": true,
@@ -41,7 +43,7 @@ carries Twilio's Voice JavaScript SDK.
 ```
 
 It is checked against `provider_profiles.schema.json` when the module is loaded. The
-schema requires both profiles and all eight keys in each, and allows no others. If the
+schema requires both profiles and all nine keys in each, and allows no others. If the
 file is missing or invalid, every operation that needs a profile fails with "The VoiceML
 provider profile is invalid, calls are blocked", naming the problem. Nothing guesses a
 default.
@@ -51,6 +53,7 @@ default.
 | Key                   | Values                             | Effect                                                                                                                                                                                                                                          |
 | --------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api_host`            | A bare hostname                    | The default **API Host** when the provider is selected                                                                                                                                                                                          |
+| `voice_host`          | A bare hostname                    | The host of the v1 Voice resources: IP records, connection policies and BYOC trunks. Used while the company keeps the profile's API Host; another API Host serves everything itself                                                             |
 | `relay_attributes`    | `"*"` or a list of attribute names | An allow-list of `<ConversationRelay>` attributes. `"*"`: every attribute the agent sets is sent, and the agent form shows **Interruptible** and **Speech Timeout**. A list: only the named attributes are sent, and the two fields are hidden. |
 | `provider_attributes` | `"account"` or `"per_call"`        | `per_call`: the agent form shows **TTS Provider** and **Transcription Provider**, and the markup carries `ttsProvider` and `transcriptionProvider` (if `relay_attributes` allows them). `account`: the account's own speech providers apply.    |
 | `send_digits`         | boolean                            | Whether the `press_keys` tool exists and the relay may send `sendDigits`                                                                                                                                                                        |

@@ -98,6 +98,8 @@ class FakeApi:
         form = (
             dict(httpx.QueryParams(request.content.decode())) if request.content else {}
         )
+        if path.startswith(("SIP/", "/v1/")):
+            return json_response({})  # nothing there: see fake_sip for these
         if path == "IncomingPhoneNumbers.json":
             page = int(request.url.params.get("Page", 0))
             items = self.numbers[page * self.page_size : (page + 1) * self.page_size]

@@ -73,6 +73,12 @@ class ResUsers(models.Model):
     # where the SIP phone before 19.0.2.0.0 kept this user's favorites in the
     # browser; set by the upgrade, so each browser of the user moves its own
     voiceml_phone_favorites_from = fields.Char(copy=False, groups="base.group_system")
+    voiceml_extension_ids = fields.One2many(
+        "voiceml.sip.credential",
+        "user_id",
+        "Extensions",
+        groups="voiceml_connector.group_voiceml_admin",
+    )
     voiceml_ring_timeout = fields.Integer("Ring Timeout", default=20)
     voiceml_caller_id_id = fields.Many2one(
         "voiceml.caller.id",
