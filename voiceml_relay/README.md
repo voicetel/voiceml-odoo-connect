@@ -16,7 +16,8 @@ Everything comes from the environment:
 | `RELAY_ODOO_URL`        | —                | `http(s)://` origin of the Odoo instance            |
 | `RELAY_ODOO_DB`         | empty            | Odoo database name; optional                        |
 | `RELAY_ODOO_API_KEY`    | —                | rpc bearer key minted for the relay user            |
-| `RELAY_MAX_SESSIONS`    | `100`            | concurrent sessions and handshakes before 503       |
+| `RELAY_TRUSTED_PROXY`   | empty            | TLS proxy IP whose single `X-Real-IP` is trusted    |
+| `RELAY_MAX_SESSIONS`    | `100`            | live calls and verified upgrades before 503         |
 | `RELAY_IDLE_TIMEOUT`    | `60`             | seconds without input before the call ends          |
 | `RELAY_MAX_FRAME_BYTES` | `65536`          | largest accepted WebSocket frame                    |
 | `RELAY_TIMEOUT`         | `20`             | seconds for each network phase of a request         |
@@ -61,8 +62,16 @@ print(key)
   refused (404 for any other path, 503 over the session cap, 403 on a missing, repeated
   or bad signature or a repeated `Host` header) unless Odoo's `voiceml_relay_verify`
   confirms the `X-Twilio-Signature` against the company's API key. The key never leaves
-  Odoo. A handshake holds a session slot while Odoo is asked, and 503 is the answer when
-  Odoo cannot be reached; a request that got no answer is tried once more first.
+  Odoo. Signature verification uses its own bounded, rate-limited pool: overload returns
+  429 or 503 without reserving a call slot, and only a verified handshake reserves one
+  before the upgrade. A verification that got no answer is tried once more, under the
+  same deadline, and is cancelled if the connection closes.
+
+  Put connection and request limits on `/ws/` at the TLS proxy as well. The proxy must
+  set `Host` and pass `/ws/` through unchanged, and may send one `X-Real-IP` header; set
+  `RELAY_TRUSTED_PROXY` to that proxy's transport address to use it for per-source
+  limits. Headers from any other peer, repeated or malformed headers, and
+  `X-Forwarded-For` are ignored.
 
 ## Deploy
 
