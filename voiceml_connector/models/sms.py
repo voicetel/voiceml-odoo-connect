@@ -7,6 +7,7 @@ import voiceml
 
 from odoo import Command, api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import SQL
 
 from ..tools import client
 from ..tools import media as media_tools
@@ -26,6 +27,38 @@ SMS_STATES = {
     "canceled": "canceled",
 }
 SMS_ERRORS = {"failed", "undelivered"}
+# Monotonic provider order: progress may only move forward, and the first
+# terminal outcome (delivered, canceled or failed) is final.
+STATUS_RANKS = {
+    "queued": 10,
+    "accepted": 10,
+    "scheduled": 10,
+    "sending": 20,
+    "sent": 30,
+    "canceled": 50,
+    "failed": 50,
+    "undelivered": 50,
+    "delivered": 50,
+    "read": 50,
+}
+NOTIFICATION_RANKS = {
+    "ready": 10,
+    "process": 20,
+    "pending": 30,
+    "sent": 50,
+    "canceled": 50,
+    "bounce": 50,
+    "exception": 50,
+}
+STATUS_NOTIFICATIONS = {
+    "queued": "ready",
+    "accepted": "ready",
+    "scheduled": "ready",
+    "sending": "process",
+    "sent": "pending",
+    "delivered": "sent",
+    "read": "sent",
+}
 # Twilio messaging error codes, to the sms module's delivery error types
 ERROR_CODES = {
     "30002": "expired",
@@ -266,6 +299,10 @@ class SmsTracker(models.Model):
     voiceml_sid = fields.Char("VoiceML SID", readonly=True)
     voiceml_company_id = fields.Many2one("res.company", readonly=True)
     voiceml_checked = fields.Datetime("VoiceML Status Checked", readonly=True)
+    voiceml_status = fields.Char("VoiceML Last Status", readonly=True)
+    voiceml_status_rank = fields.Integer(
+        "VoiceML Status Rank", readonly=True, default=0
+    )
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -283,21 +320,79 @@ class SmsTracker(models.Model):
             prepared.append(vals)
         return super().create(prepared)
 
+    def _voiceml_lock(self):
+        """Serialize delivery callbacks for this tracker and refresh its state."""
+        self.ensure_one()
+        self.flush_recordset()
+        self.env.execute_query(
+            SQL(
+                "SELECT 1 FROM %s WHERE id = %s FOR NO KEY UPDATE",
+                SQL.identifier(self._table),
+                self.id,
+            )
+        )
+        self.invalidate_recordset()
+        if self.mail_notification_id:
+            self.mail_notification_id.invalidate_recordset()
+
+    def _voiceml_failure(self, status, error_code, error_message):
+        failure = ERROR_CODES.get(error_code) or (
+            "not_delivered" if status == "undelivered" else None
+        )
+        provider_error = failure or "unknown"
+        failure_type = f"sms_{provider_error}"
+        failure_reason = error_message
+        if failure_type not in self.env["sms.sms"].DELIVERY_ERRORS:
+            failure_type = "unknown"
+            failure_reason = failure_reason or provider_error
+        notification_status = (
+            "bounce"
+            if failure_type in self.env["sms.sms"].BOUNCE_DELIVERY_ERRORS
+            else "exception"
+        )
+        return notification_status, failure_type, failure_reason
+
+    def _voiceml_notify(
+        self, notification_status, failure_type=False, failure_reason=False
+    ):
+        notifications = self.mail_notification_id
+        if not notifications:
+            return
+        notifications.write(
+            {
+                "notification_status": notification_status,
+                "failure_type": failure_type,
+                "failure_reason": failure_reason,
+            }
+        )
+        if not self.env.context.get("sms_skip_msg_notification"):
+            notifications.mail_message_id._notify_message_notification_update()
+
     def _voiceml_status(self, status, error_code, error_message):
-        if (
-            self.mail_notification_id
-            and self.mail_notification_id.notification_status == "sent"
-        ):
-            # Delivery is terminal: a repeated or delayed error cannot undo it.
+        if status not in STATUS_RANKS:
+            return
+        self._voiceml_lock()
+        notification = self.mail_notification_id
+        rank = self.voiceml_status_rank or NOTIFICATION_RANKS.get(
+            notification.notification_status, 0
+        )
+        next_rank = STATUS_RANKS[status]
+        if next_rank <= rank:
             return
         if status in SMS_ERRORS:
-            failure = ERROR_CODES.get(error_code) or (
-                "not_delivered" if status == "undelivered" else None
+            outcome = self._voiceml_failure(status, error_code, error_message)
+            notification_status, failure_type, failure_reason = outcome
+        elif status == "canceled":
+            notification_status, failure_type, failure_reason = (
+                "canceled",
+                False,
+                False,
             )
-            return self.with_context(
-                sms_known_failure_reason=error_message
-            )._action_update_from_provider_error(failure or "unknown")
-        return self._action_update_from_sms_state(SMS_STATES[status])
+        else:
+            notification_status = STATUS_NOTIFICATIONS[status]
+            failure_type = failure_reason = False
+        self._voiceml_notify(notification_status, failure_type, failure_reason)
+        self.write({"voiceml_status": status, "voiceml_status_rank": next_rank})
 
     @api.model
     def _voiceml_reconcile_receipts(self, limit=50):
@@ -311,7 +406,11 @@ class SmsTracker(models.Model):
             [
                 ("voiceml_sid", "!=", False),
                 ("voiceml_company_id", "!=", False),
-                ("mail_notification_id.notification_status", "=", "pending"),
+                (
+                    "mail_notification_id.notification_status",
+                    "in",
+                    ("ready", "process", "pending"),
+                ),
                 ("write_date", "<", now - RECONCILE_AFTER),
                 ("create_date", ">", now - RECONCILE_UNTIL),
                 "|",
@@ -350,7 +449,7 @@ class SmsTracker(models.Model):
             str(message.error_code) if message.error_code else None,
             message.error_message,
         )
-        if status in SMS_ERRORS or SMS_STATES[status] == "sent":
+        if status in SMS_ERRORS or SMS_STATES[status] in ("sent", "canceled"):
             self.env["sms.sms"].sudo().search(
                 [("uuid", "=", self.sms_uuid), ("to_delete", "=", False)]
             ).to_delete = True
