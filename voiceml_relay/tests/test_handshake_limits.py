@@ -146,14 +146,10 @@ async def test_trusted_proxy_real_ip_selects_the_source(
     monkeypatch.setattr(handshake_limits, "GLOBAL_BURST", 100)
     proxied = dataclasses.replace(CONFIG, max_sessions=2, trusted_proxy="127.0.0.1")
     async with stack(proxied, PROFILES["voiceml"]) as rig:
-        first = await open_socket(
-            rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"}
-        )
+        first = await open_socket(rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"})
         async with first:
             with pytest.raises(InvalidStatus) as caught:
-                await open_socket(
-                    rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"}
-                )
+                await open_socket(rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"})
             assert caught.value.response.status_code == 429
             second = await open_socket(
                 rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.8"}
@@ -169,18 +165,12 @@ async def test_untrusted_real_ip_header_is_ignored(
     monkeypatch.setattr(handshake_limits, "SOURCE_BURST", 1)
     monkeypatch.setattr(handshake_limits, "SOURCE_RATE", 0.001)
     monkeypatch.setattr(handshake_limits, "GLOBAL_BURST", 100)
-    plain = Config(
-        "127.0.0.1:0", "https://odoo.example.com", "test", KEY, 2, 3.0, 4096
-    )
+    plain = Config("127.0.0.1:0", "https://odoo.example.com", "test", KEY, 2, 3.0, 4096)
     async with stack(plain, PROFILES["voiceml"]) as rig:
-        first = await open_socket(
-            rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"}
-        )
+        first = await open_socket(rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.7"})
         async with first:
             with pytest.raises(InvalidStatus) as caught:
-                await open_socket(
-                    rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.8"}
-                )
+                await open_socket(rig, "127.0.0.1", True, {"X-Real-IP": "203.0.113.8"})
             assert caught.value.response.status_code == 429
             assert list(rig.relay.handshakes.sources) == ["127.0.0.1"]
 
