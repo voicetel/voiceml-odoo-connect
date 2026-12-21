@@ -36,3 +36,8 @@ access_queue_user,queue user,model_voiceml_queue,group_voiceml_user,1,0,0,0
 access_queue_admin,queue admin,model_voiceml_queue,group_voiceml_admin,1,1,1,1
 access_queue_call_admin,queue call admin,model_voiceml_queue_call,group_voiceml_admin,1,1,1,1
 access_queue_call_webhook,queue call webhook,model_voiceml_queue_call,group_voiceml_webhook,1,1,1,0
+access_sip_domain_admin,sip domain admin,model_voiceml_sip_domain,group_voiceml_admin,1,1,1,1
+access_sip_credential_list_admin,sip credential list admin,model_voiceml_sip_credential_list,group_voiceml_admin,1,1,1,1
+access_sip_credential_admin,sip credential admin,model_voiceml_sip_credential,group_voiceml_admin,1,1,1,1
+access_sip_credential_wizard_admin,sip credential wizard admin,model_voiceml_sip_credential_wizard,group_voiceml_admin,1,1,1,1
+access_sip_password_admin,sip password admin,model_voiceml_sip_password,group_voiceml_admin,1,1,1,1

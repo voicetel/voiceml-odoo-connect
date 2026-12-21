@@ -26,6 +26,7 @@
         "views/voiceml_menu_views.xml",
         "views/res_users_views.xml",
         "views/voiceml_call_views.xml",
+        "views/voiceml_sip_views.xml",
         "views/sms_views.xml",
     ],
     "assets": {
