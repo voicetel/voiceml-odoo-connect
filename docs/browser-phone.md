@@ -462,6 +462,30 @@ so (`reconnecting`, `reconnected`). The panel keeps the call meanwhile:
 The phone's own state in the header is separate: it can show **Offline** while the SDK
 signs in again.
 
+### Call quality
+
+The provider's SDK measures a call and raises quality warnings (`warning` and
+`warning-cleared`). While one is in force for the call on screen, the panel and the mini
+phone say so:
+
+| Notice                                                      | When                                                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| The network is poor: the sound may break up.                | Any warning about the network, such as `high-jitter`, `high-rtt`, `low-mos` or packet loss |
+| Your microphone sends no sound. Check that it is not muted. | `constant-audio-input-level` alone, and the user has not muted the call                    |
+
+- The notice goes when the last warning clears. It is not shown while the call is on
+  hold or reconnecting. Each of two lines keeps its own warnings.
+- `constant-audio-output-level` is ignored: the other party may simply be silent.
+- Only a warning's name is used. The measures and network addresses that come with it
+  are not shown, logged or sent to Odoo.
+
+**Rating a call.** After an answered call the panel asks "How was the sound of the last
+call?". A thumb up sends a score of 5; a thumb down asks what was wrong (choppy sound,
+one side heard nothing, long delay, noise, echo, the call dropped) and sends a score of
+1 with that issue. The SDK sends it to the provider (`call.postFeedback()`); Odoo keeps
+nothing. Nothing is sent unless the user presses a button, and the question goes with
+the next call. It is not asked after a conference or a practice call.
+
 ## Calls from the browser
 
 With a registered phone, the dial field and its contact search, the recent calls, the

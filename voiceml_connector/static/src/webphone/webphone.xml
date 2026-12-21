@@ -408,6 +408,64 @@
                         <i class="fa fa-refresh me-1" />Connection lost. Reconnecting…
                     </div>
                     <div
+                        t-if="qualityNotice"
+                        class="o_voiceml_quality small text-warning mb-2"
+                        role="status"
+                    >
+                        <i class="fa fa-signal me-1" />
+                        <t t-esc="qualityNotice" />
+                    </div>
+                    <div
+                        t-if="state.feedback and !state.phase"
+                        class="o_voiceml_feedback small mb-2"
+                    >
+                        <div class="d-flex align-items-center gap-1">
+                            <span
+                                class="flex-grow-1"
+                            >How was the sound of the last call?</span>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary"
+                                t-on-click="sendFeedback"
+                                title="The sound was good"
+                            >
+                                <i class="fa fa-thumbs-o-up" />
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary"
+                                t-on-click="askProblem"
+                                t-att-aria-expanded="state.feedback === 'problem' ? 'true' : 'false'"
+                                title="There was a sound problem"
+                            >
+                                <i class="fa fa-thumbs-o-down" />
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-link text-muted"
+                                t-on-click="forgetFeedback"
+                                title="Do not rate the call"
+                            >
+                                <i class="fa fa-times" />
+                            </button>
+                        </div>
+                        <div
+                            t-if="state.feedback === 'problem'"
+                            class="d-flex flex-wrap gap-1 mt-1"
+                        >
+                            <button
+                                t-foreach="soundProblems"
+                                t-as="problem"
+                                t-key="problem.issue"
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary"
+                                t-on-click="sendFeedback"
+                                t-att-data-issue="problem.issue"
+                                t-esc="problem.label"
+                            />
+                        </div>
+                    </div>
+                    <div
                         t-if="state.tones"
                         class="o_voiceml_tones small text-muted mb-2"
                     >Tones: <t t-esc="state.tones" /></div>
@@ -1426,6 +1484,12 @@
                     class="o_voiceml_mini_reconnecting small text-warning mb-1"
                     role="status"
                 >Reconnecting…</div>
+                <div
+                    t-if="qualityNotice"
+                    class="o_voiceml_mini_quality small text-warning mb-1"
+                    role="status"
+                    t-esc="qualityNotice"
+                />
                 <div
                     t-if="state.conference"
                     class="o_voiceml_mini_conference small text-info mb-1"

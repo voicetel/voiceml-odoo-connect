@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 14:03+0000\n"
-"PO-Revision-Date: 2026-12-21 14:03+0000\n"
+"POT-Creation-Date: 2026-12-21 14:33+0000\n"
+"PO-Revision-Date: 2026-12-21 14:33+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -2915,6 +2915,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Choppy sound"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/card.xml:0
 msgid "Close the number card"
 msgstr ""
@@ -3352,6 +3358,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Do not rate the call"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/card.xml:0
 msgid "Done"
 msgstr ""
@@ -3403,6 +3415,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_menu_option_digit_uniq
 msgid "Each key can be used only once in a menu."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Echo"
 msgstr ""
 
 #. module: voiceml_connector
@@ -4314,6 +4332,12 @@ msgid "Hour, 0-24. Equal opening and closing hours close the whole day."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "How was the sound of the last call?"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_ir_attachment__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_mail_message__id
 #: model:ir.model.fields,field_description:voiceml_connector.field_mail_notification__id
@@ -4694,6 +4718,12 @@ msgid "Logged"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Long delay"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__call_timezone__met
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_number__business_hours_tz__met
 msgid "MET"
@@ -5022,6 +5052,12 @@ msgid "Nobody is parked in this slot."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Noise"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_agent__interruptible__none
 msgid "None"
 msgstr ""
@@ -5145,6 +5181,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "On hold:"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "One side heard nothing"
 msgstr ""
 
 #. module: voiceml_connector
@@ -6653,6 +6695,12 @@ msgid "Thank you, goodbye."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Thank you."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/res_partner.py:0
 msgid "The AI-call consent date cannot be in the future."
@@ -6804,6 +6852,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
 msgid "The browser will ask"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "The call dropped"
 msgstr ""
 
 #. module: voiceml_connector
@@ -6984,6 +7038,12 @@ msgid "The microphone works: it heard a sound."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "The network is poor: the sound may break up."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/tools/sms_api.py:0
 msgid ""
@@ -7143,6 +7203,12 @@ msgid "The provider was asked to record this agent call."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "The rating could not be sent."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
 msgid "The record name cannot be blank."
@@ -7183,6 +7249,12 @@ msgstr ""
 msgid ""
 "The signing key SID is SK and the TwiML App SID is AP, each followed by 32 "
 "hexadecimal digits."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "The sound was good"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7256,6 +7328,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_phone.py:0
 msgid "There is no such parking slot."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "There was a sound problem"
 msgstr ""
 
 #. module: voiceml_connector
@@ -8088,6 +8166,12 @@ msgstr ""
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid ""
 "Your calls are placed from your phone: it rings first, then the number."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "Your microphone sends no sound. Check that it is not muted."
 msgstr ""
 
 #. module: voiceml_connector
