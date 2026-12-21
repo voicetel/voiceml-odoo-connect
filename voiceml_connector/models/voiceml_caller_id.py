@@ -1,5 +1,8 @@
+from psycopg2.errors import UniqueViolation
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools import mute_logger
 
 from ..tools import client
 from .voiceml_number import E164
@@ -39,6 +42,10 @@ class VoiceMLCallerId(models.Model):
     _phone_uniq = models.Constraint(
         "UNIQUE (company_id, phone)", "This caller ID already exists."
     )
+    _default_uniq = models.UniqueIndex(
+        "(company_id) WHERE is_default",
+        "Each company has one default caller ID.",
+    )
 
     @api.constrains("phone")
     def _check_phone(self):
@@ -75,19 +82,38 @@ class VoiceMLCallerId(models.Model):
                 vals["phone"] = (
                     self._phone_format(number=vals["phone"]) or vals["phone"]
                 )
-        return super().create(vals_list)
+        try:
+            with mute_logger("odoo.sql_db"), self.env.cr.savepoint():
+                records = super().create(vals_list)
+                records.flush_recordset()
+        except UniqueViolation as exc:
+            raise ValidationError(
+                self.env._("Each company has one default caller ID.")
+            ) from exc
+        return records
 
     def write(self, vals):
         if "phone" in vals and self.filtered(lambda c: c.state != "new"):
             raise UserError(self.env._("Add a new caller ID to use another number."))
-        return super().write(vals)
+        if not ({"is_default", "company_id"} & set(vals)):
+            return super().write(vals)
+        try:
+            with mute_logger("odoo.sql_db"), self.env.cr.savepoint():
+                result = super().write(vals)
+                self.flush_recordset()
+        except UniqueViolation as exc:
+            raise ValidationError(
+                self.env._("Each company has one default caller ID.")
+            ) from exc
+        return result
 
     def action_set_default(self):
         self.ensure_one()
-        self.search(
-            [("company_id", "=", self.company_id.id), ("is_default", "=", True)]
-        ).is_default = False
-        self.is_default = True
+        with self.env.cr.savepoint():
+            self.search(
+                [("company_id", "=", self.company_id.id), ("is_default", "=", True)]
+            ).write({"is_default": False})
+            self.write({"is_default": True})
 
     def action_verify(self):
         self.ensure_one()
