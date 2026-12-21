@@ -1,6 +1,7 @@
 import logging
 from ast import literal_eval
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from psycopg2 import IntegrityError
 
@@ -972,6 +973,40 @@ class TestSipTrunks(SipCase):
             trunk.voice_url = "ftp://example.com"
         self.counts()
 
+    def test_a_load_replaces_what_a_trunk_points_at(self):
+        """The old policy and domain are gone before the trunk is loaded."""
+        policy = self.api.add("v1/ConnectionPolicies", friendly_name="Old")
+        domain = self.api.add(DOMAINS, domain_name="old.example.com")
+        trunk = self.api.add(
+            "v1/ByocTrunks",
+            friendly_name="Trunk",
+            connection_policy_sid=policy["sid"],
+            from_domain_sid=domain["sid"],
+        )
+        self.counts(added=3)
+        del self.api.items["v1/ConnectionPolicies"][policy["sid"]]
+        del self.api.items[DOMAINS][domain["sid"]]
+        policy = self.api.add("v1/ConnectionPolicies", friendly_name="New")
+        trunk.update(connection_policy_sid=policy["sid"], from_domain_sid=None)
+        self.counts(added=1, changed=1, removed=2)
+        here = self.env["voiceml.byoc.trunk"].search([])
+        self.assertEqual(here.sid, trunk["sid"])
+        self.assertEqual(here.policy_id.friendly_name, "New")
+        self.assertFalse(here.from_domain_id)
+        self.counts()
+        self.assertFalse(self.api.sent, "a load sends nothing")
+
+    def test_a_domain_is_created_with_its_trunk(self):
+        trunk = self.env["voiceml.byoc.trunk"].create({"friendly_name": "T"})
+        self.api.sent.clear()
+        with Form(self.env["voiceml.sip.domain"]) as form:
+            form.domain_name = "a.example.com"
+            form.byoc_trunk_id = trunk
+        self.assertEqual([sent[:2] for sent in self.api.sent], [("POST", DOMAINS)])
+        self.assertEqual(self.api.sent[0][2]["byoc_trunk_sid"], trunk.sid)
+        self.assertEqual(form.record.byoc_trunk_id, trunk)
+        self.counts()
+
 
 @tagged("post_install", "-at_install")
 class TestSipSync(SipCase):
@@ -1048,6 +1083,39 @@ class TestSipSync(SipCase):
         self._cron()
         self.assertFalse(Domain.search([]))
         self.assertEqual(self._lines()["voiceml.sip.domain"].removed, 1)
+
+    def test_whatever_goes_wrong_stays_with_its_company(self):
+        self.api.add(DOMAINS, domain_name="a.example.com")
+        first = self.env["res.company"].create(
+            {
+                "name": "Another",
+                "voiceml_provider": PROVIDER,
+                "voiceml_account_sid": "AC" + "b" * 32,
+                "voiceml_api_key": "k",
+                "voiceml_sip_sync": "hourly",
+            }
+        )
+        self.company.voiceml_sip_sync = "hourly"
+        Company = type(self.env["res.company"])
+        load = Company._voiceml_load_sip
+
+        def broken(company):
+            if company == first:
+                raise KeyError("page")
+            return load(company)
+
+        with (
+            patch.object(Company, "_voiceml_load_sip", broken),
+            self.assertLogs("odoo.addons.voiceml_connector", "ERROR"),
+        ):
+            self._cron()
+        self.assertEqual(
+            {line.error for line in self._lines(first).values()},
+            {"Something went wrong; the server's log says what."},
+        )
+        self.assertFalse(first.voiceml_sip_synced_at)
+        self.assertTrue(self.company.voiceml_sip_synced_at)
+        self.assertEqual(len(self.env["voiceml.sip.domain"].search([])), 1)
 
     def test_sync_account_loads_it_too(self):
         self.api.add(DOMAINS, domain_name="a.example.com")

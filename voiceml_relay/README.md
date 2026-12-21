@@ -84,5 +84,5 @@ pip install . && RELAY_BIND=0.0.0.0:8765 RELAY_ODOO_URL=... \
 ```
 
 The Dockerfile exposes 8765 and carries a `HEALTHCHECK` against `/health`. The check
-follows the port of `RELAY_BIND`, so a different bind needs no other change than
-publishing that port.
+asks the address in `RELAY_BIND`, or the loopback address when that is `0.0.0.0` or
+`[::]`, so a different bind needs no other change than publishing its port.
