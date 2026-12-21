@@ -223,6 +223,10 @@ The panel names the SDK's error when it can:
 | The call's audio could not be connected. The network may block it: check the firewall.        | 53405     | The media path; see [There is no audio](#there-is-no-audio)                                                                     |
 | The phone could not complete the call.                                                        | Any other | The browser's developer console shows the SDK's error. A call refused by Odoo before it starts shows Odoo's own message instead |
 
+**"Connection lost. Reconnecting…" keeps coming back.** The browser loses its connection
+to the provider during calls. Check the Wi-Fi or VPN first, then a proxy or firewall
+that closes long-lived WebSocket connections or idle UDP flows.
+
 ### Incoming calls do not ring the browser
 
 1. **Ring Browser Phone** is set per company: check it on the user's **VoiceML** tab
