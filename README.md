@@ -130,6 +130,12 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 - **Caller IDs:** account numbers, plus external numbers verified by a call.
 - Setup and behaviour are in [Browser phone](docs/browser-phone.md).
 
+### 📠 SIP
+
+- **Domains, extensions, IP access, trunking and BYOC** of the account are loaded into Odoo, on demand or by schedule, and changed from it.
+- **New Extension** gives a user a desk phone or softphone line in one step. Its password is shown once and never stored.
+- See [SIP](docs/sip.md).
+
 ### Call log, recordings and transcripts
 
 - Every call is a `voiceml.call` record: direction, numbers, contact, user, status, duration and price, with a one-line note in the contact's chatter when it ends and a notification for missed calls.
@@ -177,7 +183,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 Read these before deploying. The full list is in [`docs/limitations.md`](docs/limitations.md).
 
 - **Live verification is not complete.** The suites run against mock providers and a mocked browser SDK. The browser phone's registration on the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk), and calls to a colleague, Do Not Disturb, hold, resume, a second call during a call, transfer, call parking, conferencing, inbound queues, recording, texts in the panel, calls placed from the user's own phone, the mini phone's own window and several tabs sharing one phone on either provider, have not been verified live yet. Behaviour that the providers' published documentation does not settle is marked *unverified live* in the documentation.
-- **No SIP management.** SIP domains, credentials, extensions, desk-phone provisioning, SIP trunking and BYOC are not managed here; the browser phone dials phone numbers, and colleagues by name.
+- **SIP is managed, not used by Odoo's own calls.** Domains, credentials, extensions, IP access, trunking and BYOC are loaded from the account and changed from Odoo ([SIP](docs/sip.md)). A call to a user does not ring their extension yet, calls placed from a desk phone are not in Odoo's log, and a phone is not provisioned from Odoo: you enter the extension and its password in it. The browser phone needs no SIP settings; it dials phone numbers, and colleagues by name.
 - **Browser recording has no pause**, and the only notice to the other party is the optional tone, which is not sent on Twilio. Check the law where you and your callers are before recording.
 - **Conferencing is bounded and host-controlled.** Up to ten participants; the host's departure ends the room, a guest's does not. A host who never joins is cleaned up after five minutes, and an ignored browser invitation expires after two minutes. Participant controls and audio stay in the tab with the phone.
 - **Inbound queues are bounded.** Queues hold 1 to 5000 callers and wait 5 to 600 seconds; full or agentless queues take the fallback. Pickup uses call-specific REST dequeue to the selected agent's browser; the first agent wins and the provider's Dial timeout owns the ringing result. Transfer is to a phone number or to a colleague, blind or after a consultation; the call on hold and the consultation must be in the same tab, the one with the phone. The panel holds two calls at most, the call on screen and one other; on Twilio, one call on hold per user, and no switching between two live calls. A parked call waits three minutes, then rings the user who parked it.
