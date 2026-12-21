@@ -3411,24 +3411,25 @@ export class Webphone extends Component {
 
     /**
      * The favorites of this browser, and once, those the SIP phone of an
-     * earlier version kept under its own key (`legacyKey`).
+     * earlier version kept under a key for each extension (`legacyKeys`).
      */
-    loadFavorites(legacyKey) {
+    loadFavorites(legacyKeys = []) {
         this.state.favorites = this.readFavorites(this.favoritesKey);
-        if (!legacyKey || legacyKey === this.favoritesKey) {
-            return;
-        }
-        const legacy = this.readFavorites(legacyKey);
+        const keys = legacyKeys.filter((key) => key !== this.favoritesKey);
+        const legacy = keys.flatMap((key) => this.readFavorites(key));
         if (legacy.length) {
+            // Past the limit, the browser phone's own are the ones kept
             this.state.favorites = [
                 ...new Set([...this.state.favorites, ...legacy]),
-            ].slice(-50);
+            ].slice(0, 50);
             this.saveFavorites();
         }
-        // Odoo keeps naming the old key: each of the user's browsers moves its
-        // own copy once, and forgets it.
+        // Odoo keeps naming the old keys: each of the user's browsers moves its
+        // own copies once, and forgets them.
         try {
-            browser.localStorage.removeItem(legacyKey);
+            for (const key of keys) {
+                browser.localStorage.removeItem(key);
+            }
         } catch {
             // Moved again next time, which changes nothing.
         }
