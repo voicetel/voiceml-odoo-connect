@@ -403,6 +403,23 @@ says so ("The chosen microphone is not connected: the browser's default is used.
 it is back. A device that cannot be used when it is chosen says "This device could not
 be used." and the choice is not kept.
 
+### Mute and hang-up keys
+
+On VoiceML, the mute and hang-up keys that the browser hands to a page act on the call
+on screen: the keys of some headsets, and the controls a system or a browser shows for a
+page in a call. The panel uses the SDK's `device.audio.hardwareControls`, which sits on
+the browser's Media Session (`togglemicrophone` and `hangup`).
+
+- The keys are taken when a call is answered, only in the tab that has the audio, and
+  let go when no answered call is on screen. A call that rings is not answered or
+  declined by a key.
+- The key and the panel's **Mute** button share one state. After **Switch** or **Hold
+  and answer** the keys act on the line on screen.
+- Which keys exist depends on the browser, the system and the headset. Where one is
+  missing nothing is shown, and the panel's buttons work as always. **Audio details**
+  says what the browser offers.
+- On Twilio the keys are not used: its SDK has no such interface.
+
 When a microphone or speaker in use is unplugged during a call (the SDK's `deviceChange`
 event with the lost devices), the panel says "A microphone or speaker in use was
 disconnected. The phone uses the browser's default device."
