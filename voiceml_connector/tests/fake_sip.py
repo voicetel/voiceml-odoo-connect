@@ -10,6 +10,12 @@ ID = "[A-Z]{2}[0-9a-f]{32}"
 # collection path: (the list's member, the SID's prefix)
 COLLECTIONS = {
     "SIP/Domains": ("domains", "SD"),
+    "SIP/Domains/*/CredentialListMappings": ("credential_list_mappings", ""),
+    "SIP/Domains/*/IpAccessControlListMappings": (
+        "ip_access_control_list_mappings",
+        "",
+    ),
+    "SIP/Domains/*/Auth/Registrations/CredentialListMappings": ("contents", ""),
     "SIP/IpAccessControlLists": ("ip_access_control_lists", "AL"),
     "SIP/IpAccessControlLists/*/IpAddresses": ("ip_addresses", "IP"),
     "SIP/CredentialLists": ("credential_lists", "CL"),
@@ -67,6 +73,11 @@ class FakeSip:
         if self._collection(path):
             if request.method == "GET":
                 return self._list(request, path)
+            if path.endswith("Mappings"):  # it has the SID of the list it maps
+                form = {"sid": next(iter(form.values()))}
+                if form["sid"] in self.items.get(path, {}):
+                    message = f"{form['sid']} already associated"
+                    return json_response({"message": message, "code": 21231}, 400)
             item = self.add(path, **form)
             answer = {key: item[key] for key in item if key != "password"}
             return json_response(answer, 201)

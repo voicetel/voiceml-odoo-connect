@@ -438,7 +438,9 @@ order they are loaded.
 ## `voiceml.sip.domain`: SIP domains
 
 Synced, see above and [SIP](sip.md#domains). `domain_name` is set at creation only.
-`recording_mode` and `recording_trim` are read and sent with requests of their own.
+`recording_mode` and `recording_trim` are read and sent with requests of their own, and
+so are the lists it accepts: `register_credential_list_ids`, `call_credential_list_ids`
+and `call_ip_list_ids`. `registration_state` says what keeps devices from working.
 `has_device_settings` says whether the company's provider has the transfer settings.
 
 ## `voiceml.sip.credential.list` and `voiceml.sip.credential`

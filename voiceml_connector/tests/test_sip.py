@@ -140,7 +140,7 @@ class TestSipDomains(SipCase):
         self.api.sent.clear()
         domain.write({"voice_url": False})
         self.assertFalse(self.api.sent, "an unchanged value is not sent")
-        self.counts(changed=0 if PROVIDER == "voiceml" else 1)
+        self.counts()
 
         self.api.sent.clear()
         domain.unlink()
@@ -182,7 +182,7 @@ class TestSipDomains(SipCase):
             {"friendly_name": "A"},
         )
         self.assertFalse(domains[0].friendly_name)
-        self.counts(changed=1 if PROVIDER == "voiceml" else 2)
+        self.counts(changed=1)
         self.assertEqual(domains[0].friendly_name, "A")
 
     def test_checked_before_it_is_sent(self):
@@ -553,4 +553,123 @@ class TestSipIpLists(SipCase):
         ):
             with self.assertRaises(ValidationError), self.env.cr.savepoint():
                 self._save(("A", address, bits))
+        self.assertFalse(self.api.sent)
+
+
+@tagged("post_install", "-at_install")
+class TestSipMappings(SipCase):
+    CALLS = "CredentialListMappings"
+    REGISTER = "Auth/Registrations/CredentialListMappings"
+    ADDRESSES = "IpAccessControlListMappings"
+
+    def setUp(self):
+        super().setUp()
+        self.lists = self.env["voiceml.sip.credential.list"].create(
+            [{"friendly_name": name} for name in ("One", "Two")]
+        )
+        self.ips = self.env["voiceml.sip.ip.list"].create({"friendly_name": "PBX"})
+        self.domain = self.env["voiceml.sip.domain"].create(
+            {"domain_name": "a.example.com"}
+        )
+        self.path = f"{DOMAINS}/{self.domain.sid}"
+        self.api.sent.clear()
+
+    def test_load(self):
+        one, two = self.lists
+        for surface, lists in (
+            (self.CALLS, one | two),
+            (self.REGISTER, two),
+            (self.ADDRESSES, self.ips),
+        ):
+            for item in lists:
+                self.api.items.setdefault(f"{self.path}/{surface}", {})[item.sid] = {
+                    "sid": item.sid
+                }
+        # a list of the account that Odoo does not know yet
+        new = self.api.add("SIP/CredentialLists", friendly_name="Three")
+        self.api.items[f"{self.path}/{self.CALLS}"][new["sid"]] = {"sid": new["sid"]}
+        self.load()
+        three = self.env["voiceml.sip.credential.list"].search(
+            [("sid", "=", new["sid"])]
+        )
+        self.assertEqual(self.domain.call_credential_list_ids, one | two | three)
+        self.assertEqual(self.domain.register_credential_list_ids, two)
+        self.assertEqual(self.domain.call_ip_list_ids, self.ips)
+        self.assertFalse(self.api.sent)
+        self.counts()
+        del self.api.items[f"{self.path}/{self.CALLS}"][one.sid]
+        self.counts(changed=1)
+        self.assertEqual(self.domain.call_credential_list_ids, two | three)
+
+    def test_change(self):
+        one, two = self.lists
+        with Form(self.domain) as form:
+            form.call_credential_list_ids.add(one)
+            form.register_credential_list_ids.add(one)
+            form.call_ip_list_ids.add(self.ips)
+        self.assertCountEqual(
+            self.api.sent,
+            [
+                (
+                    "POST",
+                    f"{self.path}/{self.CALLS}",
+                    {"credential_list_sid": one.sid},
+                ),
+                (
+                    "POST",
+                    f"{self.path}/{self.REGISTER}",
+                    {"credential_list_sid": one.sid},
+                ),
+                (
+                    "POST",
+                    f"{self.path}/{self.ADDRESSES}",
+                    {"ip_access_control_list_sid": self.ips.sid},
+                ),
+            ],
+        )
+        self.api.sent.clear()
+        self.domain.call_credential_list_ids = two
+        self.assertEqual(
+            [sent[:2] for sent in self.api.sent],
+            [
+                ("POST", f"{self.path}/{self.CALLS}"),
+                ("DELETE", f"{self.path}/{self.CALLS}/{one.sid}"),
+            ],
+            "exactly that mapping, and the other surfaces are left alone",
+        )
+        self.counts()
+
+    def test_created_with_its_lists(self):
+        domain = self.env["voiceml.sip.domain"].create(
+            {
+                "domain_name": "b.example.com",
+                "register_credential_list_ids": self.lists.ids,
+            }
+        )
+        path = f"{DOMAINS}/{domain.sid}/{self.REGISTER}"
+        self.assertEqual(set(self.api.items[path]), set(self.lists.mapped("sid")))
+
+    def test_what_is_missing_is_said(self):
+        one, _two = self.lists
+        for values, state in (
+            ({"sip_registration": True}, "no_list"),
+            ({"register_credential_list_ids": one.ids}, "no_calls"),
+            ({"call_credential_list_ids": one.ids}, False),
+            ({"sip_registration": False}, "off"),
+        ):
+            self.domain.write(values)
+            self.assertEqual(self.domain.registration_state, state)
+
+    def test_lists_of_another_company(self):
+        other = self.env["res.company"].create({"name": "Other"})
+        theirs = (
+            self.env["voiceml.sip.credential.list"]
+            .with_context(voiceml_sync=True)
+            .create({"friendly_name": "X", "company_id": other.id, "sid": "x"})
+        )
+        self.refused(
+            "company",
+            self.domain.write,
+            {"call_credential_list_ids": theirs.ids},
+        )
         self.assertFalse(self.api.sent)

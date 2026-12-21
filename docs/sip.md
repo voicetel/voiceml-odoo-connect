@@ -40,6 +40,21 @@ A domain is where SIP devices sign in and where SIP calls arrive.
 | **Record Device Calls**, **Silence at Start and End** | Whether the provider records the calls that the domain's devices place. VoiceML only. These calls do not pass through Odoo: the company's recording settings do not apply to them, and the recordings stay at the provider |
 | **BYOC Trunk SID**                                    | The trunk of your own carrier for the domain                                                                                                                                                                               |
 
+### Who is let in
+
+Three choices on the domain, each a set of lists:
+
+| Field                                 | Effect                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Credential Lists for Registration** | Devices sign in with a credential of these lists. It lets calls ring them; on its own it does not let them call |
+| **Credential Lists for Calls**        | A call into the domain is let in with a credential of these lists. A device needs it to place calls             |
+| **IP Access Lists for Calls**         | A call from one of these addresses is let in without a password                                                 |
+
+A phone that both rings and calls has its list in the first two. The form warns when
+devices may register but no list is chosen, when lists are chosen but registration is
+off, and when a list's devices can be rung but not call. A domain that accepts nothing
+for calls refuses them all.
+
 Deleting a domain signs its devices out for good.
 
 ## Credential lists

@@ -344,11 +344,11 @@ class ResCompany(models.Model):
     def _voiceml_sip_kinds(self):
         """The synced SIP models, each after those its records point at."""
         return [
-            "voiceml.sip.domain",
             "voiceml.sip.credential.list",
             "voiceml.sip.credential",
             "voiceml.sip.ip.list",
             "voiceml.sip.ip.address",
+            "voiceml.sip.domain",
         ]
 
     def _voiceml_sync_lock(self):

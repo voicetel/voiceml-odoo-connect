@@ -2,11 +2,12 @@
 
 import re
 from contextlib import suppress
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import voiceml
 
-from odoo import api, fields, models
+from odoo import Command, api, fields, models
 from odoo.exceptions import UserError
 
 from ..tools import client, profile
@@ -28,6 +29,7 @@ class VoiceMLSyncMixin(models.AbstractModel):
 
     _name = "voiceml.sync.mixin"
     _description = "VoiceML Synced Resource"
+    _check_company_auto = True
 
     _voiceml_prefix = ""  # of the resource's SID
     _voiceml_items = ""  # the member of a list page that holds the resources
@@ -60,12 +62,18 @@ class VoiceMLSyncMixin(models.AbstractModel):
     # from the provider
 
     @api.model
-    def _voiceml_pages(self, resource):
-        """Every item of a listing. The v1 and the 2010 pages name the next one
-        differently, and both as a URL whose query is all that matters."""
+    def _voiceml_pages(self, resource, items=None):
+        """Every item of a listing, found in the member ``items`` of a page.
+
+        The v1 and the 2010 pages name the next one differently, and both as a URL
+        whose query is all that matters.
+        """
+        items = items or self._voiceml_items
         page = resource.list(page_size=PAGE_SIZE)
         for _number in range(MAX_PAGES):
-            yield from getattr(page, self._voiceml_items)
+            for item in getattr(page, items):
+                # a member the SDK's page does not declare comes as it was sent
+                yield SimpleNamespace(**item) if isinstance(item, dict) else item
             meta = getattr(page, "meta", None)
             url = meta.next_page_url if meta else getattr(page, "next_page_uri", None)
             if not url:
@@ -108,7 +116,10 @@ class VoiceMLSyncMixin(models.AbstractModel):
 
     @api.model
     def _voiceml_read_extras(self, sdk, sid, links):
-        """Odoo's values for the fields in ``_voiceml_extras``, asked for apart."""
+        """Odoo's values for the fields in ``_voiceml_extras``, asked for apart.
+
+        A many2many is a list of ids.
+        """
         return {}
 
     @api.model
@@ -124,7 +135,8 @@ class VoiceMLSyncMixin(models.AbstractModel):
                 for record in Kind.env[field.comodel_name].search(mine)
             }
             for name, field in self._fields.items()
-            if name in self._voiceml_map and field.type == "many2one"
+            if name in (*self._voiceml_map, *self._voiceml_extras)
+            and field.type in ("many2one", "many2many")
         }
         if self._voiceml_parent:
             parents = Kind.env[self._fields[self._voiceml_parent].comodel_name].search(
@@ -156,18 +168,34 @@ class VoiceMLSyncMixin(models.AbstractModel):
             values = {
                 name: value
                 for name, value in remote[key].items()
-                if record._fields[name].convert_to_write(record[name], record) != value
+                if not record._voiceml_holds(name, value)
             }
             if values:
-                record.write(values)
+                record.write(Kind._voiceml_commands(values))
                 changed += 1
         new = [
-            {**values, "sid": key, "company_id": company.id}
+            {**Kind._voiceml_commands(values), "sid": key, "company_id": company.id}
             for key, values in remote.items()
             if key not in kept
         ]
         Kind.create(new)
         return len(new), changed, removed
+
+    def _voiceml_holds(self, name, value):
+        """Whether the field already has the ``value`` that was loaded."""
+        field = self._fields[name]
+        if field.type == "many2many":
+            return set(self[name].ids) == set(value)
+        return field.convert_to_write(self[name], self) == value
+
+    @api.model
+    def _voiceml_commands(self, values):
+        return {
+            name: [Command.set(value)]
+            if self._fields[name].type == "many2many"
+            else value
+            for name, value in values.items()
+        }
 
     def action_voiceml_load(self):
         """The button above a list."""

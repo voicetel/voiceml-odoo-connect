@@ -1,6 +1,9 @@
 """The account's SIP configuration."""
 
+from contextlib import suppress
 from urllib.parse import urlsplit
+
+import voiceml
 
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
@@ -15,6 +18,27 @@ RECORDING_MODES = [
     ("record-from-ringing-dual", "From the First Ring, Two Channels"),
     ("record-from-answer-dual", "From the Answer, Two Channels"),
 ]
+# which lists a domain accepts. A mapping has the SID of the list it maps:
+# {field: (the SDK's resource, the member of its pages, the argument)}
+MAPPINGS = {
+    "call_credential_list_ids": (
+        lambda sdk, sid: sdk.sip.domains.credential_list_mappings(sid),
+        "credential_list_mappings",
+        "credential_list_sid",
+    ),
+    "call_ip_list_ids": (
+        lambda sdk, sid: sdk.sip.domains.ip_access_control_list_mappings(sid),
+        "ip_access_control_list_mappings",
+        "ip_access_control_list_sid",
+    ),
+    "register_credential_list_ids": (
+        lambda sdk, sid: sdk.sip.domains.auth.registrations.credential_list_mappings(
+            sid
+        ),
+        "contents",
+        "credential_list_sid",
+    ),
+}
 URLS = ("voice_url", "voice_fallback_url", "status_callback_url")
 
 
@@ -50,7 +74,7 @@ class VoiceMLSipDomain(models.Model):
         "byoc_trunk_sid": "byoc_trunk_sid",
     }
     _voiceml_fixed = ("domain_name",)
-    _voiceml_extras = ("recording_mode", "recording_trim")
+    _voiceml_extras = ("recording_mode", "recording_trim", *MAPPINGS)
 
     domain_name = fields.Char("Domain", required=True)
     friendly_name = fields.Char("Description")
@@ -88,6 +112,44 @@ class VoiceMLSipDomain(models.Model):
         "Transfer Caller ID",
         default="from-transferee",
     )
+    call_credential_list_ids = fields.Many2many(
+        "voiceml.sip.credential.list",
+        "voiceml_sip_domain_call_credential_list_rel",
+        "domain_id",
+        "credential_list_id",
+        "Credential Lists for Calls",
+        check_company=True,
+        help="A call into the domain, and a call one of its devices places, is let "
+        "in with a credential of these lists.",
+    )
+    call_ip_list_ids = fields.Many2many(
+        "voiceml.sip.ip.list",
+        "voiceml_sip_domain_call_ip_list_rel",
+        "domain_id",
+        "ip_list_id",
+        "IP Access Lists for Calls",
+        check_company=True,
+        help="A call from an address of these lists is let in without a password.",
+    )
+    register_credential_list_ids = fields.Many2many(
+        "voiceml.sip.credential.list",
+        "voiceml_sip_domain_register_credential_list_rel",
+        "domain_id",
+        "credential_list_id",
+        "Credential Lists for Registration",
+        check_company=True,
+        help="Devices sign in to the domain with a credential of these lists, and "
+        "then calls can ring them.",
+    )
+    registration_state = fields.Selection(
+        [
+            ("no_list", "No list to register with"),
+            ("off", "Registration is off"),
+            ("no_calls", "Devices cannot call"),
+        ],
+        compute="_compute_registration_state",
+        help="What keeps the domain's devices from registering or calling.",
+    )
     recording_mode = fields.Selection(
         RECORDING_MODES,
         "Record Device Calls",
@@ -115,9 +177,35 @@ class VoiceMLSipDomain(models.Model):
         for domain in self:
             domain.has_device_settings = domain._voiceml_profile()["sip_devices"]
 
+    @api.depends(
+        "sip_registration", "register_credential_list_ids", "call_credential_list_ids"
+    )
+    def _compute_registration_state(self):
+        for domain in self:
+            lists = domain.register_credential_list_ids
+            state = False
+            if domain.sip_registration and not lists:
+                state = "no_list"
+            elif lists and not domain.sip_registration:
+                state = "off"
+            elif lists - domain.call_credential_list_ids:
+                state = "no_calls"
+            domain.registration_state = state
+
     @api.model
     def _voiceml_resource(self, sdk, parent_sid):
         return sdk.sip.domains
+
+    @api.model
+    def _voiceml_values(self, item, links):
+        values = super()._voiceml_values(item, links)
+        if not self._voiceml_profile()["sip_devices"]:
+            values = {
+                name: value
+                for name, value in values.items()
+                if not name.startswith("transfer_")
+            }
+        return values
 
     def _voiceml_params(self, names, creating=False):
         if not self._voiceml_profile()["sip_devices"]:
@@ -125,15 +213,21 @@ class VoiceMLSipDomain(models.Model):
         return super()._voiceml_params(names, creating)
 
     def _voiceml_read_extras(self, sdk, sid, links):
-        if not self._voiceml_profile()["sip_devices"]:
-            return {}
-        recording = sdk.sip.domains.recording(sid).fetch()
-        return {
-            "recording_mode": self._voiceml_choice("recording_mode", recording.mode)
-            or "do-not-record",
-            "recording_trim": self._voiceml_choice("recording_trim", recording.trim)
-            or "do-not-trim",
-        }
+        values = super()._voiceml_read_extras(sdk, sid, links)
+        for name, (resource, items, _argument) in MAPPINGS.items():
+            values[name] = [
+                links[name][mapping.sid]
+                for mapping in self._voiceml_pages(resource(sdk, sid), items)
+                if mapping.sid in links[name]
+            ]
+        if self._voiceml_profile()["sip_devices"]:
+            recording = sdk.sip.domains.recording(sid).fetch()
+            for name, value, fallback in (
+                ("recording_mode", recording.mode, "do-not-record"),
+                ("recording_trim", recording.trim, "do-not-trim"),
+            ):
+                values[name] = self._voiceml_choice(name, value) or fallback
+        return values
 
     def _voiceml_send_extras(self, sdk, old):
         yield from super()._voiceml_send_extras(sdk, old)
@@ -145,6 +239,18 @@ class VoiceMLSipDomain(models.Model):
         if recording and self._voiceml_profile()["sip_devices"]:
             sdk.sip.domains.recording(self.sid).update(**recording)
             yield
+        for name, (resource, _items, argument) in MAPPINGS.items():
+            if name not in old:
+                continue
+            mappings = resource(sdk, self.sid)
+            # the new ones first: the domain is never left without any
+            for item in self[name] - old[name]:
+                mappings.create(**{argument: item.sid})
+                yield
+            for item in old[name] - self[name]:
+                with suppress(voiceml.NotFoundError, voiceml.GoneError):
+                    mappings.delete(item.sid)
+                yield
 
     @api.constrains("domain_name", *URLS)
     def _check_domain(self):
