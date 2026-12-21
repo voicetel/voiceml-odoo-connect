@@ -1,18 +1,21 @@
 # 📞 VoiceML Connector for Odoo
 
-**A free, community-driven telephony connector for Odoo 19: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on VoiceTel VoiceML.**
+**A free, community-driven telephony connector for Odoo 19: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on [VoiceTel](https://voicetel.com) [VoiceML](https://voicetel.com/voiceml/).**
 
-This repository connects Odoo 19.0 Community to [VoiceML](https://voiceml.voicetel.com), VoiceTel's Twilio-compatible voice and messaging platform. Calls to your numbers ring a user, a ring group, a spoken menu, a call-flow app or an AI voice agent; every call, recording, voicemail, transcript and text message is logged in Odoo against the contact. The code is written only to Twilio's documented TwiML, REST API and ConversationRelay contract, so the same modules and the same relay run unchanged against Twilio when the provider is switched in the settings. The browser phone runs the provider's own RTC SDK in the browser, the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or Twilio's Voice JavaScript SDK; the optional `voiceml_twilio_phone` add-on ships Twilio's.
+This repository connects Odoo 19.0 Community to [VoiceML](https://voicetel.com/voiceml/), [VoiceTel](https://voicetel.com)'s Twilio-compatible voice and messaging platform. Calls to your numbers ring a user, a ring group, a spoken menu, a call-flow app or an AI voice agent; every call, recording, voicemail, transcript and text message is logged in Odoo against the contact. The code is written only to Twilio's documented TwiML, REST API and ConversationRelay contract, so the same modules and the same relay run unchanged against Twilio when the provider is switched in the settings. The browser phone runs the provider's own RTC SDK in the browser, the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js); the optional `voiceml_twilio_phone` add-on ships Twilio's.
 
-Each Odoo version has its own branch: `19.0` for Odoo 19 and `20.0` for Odoo 20. The first two numbers of a module's version are the Odoo version, and the rest is the same release of the connector on both.
+Each Odoo version has its own branch: [`19.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) for Odoo 19 and [`20.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) for Odoo 20. The first two numbers of a module's version are the Odoo version, and the rest is the same release of the connector on both.
 
-![Odoo](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)
+[![Odoo 19.0](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0)
+[![Odoo 20.0](https://img.shields.io/badge/also%20for-Odoo%2020.0-lightgrey)](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0)
 ![Python](https://img.shields.io/badge/relay-python%20%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
-![Tests](https://img.shields.io/badge/tests-253%20Odoo%20%2B%20104%20relay-brightgreen)
+![Tests](https://img.shields.io/badge/tests-322%20Odoo%20%2B%20216%20relay-brightgreen)
 ![Calling](https://img.shields.io/badge/calling-PSTN%20%2B%20WebRTC-blue)
 ![Messaging](https://img.shields.io/badge/messaging-SMS-blue)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
+
+**Links:** [VoiceML](https://voicetel.com/voiceml/) · [VoiceML reference](https://voiceml.com) · [VoiceTel](https://voicetel.com) · [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) · [VoiceML Python SDK](https://github.com/voicetel/voiceml-python-sdk) · [all VoiceML SDKs](https://github.com/voicetel/voiceml-sdks) · [Twilio Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) · branches [`19.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) and [`20.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0)
 
 > **Status:** The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Live provider verification is complete. See [Current limitations](#current-limitations) and [Verification](#verification).
 
@@ -82,7 +85,7 @@ The full description, with sequence diagrams, is in [`docs/architecture.md`](doc
 | [`voiceml_connector`](voiceml_connector/) | Odoo 19.0 module: settings, routing webhooks, call log, recordings, SMS, browser phone, agent definitions and the agent's tools | Everything |
 | [`voiceml_crm`](voiceml_crm/) | Optional Odoo add-on: call history, callback dialing and call summaries on CRM leads and opportunities | Odoo CRM users |
 | [`voiceml_relay`](voiceml_relay/) | Standalone Python service: the WebSocket endpoint for ConversationRelay | AI voice agents only |
-| [`voiceml_twilio_phone`](voiceml_twilio_phone/) | Optional Odoo add-on: Twilio's Voice JavaScript SDK for the browser phone on a Twilio company | A browser phone on a Twilio company |
+| [`voiceml_twilio_phone`](voiceml_twilio_phone/) | Optional Odoo add-on: [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) for the browser phone on a Twilio company | A browser phone on a Twilio company |
 
 Calls, the browser phone, click-to-call, voicemail and SMS work without the relay.
 
@@ -102,7 +105,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 
 ### Browser phone and click-to-call
 
-- A **browser phone** in the Odoo web client, on both providers, built on the provider's official RTC SDK: the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) on VoiceML, Twilio's Voice JavaScript SDK on Twilio (with the optional `voiceml_twilio_phone` add-on). Dial phone numbers, answer, reject, mute and send DTMF, also from the computer keyboard.
+- A **browser phone** in the Odoo web client, on both providers, built on the provider's official RTC SDK: the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) on VoiceML, [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) on Twilio (with the optional `voiceml_twilio_phone` add-on). Dial phone numbers, answer, reject, mute and send DTMF, also from the computer keyboard.
 - **In the panel:** a dial field that searches colleagues by name and contacts by name or number, a **Recent** tab with the user's latest calls and what became of each (answered, missed, voicemail, no answer, busy), favourites of numbers and colleagues, and a caller card with the contact's photo and name, **Open contact** or **Create contact**, or the colleague's name and photo. During a call the systray shows its duration and a **Hang up** button. The ringer can be muted, and optional desktop alerts announce a call to a hidden page without naming the caller. Call errors say what to check: the microphone, the network or the firewall.
 - **Audio devices and phone checks:** a view in the panel, also during a call, chooses the microphone, and the speaker and ringtone where the browser can choose an audio output, remembered per user in each browser. It tests the microphone's level and plays a test tone, both in the browser with nothing recorded or sent, shows whether the phone is connected, and signs it in again with **Reconnect**. A device unplugged during a call is reported.
 - It registers with a **one-hour access token** that Odoo signs with a signing key of the account; the browser never receives a password, the signing secret or call data.
@@ -234,7 +237,7 @@ cd voiceml-odoo-connect
 docker compose up --build
 ```
 
-`compose.yaml` starts PostgreSQL 16, Odoo 19.0 with the `voiceml` package, and the relay. Odoo listens on `http://localhost:8069` with the repository mounted as an addons path. The relay listens on port 8765 and exits at start until it has an API key (step 3).
+`compose.yaml` starts PostgreSQL 16, Odoo 19.0 with the [`voiceml`](https://github.com/voicetel/voiceml-python-sdk) package, and the relay. Odoo listens on `http://localhost:8069` with the repository mounted as an addons path. The relay listens on port 8765 and exits at start until it has an API key (step 3).
 
 This file is for development only: it publishes both ports on `127.0.0.1`, uses a fixed database password and has no TLS.
 
@@ -270,7 +273,7 @@ Webhooks need a public `https://` URL, so a local stack receives calls only thro
 ## 🧩 Install into an existing Odoo
 
 1. Put `voiceml_connector` (and optionally `voiceml_crm` and `voiceml_twilio_phone`) on Odoo's addons path.
-2. Install the SDK in the environment Odoo runs in:
+2. Install the [`voiceml` Python SDK](https://github.com/voicetel/voiceml-python-sdk) in the environment Odoo runs in:
 
    ```bash
    pip install --upgrade "voiceml>=0.9.9" packaging
@@ -538,7 +541,7 @@ Conventions, test fixtures and extension points (a call flow, an agent tool, a w
 
 The browser bundle of the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) (MIT with the Commons Clause, VoiceTel; it includes [sip.js](https://github.com/onsip/SIP.js), MIT) is shipped unmodified for the browser phone on VoiceML. Its [bundled version](voiceml_connector/static/lib/voiceml-rtc/VERSION) is checked against npm `latest` in CI. The [Twilio Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) 2.19.1 (Apache-2.0, with BSD and MIT parts) serves the browser phone on Twilio. Odoo, the `voiceml` SDK and the relay's Python dependencies are installed from package indexes and keep their own licences; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Odoo is a trademark of Odoo S.A. and Twilio is a trademark of Twilio Inc.; neither endorses VoiceML or VoiceTel.
 
-Primary development and production infrastructure: [VoiceTel Communications](https://voicetel.com).
+Primary development and production infrastructure: [VoiceTel Communications](https://voicetel.com). The [VoiceML SDKs](https://github.com/voicetel/voiceml-sdks) for other languages and the [VoiceML reference](https://voiceml.com) are VoiceTel's too.
 
 <a id="license"></a>
 

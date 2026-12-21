@@ -1,10 +1,10 @@
 # voiceml-relay
 
-The WebSocket service that VoiceML's `<Connect><ConversationRelay>` connects to. It
-streams replies from an OpenAI-compatible chat model and runs the agent's tools through
-the `voiceml_connector` Odoo module's JSON-2 API. It keeps no state beyond live
-sessions: when the socket closes it delivers the transcript, summary and outcome back to
-Odoo and forgets the call.
+The WebSocket service that [VoiceML](https://voicetel.com/voiceml/)'s
+`<Connect><ConversationRelay>` connects to. It streams replies from an OpenAI-compatible
+chat model and runs the agent's tools through the `voiceml_connector` Odoo module's
+JSON-2 API. It keeps no state beyond live sessions: when the socket closes it delivers
+the transcript, summary and outcome back to Odoo and forgets the call.
 
 ## Configuration
 
