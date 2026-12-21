@@ -11,10 +11,10 @@ loads.
 
 The browser runs the provider's official RTC SDK. Odoo has no phone stack of its own.
 
-| Provider | SDK                                                                                                                                             | Shipped by                                                                      |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| VoiceML  | [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) 0.4.1 (`@voicetel.com/voiceml-rtc`), whose browser bundle includes sip.js 0.21.2 | `voiceml_connector`, in `static/lib/voiceml-rtc/voiceml-rtc.min.js`             |
-| Twilio   | Twilio's [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript) 2.19.1 (`@twilio/voice-sdk`)                                 | The optional add-on [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md) |
+| Provider | SDK                                                                                                                                | Shipped by                                                                                                                                      |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| VoiceML  | [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) (`@voicetel.com/voiceml-rtc`), whose browser bundle includes sip.js | `voiceml_connector`, in `static/lib/voiceml-rtc/voiceml-rtc.min.js`; see [bundled version](../voiceml_connector/static/lib/voiceml-rtc/VERSION) |
+| Twilio   | Twilio's [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript) 2.19.1 (`@twilio/voice-sdk`)                    | The optional add-on [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md)                                                                 |
 
 Both bundles are shipped unmodified from their published npm packages. The VoiceML RTC
 SDK's licence (MIT with the Commons Clause restriction, VoiceTel) is in

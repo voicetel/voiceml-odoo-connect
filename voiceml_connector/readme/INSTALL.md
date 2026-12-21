@@ -13,7 +13,7 @@
    module coexists with it and passes non-VoiceML companies through untouched.
 
 The browser phone needs no extra installation on VoiceML: the connector ships the
-VoiceML RTC SDK 0.4.1. On a Twilio company, install the optional `voiceml_twilio_phone`
+VoiceML RTC SDK. On a Twilio company, install the optional `voiceml_twilio_phone`
 add-on, which ships Twilio's Voice JavaScript SDK. The browser must allow microphone
 access.
 

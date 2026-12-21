@@ -64,9 +64,9 @@ Installation
    companies through untouched.
 
 The browser phone needs no extra installation on VoiceML: the connector
-ships the VoiceML RTC SDK 0.4.1. On a Twilio company, install the
-optional ``voiceml_twilio_phone`` add-on, which ships Twilio's Voice
-JavaScript SDK. The browser must allow microphone access.
+ships the VoiceML RTC SDK. On a Twilio company, install the optional
+``voiceml_twilio_phone`` add-on, which ships Twilio's Voice JavaScript
+SDK. The browser must allow microphone access.
 
 When upgrading an existing database to 19.0.1.1.0, update with
 ``-u voiceml_connector,voiceml_crm``: a migration updates the record

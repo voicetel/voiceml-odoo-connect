@@ -120,7 +120,7 @@ voiceml_connector/
 ├── static/src/webphone/       the browser phone panel and the SDK loader; card.esm.js
 │                              the number card, activities.esm.js the Activities tab,
 │                              tabs.esm.js the phone shared between the browser's tabs
-└── static/lib/voiceml-rtc/    the VoiceML RTC SDK 0.4.1 browser bundle, unmodified
+└── static/lib/voiceml-rtc/    the VoiceML RTC SDK browser bundle, unmodified
                                (MIT with Commons Clause; sip.js 0.21.2 inside, MIT)
 ```
 
