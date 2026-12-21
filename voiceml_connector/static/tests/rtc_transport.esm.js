@@ -12,7 +12,7 @@ let calls = 0;
 
 /** A token the SDK can read. It is not signed: nothing here verifies it. */
 export function contractToken({identity = "odoo_test_1_2", lifetime = 3600} = {}) {
-    const part = (value) => btoa(JSON.stringify(value)).replace(/=+$/, "");
+    const part = (value) => btoa(JSON.stringify(value)).replace(/[=]+$/, "");
     const claims = {
         sub: `AC${"0".repeat(32)}`,
         exp: Math.floor(Date.now() / 1000) + lifetime,

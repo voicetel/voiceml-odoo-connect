@@ -1,4 +1,4 @@
-import {SIP_CAPABILITIES, contractSDK, contractToken} from "./rtc_transport";
+import {SIP_CAPABILITIES, contractSDK, contractToken} from "./rtc_transport.esm";
 import {describe, expect, globals, test} from "@odoo/hoot";
 
 describe.current.tags("desktop");
