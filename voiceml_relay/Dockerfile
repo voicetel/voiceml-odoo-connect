@@ -17,5 +17,5 @@ USER relay
 ENV RELAY_BIND=0.0.0.0:8765
 EXPOSE 8765
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD ["python", "-m", "voiceml_relay.health"]
+  CMD python -c "import sys; from voiceml_relay.health import main; sys.exit(main())"
 CMD ["voiceml-relay"]
