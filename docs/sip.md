@@ -1,0 +1,143 @@
+# SIP
+
+**VoiceML › Configuration › SIP** shows the account's SIP configuration and changes it
+from Odoo. It is for VoiceML administrators.
+
+The browser phone needs none of this: it signs in with an access token, and no SIP
+password is ever sent to a browser. See [Browser phone](browser-phone.md).
+
+## How it stays in step with the provider
+
+The provider is the source of truth, and Odoo a remote control for it.
+
+- **Load SIP Configuration** (also **Load From Provider** above each list) reads the
+  whole configuration of the current company's account. What is new there appears, what
+  changed there changes here, and what was deleted there disappears here. It sends
+  nothing. If something cannot be read, nothing is changed in Odoo.
+- **A change made in Odoo is made at the provider at once,** when you save. If the
+  provider refuses it, you see its message and Odoo keeps the old values. Deleting a
+  record in Odoo deletes the resource at the provider.
+- Changing several records together is several requests. If one is refused after others
+  were accepted, Odoo says how many were made: load again to see them.
+- What the provider has is shown as it is, even when Odoo would not accept it in a form.
+
+- **By itself:** in the settings, **SIP Configuration** loads it every hour or every
+  day. It is off at first. **Sync Account** loads it too.
+- **Sync Report** says for each kind of resource when it was last loaded, what that
+  changed, and what went wrong. A kind that cannot be loaded keeps what Odoo has of it
+  and does not stop the others.
+- What a load removes here takes along what only Odoo knew of it: the user of an
+  extension is forgotten with the extension.
+
+Two companies never see each other's configuration, and each account belongs to one
+company.
+
+## Extensions
+
+**VoiceML › Configuration › SIP › Extensions** is where a user gets a desk phone or a
+softphone. An extension is a credential that devices register with: every credential of
+a list that a domain accepts for registration is shown here, also one made elsewhere.
+
+**New Extension** asks for the extension, the user, and the domain, and does the rest.
+It makes the password and shows it once with the domain: enter both in the phone. If the
+domain accepts no list for registration yet, it makes one and lets it register and call.
+
+- An extension of digits has at most six: a longer one can be taken for a phone number.
+- **User** says whose phone it is. It is kept in Odoo only, and a load leaves it alone.
+  The user's extensions are shown on the user's form.
+- **New Password** signs the phones out until they have the new one. Deleting an
+  extension deletes its credential.
+
+On VoiceML the list also says whether a device is **Registered** now, what it calls
+itself and when it last registered. That is read when the page is opened and with
+**Refresh**; only the latest is kept. Twilio does not say it, and the columns are not
+shown.
+
+An extension is not yet rung by calls to its user in Odoo, and its own calls are not in
+Odoo's call log.
+
+## Domains
+
+A domain is where SIP devices sign in and where SIP calls arrive.
+
+| Field                                                 | Meaning                                                                                                                                                                                                                    |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Domain**                                            | The host name, such as `example.vml.voice.tel` on VoiceML or `example.sip.twilio.com` on Twilio. It cannot be changed later: create another domain.                                                                        |
+| **Devices Register**                                  | Phones and softphones may sign in to the domain                                                                                                                                                                            |
+| **Require Encryption**                                | Accept TLS and SRTP only                                                                                                                                                                                                   |
+| **Transfers**, **Transfer Caller ID**                 | Whether the domain's devices may transfer a call, where to, and which number the third party sees. VoiceML only                                                                                                            |
+| **Voice URL**, **Fallback URL**                       | Where a call into the domain is answered with TwiML                                                                                                                                                                        |
+| **Status URL**                                        | Told when such a call ends                                                                                                                                                                                                 |
+| **Emergency Calls**                                   | Allow emergency calls, presenting the number whose SID is in **Emergency Caller SID**. Check the rules that apply where the devices are, and the address of the number, before relying on it                               |
+| **Record Device Calls**, **Silence at Start and End** | Whether the provider records the calls that the domain's devices place. VoiceML only. These calls do not pass through Odoo: the company's recording settings do not apply to them, and the recordings stay at the provider |
+| **BYOC Trunk**                                        | The trunk of your own carrier for the domain, see [BYOC](#your-own-carrier-byoc)                                                                                                                                           |
+
+### Who is let in
+
+Three choices on the domain, each a set of lists:
+
+| Field                                 | Effect                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Credential Lists for Registration** | Devices sign in with a credential of these lists. It lets calls ring them; on its own it does not let them call |
+| **Credential Lists for Calls**        | A call into the domain is let in with a credential of these lists. A device needs it to place calls             |
+| **IP Access Lists for Calls**         | A call from one of these addresses is let in without a password                                                 |
+
+A phone that both rings and calls has its list in the first two. The form warns when
+devices may register but no list is chosen, when lists are chosen but registration is
+off, and when a list's devices can be rung but not call. A domain that accepts nothing
+for calls refuses them all.
+
+Deleting a domain signs its devices out for good.
+
+## Credential lists
+
+A credential is a user name and password that a device signs in or calls with.
+Credentials are kept in lists, and a list is what a domain accepts.
+
+- **New Credential** on a list asks for the user name. Odoo makes the password, gives it
+  to the provider and shows it **once**, with a button to copy it. It is not stored in
+  Odoo and the provider does not return it. If it is lost, use **New Password**: the
+  phones that use the credential are signed out until they have the new one.
+- A user name has 1 to 32 characters and cannot be changed. Create another credential.
+- **On VoiceML the name of a list can be its caller ID.** When the name is a phone
+  number, the list's devices present that number when they call. The form says so, and
+  warns when the number is not one of the company's validated caller IDs. Any other name
+  is only a name.
+- Deleting a list deletes its credentials.
+
+## IP access lists
+
+A list of addresses that may call into a domain without a password, for a PBX or a
+session border controller with a fixed address. Each entry has a description, an address
+and a **Prefix Length**: 32 is that one address, 24 its whole `/24` network. A prefix
+length of 0, which would let everyone in, is refused. Deleting a list deletes its
+addresses.
+
+## Trunking
+
+VoiceML and Twilio have two ways to take the calls of a PBX or a session border
+controller with a fixed address:
+
+- **An IP access list** mapped for calls on the domain. The PBX calls the domain by its
+  name, and its address is its password. This is the usual way.
+- **An IP record** with a domain. Calls from the address go to that domain, whatever
+  name the PBX calls. An address belongs to one account only, so the provider checks who
+  owns it.
+
+**SIP › IP Records** shows the account's IP records and says which domain takes the
+calls of each. An address and its prefix length cannot be changed. VoiceML assigns
+addresses to an account itself: a new record is refused in Odoo until it has, with a
+message that says so. Ask VoiceTel, then load the configuration and choose the domain.
+
+## Your own carrier (BYOC)
+
+- **SIP › Connection Policies:** where calls to your carrier are sent. Each target is a
+  SIP address such as `sip:gw.example.com`. The lowest **Priority** is tried first, and
+  **Weight** shares the calls among targets of one priority. A target can be switched
+  off without deleting it.
+- **SIP › BYOC Trunks:** a trunk has a connection policy for the calls to the carrier,
+  and a Voice URL that answers the calls from it. **Look Up Caller Names** may cost
+  extra for each call.
+
+A policy or a domain that a trunk uses cannot be deleted. Odoo's own calls do not go out
+over a trunk; the trunk serves the applications and domains that name it.

@@ -1409,6 +1409,23 @@ class TestPhoneCalls(VoiceMLHttpCase):
         self.assertEqual(invite.state, "done", "the guest browser row is cleaned up")
         self.assertEqual(conference.state, "active", "a guest leaving keeps the room")
         self.assertEqual(row.state, "active")
+        # Old or repeated callbacks cannot put the departed guest back on the roster.
+        for event in (
+            {"StatusCallbackEvent": "participant-join"},
+            {"StatusCallbackEvent": "participant-hold", "Hold": "true"},
+            {"StatusCallbackEvent": "participant-unhold"},
+            {"CallStatus": "ringing"},
+            {"CallStatus": "in-progress"},
+            {"StatusCallbackEvent": "participant-leave", "CallStatus": "ringing"},
+            {"CallStatus": "completed"},
+        ):
+            with self.subTest(callback=event):
+                self.post(callback, {**common, **event})
+                self.assertEqual(participant.status, "completed")
+                self.assertEqual(invite.state, "done")
+        self.assertNotIn(
+            participant.id, [item["id"] for item in conference._data()["participants"]]
+        )
         # A callback for another room cannot change this one.
         self.post(
             callback,
@@ -1456,6 +1473,19 @@ class TestPhoneCalls(VoiceMLHttpCase):
         )
         self.assertEqual(conference.state, "done")
         self.assertEqual(row.state, "done")
+        roster = conference.participant_ids
+        self.post(callback, {**common, "StatusCallbackEvent": "conference-end"})
+        self.post(
+            callback,
+            {
+                **common,
+                "CallSid": sid("CA", 223),
+                "ParticipantLabel": "late-provider-leg",
+                "StatusCallbackEvent": "participant-join",
+            },
+        )
+        self.assertEqual(conference.participant_ids, roster)
+        self.assertEqual(conference.state, "done")
 
     def test_conference_recording_and_host_only_controls(self):
         self.company.voiceml_browser_recording = "always"
@@ -1765,6 +1795,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
         party = conference.participant_ids.filtered(
             lambda participant: participant.call_sid == LEG
         )
+        remote_status = "complete"
 
         def handler(request):
             if request.method == "GET" and request.url.path.endswith(
@@ -1790,7 +1821,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
                             {
                                 "call_sid": LEG,
                                 "label": party.marker,
-                                "status": "complete",
+                                "status": remote_status,
                                 "muted": False,
                                 "hold": False,
                             }
@@ -1805,6 +1836,10 @@ class TestPhoneCalls(VoiceMLHttpCase):
         self.assertNotIn(
             party.id, [item["id"] for item in conference._data()["participants"]]
         )
+        remote_status = "connected"
+        with self.mock_api(handler):
+            calls.action_browser_conference_state(conference.id)
+        self.assertEqual(party.status, "completed", "a stale list cannot revive it")
         self.assertEqual(
             conference._event_values("", {"CallStatus": "busy"})["status"],
             "failed",

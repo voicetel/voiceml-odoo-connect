@@ -424,6 +424,56 @@ Seeded with nine records; `key` is unique.
 | `name`        | Char, required |
 | `description` | Text           |
 
+## `voiceml.sync.mixin`
+
+An abstract model for the records that mirror a resource of the provider's account:
+`sid`, `company_id`, unique together. Creating, changing or deleting such a record is
+sent to the provider in the same transaction, and a refusal rolls it back.
+`_voiceml_load(company, sdk)` makes the company's records those of the provider without
+sending anything. A model built on it declares the SID's prefix, the member of a list
+page that holds its resources, the SDK's name of each field, and `_voiceml_resource`,
+which returns the SDK's resource. `res.company._voiceml_sip_kinds()` lists them in the
+order they are loaded.
+
+## `voiceml.sip.domain`: SIP domains
+
+Synced, see above and [SIP](sip.md#domains). `domain_name` is set at creation only.
+`recording_mode` and `recording_trim` are read and sent with requests of their own, and
+so are the lists it accepts: `register_credential_list_ids`, `call_credential_list_ids`
+and `call_ip_list_ids`. `registration_state` says what keeps devices from working.
+`has_device_settings` says whether the company's provider has the transfer settings.
+
+## `voiceml.sip.credential.list` and `voiceml.sip.credential`
+
+Synced, see [SIP](sip.md#credential-lists). A credential has a `username`, set at
+creation only, and its list. No field holds a password: `action_set_password` and
+`_voiceml_create_shown(vals)` make one, send it and hand it to their caller. Creating a
+credential by other means works, but nobody learns its password.
+
+A credential of a list in some domain's `register_credential_list_ids` is an extension.
+Odoo's own fields on it are never sent: `user_id`, and `registered`, `device` and
+`last_registered` as `action_voiceml_extensions()` of the company last read them.
+
+## `voiceml.sip.ip.list` and `voiceml.sip.ip.address`
+
+Synced, see [SIP](sip.md#ip-access-lists). Addresses entered with a new list are sent
+with it; when one is refused, the list is taken back.
+
+## `voiceml.sip.ip.record` and `voiceml.sip.source.mapping`
+
+Synced, see [SIP](sip.md#trunking): an address of the account, and the domain its calls
+go to.
+
+## `voiceml.connection.policy`, `voiceml.connection.policy.target`, `voiceml.byoc.trunk`
+
+Synced, see [SIP](sip.md#your-own-carrier-byoc). A domain keeps its trunk as
+`byoc_trunk_sid`, which is what is synced; `byoc_trunk_id` is the record of that SID.
+
+## `voiceml.sip.sync`
+
+One line per company and kind of SIP resource: `last_run`, `last_success`, what the
+latest load `added`, `changed` and `removed`, and its `error`. Written by loads only.
+
 ## `voiceml.target.mixin`
 
 An abstract model shared by numbers and agents: `target_model_id`, `target_defaults`,
@@ -461,6 +511,8 @@ values are plain: text, numbers, booleans or `None`.
 | `voiceml_transcribe_voicemail` | Boolean                          | Transcribe Voicemail                                                                          |
 | `voiceml_sms`                  | Boolean                          | Send SMS via VoiceML                                                                          |
 | `voiceml_sms_number_id`        | Many2one voiceml.number          | Default SMS Number                                                                            |
+| `voiceml_sip_sync`             | Selection, required              | Load SIP Configuration: `off`, `hourly` or `daily`. Default `off`                             |
+| `voiceml_sip_synced_at`        | Datetime                         | When it was last loaded without a general failure. Read-only                                  |
 | `voiceml_phone_enabled`        | Boolean                          | Browser Phone. System administrators only                                                     |
 | `voiceml_signing_key_sid`      | Char                             | Signing Key SID, `SK` and 32 hexadecimal digits. System administrators only                   |
 | `voiceml_signing_key_secret`   | Char                             | Signing Key Secret, not copied when a company is duplicated. System administrators only       |
@@ -476,14 +528,15 @@ Each has a related field of the same name on `res.config.settings`.
 
 Readable and writable by the user themselves.
 
-| Field                  | Type                       | Default |
-| ---------------------- | -------------------------- | ------- |
-| `voiceml_phone`        | Char                       |         |
-| `voiceml_ring_timeout` | Integer                    | 20      |
-| `voiceml_caller_id_id` | Many2one voiceml.caller.id |         |
-| `voiceml_greeting`     | Text                       |         |
-| `voiceml_screen`       | Boolean                    | True    |
-| `voiceml_dnd_until`    | Datetime                   |         |
+| Field                   | Type                            | Default                                                |
+| ----------------------- | ------------------------------- | ------------------------------------------------------ |
+| `voiceml_phone`         | Char                            |                                                        |
+| `voiceml_extension_ids` | One2many voiceml.sip.credential | The user's SIP extensions. VoiceML administrators only |
+| `voiceml_ring_timeout`  | Integer                         | 20                                                     |
+| `voiceml_caller_id_id`  | Many2one voiceml.caller.id      |                                                        |
+| `voiceml_greeting`      | Text                            |                                                        |
+| `voiceml_screen`        | Boolean                         | True                                                   |
+| `voiceml_dnd_until`     | Datetime                        |                                                        |
 
 `voiceml_caller_id_id` accepts only a validated caller ID of one of the user's
 companies.
@@ -585,18 +638,19 @@ its validated files into immutable snapshots on `sms.sms.voiceml_attachment_ids`
 
 ## Data records
 
-| XML id                                          | What                                                      |
-| ----------------------------------------------- | --------------------------------------------------------- |
-| `voiceml_connector.group_voiceml_user`          | VoiceML / User                                            |
-| `voiceml_connector.group_voiceml_admin`         | VoiceML / Administrator                                   |
-| `voiceml_connector.group_voiceml_webhook`       | Technical group for webhooks                              |
-| `voiceml_connector.group_voiceml_relay`         | Technical group for the relay                             |
-| `voiceml_connector.user_voiceml_webhook`        | `__voiceml_webhook__`, inactive                           |
-| `voiceml_connector.user_voiceml_relay`          | `__voiceml_relay__`, active, no password                  |
-| `voiceml_connector.cron_fetch_audio`            | Download recordings and voicemail (hourly)                |
-| `voiceml_connector.cron_fetch_prices`           | Read call prices (every 5 minutes)                        |
-| `voiceml_connector.cron_reconcile_sms_receipts` | Ask for missing SMS delivery receipts (every 10 minutes)  |
-| `voiceml_connector.cron_analyze_recordings`     | Transcribe and summarize recorded calls (every 5 minutes) |
-| `voiceml_connector.tool_*`                      | The nine agent tools                                      |
+| XML id                                          | What                                                                 |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| `voiceml_connector.group_voiceml_user`          | VoiceML / User                                                       |
+| `voiceml_connector.group_voiceml_admin`         | VoiceML / Administrator                                              |
+| `voiceml_connector.group_voiceml_webhook`       | Technical group for webhooks                                         |
+| `voiceml_connector.group_voiceml_relay`         | Technical group for the relay                                        |
+| `voiceml_connector.user_voiceml_webhook`        | `__voiceml_webhook__`, inactive                                      |
+| `voiceml_connector.user_voiceml_relay`          | `__voiceml_relay__`, active, no password                             |
+| `voiceml_connector.cron_fetch_audio`            | Download recordings and voicemail (hourly)                           |
+| `voiceml_connector.cron_fetch_prices`           | Read call prices (every 5 minutes)                                   |
+| `voiceml_connector.cron_load_sip`               | Load the SIP configuration of the companies that ask for it (hourly) |
+| `voiceml_connector.cron_reconcile_sms_receipts` | Ask for missing SMS delivery receipts (every 10 minutes)             |
+| `voiceml_connector.cron_analyze_recordings`     | Transcribe and summarize recorded calls (every 5 minutes)            |
+| `voiceml_connector.tool_*`                      | The nine agent tools                                                 |
 
 What each job does is in [Architecture](architecture.md#scheduled-jobs).

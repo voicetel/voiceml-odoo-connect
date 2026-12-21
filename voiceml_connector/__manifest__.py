@@ -1,7 +1,7 @@
 {
     "name": "VoiceML Connector",
     "summary": "Calls, a browser phone, SMS and AI voice agents on VoiceTel VoiceML",
-    "version": "20.0.2.35.0",
+    "version": "20.0.2.37.0",
     "category": "Productivity",
     "website": "https://github.com/voicetel/voiceml-odoo-connect",
     "author": "VoiceTel Communications",
@@ -9,7 +9,9 @@
     "application": True,
     "installable": True,
     "depends": ["base", "bus", "mail", "phone_validation", "rpc", "sms", "web"],
-    "external_dependencies": {"python": ["httpx", "phonenumbers", "voiceml"]},
+    "external_dependencies": {
+        "python": ["httpx", "packaging", "phonenumbers", "voiceml>=0.9.9"]
+    },
     "data": [
         "security/voiceml_groups.xml",
         "security/ir.access.csv",
@@ -23,6 +25,8 @@
         "views/voiceml_menu_views.xml",
         "views/res_users_views.xml",
         "views/voiceml_call_views.xml",
+        "views/voiceml_sip_views.xml",
+        "views/voiceml_sip_trunk_views.xml",
         "views/sms_views.xml",
     ],
     "assets": {

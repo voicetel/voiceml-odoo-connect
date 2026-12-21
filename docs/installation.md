@@ -5,7 +5,7 @@
 | Item                             | Detail                                                                                                                                                               |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Odoo                             | 20.0 Community, PostgreSQL 16 or later                                                                                                                               |
-| Python packages                  | `voiceml` (0.9.9 is the tested version), `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
+| Python packages                  | `voiceml` (0.9.9 or later), `packaging`, `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
 | Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                                                                               |
 | Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                |
 | For the browser phone on VoiceML | A signing key and a TwiML App on the account; browsers that may use the microphone, reach the VoiceML edge over secure WebSocket on TCP port 8443 and send UDP media |
@@ -44,19 +44,20 @@ stack can only receive calls through a tunnel or a reverse proxy.
 2. Install the Python dependencies in the environment Odoo runs in:
 
    ```bash
-   pip install voiceml==0.9.9 phonenumbers httpx
+   pip install --upgrade "voiceml>=0.9.9" packaging phonenumbers httpx
    ```
 
-   `requirements.txt` at the repository root lists them. On the official `odoo:20.0`
-   image, Debian's `typing_extensions` is too old and cannot be removed by pip;
-   `docker/odoo/Dockerfile` shows the working install:
+   Odoo refuses to install or upgrade the module with an older `voiceml`, and names the
+   version it found. `requirements.txt` at the repository root lists them. On the
+   official `odoo:20.0` image, Debian's `typing_extensions` is too old and cannot be
+   removed by pip; `docker/odoo/Dockerfile` shows the working install:
 
    ```dockerfile
    FROM odoo:20.0
    USER root
    RUN pip install --no-cache-dir --break-system-packages --ignore-installed \
            "typing_extensions>=4.16" \
-       && pip install --no-cache-dir --break-system-packages voiceml==0.9.9
+       && pip install --no-cache-dir --break-system-packages voiceml==0.9.9 packaging
    USER odoo
    ```
 
@@ -196,6 +197,17 @@ Continue with [Configuration](configuration.md): enter the account, press **Sync
 Account**, route the numbers, set each user's phone, and set up the browser phone.
 
 ## Upgrading
+
+First bring the Python package up to date in Odoo's environment, then restart Odoo and
+upgrade the modules:
+
+```bash
+pip install --upgrade "voiceml>=0.9.9" packaging
+```
+
+With an older package Odoo stops the upgrade with "External dependency version mismatch"
+and the version it found. Odoo reads the version with the `packaging` package, which the
+official image does not have.
 
 Update the code, restart Odoo with
 `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (leave out the add-ons that are
