@@ -2958,9 +2958,13 @@ test("a rejected SDK connection after tab handoff keeps Resume usable", async ()
     expect(first.state.elsewhere).toBe(true);
     expect(second.session).toBe(null);
     expect(second.state.held?.id).toBe(7);
-    await until(enabled(RESUME_BUTTON));
+    // Both panels are on this page, and the first shows its own Resume button
+    // for a frame more: the one to press is the second's
+    const panel = document.querySelectorAll(MENU)[1];
+    const button = () => panel.querySelector(RESUME_BUTTON);
+    await until(() => button()?.disabled === false);
     fail = false;
-    await contains(RESUME_BUTTON).click();
+    await contains(button()).click();
     await waitFor(REMOTE);
     expect(second.session.customParameters.Ticket).toBe(RESUME);
     expect(HELD).toHaveCount(0);
