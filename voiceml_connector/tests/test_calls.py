@@ -826,7 +826,7 @@ class TestRoutingEligibility(VoiceMLHttpCase):
             },
         )
         root = ET.fromstring(response.content)
-        self.assertEqual([element.tag for element in root], ["Say", "Hangup"])
+        self.assertEqual([element.tag for element in root], ["Hangup"])
 
         # Ring group: only eligible members ring; otherwise the group voicemail.
         call_sid = self._next_call()

@@ -417,7 +417,7 @@ class VoiceMLWebhooks(http.Controller):
             call = _call(env, params.get("CallSid"))
             if missed and call:
                 call.missed = True
-            return hangup(env, env._("Sorry, this number cannot take calls right now."))
+            return hangup(env)
         return hangup(env)
 
     @webhook("/voiceml/webhook/ring/dial/<int:number_id>")
