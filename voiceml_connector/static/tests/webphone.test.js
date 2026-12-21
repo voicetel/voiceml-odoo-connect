@@ -1830,6 +1830,123 @@ test("a picture attached to a panel text is sent and shown in the thread", async
     expect.verifySteps([`thread:${CALLER}`, `text:${CALLER}::+1`]);
 });
 
+function textFile(name) {
+    return new File([new Uint8Array([137, 80, 78, 71])], name, {type: "image/png"});
+}
+
+test("an older SMS load cannot replace the selected conversation", async () => {
+    mockPhone();
+    const replies = new Map();
+    onRpc("res.users", "voiceml_phone_thread", ({args: [number]}) => {
+        return new Promise((resolve) => {
+            replies.set(number, () => resolve({number, name: number, messages: []}));
+        });
+    });
+    const phone = await mountRegistered();
+    const first = phone.openThread(CALLER);
+    const second = phone.openThread(DESTINATION);
+    await until(() => replies.size === 2);
+    replies.get(DESTINATION)();
+    await second;
+    replies.get(CALLER)();
+    await first;
+    expect(phone.state.thread.number).toBe(DESTINATION);
+    await waitFor(`${MESSAGES} textarea`);
+    expect(`${MESSAGES}:contains(${DESTINATION})`).toHaveCount(1);
+});
+
+test("a file read in another SMS conversation is discarded", async () => {
+    mockPhone();
+    mockTexts();
+    const phone = await mountRegistered();
+    await phone.openThread(CALLER);
+    const bytes = Promise.withResolvers();
+    const reading = phone.attachFiles({
+        target: {files: [{name: "old.png", arrayBuffer: () => bytes.promise}]},
+    });
+    await phone.openThread(DESTINATION);
+    await phone.attachFiles({target: {files: [textFile("new.png")]}});
+    bytes.resolve(new Uint8Array([137, 80, 78, 71]).buffer);
+    await reading;
+    expect(phone.state.attachments.map(({name}) => name)).toEqual(["new.png"]);
+    expect.verifySteps([`thread:${CALLER}`, `thread:${DESTINATION}`]);
+});
+
+for (const delivered of [true, false]) {
+    test(`new SMS edits survive a ${delivered ? "successful" : "failed"} pending send`, async () => {
+        mockPhone();
+        mockTexts();
+        const phone = await mountRegistered();
+        mockNotifications(phone);
+        await phone.openThread(CALLER);
+        const result = Promise.withResolvers();
+        patchWithCleanup(phone.orm, {
+            call(model, method, args) {
+                if (method === "voiceml_phone_text") {
+                    expect(args[0]).toBe(CALLER);
+                    expect(args[1]).toBe("Original draft");
+                    expect(args[2].map(({name}) => name)).toEqual(["original.png"]);
+                    return result.promise;
+                }
+                return super.call(...arguments);
+            },
+        });
+        phone.state.draft = " Original draft ";
+        await phone.attachFiles({target: {files: [textFile("original.png")]}});
+        const pending = phone.sendText();
+        phone.state.draft = "A newer draft";
+        await phone.attachFiles({target: {files: [textFile("new.png")]}});
+        if (delivered) {
+            result.resolve({number: CALLER, name: "Caller Co", messages: []});
+        } else {
+            result.reject(new Error("not delivered"));
+        }
+        await pending;
+        expect(phone.state.draft).toBe("A newer draft");
+        expect(phone.state.attachments.map(({name}) => name)).toEqual(
+            delivered ? ["new.png"] : ["original.png", "new.png"]
+        );
+        expect(phone.state.sending).toBe(false);
+        expect.verifySteps(
+            delivered ? [`thread:${CALLER}`] : [`thread:${CALLER}`, "notify:warning"]
+        );
+    });
+}
+
+test("a previous SMS send cannot change the new conversation's composer", async () => {
+    mockPhone();
+    mockTexts();
+    const phone = await mountRegistered();
+    const results = new Map();
+    patchWithCleanup(phone.orm, {
+        call(model, method, args) {
+            if (method === "voiceml_phone_text") {
+                return new Promise((resolve) => results.set(args[0], resolve));
+            }
+            return super.call(...arguments);
+        },
+    });
+    await phone.openThread(CALLER);
+    phone.state.draft = "First";
+    const first = phone.sendText();
+    await phone.openThread(DESTINATION);
+    phone.state.draft = "Second";
+    const second = phone.sendText();
+    results.get(CALLER)({number: CALLER, name: "Caller Co", messages: []});
+    await first;
+    expect(phone.state.thread.number).toBe(DESTINATION);
+    expect(phone.state.draft).toBe("Second");
+    expect(phone.state.sending).toBe(true);
+    results.get(DESTINATION)({
+        number: DESTINATION,
+        name: "Second contact",
+        messages: [],
+    });
+    await second;
+    expect(phone.state.draft).toBe("");
+    expect.verifySteps([`thread:${CALLER}`, `thread:${DESTINATION}`]);
+});
+
 test("a number typed in the dial field is texted, and a new text is announced", async () => {
     unreadTexts.count = 0;
     mockPhone();
