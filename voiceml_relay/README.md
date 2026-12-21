@@ -34,6 +34,15 @@ model that keeps sending is not cut off by it. A turn is bounded as well by the 
 own limits: it ends when the agent's maximum call duration is reached, and after 120
 seconds at the latest.
 
+Model responses are also bounded while they are read, before they are concatenated: one
+SSE event may hold at most 256 lines and 65,536 raw bytes (including line breaks), reply
+text at most 32,768 characters and 65,536 UTF-8 bytes, and a reply at most 16 tool
+calls, 512 bytes of tool name, 256 bytes of tool call id, 16,384 UTF-8 bytes of
+arguments per call and 65,536 UTF-8 bytes of arguments across calls. Exceeding any of
+these limits aborts the model response, ends the call with a bounded model error, and
+releases the session slot. The non-streamed call summary accepts at most 262,144 bytes
+of JSON response; a larger or unreadable summary is treated as empty.
+
 The API key is minted inside Odoo for the `user_voiceml_relay` technical user:
 
 ```python

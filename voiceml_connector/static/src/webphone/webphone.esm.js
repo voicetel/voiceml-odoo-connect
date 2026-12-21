@@ -266,6 +266,10 @@ export class Webphone extends Component {
         this.conferenceRefresh = null;
         // The latest request to turn the camera on: an older one gives up
         this.cameraRun = null;
+        // The mini-window request in flight; a later request or cleanup wins
+        this.miniOperation = null;
+        // The queue entry whose incoming browser call is expected during pickup
+        this.queuePickup = null;
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
             if (this.state.elsewhere) {
                 // The tab with the phone places the call, when it can
@@ -898,23 +902,37 @@ export class Webphone extends Component {
             return;
         }
         if (this.session || this.dialing) {
-            // A second call during a conversation is offered; a third is left
-            // to other tabs, and to the user's own phone.
-            if (
-                this.session &&
-                this.state.phase === "active" &&
-                !this.other &&
-                !this.waiting
-            ) {
-                this.offerWaiting(call);
+            // The provider can ring the picked agent before dequeue resolves.
+            // Admit only the caller of the claimed queue entry; excess calls
+            // still belong to other tabs or the user's own phone.
+            if (!this.session && this._isQueuePickupCall(call)) {
+                this.queuePickup = null;
             } else {
-                call.ignore();
+                // A second call during a conversation is offered; a third is
+                // left to other tabs, and to the user's own phone.
+                if (
+                    this.session &&
+                    this.state.phase === "active" &&
+                    !this.other &&
+                    !this.waiting
+                ) {
+                    this.offerWaiting(call);
+                } else {
+                    call.ignore();
+                }
+                return;
             }
-            return;
         }
         this.track(call, "incoming", call.parameters?.From || "");
         this.identifyCaller(call);
         this.alertIncoming(call);
+    }
+
+    _isQueuePickupCall(call) {
+        const expected = this.queuePickup;
+        return Boolean(
+            expected && expected.remote && call.parameters?.From === expected.remote
+        );
     }
 
     /**
@@ -3030,17 +3048,36 @@ export class Webphone extends Component {
         if (!this.hasCall || this.state.mini) {
             return;
         }
+        const call = this.session;
+        const operation = (this.miniOperation = {});
+        const current = () =>
+            this.miniOperation === operation && !this.stopped && this.session === call;
         const pip = globalThis.documentPictureInPicture;
+        let miniWindow = null;
         if (pip?.requestWindow) {
             try {
                 // Asked at once, while the click still counts as the user's
-                this.pipWindow = await pip.requestWindow({width: 280, height: 160});
-                this.pipWindow.addEventListener("pagehide", () =>
-                    this.onMiniWindowClosed()
-                );
+                miniWindow = await pip.requestWindow({width: 280, height: 160});
             } catch {
-                this.pipWindow = null;
+                if (!current()) {
+                    return;
+                }
+                miniWindow = null;
             }
+            if (!current()) {
+                // The call ended, the phone went away, or a newer request won
+                miniWindow?.close();
+                return;
+            }
+        }
+        if (!current()) {
+            return;
+        }
+        if (miniWindow) {
+            this.pipWindow = miniWindow;
+            this.pipWindow.addEventListener("pagehide", () =>
+                this.onMiniWindowClosed()
+            );
         }
         this.state.miniKeys = false;
         this.state.mini = true;
@@ -3094,6 +3131,7 @@ export class Webphone extends Component {
     }
 
     closeMiniWindow() {
+        this.miniOperation = null;
         const pipWindow = this.pipWindow;
         this.pipWindow = null;
         pipWindow?.close();
@@ -3168,6 +3206,11 @@ export class Webphone extends Component {
         if (!this.canPickUpQueue(entry)) {
             return false;
         }
+        const expected = {
+            entryId: entry.id,
+            remote: entry.remote || "",
+        };
+        this.queuePickup = expected;
         this.dialing = true;
         try {
             if (entry.state === "waiting") {
@@ -3186,6 +3229,9 @@ export class Webphone extends Component {
             await this.refreshQueues();
             throw error;
         } finally {
+            if (this.queuePickup === expected) {
+                this.queuePickup = null;
+            }
             this.dialing = false;
         }
     }

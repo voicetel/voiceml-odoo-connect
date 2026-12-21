@@ -9,7 +9,9 @@
     "application": True,
     "installable": True,
     "depends": ["base", "bus", "mail", "phone_validation", "rpc", "sms", "web"],
-    "external_dependencies": {"python": ["httpx", "phonenumbers", "voiceml"]},
+    "external_dependencies": {
+        "python": ["httpx", "packaging", "phonenumbers", "voiceml>=0.9.9"]
+    },
     "data": [
         "security/voiceml_groups.xml",
         "security/ir.model.access.csv",
