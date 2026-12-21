@@ -12,7 +12,7 @@ This repository connects Odoo 19.0 Community to [VoiceML](https://voiceml.voicet
 ![Messaging](https://img.shields.io/badge/messaging-SMS-blue)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
 
-> **Status:** version 19.0.2.17.0. The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout; the browser phone of this version, rebuilt on the providers' RTC SDKs, has not been verified live yet. See [Current limitations](#current-limitations) and [Verification](#verification).
+> **Status:** The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Verification against live VoiceML and Twilio accounts is in progress and is required before a production rollout; the browser phone rebuilt on the providers' RTC SDKs has not been verified live yet. See [Current limitations](#current-limitations) and [Verification](#verification).
 
 ## 📚 Table of Contents
 
@@ -544,7 +544,7 @@ Conventions, test fixtures and extension points (a call flow, an agent tool, a w
 
 ## 📜 Third-party notices
 
-The browser bundle of the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) 0.4.1 (MIT with the Commons Clause, VoiceTel; it includes [sip.js](https://github.com/onsip/SIP.js) 0.21.2, MIT) is shipped unmodified for the browser phone on VoiceML, and the [Twilio Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) 2.19.1 (Apache-2.0, with BSD and MIT parts) for the one on Twilio. Odoo, the `voiceml` SDK and the relay's Python dependencies are installed from package indexes and keep their own licences; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Odoo is a trademark of Odoo S.A. and Twilio is a trademark of Twilio Inc.; neither endorses VoiceML or VoiceTel.
+The browser bundle of the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) (MIT with the Commons Clause, VoiceTel; it includes [sip.js](https://github.com/onsip/SIP.js), MIT) is shipped unmodified for the browser phone on VoiceML. Its [bundled version](voiceml_connector/static/lib/voiceml-rtc/VERSION) is checked against npm `latest` in CI. The [Twilio Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) 2.19.1 (Apache-2.0, with BSD and MIT parts) serves the browser phone on Twilio. Odoo, the `voiceml` SDK and the relay's Python dependencies are installed from package indexes and keep their own licences; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Odoo is a trademark of Odoo S.A. and Twilio is a trademark of Twilio Inc.; neither endorses VoiceML or VoiceTel.
 
 Primary development and production infrastructure: [VoiceTel Communications](https://voicetel.com).
 
