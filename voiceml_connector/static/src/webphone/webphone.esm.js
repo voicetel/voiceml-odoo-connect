@@ -266,6 +266,8 @@ export class Webphone extends Component {
         this.conferenceRefresh = null;
         // The latest request to turn the camera on: an older one gives up
         this.cameraRun = null;
+        // The mini-window request in flight; a later request or cleanup wins
+        this.miniOperation = null;
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
             if (this.state.elsewhere) {
                 // The tab with the phone places the call, when it can
@@ -3030,17 +3032,36 @@ export class Webphone extends Component {
         if (!this.hasCall || this.state.mini) {
             return;
         }
+        const call = this.session;
+        const operation = (this.miniOperation = {});
+        const current = () =>
+            this.miniOperation === operation && !this.stopped && this.session === call;
         const pip = globalThis.documentPictureInPicture;
+        let miniWindow = null;
         if (pip?.requestWindow) {
             try {
                 // Asked at once, while the click still counts as the user's
-                this.pipWindow = await pip.requestWindow({width: 280, height: 160});
-                this.pipWindow.addEventListener("pagehide", () =>
-                    this.onMiniWindowClosed()
-                );
+                miniWindow = await pip.requestWindow({width: 280, height: 160});
             } catch {
-                this.pipWindow = null;
+                if (!current()) {
+                    return;
+                }
+                miniWindow = null;
             }
+            if (!current()) {
+                // The call ended, the phone went away, or a newer request won
+                miniWindow?.close();
+                return;
+            }
+        }
+        if (!current()) {
+            return;
+        }
+        if (miniWindow) {
+            this.pipWindow = miniWindow;
+            this.pipWindow.addEventListener("pagehide", () =>
+                this.onMiniWindowClosed()
+            );
         }
         this.state.miniKeys = false;
         this.state.mini = true;
@@ -3094,6 +3115,7 @@ export class Webphone extends Component {
     }
 
     closeMiniWindow() {
+        this.miniOperation = null;
         const pipWindow = this.pipWindow;
         this.pipWindow = null;
         pipWindow?.close();
