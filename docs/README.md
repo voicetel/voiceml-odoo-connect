@@ -11,16 +11,20 @@ company whose provider is Twilio:
 - **`voiceml_relay`**: a small Python service. It is the WebSocket endpoint that
   `<Connect><ConversationRelay>` connects to when a call reaches an AI voice agent. It
   streams a language model's replies and runs the agent's tools through Odoo.
-- **`voiceml_twilio_phone`** (optional): Twilio's Voice JavaScript SDK for the browser
-  phone on a Twilio company. It holds nothing else; the phone itself is the connector's.
+- **`voiceml_twilio_phone`** (optional):
+  [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) for the
+  browser phone on a Twilio company. It holds nothing else; the phone itself is the
+  connector's.
 
 All three are written to Twilio's documented TwiML, REST API and ConversationRelay
-contract, so the same code runs against VoiceTel VoiceML and against Twilio. The only
-place the two providers differ in the connector and the relay is one file, the
+contract, so the same code runs against [VoiceTel](https://voicetel.com)
+[VoiceML](https://voicetel.com/voiceml/) and against Twilio. The only place the two
+providers differ in the connector and the relay is one file, the
 [provider profile](provider-profiles.md). The browser phone is one implementation for
-both providers too: the browser runs the provider's own RTC SDK (the VoiceML RTC SDK or
-Twilio's Voice JavaScript SDK), and only the SDK file differs; see
-[Browser phone](browser-phone.md).
+both providers too: the browser runs the provider's own RTC SDK (the
+[VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or
+[Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js)), and only
+the SDK file differs; see [Browser phone](browser-phone.md).
 
 ## Where to start
 

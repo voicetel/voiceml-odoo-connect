@@ -1,4 +1,4 @@
-Connects Odoo to VoiceTel VoiceML, a voice and messaging platform that follows
+Connects Odoo to [VoiceTel](https://voicetel.com) [VoiceML](https://voicetel.com/voiceml/), a voice and messaging platform that follows
 Twilio's TwiML and REST API contract. Calls to your numbers ring the right user on
 their own phone, run a call flow (a spoken menu, a ring group, or an app), or reach
 an AI voice agent. A browser phone in the web client, running the provider's own RTC
