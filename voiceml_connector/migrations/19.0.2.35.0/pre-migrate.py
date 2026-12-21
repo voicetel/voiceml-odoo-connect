@@ -1,3 +1,7 @@
+from odoo.tools import SQL
+from odoo.tools.sql import column_exists
+
+
 def migrate(cr, version):
     """Give legacy automatically created SMS partners their one company.
 
@@ -12,8 +16,14 @@ def migrate(cr, version):
     cr.execute("SELECT to_regclass('res_partner')")
     if not cr.fetchone()[0]:
         return
+    # an upgrade from before 19.0.2.8.0 makes this column after this script; the
+    # texts of those versions are known by their message id
+    ours = SQL("message.message_id LIKE %s", "<voiceml-%")
+    if column_exists(cr, "mail_message", "voiceml_sms_number"):
+        ours = SQL("%s OR message.voiceml_sms_number IS NOT NULL", ours)
     cr.execute(
-        """
+        SQL(
+            """
         UPDATE res_partner AS partner
            SET company_id = messages.company_id
           FROM (
@@ -24,10 +34,7 @@ def migrate(cr, version):
                    AND message.res_id IS NOT NULL
                    AND message.message_type = 'sms'
                    AND message.record_company_id IS NOT NULL
-                   AND (
-                        message.message_id LIKE '<voiceml-%%'
-                        OR message.voiceml_sms_number IS NOT NULL
-                   )
+                   AND (%s)
                  GROUP BY message.res_id
                 HAVING COUNT(DISTINCT message.record_company_id) = 1
                ) AS messages
@@ -37,5 +44,7 @@ def migrate(cr, version):
                 partner.name = partner.phone_sanitized
                 OR partner.name = partner.phone
            )
-        """
+        """,
+            ours,
+        )
     )

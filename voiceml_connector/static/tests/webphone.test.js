@@ -987,17 +987,26 @@ test("a call that fails says what to do", async () => {
 
 test("the SIP phone's favorites move to the browser phone once", async () => {
     const legacy = "voiceml.phone.favorites:sip.example.com:101";
+    const second = "voiceml.phone.favorites:two.example.com:202";
     const current = `voiceml.phone.favorites:fake:${user.userId}`;
+    const other = "+15005550009";
     browser.localStorage.setItem(legacy, JSON.stringify([DESTINATION, CALLER, 7]));
+    browser.localStorage.setItem(second, JSON.stringify([other, DESTINATION]));
     browser.localStorage.setItem(current, JSON.stringify([CALLER]));
-    mockPhone({favorites_from: legacy});
+    const keys = [legacy, second, "voiceml.phone.favorites:gone.example.com:303"];
+    mockPhone({favorites_from: keys});
     const phone = await mountRegistered();
-    expect(phone.state.favorites).toEqual([CALLER, DESTINATION]);
+    expect(phone.state.favorites).toEqual([CALLER, DESTINATION, other]);
     expect(JSON.parse(browser.localStorage.getItem(current))).toEqual([
         CALLER,
         DESTINATION,
+        other,
     ]);
     expect(browser.localStorage.getItem(legacy)).toBe(null);
+    expect(browser.localStorage.getItem(second)).toBe(null);
+    // The next registration names them again, and changes nothing
+    phone.loadFavorites(keys);
+    expect(phone.state.favorites).toEqual([CALLER, DESTINATION, other]);
 });
 
 test("a call whose SDK can hold is held in the call, without Odoo", async () => {
