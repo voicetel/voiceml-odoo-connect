@@ -972,14 +972,14 @@ The message says which check failed; see the
 
 It prints one line and exits with status 2:
 
-| Message                                        | Fix                                                                       |
-| ---------------------------------------------- | ------------------------------------------------------------------------- |
-| RELAY_ODOO_API_KEY is required                 | Set the variable                                                          |
-| RELAY_ODOO_URL must be an http(s) origin       | Use scheme and host only: no path, query string or fragment               |
-| RELAY_BIND must be host:port, or [ipv6]:port   | For example `0.0.0.0:8765`, or `[::1]:8765` for IPv6                      |
-| RELAY_BIND must name a port from 1 to 65535    | Do not use port 0                                                         |
-| _NAME_ must be a number                        | Fix that variable                                                         |
-| _NAME_ must be between _minimum_ and _maximum_ | Use a value in the range given in [Configuration](relay.md#configuration) |
+| Message                                        | Fix                                                                                                                                                 |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RELAY_ODOO_API_KEY is required                 | Set the variable                                                                                                                                    |
+| RELAY_ODOO_URL must be an http(s) origin       | Use scheme, host and port only, such as `https://odoo.example.com`: no user name, path, query string or fragment, and a host name that DNS can hold |
+| RELAY_BIND must be host:port, or [ipv6]:port   | For example `0.0.0.0:8765`, or `[::1]:8765` for IPv6                                                                                                |
+| RELAY_BIND must name a port from 1 to 65535    | Do not use port 0                                                                                                                                   |
+| _NAME_ must be a number                        | Fix that variable                                                                                                                                   |
+| _NAME_ must be between _minimum_ and _maximum_ | Use a value in the range given in [Configuration](relay.md#configuration)                                                                           |
 
 Several problems are reported on the same line, separated by semicolons.
 
