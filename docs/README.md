@@ -32,6 +32,7 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
 | Use it day to day                             | [User guide](user-guide.md)                    |
 | Use calls on leads and opportunities          | [VoiceML CRM](../voiceml_crm/README.md)        |
 | Set up and use the browser phone              | [Browser phone](browser-phone.md)              |
+| Manage SIP domains, desk phones and trunks    | [SIP](sip.md)                                  |
 | Know what happens on each call path           | [Call routing](call-routing.md)                |
 | Look up a webhook's inputs and outputs        | [Webhook reference](webhooks.md)               |
 | Configure or extend the AI voice agent        | [AI voice agents](ai-agents.md)                |
@@ -107,8 +108,9 @@ Twilio's Voice JavaScript SDK), and only the SDK file differs; see
 
 ## What it deliberately leaves out
 
-- **No SIP management.** SIP domains, credentials, extensions, desk-phone provisioning,
-  SIP trunking and BYOC are not managed here; the browser phone needs none of them.
+- **No calls to or from SIP extensions.** SIP domains, extensions, trunking and BYOC are
+  managed from Odoo (see [SIP](sip.md)), but a call to a user does not ring their
+  extension, and a desk phone's own calls are not logged. Phones are not provisioned.
 - **Bounded inbound queues** with agent pickup, and no WhatsApp, RCS or fax.
 
 See [Known limitations](limitations.md) for the full list.
