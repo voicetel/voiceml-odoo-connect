@@ -56,6 +56,7 @@ R = read, W = write, C = create, D = delete.
 | `voiceml.phone.call`     |      |               |         |       | RWCD     |
 | `voiceml.call.recording` | R    | RWCD          | RWC     |       |          |
 | `voiceml.sms.read`       |      |               |         |       | RWCD     |
+| `voiceml.sip.domain`     |      | RWCD          |         |       |          |
 | `res.partner`            |      |               | R       |       |          |
 
 The relay user has no access rights on any model. `voiceml.phone.call` holds the tickets
@@ -67,14 +68,14 @@ access to contacts their other groups give them.
 
 ## Record rules
 
-| Rule                                                                                                          | Applies to              | Domain                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Multi-company, on numbers, apps, caller IDs, agents, calls, menus, browser phone calls and browser recordings | Everyone                | `company_id in company_ids`                                                                                           |
-| Multi-company, on menu options                                                                                | Everyone                | `menu_id.company_id in company_ids`                                                                                   |
-| Own calls                                                                                                     | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` or `peer_user_id = user.id` or `ring_user_ids` contains the user |
-| All calls                                                                                                     | VoiceML / Administrator | everything                                                                                                            |
-| Browser recordings of own calls                                                                               | VoiceML / User          | the same four clauses, through the recording's call (`call_id.user_id = user.id` …)                                   |
-| All browser recordings                                                                                        | VoiceML / Administrator | everything                                                                                                            |
+| Rule                                                                                                                       | Applies to              | Domain                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Multi-company, on numbers, apps, caller IDs, agents, calls, menus, browser phone calls, SIP domains and browser recordings | Everyone                | `company_id in company_ids`                                                                                           |
+| Multi-company, on menu options                                                                                             | Everyone                | `menu_id.company_id in company_ids`                                                                                   |
+| Own calls                                                                                                                  | VoiceML / User          | `user_id = user.id` or `handoff_target_id = user.id` or `peer_user_id = user.id` or `ring_user_ids` contains the user |
+| All calls                                                                                                                  | VoiceML / Administrator | everything                                                                                                            |
+| Browser recordings of own calls                                                                                            | VoiceML / User          | the same four clauses, through the recording's call (`call_id.user_id = user.id` …)                                   |
+| All browser recordings                                                                                                     | VoiceML / Administrator | everything                                                                                                            |
 
 A user therefore sees the calls where they are the **User**, calls an agent or a
 colleague on the browser phone transferred to them (**Transferred To**), internal calls

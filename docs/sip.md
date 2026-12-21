@@ -1,0 +1,42 @@
+# SIP
+
+**VoiceML › Configuration › SIP** shows the account's SIP configuration and changes it
+from Odoo. It is for VoiceML administrators.
+
+The browser phone needs none of this: it signs in with an access token, and no SIP
+password is ever sent to a browser. See [Browser phone](browser-phone.md).
+
+## How it stays in step with the provider
+
+The provider is the source of truth, and Odoo a remote control for it.
+
+- **Load SIP Configuration** (also **Load From Provider** above each list) reads the
+  whole configuration of the current company's account. What is new there appears, what
+  changed there changes here, and what was deleted there disappears here. It sends
+  nothing. If something cannot be read, nothing is changed in Odoo.
+- **A change made in Odoo is made at the provider at once,** when you save. If the
+  provider refuses it, you see its message and Odoo keeps the old values. Deleting a
+  record in Odoo deletes the resource at the provider.
+- Changing several records together is several requests. If one is refused after others
+  were accepted, Odoo says how many were made: load again to see them.
+- What the provider has is shown as it is, even when Odoo would not accept it in a form.
+
+Two companies never see each other's configuration, and each account belongs to one
+company.
+
+## Domains
+
+A domain is where SIP devices sign in and where SIP calls arrive.
+
+| Field                                 | Meaning                                                                                                                                                                                      |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Domain**                            | The host name, such as `example.vml.voice.tel` on VoiceML or `example.sip.twilio.com` on Twilio. It cannot be changed later: create another domain.                                          |
+| **Devices Register**                  | Phones and softphones may sign in to the domain                                                                                                                                              |
+| **Require Encryption**                | Accept TLS and SRTP only                                                                                                                                                                     |
+| **Transfers**, **Transfer Caller ID** | Whether the domain's devices may transfer a call, where to, and which number the third party sees. VoiceML only                                                                              |
+| **Voice URL**, **Fallback URL**       | Where a call into the domain is answered with TwiML                                                                                                                                          |
+| **Status URL**                        | Told when such a call ends                                                                                                                                                                   |
+| **Emergency Calls**                   | Allow emergency calls, presenting the number whose SID is in **Emergency Caller SID**. Check the rules that apply where the devices are, and the address of the number, before relying on it |
+| **BYOC Trunk SID**                    | The trunk of your own carrier for the domain                                                                                                                                                 |
+
+Deleting a domain signs its devices out for good.
