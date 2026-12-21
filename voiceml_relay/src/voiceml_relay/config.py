@@ -10,6 +10,7 @@ import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from ipaddress import ip_address
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -32,6 +33,7 @@ class Config:
     idle_timeout: float
     max_frame_bytes: int
     timeout: float = 20.0  # seconds for each network phase of a request
+    trusted_proxy: str = ""  # IP of the proxy whose single X-Real-IP is trusted
 
 
 def _number(
@@ -64,6 +66,7 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
     bind = env.get("RELAY_BIND") or "127.0.0.1:8765"
     url = (env.get("RELAY_ODOO_URL") or "").rstrip("/")
     key = env.get("RELAY_ODOO_API_KEY") or ""
+    trusted_proxy = env.get("RELAY_TRUSTED_PROXY") or ""
     problems = []
     parts = None
     try:
@@ -98,6 +101,11 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
         problems.append("RELAY_ODOO_URL must be an http(s) origin")
     if not key:
         problems.append("RELAY_ODOO_API_KEY is required")
+    if trusted_proxy:
+        try:
+            trusted_proxy = str(ip_address(trusted_proxy))
+        except ValueError:
+            problems.append("RELAY_TRUSTED_PROXY must be an IP address")
     try:
         config = Config(
             bind=bind,
@@ -110,6 +118,7 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
                 _number(env, "RELAY_MAX_FRAME_BYTES", 65536, 1024, 16 * 2**20)
             ),
             timeout=_number(env, "RELAY_TIMEOUT", 20, 1, 300),
+            trusted_proxy=trusted_proxy,
         )
     except ConfigError as exc:
         problems.append(str(exc))
