@@ -12,6 +12,7 @@ from odoo.tools.misc import file_path
 
 from odoo.addons.sms.tools.sms_api import SmsApi
 
+from ..models.res_company import MMS_MEDIA_TTL
 from .common import (
     ACCOUNT_SID,
     API_KEY,
@@ -1279,6 +1280,16 @@ class TestSms(VoiceMLHttpCase):
         self.assertEqual(len(line["attachments"]), 1)
         self.assertTrue(line["attachments"][0]["image"])
         self.assertTrue(line["attachments"][0]["url"].startswith("/web/image/"))
+        self.assertFalse(
+            self.env["ir.attachment"].search(
+                [
+                    ("name", "=", "panel.jpg"),
+                    ("res_model", "=", False),
+                    ("res_id", "=", 0),
+                ]
+            ),
+            "the panel's temporary original is removed after copying",
+        )
         sms = self.latest_sms()
         self.assertEqual(sms.state, "outgoing")
         self.assertEqual(sms.voiceml_attachment_ids.mapped("raw"), [b"panel-image"])
@@ -1323,6 +1334,39 @@ class TestSms(VoiceMLHttpCase):
                 Users.voiceml_phone_text(CUSTOMER, "Hi", payload)
         with self.assertRaisesRegex(UserError, "Write the text"):
             Users.voiceml_phone_text(CUSTOMER, "  ")
+        existing = self.attachment("keep.jpg", b"keep", "image/jpeg")
+        with self.mock_api(lambda request: self.fail("panel MMS sent before commit")):
+            Users.voiceml_phone_text(CUSTOMER, "", [existing.id])
+        self.assertTrue(existing.exists(), "existing attachments are never removed")
+
+    def test_detached_mms_snapshot_cleanup(self):
+        user = self.texter("vml_mms_cleanup")
+        Users = self.env["res.users"].with_user(user)
+        data = base64.b64encode(b"cleanup-image").decode()
+        with self.mock_api(lambda request: self.fail("panel MMS sent before commit")):
+            Users.voiceml_phone_text(
+                CUSTOMER,
+                "",
+                [{"name": "cleanup.jpg", "mimetype": "image/jpeg", "data": data}],
+            )
+        sms = self.latest_sms()
+        snapshot = sms.voiceml_attachment_ids
+        self.assertEqual(len(snapshot), 1)
+        url = self.company._voiceml_mms_media_url(sms.uuid, snapshot.id, ttl=7200)
+        path = url.replace(BASE_URL, "")
+        sms.unlink()
+        snapshot.invalidate_recordset()
+        self.assertEqual((snapshot.res_model, snapshot.res_id), (False, 0))
+        self.assertTrue(snapshot.voiceml_detached_at)
+        cleanup = self.env["ir.attachment"]._voiceml_cleanup_detached_mms
+        self.assertEqual(cleanup(), 0, "a fresh detached snapshot is kept")
+        self.assertEqual(self.url_open(path).status_code, 200)
+        later = snapshot.voiceml_detached_at + timedelta(seconds=MMS_MEDIA_TTL + 1)
+        with freeze_time(later):
+            self.assertEqual(cleanup(), 1)
+            self.assertFalse(snapshot.exists())
+            self.assertEqual(cleanup(), 0, "repeated cleanup is harmless")
+            self.assertEqual(self.url_open(path).status_code, 404)
 
     # the browser phone's conversations
 

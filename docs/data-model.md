@@ -424,6 +424,30 @@ Seeded with nine records; `key` is unique.
 | `name`        | Char, required |
 | `description` | Text           |
 
+## `voiceml.sync.mixin`
+
+An abstract model for the records that mirror a resource of the provider's account:
+`sid`, `company_id`, unique together. Creating, changing or deleting such a record is
+sent to the provider in the same transaction, and a refusal rolls it back.
+`_voiceml_load(company, sdk)` makes the company's records those of the provider without
+sending anything. A model built on it declares the SID's prefix, the member of a list
+page that holds its resources, the SDK's name of each field, and `_voiceml_resource`,
+which returns the SDK's resource. `res.company._voiceml_sip_kinds()` lists them in the
+order they are loaded.
+
+## `voiceml.sip.domain`: SIP domains
+
+Synced, see above and [SIP](sip.md#domains). `domain_name` is set at creation only.
+`recording_mode` and `recording_trim` are read and sent with requests of their own.
+`has_device_settings` says whether the company's provider has the transfer settings.
+
+## `voiceml.sip.credential.list` and `voiceml.sip.credential`
+
+Synced, see [SIP](sip.md#credential-lists). A credential has a `username`, set at
+creation only, and its list. No field holds a password: `action_set_password` and
+`_voiceml_create_shown(vals)` make one, send it and hand it to their caller. Creating a
+credential by other means works, but nobody learns its password.
+
 ## `voiceml.target.mixin`
 
 An abstract model shared by numbers and agents: `target_model_id`, `target_defaults`,
