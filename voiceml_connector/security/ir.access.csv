@@ -1,0 +1,50 @@
+id,name,model_id/id,group_id/id,operation,domain
+access_number_user,number user,model_voiceml_number,group_voiceml_user,r,
+access_number_admin,number admin,model_voiceml_number,group_voiceml_admin,crud,
+access_number_webhook,number webhook,model_voiceml_number,group_voiceml_webhook,r,
+access_holiday_user,holiday user,model_voiceml_holiday,group_voiceml_user,r,
+access_holiday_admin,holiday admin,model_voiceml_holiday,group_voiceml_admin,crud,
+access_holiday_webhook,holiday webhook,model_voiceml_holiday,group_voiceml_webhook,r,
+access_app_admin,app admin,model_voiceml_app,group_voiceml_admin,crud,
+access_app_webhook,app webhook,model_voiceml_app,group_voiceml_webhook,r,
+access_caller_id_user,caller id user,model_voiceml_caller_id,group_voiceml_user,r,
+access_caller_id_admin,caller id admin,model_voiceml_caller_id,group_voiceml_admin,crud,
+access_caller_id_webhook,caller id webhook,model_voiceml_caller_id,group_voiceml_webhook,ru,
+access_call_user,call user,model_voiceml_call,group_voiceml_user,r,"['|', '|', '|', ('user_id', '=', user.id), ('handoff_target_id', '=', user.id), ('peer_user_id', '=', user.id), ('ring_user_ids', 'in', user.ids)]"
+access_call_admin,call admin,model_voiceml_call,group_voiceml_admin,crud,
+access_call_webhook,call webhook,model_voiceml_call,group_voiceml_webhook,cru,
+access_agent_user,agent user,model_voiceml_agent,group_voiceml_user,r,
+access_agent_admin,agent admin,model_voiceml_agent,group_voiceml_admin,crud,
+access_agent_webhook,agent webhook,model_voiceml_agent,group_voiceml_webhook,r,
+access_agent_tool_user,agent tool user,model_voiceml_agent_tool,group_voiceml_user,r,
+access_agent_tool_admin,agent tool admin,model_voiceml_agent_tool,group_voiceml_admin,r,
+access_partner_webhook,partner webhook,base.model_res_partner,group_voiceml_webhook,r,
+access_menu_user,menu user,model_voiceml_menu,group_voiceml_user,r,
+access_menu_admin,menu admin,model_voiceml_menu,group_voiceml_admin,crud,
+access_menu_webhook,menu webhook,model_voiceml_menu,group_voiceml_webhook,r,
+access_menu_option_user,menu option user,model_voiceml_menu_option,group_voiceml_user,r,
+access_menu_option_admin,menu option admin,model_voiceml_menu_option,group_voiceml_admin,crud,
+access_menu_option_webhook,menu option webhook,model_voiceml_menu_option,group_voiceml_webhook,r,
+access_phone_call_system,browser phone call,model_voiceml_phone_call,base.group_system,crud,
+access_call_recording_user,call recording user,model_voiceml_call_recording,group_voiceml_user,r,"['|', '|', '|', ('call_id.user_id', '=', user.id), ('call_id.handoff_target_id', '=', user.id), ('call_id.peer_user_id', '=', user.id), ('call_id.ring_user_ids', 'in', user.ids)]"
+access_call_recording_admin,call recording admin,model_voiceml_call_recording,group_voiceml_admin,crud,
+access_call_recording_webhook,call recording webhook,model_voiceml_call_recording,group_voiceml_webhook,cru,
+access_sms_read_system,read sms conversation,model_voiceml_sms_read,base.group_system,crud,
+access_phone_conference_system,browser phone conference,model_voiceml_phone_conference,base.group_system,crud,
+access_phone_conference_participant_system,browser phone conference participant,model_voiceml_phone_conference_participant,base.group_system,crud,
+access_queue_user,queue user,model_voiceml_queue,group_voiceml_user,r,
+access_queue_admin,queue admin,model_voiceml_queue,group_voiceml_admin,crud,
+access_queue_call_admin,queue call admin,model_voiceml_queue_call,group_voiceml_admin,crud,
+access_queue_call_webhook,queue call webhook,model_voiceml_queue_call,group_voiceml_webhook,cru,
+rule_number_company,VoiceML number: multi-company,model_voiceml_number,,crud,"[('company_id', 'in', company_ids)]"
+rule_holiday_company,VoiceML holiday: multi-company,model_voiceml_holiday,,crud,"[('number_id.company_id', 'in', company_ids)]"
+rule_app_company,VoiceML app: multi-company,model_voiceml_app,,crud,"[('company_id', 'in', company_ids)]"
+rule_caller_id_company,VoiceML caller ID: multi-company,model_voiceml_caller_id,,crud,"[('company_id', 'in', company_ids)]"
+rule_agent_company,VoiceML agent: multi-company,model_voiceml_agent,,crud,"[('company_id', 'in', company_ids)]"
+rule_call_company,VoiceML call: multi-company,model_voiceml_call,,crud,"[('company_id', 'in', company_ids)]"
+rule_call_recording_company,VoiceML call recording: multi-company,model_voiceml_call_recording,,crud,"[('company_id', 'in', company_ids)]"
+rule_menu_company,VoiceML menu: multi-company,model_voiceml_menu,,crud,"[('company_id', 'in', company_ids)]"
+rule_menu_option_company,VoiceML menu option: multi-company,model_voiceml_menu_option,,crud,"[('menu_id.company_id', 'in', company_ids)]"
+rule_phone_call_company,VoiceML browser phone call: multi-company,model_voiceml_phone_call,,crud,"[('company_id', 'in', company_ids)]"
+rule_queue_company,VoiceML queue: multi-company,model_voiceml_queue,,crud,"[('company_id', 'in', company_ids)]"
+rule_queue_call_company,VoiceML queue call: multi-company,model_voiceml_queue_call,,crud,"[('company_id', 'in', company_ids)]"

@@ -47,14 +47,14 @@
                                     name="action_voiceml_sync"
                                     type="object"
                                     string="Sync Account"
-                                    icon="oi-arrow-right"
+                                    icon="arrow_forward"
                                     class="btn-link"
                                 />
                                 <button
                                     name="action_voiceml_balance"
                                     type="object"
                                     string="Get Balance"
-                                    icon="oi-arrow-right"
+                                    icon="arrow_forward"
                                     class="btn-link"
                                 />
                             </div>
@@ -97,7 +97,7 @@
                                         name="action_voiceml_phone_route_app"
                                         type="object"
                                         string="Route Browser Calls to Odoo"
-                                        icon="oi-arrow-right"
+                                        icon="arrow_forward"
                                         class="btn-link"
                                         help="Point the TwiML App's Voice URL at this Odoo's /voiceml/webhook/phone/app, creating the app if there is none"
                                     />

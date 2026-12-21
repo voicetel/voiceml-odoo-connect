@@ -14,7 +14,7 @@ VoiceML Connector
     :target: https://odoo-community.org/page/development-status
     :alt: Beta
 .. |badge2| image:: https://img.shields.io/badge/github-voicetel%2Fvoiceml--odoo--connect-lightgray.png?logo=github
-    :target: https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/voiceml_connector
+    :target: https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector
     :alt: voicetel/voiceml-odoo-connect
 
 |badge1| |badge2|
@@ -46,7 +46,7 @@ provider is switched.
 Installation
 ============
 
-1. Install the module in an Odoo 19.0 Community instance with the Python
+1. Install the module in an Odoo 20.0 Community instance with the Python
    packages ``voiceml``, ``phonenumbers`` and ``httpx`` available (the
    VoiceML RTC SDK is bundled). See ``requirements.txt``. The module
    depends on the standard modules ``base``, ``mail``,
@@ -68,20 +68,10 @@ ships the VoiceML RTC SDK. On a Twilio company, install the optional
 ``voiceml_twilio_phone`` add-on, which ships Twilio's Voice JavaScript
 SDK. The browser must allow microphone access.
 
-When upgrading an existing database to 19.0.1.1.0, update with
-``-u voiceml_connector,voiceml_crm``: a migration updates the record
-rule that lets ring-group members see the calls that rang them.
-
-When upgrading to 19.0.2.0.0, update with
-``-u voiceml_connector,voiceml_crm,voiceml_twilio_phone`` (the modules
-installed). The SIP extensions and their passwords are dropped and
-``voiceml_twilio_inbound`` is retired; a VoiceML company then sets up
-the browser phone with a signing key and a TwiML App.
-
-When upgrading to 19.0.2.2.0, update with ``-u voiceml_connector``: a
-migration updates the record rule so that the colleague an internal call
-rang can see it. Then press **Route Browser Calls to Odoo** again, so
-that calls between colleagues get their final status.
+To move a database from Odoo 19, first update the connector there to its
+latest version from the ``19.0`` branch: its upgrade steps run on Odoo
+19 only. Then upgrade the database to Odoo 20 and update the module with
+the code of the ``20.0`` branch.
 
 Configuration
 =============
@@ -304,12 +294,13 @@ Usage
   ``E(...)`` elements, a model method named ``voiceml_route_*``, or a
   spoken menu of digit choices.
 - **Caller IDs**: verify external numbers by call, and pick one default.
-- **Click-to-call**: every phone field shows a call button. With a
-  registered browser phone it dials from the browser; otherwise it rings
-  your own phone first, then dials the number. With a **VoiceML Phone**
-  set, the laptop icon in the browser phone's header ("Place calls from
-  your phone") makes the panel place your calls to numbers that way too;
-  colleagues are still called from the browser.
+- **Click-to-call**: Odoo's Call buttons call through VoiceML, and lists
+  show one too. With a registered browser phone it dials from the
+  browser; otherwise it rings your own phone first, then dials the
+  number. With a **VoiceML Phone** set, the laptop icon in the browser
+  phone's header ("Place calls from your phone") makes the panel place
+  your calls to numbers that way too; colleagues are still called from
+  the browser.
 - **AI agents**: configure the greeting (it must disclose an
   AI/assistant), system prompt, language, voice, calling window and
   tools; then call a contact from the agent list, or route a number to
@@ -361,7 +352,7 @@ Bug Tracker
 Bugs are tracked on `GitHub Issues <https://github.com/voicetel/voiceml-odoo-connect/issues>`_.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
-`feedback <https://github.com/voicetel/voiceml-odoo-connect/issues/new?body=module:%20voiceml_connector%0Aversion:%2019.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
+`feedback <https://github.com/voicetel/voiceml-odoo-connect/issues/new?body=module:%20voiceml_connector%0Aversion:%2020.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
 
 Do not contact contributors directly about support or help with technical issues.
 
@@ -376,6 +367,6 @@ Authors
 Maintainers
 -----------
 
-This module is part of the `voicetel/voiceml-odoo-connect <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/voiceml_connector>`_ project on GitHub.
+This module is part of the `voicetel/voiceml-odoo-connect <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector>`_ project on GitHub.
 
 You are welcome to contribute.

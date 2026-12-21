@@ -98,7 +98,7 @@
 - **Apps and menus**: a TwiML template, a Python snippet returning `E(...)` elements, a
   model method named `voiceml_route_*`, or a spoken menu of digit choices.
 - **Caller IDs**: verify external numbers by call, and pick one default.
-- **Click-to-call**: every phone field shows a call button. With a registered browser
+- **Click-to-call**: Odoo's Call buttons call through VoiceML, and lists show one too. With a registered browser
   phone it dials from the browser; otherwise it rings your own phone first, then dials
   the number. With a **VoiceML Phone** set, the laptop icon in the browser phone's
   header ("Place calls from your phone") makes the panel place your calls to numbers

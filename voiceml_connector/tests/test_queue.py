@@ -731,6 +731,9 @@ class TestQueues(VoiceMLHttpCase):
         entry.enqueued_at = entry.enqueued_at - timedelta(seconds=61)
         with self.assertRaisesRegex(UserError, "no longer waiting"):
             self.pickup(other_api, entry)
+        # the refusal rolls back; the expiry is written by the clean-up
+        self.assertEqual(entry.state, "waiting")
+        self.assertTrue(entry._expire())
         self.assertEqual(entry.state, "timeout")
         self.assertEqual(first.state, "waiting")
         self.assertEqual(second.state, "waiting")

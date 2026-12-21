@@ -8,7 +8,8 @@ import {
     until,
 } from "./rtc_panel.esm";
 import {contains, patchWithCleanup} from "@web/../tests/web_test_helpers";
-import {describe, destroy, expect, test} from "@odoo/hoot";
+import {describe, expect, test} from "@odoo/hoot";
+import {destroyApp} from "@web/../tests/_framework/app_test_helpers";
 import {browser} from "@web/core/browser/browser";
 import {defineMailModels} from "@mail/../tests/mail_test_helpers";
 
@@ -106,8 +107,8 @@ test("a browser that refuses a key keeps the other, and the buttons", async () =
 
 test("closing the panel's page lets the keys go", async () => {
     const session = mockSession();
-    const {phone} = await mountWithCall();
+    await mountWithCall();
     await until(() => Boolean(session.keys.hangup));
-    destroy(phone);
+    destroyApp();
     expect(session.keys).toEqual({});
 });

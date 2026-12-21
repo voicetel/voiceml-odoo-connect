@@ -1,13 +1,15 @@
 # 📞 VoiceML Connector for Odoo
 
-**A free, community-driven telephony connector for Odoo 19: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on VoiceTel VoiceML.**
+**A free, community-driven telephony connector for Odoo 20: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on VoiceTel VoiceML.**
 
-This repository connects Odoo 19.0 Community to [VoiceML](https://voiceml.voicetel.com), VoiceTel's Twilio-compatible voice and messaging platform. Calls to your numbers ring a user, a ring group, a spoken menu, a call-flow app or an AI voice agent; every call, recording, voicemail, transcript and text message is logged in Odoo against the contact. The code is written only to Twilio's documented TwiML, REST API and ConversationRelay contract, so the same modules and the same relay run unchanged against Twilio when the provider is switched in the settings. The browser phone runs the provider's own RTC SDK in the browser, the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or Twilio's Voice JavaScript SDK; the optional `voiceml_twilio_phone` add-on ships Twilio's.
+This repository connects Odoo 20.0 Community to [VoiceML](https://voiceml.voicetel.com), VoiceTel's Twilio-compatible voice and messaging platform. Calls to your numbers ring a user, a ring group, a spoken menu, a call-flow app or an AI voice agent; every call, recording, voicemail, transcript and text message is logged in Odoo against the contact. The code is written only to Twilio's documented TwiML, REST API and ConversationRelay contract, so the same modules and the same relay run unchanged against Twilio when the provider is switched in the settings. The browser phone runs the provider's own RTC SDK in the browser, the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or Twilio's Voice JavaScript SDK; the optional `voiceml_twilio_phone` add-on ships Twilio's.
 
-![Odoo](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)
+Each Odoo version has its own branch: `20.0` for Odoo 20 and `19.0` for Odoo 19. The first two numbers of a module's version are the Odoo version, and the rest is the same release of the connector on both.
+
+![Odoo](https://img.shields.io/badge/Odoo-20.0%20Community-875A7B)
 ![Python](https://img.shields.io/badge/relay-python%20%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
-![Tests](https://img.shields.io/badge/tests-253%20Odoo%20%2B%20104%20relay-brightgreen)
+![Tests](https://img.shields.io/badge/tests-266%20Odoo%20%2B%20104%20relay-brightgreen)
 ![Calling](https://img.shields.io/badge/calling-PSTN%20%2B%20WebRTC-blue)
 ![Messaging](https://img.shields.io/badge/messaging-SMS-blue)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
@@ -54,7 +56,7 @@ There are three integration planes, and the code keeps them apart:
     in the answer)  │  (voiceml │   │
                     ▼     SDK)  │   ▼
         ┌───────────────────────┴┐  ┌──────────────────┐   chat completions   ┌────────────────┐
-        │  Odoo 19.0             │  │  voiceml_relay   │─────────────────────►│ Language model │
+        │  Odoo 20.0             │  │  voiceml_relay   │─────────────────────►│ Language model │
         │   voiceml_connector    │◄─┤  (asyncio,       │   (HTTPS, streaming) │ (OpenAI-       │
         │   voiceml_crm          │  │   stateless)     │                      │  compatible)   │
         └───────────┬────────────┘  └──────────────────┘                      └────────────────┘
@@ -77,7 +79,7 @@ The full description, with sequence diagrams, is in [`docs/architecture.md`](doc
 
 | Component | What it is | Needed for |
 | --- | --- | --- |
-| [`voiceml_connector`](voiceml_connector/) | Odoo 19.0 module: settings, routing webhooks, call log, recordings, SMS, browser phone, agent definitions and the agent's tools | Everything |
+| [`voiceml_connector`](voiceml_connector/) | Odoo 20.0 module: settings, routing webhooks, call log, recordings, SMS, browser phone, agent definitions and the agent's tools | Everything |
 | [`voiceml_crm`](voiceml_crm/) | Optional Odoo add-on: call history, callback dialing and call summaries on CRM leads and opportunities | Odoo CRM users |
 | [`voiceml_relay`](voiceml_relay/) | Standalone Python service: the WebSocket endpoint for ConversationRelay | AI voice agents only |
 | [`voiceml_twilio_phone`](voiceml_twilio_phone/) | Optional Odoo add-on: Twilio's Voice JavaScript SDK for the browser phone on a Twilio company | A browser phone on a Twilio company |
@@ -120,7 +122,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 - **Call activities**, on both providers: an **Activities** tab lists the user's own call activities, filtered overdue, today and upcoming. Call from one (a lead's activity logs the call on the lead), reschedule it, or mark it done with what came of the call, optionally adding the latest call's summary and planning a follow-up to-do for the next day.
 - **Recording from the browser phone**, by a company policy on both providers: **Off** (the default), **User's Choice** (a **Record** button starts and stops a recording, several per call) or **Always** (every call placed or answered in the browser, from the answer, which the user cannot stop). The provider records the user's browser leg, both sides; an optional tone marks the start where the provider can play it (VoiceML). Each recording is downloaded into its own attachment on the call.
 - Enable **Ring Browser Phone** on a user to ring their browser for calls to them (a number routed to them, a menu option, an agent's or a colleague's transfer, a colleague's call), alone or alongside their own phone, with screening, business hours, recording and voicemail fallback.
-- A **Call button on every phone field.** With a registered browser phone it dials from the browser, in E.164 form, unless the user places their calls from their own phone; otherwise it rings the user's own phone first and then dials the number with the user's caller ID.
+- **Odoo's own Call buttons**, on phone fields and activities, call through VoiceML for VoiceML users, and lists get one too. With a registered browser phone it dials from the browser, in E.164 form, unless the user places their calls from their own phone; otherwise it rings the user's own phone first and then dials the number with the user's caller ID.
 - **Practice mode**, on both providers and with no setup: every VoiceML user can swap the panel's phone for a simulated one in the current page, also in a company whose browser phone is not set up. Practice calls ring briefly and are answered, a simulated caller can ring the panel, and mute, hold, tones, two lines and consulting work as on a real call; transfers only say what would happen. Practice calls reach nobody and are never logged, and the panel shows a **Practice** banner and badge while it is on.
 - **Mini phone**, on both providers: during a call, **Shrink to a mini phone** closes the panel and keeps the call in a mini phone with the caller, the duration, "On hold" when held, **Mute**, **Hold**, a keypad for tones, **Back to the panel** and **Hang up**. In Chromium-based browsers it opens in a small window of its own (Document Picture-in-Picture) that stays above other windows; elsewhere it stays in the bottom right corner of the Odoo page. Closing it never ends the call, and it closes with the call.
 - **Several tabs**, on both providers: with several Odoo tabs open in one browser, one tab holds the phone, its audio and its devices; the first tab opened takes it, and the next takes over when it is closed. The other tabs show its call: they open when it rings, and answer, reject, mute, hold, switch lines, take a second call, resume or end a call in the hold queue and hang up there, while the keypad, transfers, parking and recording stay in the tab with the phone. They say when the tab with the phone is practising. A Call button in any tab dials through it when it is ready, on no call, not practising and placing calls from the browser, and otherwise places its callback. **Use this tab** moves the phone between calls. A browser without BroadcastChannel or Web Locks registers the phone in every tab.
@@ -198,7 +200,7 @@ Read these before deploying. The full list is in [`docs/limitations.md`](docs/li
 
 ### Odoo
 
-- Odoo **19.0 Community** on PostgreSQL, with the standard modules `base`, `mail`, `phone_validation`, `rpc`, `sms` and `web` (and `crm` for the CRM add-on).
+- Odoo **20.0 Community** on PostgreSQL **16 or later**, with the standard modules `base`, `mail`, `phone_validation`, `rpc`, `sms` and `web` (and `crm` for the CRM add-on).
 - The [`voiceml`](https://github.com/voicetel/voiceml-python-sdk) Python package in Odoo's environment; **0.9.9** is the tested version. It brings `httpx`; `phonenumbers` comes with Odoo's `phone_validation`.
 - A public `https://` URL for Odoo, with `web.base.url` set to it and frozen. Webhooks are signed against that URL.
 
@@ -227,7 +229,7 @@ cd voiceml-odoo-connect
 docker compose up --build
 ```
 
-`compose.yaml` starts PostgreSQL 16, Odoo 19.0 with the `voiceml` package, and the relay. Odoo listens on `http://localhost:8069` with the repository mounted as an addons path. The relay listens on port 8765 and exits at start until it has an API key (step 3).
+`compose.yaml` starts PostgreSQL 16, Odoo 20.0 with the `voiceml` package, and the relay. Odoo listens on `http://localhost:8069` with the repository mounted as an addons path. The relay listens on port 8765 and exits at start until it has an API key (step 3).
 
 This file is for development only: it publishes both ports on `127.0.0.1`, uses a fixed database password and has no TLS.
 
@@ -269,7 +271,7 @@ Webhooks need a public `https://` URL, so a local stack receives calls only thro
    pip install voiceml==0.9.9
    ```
 
-   On the official `odoo:19.0` image Debian's `typing_extensions` is too old; [`docker/odoo/Dockerfile`](docker/odoo/Dockerfile) shows the working install.
+   On the official `odoo:20.0` image Debian's `typing_extensions` is too old; [`docker/odoo/Dockerfile`](docker/odoo/Dockerfile) shows the working install.
 
 3. Set the system parameter `web.base.url` to the public `https://` address, create `web.base.url.freeze` with value `True`, and run Odoo behind a TLS-terminating proxy with `proxy_mode = True`. The proxy must pass the path and query string through unchanged.
 4. Update the Apps list and install **VoiceML Connector** (and the add-ons you want).
@@ -378,7 +380,7 @@ The complete model, including every elevation of rights, is in [`docs/security.m
 # 1. Lint and formatting for every component
 pre-commit run --all-files
 
-# 2. Odoo tests (Odoo 19.0 + PostgreSQL + Chrome, in Docker)
+# 2. Odoo tests (Odoo 20.0 + PostgreSQL + Chrome, in Docker)
 docker network create vml-test
 docker run -d --name vml-db --network vml-test \
   -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres postgres:16
@@ -461,14 +463,13 @@ voiceml_connector/            The Odoo module
   tools/                      REST client factory, provider profile loader, TwiML builder,
                               JSON Schema subset, SMS sender
   data/                       Provider profile and its schema, technical users, jobs, tools
-  security/                   Groups, access rights, record rules
+  security/                   Groups, and access rights with their domains
   views/                      Settings, menus, forms, lists
   static/src/phone_field/     The Call button on phone fields
   static/src/webphone/        The browser phone panel and the SDK loader
   static/lib/voiceml-rtc/     The VoiceML RTC SDK browser bundle and its licence
   static/tests/               Browser tests (Hoot)
   wizards/                    Send From in the SMS composer
-  migrations/                 Upgrade scripts
   i18n/                       Translation template
   tests/                      Odoo test suite
 
@@ -488,7 +489,7 @@ voiceml_relay/                The relay service (a separate Python package)
   tests/                      Relay test suite
   Dockerfile
 
-docker/odoo/                  Odoo 19.0 image with the voiceml package
+docker/odoo/                  Odoo 20.0 image with the voiceml package
 docker/odoo-test/             The same, plus Chrome for the browser test
 compose.yaml                  PostgreSQL + Odoo + relay for local development
 docs/                         Architecture, installation, configuration and reference guides

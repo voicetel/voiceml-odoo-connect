@@ -1,4 +1,4 @@
-FROM odoo:19.0
+FROM odoo:20.0
 USER root
 # typing_extensions comes from a Debian package pip cannot uninstall
 RUN pip install --no-cache-dir --break-system-packages --ignore-installed \

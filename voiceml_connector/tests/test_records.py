@@ -46,6 +46,7 @@ class TestRecords(VoiceMLCase):
             self.number.with_context(voiceml_sync=True).write(
                 {"user_id": self.user.id, "app_id": app.id}
             )
+        self.number.with_context(voiceml_sync=True).user_id = self.user
         with self.assertRaisesRegex(ValidationError, "one destination"):
             self.number.with_context(voiceml_sync=True).ring_user_ids = [
                 Command.set([self.user.id])
@@ -175,7 +176,7 @@ class TestRecords(VoiceMLCase):
         self.assertEqual(len(api.updates), 1, "ignored and sync writes are not pushed")
 
     def test_push_needs_https(self):
-        self.env["ir.config_parameter"].sudo().set_param(
+        self.env["ir.config_parameter"].sudo().set_str(
             "web.base.url", "http://odoo.example.com"
         )
         with self.assertRaisesRegex(UserError, "https"):
