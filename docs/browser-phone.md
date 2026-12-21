@@ -720,6 +720,26 @@ the SDK's `Device` with `allowIncomingWhileBusy: true`, so that the SDK reports 
 that arrives during another one. Nothing of it is new on the server: the waiting caller
 is named with the caller card's lookups, and a hold on Twilio is the hold queue's.
 
+**The SDK's multi-call controls.** A `Device` is for one call unless asked otherwise,
+and a call on hold is still a call: beside one, `device.connect()` is refused, and
+`call.accept()` ends it. Where `device.capabilities` reports them, the panel therefore
+uses the VoiceML RTC SDK's additional controls:
+
+| Action                                       | Control                      | Capability    |
+| -------------------------------------------- | ---------------------------- | ------------- |
+| A call placed or consulted beside a held one | `device.connectAdditional()` | `multiCall`   |
+| A call answered beside a held one            | `device.answerWaiting(call)` | `callWaiting` |
+| **Switch**                                   | `device.swapCall(call)`      | `swap`        |
+
+Each call placed this way still needs its own dial ticket. The panel keeps its limit of
+two calls, and Odoo still makes the transfer and the conference: the SDK has neither. An
+SDK without `device.capabilities`, such as Twilio's, keeps the single-call methods; its
+second line is the hold queue, so its browser never carries two calls.
+
+Versions 19.0.2.5.0 to 19.0.2.20.0 used the single-call methods on VoiceML: **Hold and
+answer** ended the held call, and **Hold and dial** and **Consult** could not place the
+second one. Upgrade if users take or place second calls.
+
 ### A call waiting
 
 While the call on screen is connected and there is neither another line nor a waiting
@@ -758,6 +778,9 @@ that provider, then answers the waiting call, which becomes the call on screen.
 | VoiceML  | [Held in the call](#hold-in-the-call-voiceml) (`call.hold(true)`) and kept as [the other line](#the-other-line-voiceml)                                                                                                |
 | Twilio   | Its other party goes to the [hold queue](#hold-queue-twilio) (`action_browser_hold`), and the browser leg is ended at once. The hold queue banner then shows the held party, with **Resume** once no call is on screen |
 
+When the waiting caller hangs up while the hold is being made, there is nobody to
+answer, and the first call comes back off hold.
+
 When the hold is refused, nothing is answered: the call on screen stays as it was and
 the other call keeps waiting. The panel shows Odoo's message, for example "You already
 have a call on hold." on Twilio when a call is already in the hold queue, or "The other
@@ -782,7 +805,7 @@ with:
 - **Switch**, while a call is on screen: holds the call on screen and takes the other
   line off hold, so that the two change places. It is enabled when the call on screen is
   connected and no hold change is in progress. When the platform refuses either change,
-  the call on screen is taken off hold again and both lines stay as they were.
+  the SDK takes the call on screen off hold again and both lines stay as they were.
 - **Resume**, when no call is on screen: takes the other line off hold and brings it
   back on screen.
 - **End** ("End the other call"): hangs up the other line. The call on screen goes on.
