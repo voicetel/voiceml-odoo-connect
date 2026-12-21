@@ -3333,3 +3333,143 @@ test("queue pickup is disabled for other agents and in practice", async () => {
     expect(phone.canPickUpQueue(queues[0].waiting[0])).toBe(false);
     expect.verifySteps(["notify:info"]);
 });
+
+test("queue pickup admits its incoming call before dequeue and refresh settle", async () => {
+    const queues = queueSnapshot();
+    mockPhone({queues});
+    let holdQueues = false;
+    let refreshStarted = false;
+    let releaseQueues = null;
+    onRpc("res.users", "voiceml_phone_queues", () => {
+        if (!holdQueues) {
+            return queues;
+        }
+        refreshStarted = true;
+        return new Promise((resolve) => {
+            releaseQueues = () => resolve(queues);
+        });
+    });
+    onRpc("voiceml.call", "action_browser_queue_pick_up", ({args}) => {
+        expect.step(`queue pickup:${args[0]}`);
+        return {remote: CALLER, queue_id: 3, entry_id: 7, state: "ringing"};
+    });
+    let dequeueStarted = false;
+    let releaseDequeue = null;
+    onRpc("voiceml.call", "action_browser_queue_dequeue", ({args}) => {
+        expect.step(`queue dequeue:${args[0]}`);
+        dequeueStarted = true;
+        return new Promise((resolve) => {
+            releaseDequeue = () =>
+                resolve({
+                    remote: CALLER,
+                    queue_id: 3,
+                    entry_id: 7,
+                    state: "ringing",
+                });
+        });
+    });
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[data-tab='queues']`).click();
+    await waitFor(`${MENU} .o_voiceml_queue_entry`);
+    holdQueues = true;
+    const picking = phone.pickUpQueue({
+        currentTarget: {dataset: {entryId: "7"}},
+    });
+    await until(() => dequeueStarted);
+
+    // An unrelated incoming call is ignored while the expected call is pending.
+    const extra = new FakeCall({From: "+15005550199", CallSid: `CA${"2".repeat(32)}`});
+    created[0].emit("incoming", extra);
+    // The provider rings the picked caller before the RPCs settle.
+    const incoming = new FakeCall({From: CALLER, CallSid: LEG});
+    created[0].emit("incoming", incoming);
+    await until(() => phone.session === incoming);
+    expect(phone.state.phase).toBe("incoming");
+    // Another excess call during the established incoming call is ignored too.
+    created[0].emit(
+        "incoming",
+        new FakeCall({From: "+15005550198", CallSid: `CA${"3".repeat(32)}`})
+    );
+
+    await waitFor(ANSWER);
+    await contains(ANSWER).click();
+    await until(() => phone.state.phase === "active");
+    expect(phone.session).toBe(incoming);
+
+    releaseDequeue();
+    await until(() => refreshStarted);
+    expect(phone.session).toBe(incoming);
+    expect(phone.state.phase).toBe("active");
+
+    releaseQueues();
+    expect(await picking).toBe(true);
+    expect(phone.session).toBe(incoming);
+    expect(phone.state.phase).toBe("active");
+    expect.verifySteps([
+        "queue pickup:7",
+        "queue dequeue:7",
+        "ignore",
+        "ignore",
+        "accept",
+    ]);
+});
+
+test("a retried queue pickup admits its incoming call before the RPCs settle", async () => {
+    const queues = queueSnapshot("ringing");
+    queues[0].waiting[0].agent_id = user.userId;
+    queues[0].waiting[0].agent_name = "Agent";
+    mockPhone({queues});
+    let holdQueues = false;
+    let refreshStarted = false;
+    let releaseQueues = null;
+    onRpc("res.users", "voiceml_phone_queues", () => {
+        if (!holdQueues) {
+            return queues;
+        }
+        refreshStarted = true;
+        return new Promise((resolve) => {
+            releaseQueues = () => resolve(queues);
+        });
+    });
+    onRpc("voiceml.call", "action_browser_queue_pick_up", () => {
+        expect.step("unexpected queue pickup");
+    });
+    let dequeueStarted = false;
+    let releaseDequeue = null;
+    onRpc("voiceml.call", "action_browser_queue_dequeue", ({args}) => {
+        expect.step(`queue dequeue:${args[0]}`);
+        dequeueStarted = true;
+        return new Promise((resolve) => {
+            releaseDequeue = () =>
+                resolve({
+                    remote: CALLER,
+                    queue_id: 3,
+                    entry_id: 7,
+                    state: "ringing",
+                });
+        });
+    });
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[data-tab='queues']`).click();
+    await waitFor(`${MENU} .o_voiceml_queue_entry`);
+    holdQueues = true;
+    const picking = phone.pickUpQueue({
+        currentTarget: {dataset: {entryId: "7"}},
+    });
+    await until(() => dequeueStarted);
+    const incoming = new FakeCall({From: CALLER, CallSid: LEG});
+    created[0].emit("incoming", incoming);
+    await until(() => phone.session === incoming);
+    await waitFor(ANSWER);
+    await contains(ANSWER).click();
+    await until(() => phone.state.phase === "active");
+
+    releaseDequeue();
+    await until(() => refreshStarted);
+    expect(phone.session).toBe(incoming);
+    releaseQueues();
+    expect(await picking).toBe(true);
+    expect(phone.session).toBe(incoming);
+    expect(phone.state.phase).toBe("active");
+    expect.verifySteps(["queue dequeue:7", "accept"]);
+});
