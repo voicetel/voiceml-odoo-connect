@@ -13,7 +13,8 @@
         "provider_attributes",
         "send_digits",
         "language_switch",
-        "recording_beep"
+        "recording_beep",
+        "video_calls"
       ],
       "additionalProperties": false,
       "properties": {
@@ -47,6 +48,9 @@
           "type": "boolean"
         },
         "recording_beep": {
+          "type": "boolean"
+        },
+        "video_calls": {
           "type": "boolean"
         }
       }
@@ -59,7 +63,8 @@
         "provider_attributes",
         "send_digits",
         "language_switch",
-        "recording_beep"
+        "recording_beep",
+        "video_calls"
       ],
       "additionalProperties": false,
       "properties": {
@@ -93,6 +98,9 @@
           "type": "boolean"
         },
         "recording_beep": {
+          "type": "boolean"
+        },
+        "video_calls": {
           "type": "boolean"
         }
       }

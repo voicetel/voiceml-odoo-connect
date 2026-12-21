@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 15:04+0000\n"
-"PO-Revision-Date: 2026-12-21 15:04+0000\n"
+"POT-Creation-Date: 2026-12-21 15:22+0000\n"
+"PO-Revision-Date: 2026-12-21 15:22+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -57,6 +57,24 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,help:voiceml_connector.field_voiceml_app__markup
 msgid "A TwiML template; the request parameters are in `params`."
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid ""
+"A Video call button beside a colleague in the browser phone. The two "
+"browsers exchange picture and sound directly, so a video call cannot be "
+"recorded, and none is offered while Recording is Always. VoiceML only, and "
+"your VoiceML service must support it."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_res_company__voiceml_phone_video
+#: model:ir.model.fields,help:voiceml_connector.field_res_config_settings__voiceml_phone_video
+msgid ""
+"A Video call button beside a colleague in the browser phone. The two "
+"browsers exchange picture and sound directly, so a video call cannot be "
+"recorded. VoiceML only; not offered to a company that always records."
 msgstr ""
 
 #. module: voiceml_connector
@@ -216,6 +234,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_phone_call_ticket_uniq
 msgid "A ticket is issued once."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_phone.py:0
+msgid "A video call cannot be recorded."
 msgstr ""
 
 #. module: voiceml_connector
@@ -6708,6 +6732,12 @@ msgid "Started by the company's policy, not by the user."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Starting your camera…"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_caller_id__state
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__state
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_conference__state
@@ -6959,6 +6989,14 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid ""
+"The browser blocks the camera for this site. Allow it in the browser's site "
+"settings, then turn the camera on again."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
 msgid ""
 "The browser blocks the microphone for this site. Allow it in the browser's "
@@ -7111,6 +7149,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
 msgid "The callback due date must be YYYY-MM-DD."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "The camera could not be added. The call goes on without it."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7704,6 +7748,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "This colleague cannot take a video call."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_phone.py:0
 msgid "This company does not record browser calls."
 msgstr ""
@@ -7965,6 +8015,18 @@ msgid "Tuesday Opens"
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Turn off your camera"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Turn on your camera"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_phone_app_sid
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_phone_app_sid
 msgid "TwiML App SID"
@@ -8077,6 +8139,23 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
 msgid "Very good"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__video
+msgid "Video Call"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_phone_video
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_phone_video
+msgid "Video Calls Between Colleagues"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Video call"
 msgstr ""
 
 #. module: voiceml_connector
@@ -8435,6 +8514,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_phone.py:0
 msgid "Your colleague is on their phone: it shows no messages."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Your colleague's camera is off"
 msgstr ""
 
 #. module: voiceml_connector

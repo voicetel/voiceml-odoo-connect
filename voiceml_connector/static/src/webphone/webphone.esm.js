@@ -19,6 +19,7 @@ import {NumberCard} from "./card.esm";
 import {RecentCalls} from "./recent.esm";
 import {PRACTICE_REGISTRATION, PRACTICE_TICKET} from "./practice.esm";
 import {PhoneTabs} from "./tabs.esm";
+import {CallVideo, isVideoCall} from "./video.esm";
 import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
 import {user} from "@web/core/user";
@@ -31,6 +32,10 @@ const RETRY_MAX = 60000;
 const LEAVE_GRACE = 5000;
 // How long another tab may take to hand its call over.
 const HANDOFF_WAIT = 15000;
+// The provider joins the two browsers of a video call right after the answer,
+// and refuses a camera meanwhile: the caller's waits, and is tried again.
+const CAMERA_WAIT = 1500;
+const CAMERA_TRIES = 3;
 const SYSTRAY_KEY = "voiceml_connector.webphone";
 const HELD = "voiceml_phone/held";
 const PARKED = "voiceml_phone/parked";
@@ -67,6 +72,8 @@ const LINE_FIELDS = [
     "chatUnread",
     "chatOpen",
     "chatDraft",
+    "video",
+    "camera",
 ];
 const NO_CALL = {
     phase: null,
@@ -90,6 +97,8 @@ const NO_CALL = {
     chatUnread: 0,
     chatOpen: false,
     chatDraft: "",
+    video: false,
+    camera: "off",
     parkOpen: false,
     messagesOpen: false,
     mini: false,
@@ -123,6 +132,7 @@ export class Webphone extends Component {
         AudioSettings,
         CallActivities,
         CallCheck,
+        CallVideo,
         NumberCard,
         RecentCalls,
     };
@@ -185,6 +195,12 @@ export class Webphone extends Component {
             chatUnread: 0,
             chatOpen: false,
             chatDraft: "",
+            // Whether the company has video calls between colleagues
+            hasVideo: false,
+            // The call on screen was placed as a video call; and this user's
+            // camera on it: "off", "starting" or "on"
+            video: false,
+            camera: "off",
             // The last call can be rated: false, "ask", or "problem"
             feedback: false,
             colleaguesOpen: false,
@@ -248,6 +264,8 @@ export class Webphone extends Component {
         this.conferenceCall = null;
         this.conferenceOperation = null;
         this.conferenceRefresh = null;
+        // The latest request to turn the camera on: an older one gives up
+        this.cameraRun = null;
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
             if (this.state.elsewhere) {
                 // The tab with the phone places the call, when it can
@@ -659,6 +677,7 @@ export class Webphone extends Component {
         this.loadPreferences();
         this.state.dndUntil = registration.dnd_until || false;
         this.state.recordingPolicy = registration.recording || "off";
+        this.state.hasVideo = Boolean(registration.video);
         this.state.held = registration.held || false;
         this.state.conferenceInvite = registration.conference_invite || false;
         this.state.parkSlots = registration.park_slots || 0;
@@ -984,6 +1003,7 @@ export class Webphone extends Component {
             open: true,
             callSid: call.parameters?.CallSid || "",
             canHoldInCall: typeof call.hold === "function",
+            video: phase === "incoming" && isVideoCall(call),
         });
         call.on("accept", () => {
             this.answered.add(call);
@@ -994,6 +1014,11 @@ export class Webphone extends Component {
                     this.state.phase = "active";
                     this.startTimer(call);
                     this.refreshRecording(call);
+                    if (phase === "outgoing") {
+                        // The user asked for a video call; one who is called
+                        // turns their own camera on
+                        this.openCamera(call, true);
+                    }
                 }
             }
         });
@@ -1424,6 +1449,125 @@ export class Webphone extends Component {
         }
     }
 
+    // Video calls between two colleagues' browsers. The caller chooses one when
+    // placing it, for the provider joins the browsers differently: a call that
+    // was not placed as a video call cannot become one.
+
+    /** Whether this browser, this SDK and the company can make video calls. */
+    get canVideo() {
+        const {hasVideo, practice} = this.state;
+        return (
+            hasVideo &&
+            !practice &&
+            this.device?.meeting?.capabilities().video.status === "supported"
+        );
+    }
+
+    canVideoCall(colleague) {
+        return Boolean(
+            this.canVideo &&
+                !this.state.phase &&
+                colleague?.video &&
+                this.canRing(colleague)
+        );
+    }
+
+    videoCallColleague(ev) {
+        const userId = Number(ev.currentTarget.dataset.userId);
+        this.state.matches = [];
+        this.state.colleagueMatches = [];
+        this.state.entry = "";
+        this.dial(false, false, userId, true);
+    }
+
+    /** The pictures, and the user's camera, belong to a connected video call. */
+    get showVideo() {
+        return Boolean(
+            this.state.video && this.state.phase === "active" && this.device?.meeting
+        );
+    }
+
+    get cameraDisabled() {
+        return (
+            this.state.onHold ||
+            this.state.reconnecting ||
+            this.state.pending ||
+            this.state.camera === "starting"
+        );
+    }
+
+    toggleCamera() {
+        if (this.cameraDisabled) {
+            return;
+        }
+        if (this.state.camera === "on") {
+            this.closeCamera(this.session);
+        } else {
+            this.openCamera(this.session);
+        }
+    }
+
+    /**
+     * Send the user's camera on the call. Whatever happens to the camera, the
+     * sound of the call goes on.
+     */
+    async openCamera(call, wait = false) {
+        const meeting = this.device?.meeting;
+        if (this.session !== call || !this.showVideo || this.state.camera !== "off") {
+            return;
+        }
+        const run = (this.cameraRun = {});
+        const wanted = () => !this.stopped && this.cameraRun === run;
+        this.state.camera = "starting";
+        let result = null;
+        for (let attempt = 0; attempt < CAMERA_TRIES; attempt++) {
+            if (wait || attempt) {
+                await new Promise((resolve) => setTimeout(resolve, CAMERA_WAIT));
+            }
+            if (!wanted()) {
+                return;
+            }
+            result = await meeting.startVideo(call).catch(() => null);
+            if (!wanted()) {
+                // Turned off meanwhile: the SDK stops it after this start
+                return;
+            }
+            if (result && result.status !== "failed") {
+                break;
+            }
+        }
+        if (result?.status === "supported") {
+            this.state.camera = "on";
+            return;
+        }
+        this.cameraRun = null;
+        this.state.camera = "off";
+        this.notification.add(
+            result?.status === "denied"
+                ? _t(
+                      "The browser blocks the camera for this site. Allow it in the browser's site settings, then turn the camera on again."
+                  )
+                : _t("The camera could not be added. The call goes on without it."),
+            {type: "warning"}
+        );
+    }
+
+    /** Stop the user's camera. It is off at once, before the call is told. */
+    async closeCamera(call) {
+        const line = this.lineOf(call);
+        if (!line || line.camera === "off") {
+            return;
+        }
+        const starting = line.camera === "starting";
+        this.cameraRun = null;
+        line.camera = "off";
+        const stopped = this.device?.meeting?.stopVideo(call).catch(() => null);
+        if (!starting) {
+            // A start still waits for the user, or the other party: not for it
+            await stopped;
+        }
+    }
+
     // Two lines: a call waiting, and a call on hold beside the one on screen
 
     /** The call on screen, as it is now, to be put aside. */
@@ -1577,6 +1721,7 @@ export class Webphone extends Component {
         this.state.pending = true;
         try {
             if (typeof current.hold === "function") {
+                await this.closeCamera(current);
                 await current.hold(true);
                 if (this.session !== current) {
                     return false;
@@ -1617,6 +1762,8 @@ export class Webphone extends Component {
         this.state.pending = true;
         let held = false;
         try {
+            // Nobody on hold sees the user
+            await this.closeCamera(current);
             if (this.canCarry("swap")) {
                 // Undoes itself when either party refuses
                 await this.device.swapCall(other.call);
@@ -3651,7 +3798,7 @@ export class Webphone extends Component {
         return this.dial(false, false, userId);
     }
 
-    async dial(value, leadId = false, userId = false) {
+    async dial(value, leadId = false, userId = false, video = false) {
         if (this.session || this.dialing) {
             this.notification.add(_t("Finish the current call before dialing again."));
             return;
@@ -3695,7 +3842,7 @@ export class Webphone extends Component {
                 "voiceml.call",
                 "action_browser_call",
                 userId
-                    ? [false, false, userId]
+                    ? [false, false, userId, ...(video ? [true] : [])]
                     : [String(value).trim(), leadId || false]
             );
             if (!authorized) {
@@ -3706,6 +3853,7 @@ export class Webphone extends Component {
             }
             await this.connect(device, authorized.ticket, authorized.to, {
                 colleagueId: authorized.colleague_id,
+                video: Boolean(authorized.video),
             });
             this.state.entry = "";
         } finally {
@@ -3718,7 +3866,7 @@ export class Webphone extends Component {
      * token's application, which reads the ticket: `To` only names it, so an
      * internal call sends "colleague".
      */
-    async connect(device, ticket, remote, {colleagueId = false} = {}) {
+    async connect(device, ticket, remote, {colleagueId = false, video = false} = {}) {
         if (this.stopped || this.device !== device) {
             return null;
         }
@@ -3749,6 +3897,7 @@ export class Webphone extends Component {
             return null;
         }
         this.track(call, "outgoing", remote);
+        this.state.video = video;
         if (colleagueId) {
             this.state.callerColleague = {id: colleagueId, name: remote};
             this.state.callerName = remote;
@@ -3892,6 +4041,10 @@ export class Webphone extends Component {
         const hold = !this.state.onHold;
         this.state.pending = true;
         try {
+            if (hold) {
+                // Nobody on hold sees the user
+                await this.closeCamera(call);
+            }
             await call.hold(hold);
             if (this.session === call) {
                 this.state.onHold = hold;

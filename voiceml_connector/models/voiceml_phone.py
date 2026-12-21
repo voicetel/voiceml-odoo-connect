@@ -112,6 +112,9 @@ class VoiceMLPhoneCall(models.Model):
     # the call check: a test call with Odoo's own message, which rings nobody
     is_check = fields.Boolean("Call Check", readonly=True)
 
+    # placed as a video call: the two browsers exchange the media directly
+    video = fields.Boolean("Video Call", readonly=True)
+
     _ticket_uniq = models.Constraint("UNIQUE (ticket)", "A ticket is issued once.")
     _parent_uniq = models.Constraint(
         "UNIQUE (parent_sid)", "A browser leg dials one destination."
@@ -127,7 +130,16 @@ class VoiceMLPhoneCall(models.Model):
     # tickets
 
     @api.model
-    def _issue(self, company, user, destination, caller_id, record, colleague=None):
+    def _issue(
+        self,
+        company,
+        user,
+        destination,
+        caller_id,
+        record,
+        colleague=None,
+        video=False,
+    ):
         # tickets that were never used, and rows of finished calls, go first
         self.search([("create_date", "<", fields.Datetime.now() - KEEP)]).unlink()
         ticket = secrets.token_urlsafe(24)
@@ -141,6 +153,7 @@ class VoiceMLPhoneCall(models.Model):
                 "ticket_date": fields.Datetime.now(),
                 "destination": destination,
                 "remote": colleague.name if colleague else destination,
+                "video": video,
                 "caller_id": caller_id.phone,
                 "record_model_id": self.env["ir.model"]._get_id(record._name)
                 if record
@@ -215,6 +228,8 @@ class VoiceMLPhoneCall(models.Model):
         values = {"ticket": False, "browser_sid": sid, "state": "active"}
         if resume:
             values["held_since"] = False
+            # brought back from a queue, it is an ordinary call
+            values["video"] = False
         elif not conference or self.state == "ticket":
             # A host keeps the first leg as parent; an invite is a new call.
             values["parent_sid"] = sid
@@ -314,6 +329,26 @@ class VoiceMLPhoneCall(models.Model):
             events=self.company_id._voiceml_signed_url("/voiceml/webhook/phone/status"),
             record=self._recording_policy() == "always",
             recording_url=self._recording_url(),
+            video=self.video and self.company_id._voiceml_phone_video(),
+        )
+
+    def _is_video(self):
+        """Whether this is either side of a call placed as a video call."""
+        self.ensure_one()
+        if self.direction == "internal":
+            return self.video
+        call = self._call_log() if self.direction == "inbound" else None
+        return bool(
+            call
+            and call.direction == "internal"
+            and self.search_count(
+                [
+                    ("company_id", "=", self.company_id.id),
+                    ("parent_sid", "=", call.sid),
+                    ("video", "=", True),
+                ],
+                limit=1,
+            )
         )
 
     # recording
@@ -366,7 +401,7 @@ class VoiceMLPhoneCall(models.Model):
             "policy": policy,
             "recording": bool(automatic or running),
             "automatic": bool(automatic),
-            "can_record": policy == "choice" and not automatic,
+            "can_record": policy == "choice" and not automatic and not self._is_video(),
         }
 
     def _start_recording(self, sdk, leg, automatic=False):
@@ -375,6 +410,9 @@ class VoiceMLPhoneCall(models.Model):
         policy = self._recording_policy()
         if policy == "off":
             raise UserError(self.env._("This company does not record browser calls."))
+        if self._is_video():
+            # the sound does not pass the provider's recorder
+            raise UserError(self.env._("A video call cannot be recorded."))
         if self._recording_state()["recording"]:
             return
         call = self._call_log()
