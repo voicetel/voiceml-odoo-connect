@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from voiceml.webhooks import validate_request
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from ..tools import client, profile
 from ..tools.sms_api import SmsApiVoiceML
@@ -340,6 +340,51 @@ class ResCompany(models.Model):
             )
         sticky = bool(removed)
         return self._voiceml_notify(message, sticky=sticky)
+
+    @api.model
+    def _voiceml_sip_kinds(self):
+        """The synced SIP models, each after those its records point at."""
+        return [
+            "voiceml.sip.domain",
+            "voiceml.sip.credential.list",
+            "voiceml.sip.credential",
+        ]
+
+    def _voiceml_sync_lock(self):
+        """One load of an account at a time; two would create everything twice."""
+        self.env.cr.execute(
+            "SELECT pg_try_advisory_xact_lock(hashtext(%s))",
+            [f"voiceml_sip_load:{self.id}"],
+        )
+        if not self.env.cr.fetchone()[0]:
+            raise UserError(
+                self.env._("The SIP configuration is being loaded already.")
+            )
+
+    def action_voiceml_load_sip(self):
+        """Make Odoo's copy of the account's SIP configuration the provider's."""
+        self.ensure_one()
+        self._voiceml_check_admin()
+        self.check_access("read")
+        self._voiceml_sync_lock()
+        added = changed = removed = 0
+        with client.client(self) as sdk:
+            for kind in self._voiceml_sip_kinds():
+                counts = self.env[kind]._voiceml_load(self, sdk)
+                added += counts[0]
+                changed += counts[1]
+                removed += counts[2]
+        action = self._voiceml_notify(
+            self.env._(
+                "SIP configuration loaded: %(added)s added, %(changed)s changed, "
+                "%(removed)s removed.",
+                added=added,
+                changed=changed,
+                removed=removed,
+            )
+        )
+        action["params"]["next"] = {"type": "ir.actions.client", "tag": "soft_reload"}
+        return action
 
     def _voiceml_sync_numbers(self, env, remote):
         local = env["voiceml.number"].search([("company_id", "=", self.id)])

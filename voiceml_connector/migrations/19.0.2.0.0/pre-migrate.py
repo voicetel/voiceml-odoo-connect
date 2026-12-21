@@ -1,3 +1,4 @@
+from odoo.tools import SQL
 from odoo.tools.sql import column_exists, rename_column
 
 # the browser phone settings of voiceml_twilio_phone, now the connector's own
@@ -8,15 +9,24 @@ COMPANY_COLUMNS = {
     "voiceml_twilio_phone_app_sid": "voiceml_phone_app_sid",
 }
 MERGED = "voiceml_twilio_inbound"
+# the tables of the models the browser phone no longer has. Models of the same
+# names came back in 19.0.2.33.0 with other columns, so the old tables go before
+# the new ones are made; the credentials held SIP passwords in clear
+GONE = (
+    "voiceml_sip_credential",
+    "voiceml_sip_credential_list",
+    "voiceml_sip_domain",
+    "voiceml_browser_call",
+)
 
 
 def migrate(cr, version):
     """The browser phone moves to the provider's RTC SDK.
 
-    The SIP models go away by themselves at the end of the upgrade. What is
-    kept: the Twilio browser phone's settings, under the connector's names,
-    and who rings in the browser, from either the SIP flag or the Twilio
-    add-on's. voiceml_twilio_inbound is merged into the connector.
+    The SIP tables are dropped. What is kept: the Twilio browser phone's
+    settings, under the connector's names, who rings in the browser, from
+    either the SIP flag or the Twilio add-on's, and each user's favorites.
+    voiceml_twilio_inbound is merged into the connector.
     """
     if not version:
         return
@@ -27,6 +37,9 @@ def migrate(cr, version):
             rename_column(cr, "res_company", old, new)
     _merge_ring_flags(cr)
     _merge_inbound_module(cr)
+    _keep_favorites(cr)
+    for table in GONE:
+        cr.execute(SQL("DROP TABLE IF EXISTS %s CASCADE", SQL.identifier(table)))
 
 
 def _merge_ring_flags(cr):
@@ -84,4 +97,28 @@ def _merge_inbound_module(cr):
          WHERE name = %s AND state != 'uninstalled'
         """,
         (MERGED,),
+    )
+
+
+def _keep_favorites(cr):
+    """Set aside the browser key of each user's favorites on the SIP phone.
+
+    The SIP phone stored them as voiceml.phone.favorites:<domain>:<extension>;
+    the browser phone moves them under its own key the next time it signs in.
+    The column they go to is made later in the upgrade: post-migrate fills it.
+    """
+    if not column_exists(cr, "voiceml_sip_credential", "password"):
+        return
+    cr.execute(
+        """
+        CREATE TABLE voiceml_old_favorites AS
+        SELECT DISTINCT ON (c.user_id)
+               c.user_id,
+               'voiceml.phone.favorites:' || d.domain_name || ':' || c.username
+                   AS key
+          FROM voiceml_sip_credential AS c
+          JOIN voiceml_sip_domain AS d ON d.id = c.domain_id
+         WHERE c.user_id IS NOT NULL AND c.password IS NOT NULL
+      ORDER BY c.user_id, c.id
+        """
     )

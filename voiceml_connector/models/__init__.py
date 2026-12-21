@@ -1,4 +1,5 @@
 from . import voiceml_target_mixin
+from . import voiceml_sync_mixin
 from . import voiceml_number
 from . import voiceml_holiday
 from . import voiceml_app
@@ -22,3 +23,5 @@ from . import voiceml_conference
 from . import voiceml_queue_call
 from . import voiceml_queue
 from . import voiceml_phone
+from . import voiceml_sip
+from . import voiceml_sip_credential

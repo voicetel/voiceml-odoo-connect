@@ -14,7 +14,8 @@
         "send_digits",
         "language_switch",
         "recording_beep",
-        "video_calls"
+        "video_calls",
+        "sip_devices"
       ],
       "additionalProperties": false,
       "properties": {
@@ -51,6 +52,9 @@
           "type": "boolean"
         },
         "video_calls": {
+          "type": "boolean"
+        },
+        "sip_devices": {
           "type": "boolean"
         }
       }
@@ -64,7 +68,8 @@
         "send_digits",
         "language_switch",
         "recording_beep",
-        "video_calls"
+        "video_calls",
+        "sip_devices"
       ],
       "additionalProperties": false,
       "properties": {
@@ -101,6 +106,9 @@
           "type": "boolean"
         },
         "video_calls": {
+          "type": "boolean"
+        },
+        "sip_devices": {
           "type": "boolean"
         }
       }

@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="voiceml_sip_domain_view_list" model="ir.ui.view">
+        <field name="name">voiceml.sip.domain.list</field>
+        <field name="model">voiceml.sip.domain</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button
+                        name="action_voiceml_load"
+                        type="object"
+                        string="Load From Provider"
+                        display="always"
+                    />
+                </header>
+                <field name="domain_name" />
+                <field name="friendly_name" />
+                <field name="sip_registration" string="Devices" />
+                <field name="secure" string="Encrypted" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_sip_domain_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.domain.form</field>
+        <field name="model">voiceml.sip.domain</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="text-muted mb-3">
+                        Saving changes the domain at the provider at once, and
+                        deleting it here deletes it there.
+                    </div>
+                    <label for="domain_name" />
+                    <h1>
+                        <field
+                            name="domain_name"
+                            readonly="id"
+                            placeholder="example.vml.voice.tel"
+                        />
+                    </h1>
+                    <field name="has_device_settings" invisible="1" />
+                    <group>
+                        <group string="Devices" name="devices">
+                            <field name="friendly_name" />
+                            <field name="sip_registration" />
+                            <field name="secure" />
+                            <field
+                                name="transfer_mode"
+                                invisible="not has_device_settings"
+                            />
+                            <field
+                                name="transfer_caller_id"
+                                invisible="not has_device_settings or transfer_mode == 'disable-all'"
+                            />
+                        </group>
+                        <group string="Calls Into the Domain" name="calls">
+                            <field name="voice_url" widget="url" />
+                            <field name="voice_method" invisible="not voice_url" />
+                            <field name="voice_fallback_url" widget="url" />
+                            <field
+                                name="voice_fallback_method"
+                                invisible="not voice_fallback_url"
+                            />
+                            <field name="status_callback_url" widget="url" />
+                            <field
+                                name="status_callback_method"
+                                invisible="not status_callback_url"
+                            />
+                        </group>
+                        <group
+                            string="Recording"
+                            name="recording"
+                            invisible="not has_device_settings"
+                        >
+                            <field name="recording_mode" />
+                            <field
+                                name="recording_trim"
+                                invisible="recording_mode == 'do-not-record'"
+                            />
+                            <div
+                                class="text-muted"
+                                colspan="2"
+                                invisible="recording_mode == 'do-not-record'"
+                            >
+                                These are calls Odoo does not place: they are
+                                recorded whatever the company's own recording
+                                settings say, and the recordings stay at the
+                                provider. Check the law where the callers are.
+                            </div>
+                        </group>
+                        <group string="Other" name="other">
+                            <field name="emergency_calling_enabled" />
+                            <field
+                                name="emergency_caller_sid"
+                                invisible="not emergency_calling_enabled"
+                            />
+                            <field name="byoc_trunk_sid" />
+                            <field name="sid" />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                                readonly="id"
+                            />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_voiceml_sip_domain" model="ir.actions.act_window">
+        <field name="name">SIP Domains</field>
+        <field name="res_model">voiceml.sip.domain</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No SIP domain here yet</p>
+            <p>
+                Load the account's SIP configuration, or create a domain.
+            </p>
+        </field>
+    </record>
+    <record id="voiceml_sip_credential_list_view_list" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.list.list</field>
+        <field name="model">voiceml.sip.credential.list</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button
+                        name="action_voiceml_load"
+                        type="object"
+                        string="Load From Provider"
+                        display="always"
+                    />
+                </header>
+                <field name="friendly_name" />
+                <field name="credential_ids" widget="many2many_tags" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+    <record id="voiceml_sip_credential_list_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.list.form</field>
+        <field name="model">voiceml.sip.credential.list</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button
+                        name="action_new_credential"
+                        type="object"
+                        string="New Credential"
+                        class="btn-primary"
+                        invisible="not id"
+                    />
+                </header>
+                <sheet>
+                    <div class="text-muted mb-3">
+                        Saving changes the list at the provider at once, and
+                        deleting it here deletes it there, with its credentials.
+                    </div>
+                    <label for="friendly_name" />
+                    <h1>
+                        <field name="friendly_name" placeholder="Office phones" />
+                    </h1>
+                    <div
+                        class="alert alert-info"
+                        role="status"
+                        invisible="caller_id_state != 'known'"
+                    >
+                        The list's devices present this number when they call.
+                    </div>
+                    <div
+                        class="alert alert-warning"
+                        role="alert"
+                        invisible="caller_id_state != 'unknown'"
+                    >
+                        The list's devices present this number when they call, but
+                        it is not one of the company's validated caller IDs.
+                    </div>
+                    <group>
+                        <field name="sid" />
+                        <field
+                            name="company_id"
+                            groups="base.group_multi_company"
+                            readonly="id"
+                        />
+                    </group>
+                    <field name="caller_id_state" invisible="1" />
+                    <field name="credential_ids" readonly="not id">
+                        <list create="0" edit="0">
+                            <field name="username" />
+                            <field name="sid" optional="hide" />
+                            <button
+                                name="action_set_password"
+                                type="object"
+                                string="New Password"
+                                confirm="The phones that use this credential are signed out until they have the new password. Go on?"
+                            />
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="voiceml_sip_credential_wizard_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.credential.wizard.form</field>
+        <field name="model">voiceml.sip.credential.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="username" placeholder="101" />
+                    <field name="credential_list_id" readonly="1" />
+                </group>
+                <p class="text-muted">
+                    Odoo makes a password, gives it to the provider and shows it to
+                    you once.
+                </p>
+                <footer>
+                    <button
+                        name="action_create"
+                        type="object"
+                        string="Create"
+                        class="btn-primary"
+                        data-hotkey="q"
+                    />
+                    <button string="Cancel" special="cancel" data-hotkey="x" />
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="voiceml_sip_password_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.password.form</field>
+        <field name="model">voiceml.sip.password</field>
+        <field name="arch" type="xml">
+            <form edit="0">
+                <group>
+                    <field name="username" />
+                    <field name="password" widget="CopyClipboardChar" />
+                </group>
+                <p class="text-muted">
+                    Enter it in the phone now. Odoo does not keep it and the provider
+                    does not show it: if it is lost, make a new one.
+                </p>
+                <footer>
+                    <button
+                        string="Close"
+                        class="btn-primary"
+                        special="cancel"
+                        data-hotkey="x"
+                    />
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_voiceml_sip_credential_list" model="ir.actions.act_window">
+        <field name="name">SIP Credential Lists</field>
+        <field name="res_model">voiceml.sip.credential.list</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_voiceml_load_sip" model="ir.actions.server">
+        <field name="name">Load SIP Configuration</field>
+        <field name="model_id" ref="base.model_res_company" />
+        <field name="group_ids" eval="[Command.link(ref('group_voiceml_admin'))]" />
+        <field name="state">code</field>
+        <field name="code">action = env.company.action_voiceml_load_sip()</field>
+    </record>
+    <menuitem
+        id="menu_voiceml_sip"
+        name="SIP"
+        parent="menu_voiceml_config"
+        sequence="50"
+        groups="group_voiceml_admin"
+    />
+    <menuitem
+        id="menu_voiceml_sip_domain"
+        name="Domains"
+        action="action_voiceml_sip_domain"
+        parent="menu_voiceml_sip"
+        sequence="10"
+    />
+    <menuitem
+        id="menu_voiceml_sip_credential_list"
+        name="Credential Lists"
+        action="action_voiceml_sip_credential_list"
+        parent="menu_voiceml_sip"
+        sequence="20"
+    />
+    <menuitem
+        id="menu_voiceml_load_sip"
+        action="action_voiceml_load_sip"
+        parent="menu_voiceml_sip"
+        sequence="90"
+    />
+</odoo>
