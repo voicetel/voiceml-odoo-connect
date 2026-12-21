@@ -216,8 +216,8 @@ What is different on Odoo 20:
 
 - It needs PostgreSQL 16 or later.
 - Odoo's own **Call** button on a phone field calls through VoiceML for VoiceML users,
-  where Odoo 19 had a second button beside it. Everyone else's still opens the device's
-  phone.
+  where Odoo 19 had a second button beside it. It still opens the device's phone for
+  everyone else, and for a user with neither a browser phone nor a VoiceML Phone.
 - The access rights and the rules on which records a user sees are one list,
   `security/ir.access.csv`. It is updated with the module.
 
