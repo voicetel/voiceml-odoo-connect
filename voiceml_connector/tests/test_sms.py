@@ -592,19 +592,77 @@ class TestSms(VoiceMLHttpCase):
         self.assertFalse(message(66).attachment_ids)
 
     def test_inbound_threads_on_last_outbound(self):
-        record = self.env["res.partner"].create({"name": "Deal"})
-        self.send(record=record)
-        self.inbound()
-        inbound = record.message_ids.filtered(
-            lambda m: m.message_type == "sms"
-            and (m.message_id or "").startswith("<voiceml-")
-        )
-        self.assertEqual(inbound.mapped("author_id"), self.partner)
-        record.unlink()
-        self.inbound(2)
+        for number, company in enumerate((self.company.id, False), 1):
+            with self.subTest(company=company):
+                record = self.env["res.partner"].create(
+                    {"name": "Deal", "company_id": company}
+                )
+                self.send(record=record)
+                self.assertEqual(
+                    self.notification().mail_message_id.record_company_id,
+                    self.company,
+                )
+                self.inbound(number)
+                inbound = record.message_ids.filtered(
+                    lambda m: m.message_type == "sms"
+                    and (m.message_id or "").startswith("<voiceml-")
+                )
+                self.assertEqual(inbound.mapped("author_id"), self.partner)
+                record.unlink()
+        self.inbound(3)
         self.assertTrue(
             self.partner.message_ids.filtered(lambda m: m.message_type == "sms")
         )
+
+    def test_inbound_does_not_follow_outbound_target_to_another_company(self):
+        far = self.env["res.company"].create({"name": "Far"})
+        self.partner.company_id = self.company
+        self.send()
+        outbound = self.notification().mail_message_id
+        self.partner.company_id = far
+        self.assertEqual(outbound.record_company_id, self.company)
+        users = new_test_user(
+            self.env,
+            "far_texter",
+            groups="base.group_user,base.group_partner_manager",
+            company_id=far.id,
+            company_ids=[(6, 0, far.ids)],
+        )
+        local = self.texter()
+        Message = self.env["mail.message"]
+        before = self.partner.message_ids
+        for number, configured in enumerate((False, True), 1):
+            with self.subTest(configured=configured):
+                if configured:
+                    self.line.target_model_id = self.env.ref("base.model_res_partner")
+                params = self.media_params([(self.media_url(number, 1), "image/jpeg")])
+                with self.mock_api(
+                    lambda request: httpx.Response(
+                        200, content=b"image", headers={"Content-Type": "image/jpeg"}
+                    )
+                ):
+                    self.inbound(number, Body="Reply for this company", **params)
+                domain = [
+                    (
+                        "message_id",
+                        "=",
+                        f"<voiceml-{sid('SM', number)}@{self.company.id}>",
+                    )
+                ]
+                inbound = Message.with_user(local).search(domain)
+                self.assertIn("Reply for this company", inbound.body)
+                self.assertFalse(Message.with_user(users).search(domain))
+                self.assertEqual(inbound.record_company_id, self.company)
+                self.assertEqual(inbound.model, "res.partner")
+                self.assertNotEqual(inbound.res_id, self.partner.id)
+                target = self.env["res.partner"].browse(inbound.res_id)
+                self.assertEqual(target.company_id, self.company)
+                self.assertEqual(
+                    target.name, f"SMS from {CUSTOMER}" if configured else CUSTOMER
+                )
+                self.assertEqual(inbound.attachment_ids.raw, b"image")
+                self.assertEqual(inbound.attachment_ids.res_id, target.id)
+        self.assertEqual(self.partner.message_ids, before)
 
     def test_inbound_ignores_other_companies_outbound(self):
         far = self.env["res.company"].create({"name": "Far"})
