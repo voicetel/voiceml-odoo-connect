@@ -117,8 +117,11 @@ docker run --rm --network vml-test \
 ```
 
 Run it a second time with `VOICEML_TEST_PROVIDER=twilio`. The variable selects the
-provider profile the whole suite runs under. Under each profile it runs 334 Odoo tests
-(Python) and 193 browser tests (192 in the connector, 1 in `voiceml_twilio_phone`).
+provider profile the whole suite runs under. Each run prints its own totals, and they
+grow with almost every change: Odoo ends with `0 failed, 0 error(s) of N tests` for the
+profile, and the browser steps print Hoot's `Passed N tests` for the connector and for
+`voiceml_twilio_phone`. On 2026-12-22 that was 362 Odoo tests and 209 browser tests (198
+in the connector, 11 in the add-on) under each profile.
 
 Continuous integration does the same. The `tests` workflow runs the suite on Odoo and on
 OCB under the VoiceML profile, and a third matrix entry sets
@@ -263,7 +266,8 @@ checks, `tests/test_deadlines.py` the wall-clock limits and `SIGTERM`,
 the check of `RELAY_ODOO_URL`, `tests/test_health.py` the health check, and
 `tests/test_image.py` that both images install only hash-locked inputs.
 `tests/image_health.sh` runs the image's health check on every supported bind. A normal
-run collects 222 tests.
+run prints pytest's own summary (318 passed, 2 skipped on 2026-12-22) and fails under
+95% coverage.
 
 ## Extending
 
