@@ -5,9 +5,15 @@ Before: [Configuration](configuration.md#1-account). Next:
 [Installation](installation.md) and [Known limitations](limitations.md).
 
 The module and the relay are written to one contract: Twilio's documented TwiML, REST
-API and ConversationRelay protocol. VoiceML implements the same contract. Where the two
-providers differ today, the difference is a value in one file, not a branch in the call
-paths.
+API and ConversationRelay protocol. VoiceTel's VoiceML service implements the same
+contract. Where the two providers differ today, the difference is a value in one file,
+not a branch in the call paths.
+
+The two providers are companies, and each has a profile: the profile `voiceml` is
+VoiceTel's VoiceML service, and the profile `twilio` is Twilio. VoiceML and TwiML are
+the markup languages the two speak. The keys `voiceml` and `twilio` are technical names,
+as is the `voiceml` Python package; on this page "the VoiceML profile" and "the Twilio
+profile" mean those two keys.
 
 The provider names themselves do appear outside that file, in three places: the **Voice
 Provider** selection in the settings, the schema that checks the file, and the choice of
