@@ -2,7 +2,7 @@ import logging
 import re
 
 import voiceml
-from jinja2 import TemplateError
+from jinja2 import TemplateError, select_autoescape
 from jinja2.sandbox import SandboxedEnvironment
 from voiceml.models import CreateApplicationRequest, UpdateApplicationRequest
 
@@ -12,7 +12,14 @@ from odoo.tools.safe_eval import test_python_expr
 
 _logger = logging.getLogger(__name__)
 ROUTE_METHOD = re.compile(r"^voiceml_route_[a-z0-9_]{1,50}$")
-JINJA = SandboxedEnvironment(autoescape=True)
+# Templates always render TwiML/XML, including when compiled from a string.
+# Jinja escapes &, <, >, " and ' with numeric references, which are valid in
+# both element text and attribute values.
+JINJA = SandboxedEnvironment(
+    autoescape=select_autoescape(
+        enabled_extensions=("xml",), default_for_string=True, default=True
+    )
+)
 
 
 class VoiceMLApp(models.Model):
