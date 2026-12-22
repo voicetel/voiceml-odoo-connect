@@ -235,11 +235,11 @@ Layout and buttons are in [During a call](user-guide.md#during-a-call) and
 with `client:`, `identifyCaller` runs `searchRead` on `res.partner` (`phone_sanitized`
 equal, `limit: 2`, user rights): one match sets `callerName`/`callerId`, several set
 `callerShared` (no name, no **Open contact**/**Create contact**), none offers **Create
-contact** (dialog pre-fills number, re-looks up on close); failure leaves the number.
-For `client:<identity>` callers `res.users.voiceml_phone_identify(identity)` (VoiceML
-users only: same `database.uuid` hash, current company, active internal VoiceML user,
-else `False` shown as "A colleague") names a colleague without contact buttons. **Text
-the caller** and **Number card** appear only for E.164 numbers and open the
+contact** (dialog pre-fills number, repeats the lookup on close); failure leaves the
+number. For `client:<identity>` callers `res.users.voiceml_phone_identify(identity)`
+(VoiceML users only: same `database.uuid` hash, current company, active internal VoiceML
+user, else `False` shown as "A colleague") names a colleague without contact buttons.
+**Text the caller** and **Number card** appear only for E.164 numbers and open the
 [thread](#messages) beside the call and the [card](#number-card) (without **Call**
 during a call). Call-log contact matching is separate
 ([Known limitations](limitations.md#calls)).
@@ -351,8 +351,8 @@ call."; fatal audio failure (53405) ends it first and still shows its notice.
 
 ### A lost connection during a call
 
-Both SDKs recover dropped paths themselves (`reconnecting`, `reconnected`
-[guide](user-guide.md#if-the-connection-drops-during-a-call)). Meanwhile the guide's
+Both SDKs recover dropped paths themselves (`reconnecting` and `reconnected`; see
+[the guide](user-guide.md#if-the-connection-drops-during-a-call)). Meanwhile the guide's
 reconnecting banner shows on the panel, [mini phone](#mini-phone) and
 [other tabs](#several-tabs) (other line in its banner). **Mute**, tones and **Hang up**
 stay enabled; hold, transfer, consult, park, record, conference and second line wait. On
@@ -470,9 +470,10 @@ wire:
    Calls to Odoo**, which databases routed before 19.0.2.2.0 must press again —
    [Upgrading](upgrading.md#upgrading-to-190220)).
 
-Never linked to a CRM lead; voicemail and recording scope, and `client:<identity>`
-naming on the callee's [caller card](#the-caller-card), are in
-[Known limitations](limitations.md#calls) and the guide links above.
+Never linked to a CRM lead; a voicemail left on one belongs to the callee and only the
+browser recording policy records it ([Known limitations](limitations.md#calls)). The
+callee's panel names the caller from `client:<identity>` on its
+[caller card](#the-caller-card).
 
 ### Video calls
 
@@ -502,15 +503,16 @@ scope, **Video Calls Between Colleagues** and **Always** exclusion in
 
 3. Sound connects first; the caller's camera starts after answer via
    `device.meeting.startVideo()`, retried up to three times while browsers join. The
-   callee opts in with their camera button.
+   callee turns their camera on explicitly.
 
 Both `<video>` elements are muted in the DOM (SDK plays sound), with remote and local
 inset. Closing the panel hides them without stopping the camera (it stops on user
-toggle, hold or call end); Hold, Hold and answer and line switch turn it off first. A
-call resumed from queue/hold, taken over by another tab, transferred or moved to a
-conference becomes audio-only. Blocked/missing/refused camera shows a notice and sound
-continues. Video calls have no **Record** button and refuse `action_browser_record` ("A
-video call cannot be recorded.") because media never crosses the recorder.
+toggle, hold or call end); **Hold**, **Hold and answer** and line switch turn it off
+first. A call resumed from queue/hold, taken over by another tab, transferred or moved
+to a conference becomes audio-only. Blocked/missing/refused camera shows a notice and
+sound continues. Video calls have no **Record** button and refuse
+`action_browser_record` ("A video call cannot be recorded.") because media never crosses
+the recorder.
 
 ## Calls to a user
 
@@ -901,8 +903,8 @@ caller** and post-call placement are in
 
 ### In-call messages and pictures
 
-**Colleague call messages.** `call.sendMessage()` -> provider posts to
-`/voiceml/webhook/phone/message/<id>` -> Odoo delivers to the other browser leg as
+**Colleague call messages.** Sent with `call.sendMessage()`, posted by the provider to
+`/voiceml/webhook/phone/message/<id>` and delivered by Odoo to the other browser leg as
 `UserDefinedMessages`; never stored by Odoo. First send calls
 `voiceml.call.action_browser_messages(call_sid)` to enable provider reporting. **Sent**
 means provider-accepted (not read); **Not sent** on SDK/Odoo/provider failure. Plain
@@ -965,14 +967,16 @@ ORs `phone_sanitized` = number); without a unique contact only `crm.lead` by
 `res.users.voiceml_phone_log_call(number, direction, result, minutes=0, note="")` posts
 with the user's own rights:
 
-- Non-VoiceML: "Only VoiceML users can log calls." `number` via `_voiceml_destination`.
-- `direction` in `("inbound", "outbound")`, `result` in `LOGGED_RESULTS` (`"answered"`,
-  `"no_answer"`, `"busy"`, `"voicemail"`), else "Choose the direction and the result."
-  `minutes` an `int` (not `bool`) in 0–`MAX_LOGGED_MINUTES` (600), else "A call lasts 0
-  to 600 minutes." `note` trimmed to `MAX_NOTE` (2,000).
-- Multiple contacts with the number (company or none): "Several contacts have this
-  number: log the call on the contact." None creates `res.partner` with number name and
-  phone.
+- VoiceML User group required ("Only VoiceML users can log calls."); `number` is
+  normalised with `_voiceml_destination`.
+- `direction` in `("inbound", "outbound")` and `result` in `LOGGED_RESULTS`
+  (`"answered"`, `"no_answer"`, `"busy"`, `"voicemail"`), else refused ("Choose the
+  direction and the result."); `minutes` an `int` (not `bool`) in 0 to
+  `MAX_LOGGED_MINUTES` (600), else refused ("A call lasts 0 to 600 minutes."); `note`
+  trimmed to `MAX_NOTE` (2,000).
+- Multiple matching contacts (company or none) refused ("Several contacts have this
+  number: log the call on the contact."); with none, creates `res.partner` with the
+  number as name and phone.
 
 It posts an escaped `mail.mt_note` internal note ("_Incoming/Outgoing_ call with
 _number_ logged by _user_: _result_, _minutes_ min." plus note) and returns
