@@ -88,9 +88,9 @@ set -a; . /etc/voiceml-relay.env; set +a
 RELAY_BIND=0.0.0.0:8765 RELAY_ODOO_URL=... voiceml-relay
 ```
 
-WARNING: Do not pass `RELAY_ODOO_API_KEY` directly on the command line — it
-persists in shell history and is visible in `docker inspect` and `ps` output.
-Use a root-only environment file (mode 600) or a Docker secret instead.
+WARNING: Do not pass `RELAY_ODOO_API_KEY` directly on the command line — it persists in
+shell history and is visible in `docker inspect` and `ps` output. Use a root-only
+environment file (mode 600) or a Docker secret instead.
 
 The Dockerfile exposes 8765 and carries a `HEALTHCHECK` against `/health`. The check
 asks the address in `RELAY_BIND`, or the loopback address when that is `0.0.0.0` or
