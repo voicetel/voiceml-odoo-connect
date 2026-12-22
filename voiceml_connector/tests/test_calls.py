@@ -205,6 +205,37 @@ class TestCalls(VoiceMLCase):
             }
         )
 
+    def test_audio_download_stops_at_limit_and_closes(self):
+        from ..tools import audio as audio_tools
+        from ..tools import client
+
+        class Chunks(httpx.SyncByteStream):
+            def __init__(self):
+                self.read = []
+                self.closed = False
+
+            def __iter__(self):
+                for chunk in (b"1234", b"5678", b"never"):
+                    self.read.append(chunk)
+                    yield chunk
+
+            def close(self):
+                self.closed = True
+
+        chunks = Chunks()
+
+        def handler(request):
+            return httpx.Response(
+                200, stream=chunks, headers={"Content-Type": "audio/wav"}
+            )
+
+        with self.mock_api(handler):
+            with client.client(self.company) as sdk:
+                content = audio_tools.fetch(sdk, sid("RE", 1), 5)
+        self.assertIsNone(content)
+        self.assertEqual(chunks.read, [b"1234", b"5678"])
+        self.assertTrue(chunks.closed)
+
     def test_fetch_audio(self):
         small, big, gone = (
             self._call(1, voicemail_sid=sid("RE", 1)),
