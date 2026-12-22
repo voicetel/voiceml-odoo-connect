@@ -114,17 +114,7 @@ class SmsSms(models.Model):
     def unlink(self):
         # The provider media token may still fetch during its one-hour life;
         # detach immutable snapshots so record deletion does not cascade them.
-        snapshots = (
-            self.sudo().mapped("voiceml_attachment_ids").filtered("voiceml_sms_uuid")
-        )
-        if snapshots:
-            snapshots.sudo().write(
-                {
-                    "res_model": False,
-                    "res_id": 0,
-                    "voiceml_detached_at": fields.Datetime.now(),
-                }
-            )
+        self.sudo().mapped("voiceml_attachment_ids")._voiceml_detach_mms()
         return super().unlink()
 
     @api.model_create_multi
