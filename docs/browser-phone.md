@@ -402,7 +402,7 @@ pass by ID and label, never SIP URI (which stays on the server). Wire sequence:
    caller ID as **From**, destination **To**, `user_id` and browser leg as parent);
    status and duration follow leg events (including hold/transfer) and the
    `/voiceml/webhook/phone/dial` `<Dial>` action closes it if an event was missed. A
-   `lead_id` outcome is written once. Logging for users is in
+   `lead_id` call is noted on the lead once. Logging for users is in
    [Which browser calls are logged](user-guide.md#which-browser-calls-are-logged); dial
    failures are [call errors](#call-errors).
 
