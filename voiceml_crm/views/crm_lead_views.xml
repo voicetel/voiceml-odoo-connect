@@ -19,7 +19,7 @@
                     name="action_voiceml_calls"
                     type="object"
                     class="oe_stat_button"
-                    icon="phone"
+                    icon="fa-phone"
                     groups="voiceml_connector.group_voiceml_user"
                 >
                     <field

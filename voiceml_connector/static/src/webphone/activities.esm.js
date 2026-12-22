@@ -1,4 +1,4 @@
-import {Component, onWillStart, proxy, t, useProps} from "@odoo/owl";
+import {Component, onWillStart, useState} from "@odoo/owl";
 import {_t} from "@web/core/l10n/translation";
 import {useService} from "@web/core/utils/hooks";
 
@@ -14,13 +14,13 @@ const FILTERS = [
  */
 export class CallActivities extends Component {
     static template = "voiceml_connector.CallActivities";
-    props = useProps({onCall: t.function()});
+    static props = {onCall: Function};
 
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
         this.filters = FILTERS;
-        this.state = proxy({
+        this.state = useState({
             loading: true,
             activities: [],
             filter: "today",

@@ -1,5 +1,6 @@
 """Recordings made from the browser phone: one row per start and stop."""
 
+import base64
 import logging
 import re
 
@@ -145,7 +146,7 @@ class VoiceMLCallRecording(models.Model):
         self.attachment_id = self.env["ir.attachment"].create(
             {
                 "name": f"recording-{self.call_id.sid}-{self.sid}.wav",
-                "raw": audio.content,
+                "datas": base64.b64encode(audio.content),
                 "mimetype": "audio/wav",
                 "res_model": "voiceml.call",
                 "res_id": self.call_id.id,

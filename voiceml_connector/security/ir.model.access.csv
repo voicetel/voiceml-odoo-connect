@@ -1,0 +1,52 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_number_user,number user,model_voiceml_number,group_voiceml_user,1,0,0,0
+access_number_admin,number admin,model_voiceml_number,group_voiceml_admin,1,1,1,1
+access_number_webhook,number webhook,model_voiceml_number,group_voiceml_webhook,1,0,0,0
+access_holiday_user,holiday user,model_voiceml_holiday,group_voiceml_user,1,0,0,0
+access_holiday_admin,holiday admin,model_voiceml_holiday,group_voiceml_admin,1,1,1,1
+access_holiday_webhook,holiday webhook,model_voiceml_holiday,group_voiceml_webhook,1,0,0,0
+access_app_admin,app admin,model_voiceml_app,group_voiceml_admin,1,1,1,1
+access_app_webhook,app webhook,model_voiceml_app,group_voiceml_webhook,1,0,0,0
+access_caller_id_user,caller id user,model_voiceml_caller_id,group_voiceml_user,1,0,0,0
+access_caller_id_admin,caller id admin,model_voiceml_caller_id,group_voiceml_admin,1,1,1,1
+access_caller_id_webhook,caller id webhook,model_voiceml_caller_id,group_voiceml_webhook,1,1,0,0
+access_call_user,call user,model_voiceml_call,group_voiceml_user,1,0,0,0
+access_call_admin,call admin,model_voiceml_call,group_voiceml_admin,1,1,1,1
+access_call_webhook,call webhook,model_voiceml_call,group_voiceml_webhook,1,1,1,0
+access_agent_user,agent user,model_voiceml_agent,group_voiceml_user,1,0,0,0
+access_agent_admin,agent admin,model_voiceml_agent,group_voiceml_admin,1,1,1,1
+access_agent_webhook,agent webhook,model_voiceml_agent,group_voiceml_webhook,1,0,0,0
+access_agent_tool_user,agent tool user,model_voiceml_agent_tool,group_voiceml_user,1,0,0,0
+access_agent_tool_admin,agent tool admin,model_voiceml_agent_tool,group_voiceml_admin,1,0,0,0
+access_partner_webhook,partner webhook,base.model_res_partner,group_voiceml_webhook,1,0,0,0
+access_menu_user,menu user,model_voiceml_menu,group_voiceml_user,1,0,0,0
+access_menu_admin,menu admin,model_voiceml_menu,group_voiceml_admin,1,1,1,1
+access_menu_webhook,menu webhook,model_voiceml_menu,group_voiceml_webhook,1,0,0,0
+access_menu_option_user,menu option user,model_voiceml_menu_option,group_voiceml_user,1,0,0,0
+access_menu_option_admin,menu option admin,model_voiceml_menu_option,group_voiceml_admin,1,1,1,1
+access_menu_option_webhook,menu option webhook,model_voiceml_menu_option,group_voiceml_webhook,1,0,0,0
+access_phone_call_system,browser phone call,model_voiceml_phone_call,base.group_system,1,1,1,1
+access_call_recording_user,call recording user,model_voiceml_call_recording,group_voiceml_user,1,0,0,0
+access_call_recording_admin,call recording admin,model_voiceml_call_recording,group_voiceml_admin,1,1,1,1
+access_call_recording_webhook,call recording webhook,model_voiceml_call_recording,group_voiceml_webhook,1,1,1,0
+access_sms_read_system,read sms conversation,model_voiceml_sms_read,base.group_system,1,1,1,1
+access_phone_conference_system,browser phone conference,model_voiceml_phone_conference,base.group_system,1,1,1,1
+access_phone_conference_participant_system,browser phone conference participant,model_voiceml_phone_conference_participant,base.group_system,1,1,1,1
+access_queue_user,queue user,model_voiceml_queue,group_voiceml_user,1,0,0,0
+access_queue_admin,queue admin,model_voiceml_queue,group_voiceml_admin,1,1,1,1
+access_queue_call_admin,queue call admin,model_voiceml_queue_call,group_voiceml_admin,1,1,1,1
+access_queue_call_webhook,queue call webhook,model_voiceml_queue_call,group_voiceml_webhook,1,1,1,0
+access_sip_domain_admin,sip domain admin,model_voiceml_sip_domain,group_voiceml_admin,1,1,1,1
+access_sip_credential_list_admin,sip credential list admin,model_voiceml_sip_credential_list,group_voiceml_admin,1,1,1,1
+access_sip_credential_admin,sip credential admin,model_voiceml_sip_credential,group_voiceml_admin,1,1,1,1
+access_sip_credential_wizard_admin,sip credential wizard admin,model_voiceml_sip_credential_wizard,group_voiceml_admin,1,1,1,1
+access_sip_password_admin,sip password admin,model_voiceml_sip_password,group_voiceml_admin,1,1,1,1
+access_sip_ip_list_admin,sip ip list admin,model_voiceml_sip_ip_list,group_voiceml_admin,1,1,1,1
+access_sip_ip_address_admin,sip ip address admin,model_voiceml_sip_ip_address,group_voiceml_admin,1,1,1,1
+access_sip_extension_wizard_admin,sip extension wizard admin,model_voiceml_sip_extension_wizard,group_voiceml_admin,1,1,1,1
+access_sip_ip_record_admin,sip ip record admin,model_voiceml_sip_ip_record,group_voiceml_admin,1,1,1,1
+access_sip_source_mapping_admin,sip source mapping admin,model_voiceml_sip_source_mapping,group_voiceml_admin,1,1,1,1
+access_connection_policy_admin,connection policy admin,model_voiceml_connection_policy,group_voiceml_admin,1,1,1,1
+access_connection_policy_target_admin,connection policy target admin,model_voiceml_connection_policy_target,group_voiceml_admin,1,1,1,1
+access_byoc_trunk_admin,byoc trunk admin,model_voiceml_byoc_trunk,group_voiceml_admin,1,1,1,1
+access_sip_sync_admin,sip sync report admin,model_voiceml_sip_sync,group_voiceml_admin,1,0,0,0

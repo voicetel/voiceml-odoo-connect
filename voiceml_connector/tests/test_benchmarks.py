@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import patch
 
-from odoo.http.router import root
+from odoo.http import root
 from odoo.tests import new_test_user, tagged
 from odoo.tools import profiler
 
