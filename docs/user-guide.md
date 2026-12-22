@@ -150,8 +150,9 @@ has a badge counting its waiting callers.
   numbers, and on VoiceML also SIP extensions.
 - **To find a contact**, type part of their name, or three digits or more of their
   number, in the same field. Up to eight contacts are listed under it; click one to call
-  it. **Enter** calls the first contact listed when you typed a name. The star next to a
-  contact adds its number to your favourites.
+  it. **Enter** calls the first contact listed when you typed a name, once the list
+  shows what you typed; before that, Enter dials the text in the field. The star next to
+  a contact adds its number to your favourites.
 - **To call a colleague**, type part of their name. Colleagues of your company who use
   VoiceML are listed first, up to 15, each with their status: **On a call**, **Do not
   disturb**, **No phone**, or Odoo's **Online** or **Away**. Click one to call them; a
