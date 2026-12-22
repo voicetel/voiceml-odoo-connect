@@ -87,6 +87,13 @@ class VoiceMLCall(models.Model):
             raise UserError(self.env._("This call is already linked to a record."))
 
         number = self.from_number if self.direction == "inbound" else self.to_number
+        if self.direction not in ("inbound", "outbound") or not number:
+            raise UserError(
+                self.env._(
+                    "Only an inbound or outbound call with an external number "
+                    "can create a lead."
+                )
+            )
         lead = (
             self.env["crm.lead"]
             .with_company(self.company_id)
