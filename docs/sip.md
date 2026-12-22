@@ -11,7 +11,7 @@ The browser phone needs none of this: it signs in with an access token, and no S
 password is ever sent to a browser. See [Browser phone](browser-phone.md).
 
 SIP management is covered by automated tests with a simulated provider and has also been
-verified against a live VoiceML account.
+verified against a live VoiceTel account.
 
 ## How it stays in step with the provider
 
@@ -60,19 +60,19 @@ register and call.
   The user's extensions are shown on the user's form.
 - **New Password** signs the phones out until they have the new one. Deleting an
   extension deletes its credential.
-- **Activation Code** on VoiceML asks the provider for a single-use code for the
+- **Activation Code** (VoiceTel only) asks the provider for a single-use code for the
   extension's domain and shows it once with its expiry and the domain. In the phone or
   app, choose to set up with an activation code and enter the code and the domain; the
   device configures its own SIP settings. A code works once, for one device, for 30
   days: if it is used, expired or lost, ask for a new one. Odoo does not keep it. Twilio
   has no such API, so the button is not shown there.
 
-On VoiceML the list also says whether a device is **Registered** now, what it calls
+With VoiceTel the list also says whether a device is **Registered** now, what it calls
 itself and when it last registered. That is read when the page is opened and with
 **Refresh**; only the latest is kept. Twilio does not say it, and the columns are not
 shown.
 
-On VoiceML, an extension can be called from the browser panel. A user's preferred
+With VoiceTel, an extension can be called from the browser panel. A user's preferred
 extension also rings with their browser and phone. **Route Calls to Odoo** on a domain
 sets its Voice URL and status callback to signed Odoo URLs. A registered extension with
 an assigned user can then place calls through Odoo; the outbound call is logged with
@@ -83,18 +83,18 @@ refused.
 
 A domain is where SIP devices sign in and where SIP calls arrive.
 
-| Field                                                 | Meaning                                                                                                                                                                                                                    |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Domain**                                            | The host name, such as `example.vml.voice.tel` on VoiceML or `example.sip.twilio.com` on Twilio. It cannot be changed later: create another domain.                                                                        |
-| **Description**                                       | A label for the domain                                                                                                                                                                                                     |
-| **Devices Register**                                  | Phones and softphones may sign in to the domain                                                                                                                                                                            |
-| **Require Encryption**                                | Accept TLS and SRTP only                                                                                                                                                                                                   |
-| **Transfers**, **Transfer Caller ID**                 | Whether the domain's devices may transfer a call, where to, and which number the third party sees. VoiceML only                                                                                                            |
-| **Voice URL**, **Fallback URL**                       | Where a call into the domain is answered with TwiML, with **Voice Method** and **Fallback Method** (`POST` or `GET`)                                                                                                       |
-| **Status URL**                                        | Told when such a call ends, with **Status Method**                                                                                                                                                                         |
-| **Emergency Calls**                                   | Allow emergency calls, presenting the number whose SID is in **Emergency Caller SID**. Check the rules that apply where the devices are, and the address of the number, before relying on it                               |
-| **Record Device Calls**, **Silence at Start and End** | Whether the provider records the calls that the domain's devices place. VoiceML only. These calls do not pass through Odoo: the company's recording settings do not apply to them, and the recordings stay at the provider |
-| **BYOC Trunk**                                        | The trunk of your own carrier for the domain, see [BYOC](#your-own-carrier-byoc)                                                                                                                                           |
+| Field                                                 | Meaning                                                                                                                                                                                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Domain**                                            | The host name, such as `example.vml.voice.tel` with VoiceTel or `example.sip.twilio.com` with Twilio. It cannot be changed later: create another domain.                                                                    |
+| **Description**                                       | A label for the domain                                                                                                                                                                                                      |
+| **Devices Register**                                  | Phones and softphones may sign in to the domain                                                                                                                                                                             |
+| **Require Encryption**                                | Accept TLS and SRTP only                                                                                                                                                                                                    |
+| **Transfers**, **Transfer Caller ID**                 | Whether the domain's devices may transfer a call, where to, and which number the third party sees. VoiceTel only                                                                                                            |
+| **Voice URL**, **Fallback URL**                       | Where a call into the domain is answered with TwiML, with **Voice Method** and **Fallback Method** (`POST` or `GET`)                                                                                                        |
+| **Status URL**                                        | Told when such a call ends, with **Status Method**                                                                                                                                                                          |
+| **Emergency Calls**                                   | Allow emergency calls, presenting the number whose SID is in **Emergency Caller SID**. Check the rules that apply where the devices are, and the address of the number, before relying on it                                |
+| **Record Device Calls**, **Silence at Start and End** | Whether the provider records the calls that the domain's devices place. VoiceTel only. These calls do not pass through Odoo: the company's recording settings do not apply to them, and the recordings stay at the provider |
+| **BYOC Trunk**                                        | The trunk of your own carrier for the domain, see [BYOC](#your-own-carrier-byoc)                                                                                                                                            |
 
 ### Who is let in
 
@@ -123,7 +123,7 @@ Credentials are kept in lists, and a list is what a domain accepts.
   Odoo and the provider does not return it. If it is lost, use **New Password**: the
   phones that use the credential are signed out until they have the new one.
 - A user name has 1 to 32 characters and cannot be changed. Create another credential.
-- **On VoiceML the name of a list can be its caller ID.** When the name is a phone
+- **With VoiceTel the name of a list can be its caller ID.** When the name is a phone
   number, the list's devices present that number when they call. The form says so, and
   warns when the number is not one of the company's validated caller IDs. Any other name
   is only a name.
@@ -139,7 +139,7 @@ addresses.
 
 ## Trunking
 
-VoiceML and Twilio have two ways to take the calls of a PBX or a session border
+VoiceTel and Twilio have two ways to take the calls of a PBX or a session border
 controller with a fixed address:
 
 - **An IP access list** mapped for calls on the domain. The PBX calls the domain by its
@@ -151,8 +151,8 @@ controller with a fixed address:
 **SIP › IP Records** shows the account's IP records and says which domain takes the
 calls of each. An address and its prefix length cannot be changed. The provider assigns
 addresses to an account itself: it refuses a new record for an address it has not
-assigned to the account, and Odoo says so. On VoiceML, ask VoiceTel, then load the
-configuration and choose the domain.
+assigned to the account, and Odoo says so. With VoiceTel, ask VoiceTel support to assign
+it, then load the configuration and choose the domain.
 
 ## Your own carrier (BYOC)
 
