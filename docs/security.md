@@ -287,6 +287,33 @@ token, and for each call a ticket.
   provider account until they are deleted there. The SIP models of
   [SIP](sip.md#credential-lists) have the same names and store no password.
 
+- **Conferences** (`voiceml.phone.conference` and
+  `voiceml.phone.conference.participant`) are readable and writable by system
+  administrators only. The conference RPCs check the VoiceML group, company and host;
+  invitation acceptance checks the invitee, company, active room and fresh ticket.
+  Ordinary call-control RPCs refuse a leg already in a conference. Ticket redemption
+  locks its row before checking and consuming it. Conference callbacks require the
+  company signature and match the room name and, once known, provider SID.
+- **Conference notifications** (`voiceml_phone/conference`) go to the host and joined
+  guests with the authorised snapshot. A pending invitee receives only the conference id
+  and host name, never the participant list.
+- **Text notifications** (`voiceml_phone/sms`) carry nothing, and go to every internal
+  VoiceML user of the company; the panel then asks Odoo, which answers with the texts
+  that user may read.
+- **Desktop alerts** name nobody: "Incoming call" and "Open Odoo to answer." only.
+- **Practice** sends nothing to the provider and asks Odoo for no token and no ticket:
+  its device and calls exist in the page only. Odoo offers it to VoiceML users only.
+- **The mini phone** asks Odoo for nothing. Its window is opened by the Odoo tab, holds
+  copies of the page's style sheets and the mini phone only, and closes with the call.
+- **Several tabs** share the call's state (its status, the caller's name or number, the
+  duration, mute and hold, the other line and a call waiting) and the commands of the
+  following tabs through a BroadcastChannel, which reaches the tabs of the same browser
+  and Odoo address only. Nothing of it goes to Odoo or to the provider, and a following
+  tab holds no token.
+- **The audio view** sends nothing to Odoo but the **Reconnect** request. The microphone
+  test measures the level in the browser and records nothing. The chosen devices' ids
+  are kept in the browser's local storage only, and handed to the SDK.
+
 ### Recorded-call analysis
 
 With **Transcribe and Summarize Recorded Calls** on, Odoo sends data to the model API
