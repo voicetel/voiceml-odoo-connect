@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 
 from odoo.addons.voiceml_connector.tests.common import (
@@ -14,6 +14,9 @@ CUSTOMER_FORMATTED = "+1 631-353-0099"
 LINE = "+18029886911"
 CALLER_ID = "+15005550007"
 AGENT_PHONE = "+15005550200"
+# What the lead's chatter says of a call, and what it must leave on the call.
+NOTE = "A call was logged"
+DETAILS = ("Inbound", "Outbound", "completed", "42")
 
 
 @tagged("post_install", "-at_install")
@@ -70,6 +73,24 @@ class TestVoiceMLCallLink(VoiceMLCase):
             {"CallStatus": status, "CallDuration": duration}
         )
 
+    def _notes(self, lead):
+        return lead.message_ids.filtered(lambda msg: NOTE in (msg.body or ""))
+
+    def _bodies_read_by(self, reader, lead, company=None):
+        """The lead's chatter as ``reader`` reads it, under their own rights."""
+        messages = (
+            self.env["mail.message"]
+            .with_user(reader)
+            .with_context(allowed_company_ids=(company or self.company).ids)
+            .search([("model", "=", "crm.lead"), ("res_id", "=", lead.id)])
+        )
+        return [str(values["body"] or "") for values in messages.read(["body"])]
+
+    def assertNoCallDetails(self, bodies, *names):
+        for body in bodies:
+            for detail in (*DETAILS, *names):
+                self.assertNotIn(detail, body)
+
     def _click(self, n, number, lead_id=False):
         with self.mock_api(
             lambda request: json_response(
@@ -93,12 +114,8 @@ class TestVoiceMLCallLink(VoiceMLCase):
 
         self._finish(call)
         self.assertEqual(call.record_res_id, second.id)
-        self.assertFalse(
-            first.message_ids.filtered(lambda msg: "completed, 42" in msg.body)
-        )
-        self.assertTrue(
-            second.message_ids.filtered(lambda msg: "completed, 42" in msg.body)
-        )
+        self.assertFalse(self._notes(first))
+        self.assertEqual(len(self._notes(second)), 1)
 
     def test_fallback_without_lead_id_leaves_duplicates_unlinked(self):
         first = self._lead("First duplicate")
@@ -111,12 +128,8 @@ class TestVoiceMLCallLink(VoiceMLCase):
         self._finish(call)
         self.assertFalse(call.record_model_id)
         self.assertFalse(call.record_res_id)
-        self.assertFalse(
-            first.message_ids.filtered(lambda msg: "completed, 42" in msg.body)
-        )
-        self.assertFalse(
-            second.message_ids.filtered(lambda msg: "completed, 42" in msg.body)
-        )
+        self.assertFalse(self._notes(first))
+        self.assertFalse(self._notes(second))
 
     def test_concurrent_terminal_callback_rechecks_status_after_lock(self):
         lead = self._lead("Race lead")
@@ -161,9 +174,7 @@ class TestVoiceMLCallLink(VoiceMLCase):
         self.assertEqual(call.status, "completed")
         self.assertEqual(call.duration, 17, "losing callback overwrote duration")
         self.assertFalse(call.date_end, "losing callback wrote date_end")
-        self.assertFalse(
-            lead.message_ids.filtered(lambda m: "call completed," in (m.body or ""))
-        )
+        self.assertFalse(self._notes(lead))
         self.assertFalse(
             partner.message_ids.filtered(lambda m: "call completed," in (m.body or ""))
         )
@@ -184,12 +195,7 @@ class TestVoiceMLCallLink(VoiceMLCase):
         self._finish(call, status="busy", duration="0")
         call.invalidate_recordset()
         self.assertEqual((call.status, call.duration), ("completed", 42))
-        self.assertEqual(
-            len(
-                lead.message_ids.filtered(lambda m: "call completed," in (m.body or ""))
-            ),
-            1,
-        )
+        self.assertEqual(len(self._notes(lead)), 1)
         self.assertEqual(
             len(
                 partner.message_ids.filtered(
@@ -209,7 +215,7 @@ class TestVoiceMLCallLink(VoiceMLCase):
             voiceml_phone=AGENT_PHONE,
         )
 
-    def test_summary_note_not_posted_where_lead_audience_cannot_read_call(self):
+    def test_lead_note_has_no_details_for_readers_who_cannot_read_the_call(self):
         other_sales = self._sales_user("vml_other_lead_sales", self.company)
         other_company = self.env["res.company"].create({"name": "Other Co 156"})
         company_b_reader = self._sales_user("vml_co_b_reader", other_company)
@@ -232,23 +238,11 @@ class TestVoiceMLCallLink(VoiceMLCase):
 
         # Each reader can read the lead but cannot read a call owned by self.user.
         lead_reader_checks = [
-            (
-                other_assigned,
-                other_sales,
-                self.company.id,
-            ),
-            (
-                unassigned,
-                other_sales,
-                self.company.id,
-            ),
-            (
-                shared_companyless,
-                company_b_reader,
-                other_company.id,
-            ),
+            (other_assigned, other_sales, self.company),
+            (unassigned, other_sales, self.company),
+            (shared_companyless, company_b_reader, other_company),
         ]
-        for idx, (lead, reader, reader_company_id) in enumerate(lead_reader_checks):
+        for idx, (lead, reader, reader_company) in enumerate(lead_reader_checks):
             call = self._call(
                 20 + idx,
                 from_number=lead.phone_sanitized,
@@ -258,10 +252,10 @@ class TestVoiceMLCallLink(VoiceMLCase):
                 record_res_id=lead.id,
             )
             call_for_reader = call.with_user(reader).with_context(
-                allowed_company_ids=[reader_company_id]
+                allowed_company_ids=reader_company.ids
             )
             lead_for_reader = lead.with_user(reader).with_context(
-                allowed_company_ids=[reader_company_id]
+                allowed_company_ids=reader_company.ids
             )
             self.assertTrue(lead_for_reader.has_access("read"))
             self.assertFalse(call_for_reader.has_access("read"))
@@ -270,23 +264,62 @@ class TestVoiceMLCallLink(VoiceMLCase):
             self._finish(call)
 
             self.assertEqual(call.record_res_id, lead.id, "link itself is kept")
-            self.assertEqual(len(lead.message_ids), notes_before, lead.name)
-            for msg in lead.message_ids:
-                self.assertNotIn("completed", (msg.body or "").lower())
-                self.assertNotIn(self.user.name, msg.body or "")
+            self.assertEqual(len(lead.message_ids), notes_before + 1, lead.name)
+            bodies = self._bodies_read_by(reader, lead, reader_company)
+            self.assertEqual(len([body for body in bodies if NOTE in body]), 1)
+            self.assertNoCallDetails(bodies, self.user.name)
 
-        # The automatic number-matching branch must also respect this rule.
+        # The automatic number-matching branch says no more.
         auto_call = self._call(
             29,
             from_number=other_assigned.phone_sanitized,
             user_id=self.user.id,
         )
-        notes_before = len(other_assigned.message_ids)
         self._finish(auto_call)
         self.assertEqual(auto_call.record_res_id, other_assigned.id)
-        self.assertEqual(len(other_assigned.message_ids), notes_before)
+        bodies = self._bodies_read_by(other_sales, other_assigned)
+        self.assertEqual(len([body for body in bodies if NOTE in body]), 2)
+        self.assertNoCallDetails(bodies, self.user.name)
 
-    def test_summary_note_posted_to_lead_assigned_to_call_participant(self):
+    def test_all_leads_reader_without_voiceml_access_sees_no_call_details(self):
+        """The assignee may read the call; another reader of the lead may not."""
+        manager = new_test_user(
+            self.env,
+            "vml_all_leads_manager",
+            groups="sales_team.group_sale_salesman_all_leads",
+        )
+        self.assertFalse(manager.has_group("voiceml_connector.group_voiceml_user"))
+        phone = "+16313530730"
+        lead = self._lead("Managed lead", phone=phone)
+        call = self._call(
+            50, from_number=phone, user_id=self.user.id, status="in-progress"
+        )
+        self._finish(call)
+        self.assertEqual(call.record_res_id, lead.id)
+        self.assertTrue(call.with_user(self.user).has_access("read"))
+        self.assertTrue(lead.with_user(manager).has_access("read"))
+        self.assertFalse(call.with_user(manager).has_access("read"))
+
+        bodies = self._bodies_read_by(manager, lead)
+        self.assertNoCallDetails(bodies, self.user.name)
+        self.assertEqual(
+            len([body for body in bodies if NOTE in body]),
+            1,
+            "the reader sees that a call was logged",
+        )
+        with self.assertRaises(AccessError):
+            lead.with_user(manager).action_voiceml_calls()
+
+        # The details stay one click away for those who may read the call.
+        seller = lead.with_user(self.user)
+        self.assertEqual(seller.voiceml_call_count, 1)
+        found = self.Call.with_user(self.user).search(
+            seller.action_voiceml_calls()["domain"]
+        )
+        self.assertEqual(found, call)
+        self.assertEqual((found.status, found.duration), ("completed", 42))
+
+    def test_call_participant_reaches_the_call_from_the_lead(self):
         member = self._sales_user("vml_handoff_member", self.company)
         lead = self._lead("Member lead", phone="+16313530710", user_id=member.id)
         call = self._call(
@@ -304,13 +337,16 @@ class TestVoiceMLCallLink(VoiceMLCase):
         )
         self._finish(call)
         self.assertEqual(call.record_res_id, lead.id)
+        bodies = self._bodies_read_by(member, lead)
+        self.assertEqual(len([body for body in bodies if NOTE in body]), 1)
+        self.assertNoCallDetails(bodies, self.user.name)
+        for_member = lead.with_user(member)
+        self.assertEqual(for_member.voiceml_call_count, 1)
         self.assertEqual(
-            len(
-                lead.message_ids.filtered(
-                    lambda m: "call completed, 42" in (m.body or "")
-                )
+            self.Call.with_user(member).search(
+                for_member.action_voiceml_calls()["domain"]
             ),
-            1,
+            call,
         )
 
     def test_deleted_lead_link_cleared_on_terminal_and_open_is_controlled(self):
@@ -340,9 +376,7 @@ class TestVoiceMLCallLink(VoiceMLCase):
         call.invalidate_recordset(["record_model_id", "record_res_id"])
         self.assertFalse(call.record_model_id)
         self.assertFalse(call.record_res_id)
-        self.assertFalse(
-            other.message_ids.filtered(lambda m: "completed" in (m.body or ""))
-        )
+        self.assertFalse(self._notes(other))
 
         # With the link cleared, the lead button's action works again.
         action = call.with_user(self.user).action_voiceml_create_lead()

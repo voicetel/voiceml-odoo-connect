@@ -536,7 +536,9 @@ class TestPhoneCalls(VoiceMLHttpCase):
         )
         self._event("completed", CallDuration="42")
         self._event("completed", CallDuration="42")
-        self.assertEqual(len(lead.message_ids.filtered(lambda m: "42 s" in m.body)), 1)
+        notes = lead.message_ids.filtered(lambda m: "A call was logged" in m.body)
+        self.assertEqual(len(notes), 1)
+        self.assertNotIn("42 s", notes.body, "the details stay on the call")
         # a lead whose number was not dialed is not the record of the call
         browser, call = sid("CA", 71), sid("CA", 72)
         self.post(APP, self._browser(OTHER_NUMBER, lead.id, browser=browser))
