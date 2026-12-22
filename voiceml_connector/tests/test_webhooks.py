@@ -5,7 +5,7 @@ from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
 from odoo import Command
-from odoo.exceptions import LockError
+from odoo.exceptions import LockError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
 from ..controllers.main import VoiceMLWebhooks
@@ -415,6 +415,44 @@ class TestWebhooks(VoiceMLHttpCase):
         )
         self.number.with_context(voiceml_sync=True).record_calls = False
         self.assertIsNone(self.inbound(2)[0].get("record"))
+
+    def test_call_record_requires_a_target_and_legacy_calls_still_route(self):
+        with self.assertRaisesRegex(ValidationError, "target model"):
+            self.number.call_record = True
+        self.number.write(
+            {
+                "target_model_id": self.env["ir.model"]._get_id("res.partner"),
+                "call_record": True,
+            }
+        )
+        with self.assertRaisesRegex(ValidationError, "target model"):
+            self.number.target_model_id = False
+        # Simulate the FK being set null when the target model is uninstalled.
+        self.number.flush_recordset()
+        self.env.cr.execute(
+            "UPDATE voiceml_number SET target_model_id = NULL WHERE id = %s",
+            [self.number.id],
+        )
+        self.number.invalidate_recordset(["target_model_id"])
+        with self.assertLogs(VoiceMLWebhooks.__module__, level="WARNING") as log:
+            (dial,) = self.inbound()
+        self.assertIn("missing target model", log.output[0])
+        self.assertEqual(dial.tag, "Dial")
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        self.assertTrue(call)
+        self.assertFalse(call.record_model_id)
+
+    def test_number_cannot_route_to_another_company_queue(self):
+        other = self.env["res.company"].create({"name": "Other routing company"})
+        queue = (
+            self.env["voiceml.queue"]
+            .sudo()
+            .create({"name": "Foreign", "company_id": other.id})
+        )
+        with self.assertRaises(UserError):
+            self.number.sudo().with_context(voiceml_sync=True).write(
+                {"queue_id": queue.id, "user_id": False}
+            )
 
     def test_call_record_autocreated(self):
         self.number.with_context(voiceml_sync=True).write(

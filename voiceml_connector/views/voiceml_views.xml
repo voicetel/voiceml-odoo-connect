@@ -40,8 +40,8 @@
                             <field name="ring_timeout" />
                             <field name="ring_greeting" />
                         </group>
-                        <group string="Inbound SMS" name="sms">
-                            <field name="target_model_id" />
+                        <group string="Records from Calls and SMS" name="sms">
+                            <field name="target_model_id" required="call_record" />
                             <field name="target_defaults" />
                         </group>
                         <group string="Business Hours" name="hours">
