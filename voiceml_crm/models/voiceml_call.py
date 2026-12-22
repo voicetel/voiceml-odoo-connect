@@ -100,6 +100,12 @@ class VoiceMLCall(models.Model):
                 self._voiceml_link_lead(lead)
         elif self.record_model_id.id == self.env["ir.model"]._get_id("crm.lead"):
             lead = self.env["crm.lead"].sudo().browse(self.record_res_id).exists()
+            if not lead:
+                # The linked lead was deleted or merged away: drop the dangling
+                # link instead of keeping an unusable reference or reposting
+                # this call's summary onto another lead with the same number.
+                self.sudo().write({"record_model_id": False, "record_res_id": False})
+                self.invalidate_recordset(["record_model_id", "record_res_id"])
         else:
             return
         self._voiceml_post_crm_summary(lead)
@@ -110,8 +116,11 @@ class VoiceMLCall(models.Model):
         self.lock_for_update()
         if self.record_model_id:
             if self.record_model_id.id == self.env["ir.model"]._get_id("crm.lead"):
-                return self.action_open_record()
-            raise UserError(self.env._("This call is already linked to a record."))
+                if self.env["crm.lead"].sudo().browse(self.record_res_id).exists():
+                    return self.action_open_record()
+                # The linked lead is gone: replace the dangling link below.
+            else:
+                raise UserError(self.env._("This call is already linked to a record."))
 
         number = self.from_number if self.direction == "inbound" else self.to_number
         if self.direction not in ("inbound", "outbound") or not number:
