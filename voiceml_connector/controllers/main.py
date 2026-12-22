@@ -594,6 +594,9 @@ class VoiceMLWebhooks(http.Controller):
         try:
             with env.cr.savepoint():
                 return self._run_app(env, app, params)
+        except (LockError, MediaRetry):
+            # Retryable webhook conditions must reach the outer handler (503).
+            raise
         except Exception:
             _logger.exception("App %s failed", app.id)
             return hangup(env)
