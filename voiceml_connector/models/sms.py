@@ -1,4 +1,3 @@
-import base64
 import logging
 from collections import defaultdict
 from datetime import timedelta
@@ -118,16 +117,6 @@ class SmsSms(models.Model):
         self.sudo().mapped("voiceml_attachment_ids")._voiceml_detach_mms()
         return super().unlink()
 
-    @api.autovacuum
-    def _gc_device(self):
-        # The sms module deletes the rows marked for deletion in SQL, so
-        # unlink() never sees them: detach their snapshots here.
-        doomed = self.sudo().search(
-            [("to_delete", "=", True), ("voiceml_attachment_ids", "!=", False)]
-        )
-        doomed.mapped("voiceml_attachment_ids")._voiceml_detach_mms()
-        return super()._gc_device()
-
     @api.model_create_multi
     def create(self, vals_list):
         user = self.env.user
@@ -206,7 +195,7 @@ class SmsSms(models.Model):
                         [
                             {
                                 "name": attachment.name,
-                                "datas": base64.b64encode(attachment.raw or b""),
+                                "raw": attachment.raw,
                                 "mimetype": media_tools.resolved_mimetype(
                                     attachment.name, attachment.mimetype
                                 )
@@ -237,7 +226,7 @@ class SmsSms(models.Model):
             for snap in snapshots
         )
 
-    def send(self, unlink_failed=False, unlink_sent=True, raise_exception=False):
+    def send(self, unlink_sent=True, raise_exception=False):
         media_rows = self.filtered("voiceml_attachment_ids")
         if (
             self.env.context.get("voiceml_defer_mms")
@@ -249,7 +238,6 @@ class SmsSms(models.Model):
             # skips synchronous sending via caller-supplied defer context.
             return
         return super().send(
-            unlink_failed=unlink_failed,
             unlink_sent=unlink_sent,
             raise_exception=raise_exception,
         )
@@ -280,7 +268,7 @@ class SmsSms(models.Model):
                 raise UserError(
                     self.env._("This file type cannot be sent as a picture message.")
                 )
-            size = attachment.file_size or len(attachment.raw or b"")
+            size = attachment.file_size or attachment.raw.size
             if size <= 0:
                 raise UserError(self.env._("An attached file is empty."))
             total += size
@@ -327,7 +315,7 @@ class SmsSms(models.Model):
                     [
                         {
                             "name": attachment.name,
-                            "datas": base64.b64encode(attachment.raw or b""),
+                            "raw": attachment.raw,
                             "mimetype": media_tools.resolved_mimetype(
                                 attachment.name, attachment.mimetype
                             ),

@@ -202,8 +202,8 @@ The phone lost its connection to the provider. A notice says "The phone went off
 reconnects by itself.", and the SDK does: the phone shows **Offline** until it is
 registered again. If it stays offline:
 
-1. With VoiceTel, the browser must reach VoiceTel's VoiceML edge over secure WebSocket
-   on TCP port 8443. With Twilio, it must reach the endpoints listed in Twilio's network
+1. On VoiceML, the browser must reach the VoiceML edge over secure WebSocket on TCP
+   port 8443. On Twilio, it must reach the endpoints listed in Twilio's network
    connectivity documentation.
 2. The browser's developer console shows the SDK's connection errors.
 3. **Reconnect** in the audio view (the sliders icon) signs the phone in again with a
@@ -285,12 +285,11 @@ number_" with **Hold and answer** and **Decline**; see
 **Hold and answer does nothing**, and a notice shows: the hold was refused, and the
 second call keeps waiting. On Twilio "You already have a call on hold." means a call is
 already in the hold queue: end it or decline the second call. "The other party did not
-accept the hold change." means, with VoiceTel, that the platform refused the hold.
+accept the hold change." means the platform refused the hold on VoiceML.
 
 **Switch is disabled** while the call on screen is not connected yet, or while a hold
-change is in progress. **Switch** and **Hold and dial** are VoiceTel only: with Twilio
-the second line is the hold queue, whose **Resume** is enabled once no call is on
-screen.
+change is in progress. **Switch** and **Hold and dial** are VoiceML only: on Twilio the
+second line is the hold queue, whose **Resume** is enabled once no call is on screen.
 
 ### The panel opens but no ringtone plays
 
@@ -346,8 +345,7 @@ user or a member of the company, no phone, or Do Not Disturb. Nothing was called
 
 The camera button beside a colleague is shown only when all of these hold:
 
-1. The company's **Voice Provider** is **VoiceML**, VoiceTel's service. Twilio has no
-   video calls.
+1. The company's provider is VoiceML. Twilio has no video calls.
 2. **Video Calls Between Colleagues** is on in **Settings › VoiceML › Browser Phone**,
    and the company's browser phone is set up. The phone reads it when the page loads:
    reload.
@@ -381,10 +379,10 @@ calls show the contact of the call log entry, which is matched by its own rule.
 | This call cannot be controlled from here.                         | On an incoming call Odoo checks the browser leg with the provider: it must be in the company's account, ring this user's client identity, be in progress and have a parent call. It did not, and Odoo's log has "Browser leg _Call SID_ refused for call control". A user controls only their own calls.                                 |
 | The call is not connected yet.                                    | Odoo does not know the other party's leg yet. Wait until the call is answered, then try again.                                                                                                                                                                                                                                           |
 | This call has ended.                                              | The call finished before the request reached Odoo                                                                                                                                                                                                                                                                                        |
-| The other party did not accept the hold change.                   | With VoiceTel, where the call is held in the call: the platform refused the hold or the resume. The call stays as it was, held or not; press **Hold** again to retry.                                                                                                                                                                    |
-| You already have a call on hold.                                  | With Twilio: one call can be in the hold queue per user and company, also for **Hold and answer**. Resume or end it first.                                                                                                                                                                                                               |
+| The other party did not accept the hold change.                   | On VoiceML, where the call is held in the call: the platform refused the hold or the resume. The call stays as it was, held or not; press **Hold** again to retry.                                                                                                                                                                       |
+| You already have a call on hold.                                  | On Twilio: one call can be in the hold queue per user and company, also for **Hold and answer**. Resume or end it first.                                                                                                                                                                                                                 |
 | Your calls are busy. Try again in a moment.                       | Two of your calls were put on hold at the same moment, from two tabs. Press **Hold** again: one call can be on hold.                                                                                                                                                                                                                     |
-| This call is no longer on hold.                                   | With Twilio: the held party hung up, another tab resumed the call, or the hold lasted 15 minutes and the party left it: a caller is offered the user's voicemail, a party Odoo called hears a goodbye                                                                                                                                    |
+| This call is no longer on hold.                                   | On Twilio: the held party hung up, another tab resumed the call, or the hold lasted 15 minutes and the party left it: a caller is offered the user's voicemail, a party Odoo called hears a goodbye                                                                                                                                      |
 | Enter the number to transfer to.                                  | The entry is empty or is not a phone number                                                                                                                                                                                                                                                                                              |
 | This colleague cannot take a call right now.                      | The colleague picked for a transfer can no longer be rung in the current company: they are archived, no longer a VoiceML user or a member of the company, have neither a VoiceML Phone nor **Ring Browser Phone** (with the company's browser phone set up), or have Do Not Disturb on. Nothing was transferred; pick another colleague. |
 | Could not load colleagues.                                        | The colleague search failed, for example because the connection to Odoo was lost. Search again.                                                                                                                                                                                                                                          |
@@ -392,7 +390,7 @@ calls show the contact of the call log entry, which is matched by its own rule.
 | Choose the call to transfer to.                                   | The call on hold and the call on screen are the same call. Transfer the call on hold to another call                                                                                                                                                                                                                                     |
 | The provider refused the request: …                               | For a **Transfer** from the "On hold" banner: the provider refused to move the consulted party. Nothing changed; both calls are as they were                                                                                                                                                                                             |
 | The transfer could not be completed: the call on hold comes back. | The consulted party was moved, but the caller on hold could not follow. The consulted party heard "The transfer could not be completed." and was hung up; Odoo's log has "The caller of browser call _id_ was not transferred". The caller stays on hold and comes back when the consultation ends                                       |
-| The call on hold could not be resumed: press Resume.              | With Twilio: a consultation ended and the panel could not bring the caller back from the hold queue. Press **Resume** in the "On hold" banner; if the caller hung up meanwhile, the banner goes                                                                                                                                          |
+| The call on hold could not be resumed: press Resume.              | On Twilio: a consultation ended and the panel could not bring the caller back from the hold queue. Press **Resume** in the "On hold" banner; if the caller hung up meanwhile, the banner goes                                                                                                                                            |
 
 "The call was transferred." means the other party was sent on to the number or the
 colleague, and your leg has ended.
@@ -411,26 +409,26 @@ transferred them; a person who was called from the browser phone hears "Goodbye.
 the call ends. A colleague who does not answer a transfer is handled like any missed
 call to them: their voicemail and a missed-call notice.
 
-With VoiceTel a hold is done in the call, without Odoo's server: the first three
-messages can then come only from a transfer. Pressing **Hold** with VoiceTel keeps the
-held call on screen; to place a second call meanwhile, use **Hold and dial** instead.
+On VoiceML a hold is done in the call, without Odoo's server: the first three messages
+can then come only from a transfer. Pressing **Hold** on VoiceML keeps the held call on
+screen; to place a second call meanwhile, use **Hold and dial** instead.
 
 ### Attended transfer
 
 - **There is no Consult button.** It is shown only during a connected call while the
-  second line is free: no other line with VoiceTel, no call in the hold queue with
-  Twilio (the queue holds one call), and no waiting call. End or resume the call on hold
-  first, or decline the waiting call. In the **Transfer to a colleague** list,
-  **Consult** is disabled for a colleague who cannot be rung.
+  second line is free: no other line on VoiceML, no call in the hold queue on Twilio
+  (the queue holds one call), and no waiting call. End or resume the call on hold first,
+  or decline the waiting call. In the **Transfer to a colleague** list, **Consult** is
+  disabled for a colleague who cannot be rung.
 - **There is no Transfer button in the "On hold" banner.** It is shown only while the
   call on screen is connected and no request is in progress. With no call on screen,
   there is nothing to transfer to: the banner offers **Resume**.
 - **The caller does not come back after the consultation.** Only a call that **Consult**
   put on hold, or one whose transfer failed, comes back by itself; a call held with
-  **Hold**, **Hold and answer** or **Hold and dial** waits for **Resume** (with
-  VoiceTel, **Hold** once it is back on screen). The consultation must also have been
-  placed from the tab that holds the call, which is the tab with the phone. On Twilio, a
-  resume that fails shows "The call on hold could not be resumed: press Resume."
+  **Hold**, **Hold and answer** or **Hold and dial** waits for **Resume** (on VoiceML,
+  **Hold** once it is back on screen). The consultation must also have been placed from
+  the tab that holds the call, which is the tab with the phone. On Twilio, a resume that
+  fails shows "The call on hold could not be resumed: press Resume."
 - **The two parties were joined, then both calls ended.** The room ends when either one
   hangs up, by design.
 
@@ -644,7 +642,7 @@ with an access error.
   **Always**, or the number the call came in on has **Record User Calls** on. Neither
   can be stopped from the panel.
 - **No tone was heard.** The tone is sent only when **Tone When Recording Starts** is on
-  and the provider can play it: with VoiceTel, not with Twilio. A recording the `<Dial>`
+  and the provider can play it: on VoiceML, not on Twilio. A recording the `<Dial>`
   makes under **Always** carries no tone either.
 
 | Message                                                     | Cause                                                                                                                                                                          |
@@ -755,9 +753,9 @@ network problem from a microphone or speaker one.
    [The wrong microphone or speaker is used](#the-wrong-microphone-or-speaker-is-used).
    Both tests stay in the browser: a bar that moves and a tone that is heard show that
    the devices work, and say nothing about the network.
-2. With VoiceTel, audio flows over UDP between the browser and the platform's media
-   servers, and VoiceTel provides no TURN relay. A network that blocks outbound UDP has
-   no audio: allow it. With Twilio, see Twilio's network connectivity documentation.
+2. On VoiceML, audio flows over UDP between the browser and the platform's media
+   servers, and VoiceML hosts no TURN relay. A network that blocks outbound UDP has no
+   audio: allow it. On Twilio, see Twilio's network connectivity documentation.
 
 ### The wrong microphone or speaker is used
 
@@ -948,12 +946,12 @@ check read access to both the attachment and its target record.
 - **A desk phone or softphone does not ring for calls to its user.** Check that the
   extension is set as the user's preferred one (**VoiceML › Configuration › SIP ›
   Extensions**), that it is registered at the provider, and that the user is reachable.
-  With VoiceTel a preferred extension rings alongside the user's **VoiceML Phone** and
-  browser phone; with Twilio, extensions are managed but not rung.
-- **Calls made from an extension are not in VoiceML › Calls.** With VoiceTel, set the
+  On VoiceML a preferred extension rings alongside the user's **VoiceML Phone** and
+  browser phone; on Twilio, extensions are managed but not rung.
+- **Calls made from an extension are not in VoiceML › Calls.** On VoiceML, set the
   domain's **Route Calls to Odoo** so the provider sends the call to
-  `/voiceml/webhook/sip`; only then does Odoo log it. With Twilio, extension calls are
-  not routed through Odoo.
+  `/voiceml/webhook/sip`; only then does Odoo log it. On Twilio, extension calls are not
+  routed through Odoo.
 - **Something changed at the provider does not show in Odoo.** Open **SIP › Load SIP
   Configuration**, or set **SIP Configuration** in **Settings › VoiceML** to every hour
   or every day; the job "VoiceML: load SIP configurations" then loads it. Then open

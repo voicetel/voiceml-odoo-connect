@@ -57,8 +57,8 @@ def set_date(record, date):
 # Company
 
 params = env["ir.config_parameter"].sudo()
-params.set_param("web.base.url", "https://odoo.example.com")
-params.set_param("web.base.url.freeze", "True")
+params.set_str("web.base.url", "https://odoo.example.com")
+params.set_bool("web.base.url.freeze", True)
 usa = env.ref("base.us")
 company = env.company
 company.write(
@@ -120,6 +120,7 @@ dana = user(
     env.ref("sales_team.group_sale_manager"),
 )
 sales = env.ref("sales_team.group_sale_salesman")
+dana.tour_enabled = False  # no onboarding pointer over the pages
 marcus = user("Marcus Webb", "marcus", sales)
 priya = user("Priya Nair", "priya", sales)
 tom = user("Tom Okafor", "tom")

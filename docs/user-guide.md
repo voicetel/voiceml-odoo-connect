@@ -37,9 +37,9 @@ and the first to answer takes the call. If the number answers only within busine
 hours, a caller outside them hears the closed message or reaches your voicemail, as your
 administrator chose.
 
-With VoiceTel, a desk phone or softphone extension can ring with your phone and browser
+On VoiceML, a desk phone or softphone extension can ring with your phone and browser
 when it is your preferred one, and its own calls go through Odoo once its domain has
-**Route Calls to Odoo**. With Twilio, extensions are managed but not rung or logged.
+**Route Calls to Odoo**. On Twilio, extensions are managed but not rung or logged.
 
 ### Do Not Disturb
 
@@ -147,21 +147,21 @@ has a badge counting its waiting callers.
 - Type a number in the field ("Name or number"), or press the keypad, and press the dial
   button or **Enter**. You can type a number the way you would write it: Odoo puts it in
   international form before it is dialled, using your company's country. It dials phone
-  numbers and, with VoiceTel, also SIP extensions.
+  numbers, and on VoiceML also SIP extensions.
 - **To find a contact**, type part of their name, or three digits or more of their
   number, in the same field. Up to eight contacts are listed under it; click one to call
   it. **Enter** calls the first contact listed when you typed a name, once the list
   shows what you typed; before that, Enter dials the text in the field. The star next to
   a contact adds its number to your favourites.
-- **To call a colleague**, type part of their name. Colleagues of your company who have
-  the **VoiceML / User** group are listed first, up to 15, each with their status: **On
-  a call**, **Do not disturb**, **No phone**, or Odoo's **Online** or **Away**. Click
-  one to call them; a colleague with Do not disturb or no phone cannot be called. A
-  colleague on a call can still be called. **Enter** calls the first colleague listed
-  who can be called, before any contact. The star keeps the colleague in your
-  favourites. Your colleague is rung as for any call to them, with their screening and
-  voicemail; their phone shows your caller ID. "This colleague cannot take a call right
-  now." means they can no longer be rung.
+- **To call a colleague**, type part of their name. Colleagues of your company who use
+  VoiceML are listed first, up to 15, each with their status: **On a call**, **Do not
+  disturb**, **No phone**, or Odoo's **Online** or **Away**. Click one to call them; a
+  colleague with Do not disturb or no phone cannot be called. A colleague on a call can
+  still be called. **Enter** calls the first colleague listed who can be called, before
+  any contact. The star keeps the colleague in your favourites. Your colleague is rung
+  as for any call to them, with their screening and voicemail; their phone shows your
+  caller ID. "This colleague cannot take a call right now." means they can no longer be
+  rung.
 - **Recent** lists your latest calls in the current company, newest first, under
   **Today**, **Yesterday** or the date: calls to you, calls you placed, calls your ring
   group rang, calls transferred to you, and calls between you and a colleague. Each
@@ -180,7 +180,7 @@ has a badge counting its waiting callers.
 
 When you have a **VoiceML Phone** in your preferences, you can have the panel place your
 calls from that phone instead of the browser, for example when you have no headset. It
-works the same with VoiceTel and Twilio.
+works the same on VoiceML and Twilio.
 
 - **Turn it on** with the laptop icon at the top of the panel ("Place calls from your
   phone"). The icon becomes a mobile phone, and the panel says "Your calls are placed
@@ -218,13 +218,13 @@ you set or clear your **VoiceML Phone**, reload the page for the panel to see it
   conference** (the people icon; see [Conferencing](#conferencing)), **Park** (the car
   icon; see [Parking a call](#parking-a-call)), **Messages** (two speech bubbles; see
   [Texting from the browser phone](#texting-from-the-browser-phone)), **Shrink to a mini
-  phone** (the compress icon; see [The mini phone](#the-mini-phone)), and, with
-  VoiceTel, [**Hold and dial**](#a-second-call).
+  phone** (the compress icon; see [The mini phone](#the-mini-phone)), and on VoiceML
+  [**Hold and dial**](#a-second-call).
 - **Record**, when your company lets you choose (its **Record Browser Calls** is
   **User's Choice**). The button is enabled once the call is connected. Press it to
   start a recording: it turns red with REC, and **Stop recording** stops it. You can
   start again; each start is a new recording. Where your company has the tone on, both
-  of you hear a short tone when a recording starts (with VoiceTel only). A disabled REC
+  of you hear a short tone when a recording starts (on VoiceML only). A disabled REC
   button, "Recorded by the company", means the company records this call (it records
   every browser call, or the number you were called on records its calls): you cannot
   stop it. With **Record Browser Calls** **Off** there is no button.
@@ -237,7 +237,7 @@ you set or clear your **VoiceML Phone**, reload the page for the panel to see it
 
 During a connected call, **Shrink to a mini phone** (the compress icon) closes the panel
 and keeps the call in a small mini phone, so you can work in Odoo or in another
-application while you talk. It works the same with VoiceTel and Twilio, and in practice.
+application while you talk. It works the same on VoiceML and Twilio, and in practice.
 
 - **Where it shows.** In Chrome, Edge and other Chromium-based browsers it opens in a
   small window of its own that stays above your other windows. In other browsers, or
@@ -288,8 +288,8 @@ close the view.
   heard you or, on Twilio, shows a bar that moves with your voice. Nothing is recorded
   or sent.
 - **Test the speaker** plays a short tone on the chosen speaker.
-- **Audio details** (VoiceTel only) lists what your browser lets the phone do, to read
-  out to your administrator.
+- **Audio details** (VoiceML) lists what your browser lets the phone do, to read out to
+  your administrator.
 
 - **Check calls** places a test call and says whether calls work from your browser. It
   rings nobody and takes about 20 seconds.
@@ -326,14 +326,14 @@ If the call cannot be saved, the panel ends it and says why.
 
 Press **Hold** during a call. What follows depends on your company's provider.
 
-**With VoiceTel** the call stays on your screen. The other person may hear hold music,
-and the **Hold** button shows as pressed, with a play icon. Press it again to resume the
+**On VoiceML** the call stays on your screen. The other person may hear hold music, and
+the **Hold** button shows as pressed, with a play icon. Press it again to resume the
 same call. To take or place another call meanwhile, use
 [**Hold and answer** or **Hold and dial**](#a-second-call). If the hold cannot be
 changed, the panel shows "The other party did not accept the hold change." and the call
 stays as it was.
 
-**With Twilio** the other person hears "Please hold." and the panel shows "On hold:
+**On Twilio** the other person hears "Please hold." and the panel shows "On hold:
 _number_" with **Resume** and **End**. Your own line is free: you can place another call
 meanwhile. You can have one call on hold at a time.
 
@@ -357,22 +357,21 @@ it, and so do your other tabs' panels; while the call is in the
 [mini phone](#the-mini-phone), the mini phone shows the second call instead.
 
 - **Decline** turns the second call down; your call goes on.
-- **Hold and answer** puts your call on hold and answers the second one. With VoiceTel
-  your first call stays in the panel as "On hold: _name or number_". With Twilio the
-  first person hears "Please hold." and waits in your hold queue, as with **Hold**:
-  press **Resume** once the second call has ended. If you already have a call on hold
-  there, the panel says "You already have a call on hold." and the second call keeps
-  waiting.
+- **Hold and answer** puts your call on hold and answers the second one. On VoiceML your
+  first call stays in the panel as "On hold: _name or number_". On Twilio the first
+  person hears "Please hold." and waits in your hold queue, as with **Hold**: press
+  **Resume** once the second call has ended. If you already have a call on hold there,
+  the panel says "You already have a call on hold." and the second call keeps waiting.
 - If your call ends while the second one waits, the second call rings as a normal
   incoming call.
 - A third call does not show: it rings your **VoiceML Phone**, and the browser phone in
   another browser you are signed in to.
 
-**Hold and dial** (VoiceTel only): during a call, the plus button next to **Hold** puts
-the call on hold, shows it as "On hold: _name or number_", and frees the panel to call
-someone else. With Twilio, press **Hold** and then dial.
+**Hold and dial** (VoiceML): during a call, the plus button next to **Hold** puts the
+call on hold, shows it as "On hold: _name or number_", and frees the panel to call
+someone else. On Twilio, press **Hold** and then dial.
 
-With VoiceTel, while a call is shown as "On hold":
+With a call shown as "On hold" on VoiceML:
 
 - **Switch** puts the call you are on on hold and takes the other one off hold. Each
   call keeps its own caller, duration, mute and recording.
@@ -383,8 +382,8 @@ With VoiceTel, while a call is shown as "On hold":
 - When the call you are on ends, the held call comes back, still on hold: press **Hold**
   to talk again.
 
-**Mute**, the keypad, **Transfer** and **Record** act on the call you are on. With
-VoiceTel, so do the mute and hang-up keys of your headset, when your browser supports
+**Mute**, the keypad, **Transfer** and **Record** act on the call you are on. On
+VoiceML, so do the mute and hang-up keys of your headset, when your browser supports
 them. You can have two calls in the panel at most: the one you are on and one other.
 
 ### Video calls with a colleague
@@ -392,7 +391,7 @@ them. You can have two calls in the panel at most: the one you are on and one ot
 If your company uses video calls, a camera button stands beside each colleague who can
 take one, in the search and in your favourites. Press it instead of the name. Your
 colleague's browser rings, not their phone, and shows **Video call**. Video calls work
-with VoiceTel only, and are not offered when your company records every browser call.
+on VoiceML only, and are not offered when your company records every browser call.
 
 - Your camera starts by itself shortly after your colleague answers. Your colleague
   presses **Turn on your camera** to be seen; you see the same button, and turn your own
@@ -418,9 +417,9 @@ not to Odoo.
 
 ### Transferring
 
-You can transfer during a call (with VoiceTel, also one on hold), or, with Twilio, the
-call on hold when you are not on another call. This is a blind transfer: you do not
-speak to the other person first (to do that, see
+You can transfer during a call (also one on hold on VoiceML), or, on Twilio, the call on
+hold when you are not on another call. This is a blind transfer: you do not speak to the
+other person first (to do that, see
 [Consulting before a transfer](#consulting-before-a-transfer)). You see "The call was
 transferred." and your part of the call ends.
 
@@ -432,13 +431,12 @@ transferred." and your part of the call ends.
 - **To a colleague.** Type part of their name in the number field and click the
   colleague, or press **Transfer to a colleague** (the icon with several people), type
   part of a name and press **Search**, then press **Transfer** next to the colleague.
-  Both list up to 15 colleagues of your company who have the **VoiceML / User** group;
-  the number field shows their status, and you cannot pick one with Do not disturb or no
-  phone there. Your colleague is rung as for any call to them, with their screening, and
-  their voicemail answers if they do not pick up. They see the caller's number, or, on a
-  call you placed, your company's number, as for any call to the public network. "This
-  colleague cannot take a call right now." means they can no longer be rung; pick
-  someone else.
+  Both list up to 15 colleagues of your company who use VoiceML; the number field shows
+  their status, and you cannot pick one with Do not disturb or no phone there. Your
+  colleague is rung as for any call to them, with their screening, and their voicemail
+  answers if they do not pick up. They see the caller's number, or, on a call you
+  placed, your company's number, as for any call to the public network. "This colleague
+  cannot take a call right now." means they can no longer be rung; pick someone else.
 
 The call record shows who transferred it and to whom, in its **Transfer** section, and a
 note "Call transferred by _you_ to _colleague or number_." is added to the contact's
@@ -456,9 +454,9 @@ it, nothing in your hold queue on Twilio, and no second call waiting.
 1. **Consult.** Type a phone number in the number field and press **Consult first, then
    transfer** (the speech-bubble icon next to **Transfer**). For a colleague, press
    **Transfer to a colleague**, search, and press **Consult** next to the colleague.
-   Your call goes on hold, as with **Hold and answer**: with VoiceTel it shows as "On
-   hold: _name or number_"; with Twilio the caller hears "Please hold." Then the number
-   or the colleague is called.
+   Your call goes on hold, as with **Hold and answer**: on VoiceML it shows as "On hold:
+   _name or number_"; on Twilio the caller hears "Please hold." Then the number or the
+   colleague is called.
 2. **Transfer.** When you have spoken to them, press **Transfer** in the "On hold"
    banner. The two are put through to each other, without a beep, and your part of both
    calls ends. You see "The call was transferred." When either of them hangs up, the
@@ -514,11 +512,11 @@ for everyone. If your own call into the room fails, the panel keeps the room and
 **Refresh conference** and **Leave conference**; inviting or removing someone works once
 you are back in. A room whose host never joins is closed after five minutes.
 
-Conferencing works with VoiceTel and Twilio. Ordinary hold, transfer, parking,
-second-line and recording controls are not available for a conference leg. The audio,
-keypad and participant controls stay in the tab with the phone; another tab shows the
-conference and can hang up there. When recording is required by company policy, the room
-recording is kept as the host call's **Conference Recording**. See
+Conferencing works on VoiceML and Twilio. Ordinary hold, transfer, parking, second-line
+and recording controls are not available for a conference leg. The audio, keypad and
+participant controls stay in the tab with the phone; another tab shows the conference
+and can hang up there. When recording is required by company policy, the room recording
+is kept as the host call's **Conference Recording**. See
 [Browser phone](browser-phone.md#conferencing) for the provider and security details.
 
 ### Inbound queues
@@ -558,7 +556,7 @@ for administration and security details.
 Park a call to let any colleague of your company who uses the browser phone pick it up
 in their own panel. Your company has a number of parking slots, six unless an
 administrator changed it; with none, there is no **Park** button and no **Parked** tab.
-It works the same with VoiceTel and Twilio.
+It works the same on VoiceML and Twilio.
 
 1. **Park.** During a call, press **Park** (the car icon). The slots are listed: "Free",
    or who is parked there and by whom. Press **Park** next to a free slot. The other
@@ -587,8 +585,8 @@ on. If the other person hangs up while parked, the slot is free again.
 
 The **Messages** tab lists your conversations by text, one per number, newest first: the
 contact's name (when exactly one of your contacts has the number) or the number, the
-last text, and a red badge with the texts you have not read. It works the same with
-VoiceTel and Twilio. You see the texts on the records you may see, in the current
+last text, and a red badge with the texts you have not read. It works the same on
+VoiceML and Twilio. You see the texts on the records you may see, in the current
 company.
 
 <p>
@@ -629,7 +627,7 @@ could tell their number; the others stay only in the chatter of their records.
 The number card shows what Odoo knows of a number. Open it with the address-card icon
 ("Number card") on the caller's card during a call, on a line of **Recent**, next to a
 contact the dial field finds, or at the top of an open conversation. The cross closes
-it. It works the same with VoiceTel and Twilio.
+it. It works the same on VoiceML and Twilio.
 
 - **The contact's name** and the number, when exactly one of your contacts has the
   number; otherwise the number, and "Several contacts have this number." when more than
@@ -661,8 +659,8 @@ card does not offer **Log a call**. A call logged this way is a note only: it is
 ### Call activities
 
 The **Activities** tab lists your own call activities (activities of the **Call** type
-assigned to you, on any record), the most urgent first. It works the same with VoiceTel
-and Twilio, and is not shown during a call.
+assigned to you, on any record), the most urgent first. It works the same on VoiceML and
+Twilio, and is not shown during a call.
 
 <p>
   <img src="images/phone-activities.png" width="300" align="top" alt="Call activities due today, with buttons to call, reschedule and mark as done">
@@ -685,7 +683,7 @@ and Twilio, and is not shown during a call.
 ### Practising
 
 Practice is a simulated phone for learning the panel. Your calls reach nobody and are
-not logged. It works the same with VoiceTel and Twilio, and needs no setup.
+not logged. It works the same on VoiceML and Twilio, and needs no setup.
 
 - **Start it** with the graduation cap at the top of the panel ("Practice with a
   simulated phone"), or with **Practice** when the panel says the browser phone is not
@@ -867,11 +865,11 @@ With the **VoiceML CRM** add-on installed, and if you have both CRM and VoiceML 
 ## Send a text message
 
 Use Odoo's usual **Send SMS** action on a contact or record. If your company sends SMS
-through its VoiceTel or Twilio account:
+through VoiceML:
 
 - The message leaves from the company's default SMS number.
 - **Send From** in the composer lets you pick another of the company's numbers for this
-  message. The field is shown only when your company sends through that account.
+  message. The field is shown only when your company sends through VoiceML.
 - If the number chosen in **Send From** cannot send for the company, the message fails
   with a reason saying so. It is never sent from another number instead.
 - **Attachments** in the composer attaches up to ten supported pictures or files

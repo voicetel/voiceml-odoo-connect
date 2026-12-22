@@ -133,6 +133,29 @@ Keep the known-good backup until the old or replacement release has passed valid
 Restoring an older filestore over a newer database (or the reverse) can permanently
 orphan recordings and attachments.
 
+## From Odoo 19
+
+The connector for Odoo 20 has no steps for databases of earlier connector versions:
+
+1. On Odoo 19, update the connector to its latest version from the `19.0` branch, and
+   follow the notes below for the versions you pass.
+2. Upgrade the database to Odoo 20 with Odoo's upgrade service, as for any Odoo
+   database. This step has not been tried with the connector yet: test it on a copy.
+3. Run the connector from the `20.0` branch, with
+   `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the add-ons installed).
+
+What is different on Odoo 20:
+
+- It needs PostgreSQL 16 or later.
+- Odoo's own **Call** button on a phone field calls through VoiceML for VoiceML users,
+  where Odoo 19 had a second button beside it. It still opens the device's phone for
+  everyone else, and for a user with neither a browser phone nor a VoiceML Phone.
+- The access rights and the rules on which records a user sees are one list,
+  `security/ir.access.csv`. It is updated with the module.
+
+A database that is already on Odoo 20 gets, with the update to 20.0.2.37.0 or later, the
+two repairs described below under 19.0.2.34.0 and 19.0.2.35.0.
+
 ## Upgrade notes by release
 
 Odoo runs the migrations of every release between the installed one and the new one, in
@@ -140,6 +163,8 @@ order, so an upgrade can pass several releases at once. Read the notes from the 
 you have upwards, and do what each asks after the upgrade.
 
 ### Upgrading to 19.0.1.1.0
+
+This and the sections below are about updates on Odoo 19.
 
 The migration updates the "own calls" record rule on existing databases, so that
 ring-group members can read the calls that rang them. The rule is loaded once and never
@@ -169,18 +194,17 @@ connector's `/voiceml/webhook/phone/*` routes do their work.
 
 After the upgrade:
 
-1. **In a company using VoiceTel** the browser phone is off. Create a signing key on the
+1. **On a VoiceML company** the browser phone is off. Create a signing key on the
    account, enter it with a TwiML App under **Settings › VoiceML › Browser Phone**,
    switch on **Browser Phone** and press **Route Browser Calls to Odoo**; see
    [Configuration](configuration.md#7-the-browser-phone). Until then users have
    click-to-call by callback.
-2. **In a company using Twilio** the phone keeps working: `voiceml_twilio_phone` still
-   answers the TwiML App's old address, `/voiceml/webhook/twilio/app`. Press **Route
-   Browser Calls to Odoo** to move the app to the new address,
-   `/voiceml/webhook/phone/app`.
+2. **On a Twilio company** the phone keeps working: `voiceml_twilio_phone` still answers
+   the TwiML App's old address, `/voiceml/webhook/twilio/app`. Press **Route Browser
+   Calls to Odoo** to move the app to the new address, `/voiceml/webhook/phone/app`.
 3. The upgrade changes nothing on the provider, and the SIP credentials stay on the
    account. 19.0.2.0.0 itself dropped the SIP tables and did not answer
-   `/voiceml/webhook/sip`, but current versions answer that route. With VoiceTel, a SIP
+   `/voiceml/webhook/sip`, but current versions answer that route. On VoiceML, a SIP
    domain whose Voice URL points at `/voiceml/webhook/sip` routes calls from a
    registered extension with an assigned **User** through Odoo and logs them (unknown,
    unregistered or unassigned callers are refused). To point a domain at Odoo or set
