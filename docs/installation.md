@@ -5,6 +5,7 @@
 | Item                             | Detail                                                                                                                                                               |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Odoo                             | 20.0 Community, PostgreSQL 16 or later                                                                                                                               |
+| Python (Odoo)                    | Python 3.12 (recommended; the official `odoo:20.0` image used by `docker/odoo/Dockerfile` runs Python 3.12)                                                          |
 | Python packages                  | `voiceml` (0.9.9 or later), `packaging`, `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
 | Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                                                                               |
 | Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                |
@@ -107,7 +108,17 @@ them exactly.
 
 ## Deploy the relay
 
-The relay is a Python 3.10+ package with two dependencies (`httpx`, `websockets`).
+The relay declares `requires-python = ">=3.10"` and has two dependencies (`httpx`,
+`websockets`). Production runs **Python 3.12**: the relay image in
+`voiceml_relay/Dockerfile` is built from `python:3.12-slim`. Python 3.12 is the
+recommended version for both production and local development.
+
+Python 3.10 (end-of-life 2026-10-01) is **legacy / best-effort** only: installing on
+3.10 is still allowed by package metadata, but it is not a recommended deployment
+target. Relay CI tests both Python 3.12 (production, resolving `websockets` 17) and
+Python 3.10 (legacy compatibility, resolving `websockets` 16). Odoo itself uses its base
+image's Python (3.12 on the official `odoo:20.0` image); on the `20.0` branch Odoo CI
+uses OCA's pinned `py3.12` images (Python 3.12).
 
 ### With Docker
 
