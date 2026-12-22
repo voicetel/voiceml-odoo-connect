@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from odoo.exceptions import UserError
 from odoo.tests import new_test_user, tagged
 
 from odoo.addons.voiceml_connector.tests.common import (
@@ -311,3 +312,75 @@ class TestVoiceMLCallLink(VoiceMLCase):
             ),
             1,
         )
+
+    def test_deleted_lead_link_cleared_on_terminal_and_open_is_controlled(self):
+        phone = "+16313530720"
+        lead = self._lead("Doomed lead", phone=phone)
+        other = self._lead("Same phone other lead", phone=phone)
+        call = self._call(
+            40,
+            from_number=phone,
+            user_id=self.user.id,
+            status="in-progress",
+            record_model_id=self.lead_model_id,
+            record_res_id=lead.id,
+        )
+        lead.unlink()
+        call.invalidate_recordset(["record_model_id", "record_res_id"])
+        self.assertTrue(call.record_model_id)
+        self.assertTrue(call.record_res_id)
+
+        with self.assertRaisesRegex(UserError, "no longer exists") as cm:
+            call.with_user(self.user).action_open_record()
+        self.assertIs(type(cm.exception), UserError)
+
+        # A later terminal webhook clears the dangling link and does not post
+        # the summary to another lead that happens to share the number.
+        self._finish(call)
+        call.invalidate_recordset(["record_model_id", "record_res_id"])
+        self.assertFalse(call.record_model_id)
+        self.assertFalse(call.record_res_id)
+        self.assertFalse(
+            other.message_ids.filtered(lambda m: "completed" in (m.body or ""))
+        )
+
+        # With the link cleared, the lead button's action works again.
+        action = call.with_user(self.user).action_voiceml_create_lead()
+        new_lead = self.Lead.browse(action["res_id"])
+        self.assertTrue(new_lead.exists())
+        self.assertNotEqual(new_lead.id, lead.id)
+        self.assertEqual(call.record_res_id, new_lead.id)
+
+    def test_create_lead_replaces_dangling_link_without_waiting_for_webhook(self):
+        phone = "+16313530721"
+        lead = self._lead("Doomed lead 2", phone=phone)
+        old_id = lead.id
+        call = self._call(
+            41,
+            from_number=phone,
+            user_id=self.user.id,
+            status="in-progress",
+            record_model_id=self.lead_model_id,
+            record_res_id=old_id,
+        )
+        lead.unlink()
+
+        action = call.with_user(self.user).action_voiceml_create_lead()
+        self.assertEqual(action["res_model"], "crm.lead")
+        self.assertNotEqual(action["res_id"], old_id)
+        self.assertTrue(self.Lead.browse(action["res_id"]).exists())
+        self.assertEqual(call.record_res_id, action["res_id"])
+        self.assertEqual(action["res_id"], call.action_open_record()["res_id"])
+
+        # Non-lead dangling links also get a controlled UserError, not AccessError.
+        partner = self.env["res.partner"].create({"name": "Doomed contact"})
+        pcall = self._call(
+            42,
+            user_id=self.user.id,
+            record_model_id=self.env["ir.model"]._get_id("res.partner"),
+            record_res_id=partner.id,
+        )
+        partner.unlink()
+        with self.assertRaisesRegex(UserError, "no longer exists") as cm:
+            pcall.with_user(self.user).action_open_record()
+        self.assertIs(type(cm.exception), UserError)
