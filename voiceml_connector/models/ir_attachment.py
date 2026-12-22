@@ -1,6 +1,11 @@
 from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.exceptions import AccessError
+from odoo.tools import SQL
+
+# set by the connector alone: they make an attachment an SMS media snapshot
+SNAPSHOT_FIELDS = ("voiceml_sms_uuid", "voiceml_detached_at")
 
 
 class IrAttachment(models.Model):
@@ -13,6 +18,80 @@ class IrAttachment(models.Model):
         "VoiceML Detached At", index="btree_not_null", readonly=True, copy=False
     )
 
+    def _check_access(self, operation):
+        result = super()._check_access(operation)
+        if operation not in ("write", "unlink") or self.env.is_system():
+            return result
+        # The provider fetches a snapshot under a signed URL that covers its
+        # identifiers, not its content. Detached from its SMS it has no record
+        # left to take its rights from, and Odoo then lets its creator, the
+        # sender, change or delete it.
+        marked = self.sudo().with_context(prefetch_fields=False)
+        snapshots = self.browse(marked.filtered("voiceml_sms_uuid")._ids)
+        if not snapshots:
+            return result
+        if result:
+            return result[0] | snapshots, result[1]
+        return snapshots, lambda: AccessError(
+            self.env._("The media of a picture message cannot be changed or deleted.")
+        )
+
+    def _voiceml_check_snapshot_values(self, vals_list):
+        if not self.env.is_system() and any(
+            vals.get(name) for vals in vals_list for name in SNAPSHOT_FIELDS
+        ):
+            raise AccessError(self.env._("The account is not allowed to do this."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self._voiceml_check_snapshot_values(vals_list)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self._voiceml_check_snapshot_values([vals])
+        return super().write(vals)
+
+    def _voiceml_detach_mms(self):
+        """Unbind SMS snapshots whose message is going or gone.
+
+        The provider's media token may still fetch them during its one-hour
+        life, so they are kept, bound to nothing, until the cleanup.
+        """
+        snapshots = self.sudo().filtered("voiceml_sms_uuid")
+        if snapshots:
+            snapshots.write(
+                {
+                    "res_model": False,
+                    "res_id": 0,
+                    "voiceml_detached_at": fields.Datetime.now(),
+                }
+            )
+
+    @api.model
+    def _voiceml_detach_orphaned_mms(self, limit):
+        """Detach the snapshots of messages deleted without ``unlink()``."""
+        self.flush_model(["voiceml_sms_uuid", "voiceml_detached_at"])
+        self.env["sms.sms"].flush_model(["uuid"])
+        rows = self.env.execute_query(
+            SQL(
+                """
+                SELECT attachment.id
+                  FROM ir_attachment attachment
+                 WHERE attachment.voiceml_sms_uuid IS NOT NULL
+                   AND attachment.voiceml_detached_at IS NULL
+                   AND NOT EXISTS (
+                           SELECT 1
+                             FROM sms_sms sms
+                            WHERE sms.uuid = attachment.voiceml_sms_uuid
+                       )
+                 ORDER BY attachment.id
+                 LIMIT %s
+                """,
+                limit,
+            )
+        )
+        self.browse([row[0] for row in rows])._voiceml_detach_mms()
+
     @api.model
     def _voiceml_cleanup_detached_mms(self, limit=200):
         """Delete detached SMS snapshots once their signed URLs have expired."""
@@ -20,6 +99,9 @@ class IrAttachment(models.Model):
 
         if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
             limit = 200
+        # a message deleted in SQL never detached its snapshots: they wait out
+        # the same period from now
+        self._voiceml_detach_orphaned_mms(limit)
         cutoff = fields.Datetime.now() - timedelta(seconds=MMS_MEDIA_TTL)
         attachments = self.sudo().search(
             [

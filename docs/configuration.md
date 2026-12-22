@@ -344,13 +344,12 @@ Token on Twilio) and **Sync Account** has been pressed (see
 [Sync the account](#2-sync-the-account)) so the account's numbers and validated caller
 IDs are in Odoo; Odoo answers on public `https://` with `web.base.url` set to it (see
 [Make Odoo reachable](installation.md#make-odoo-reachable)); on a Twilio company
-`voiceml_twilio_phone` (**VoiceML Twilio Browser Phone**) is installed **before**
-switching on the browser phone, because it ships Twilio's Voice JavaScript SDK and
-enables the Twilio SDK profile in the panel — on VoiceML the connector ships the VoiceML
-RTC SDK itself (see
-[Provider profiles](provider-profiles.md#what-each-profile-changes)); and every user who
-will place calls has a caller ID, either their own validated **Outgoing Caller ID** or
-the company's default (see [Caller IDs](#5-caller-ids)). For the network, see
+`voiceml_twilio_phone` (**VoiceML/TwiML Phone**) is installed **before** switching on
+the browser phone, because it ships Twilio's Voice JavaScript SDK and enables the Twilio
+SDK profile in the panel — on VoiceML the connector ships the VoiceML RTC SDK itself
+(see [Provider profiles](provider-profiles.md#what-each-profile-changes)); and every
+user who will place calls has a caller ID, either their own validated **Outgoing Caller
+ID** or the company's default (see [Caller IDs](#5-caller-ids)). For the network, see
 [Network](#network).
 
 1. **Give each user the group.** Under **Settings › Users**, open the user and set
@@ -763,11 +762,11 @@ and it wins over Odoo's `sms_twilio` provider when both are set; see
 [SMS](sms.md#enabling). Inbound replies follow
 [Inbound routing](sms.md#inbound-routing).
 
-**Browser phone add-on.** Install **VoiceML Twilio Browser Phone**
-(`voiceml_twilio_phone`) beside `voiceml_connector` for the Twilio browser phone; it
-ships Twilio's Voice JavaScript SDK (see
-[Install the modules](installation.md#install-the-modules)). Without it, the panel says
-"The browser phone is not set up." and **Call** places a click-to-call by callback.
+**Browser phone add-on.** Install **VoiceML/TwiML Phone** (`voiceml_twilio_phone`)
+beside `voiceml_connector` for the Twilio browser phone; it ships Twilio's Voice
+JavaScript SDK (see [Install the modules](installation.md#install-the-modules)). Without
+it, the panel says "The browser phone is not set up." and **Call** places a
+click-to-call by callback.
 
 **Browser phone setup and TwiML App.** Follow
 [Setting it up, in order](#setting-it-up-in-order), with two Twilio specifics:
