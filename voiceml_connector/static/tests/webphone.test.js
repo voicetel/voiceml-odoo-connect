@@ -4100,6 +4100,42 @@ function queueSnapshot(state = "waiting") {
     ];
 }
 
+test("first queue arrival shows the number, live wait and separate estimate", async () => {
+    let queues = [{...queueSnapshot()[0], waiting: []}];
+    mockPhone({queues});
+    let reads = 0;
+    onRpc("res.users", "voiceml_phone_queues", () => {
+        reads++;
+        return queues;
+    });
+    const phone = await mountRegistered();
+    await contains(`${MENU} button[data-tab='queues']`).click();
+    const row = `${MENU} .o_voiceml_queue_entry`;
+    expect(row).toHaveCount(0);
+    queues = queueSnapshot();
+    queues[0].waiting[0].estimated_wait = 30;
+    await phone.onQueueChanged();
+    await waitFor(row);
+    expect(row).toHaveText(/Caller Co/);
+    expect(row).toHaveText(new RegExp(CALLER.slice(1)));
+    expect(row).toHaveText(/Est. remaining: ~30s/);
+    const before = reads;
+    await advanceTime(2000);
+    await until(() => document.querySelector(row)?.textContent.includes("6s"));
+    expect(reads).toBe(before);
+    queues = queueSnapshot();
+    Object.assign(queues[0].waiting[0], {remote: "", name: "", wait_time: 10});
+    await phone.onQueueChanged();
+    await until(() => document.querySelector(row)?.textContent.includes("10s"));
+    expect(row).toHaveText(/Unknown caller/);
+    expect(row).toHaveText(/Estimate unavailable/);
+    queues = [{...queues[0], waiting: []}];
+    await phone.onQueueChanged();
+    await until(gone(row));
+    await advanceTime(2000);
+    expect(phone.state.queueElapsed).toBe(0);
+});
+
 test("an agent sees queue callers and rings their browser for the selected caller", async () => {
     let queues = queueSnapshot();
     mockPhone({queues});
@@ -4217,10 +4253,16 @@ test("queue pickup admits its incoming call before dequeue and refresh settle", 
     await until(() => dequeueStarted);
 
     // An unrelated incoming call is ignored while the expected call is pending.
-    const extra = new FakeCall({From: "+15005550199", CallSid: `CA${"2".repeat(32)}`});
+    const extra = new FakeCall(
+        {From: CALLER, CallSid: `CA${"2".repeat(32)}`},
+        new Map([["QueueEntry", "8"]])
+    );
     created[0].emit("incoming", extra);
     // The provider rings the picked caller before the RPCs settle.
-    const incoming = new FakeCall({From: CALLER, CallSid: LEG});
+    const incoming = new FakeCall(
+        {From: CALLER, CallSid: LEG},
+        new Map([["QueueEntry", "7"]])
+    );
     created[0].emit("incoming", incoming);
     await until(() => phone.session === incoming);
     expect(phone.state.phase).toBe("incoming");
@@ -4255,6 +4297,7 @@ test("queue pickup admits its incoming call before dequeue and refresh settle", 
 
 test("a retried queue pickup admits its incoming call before the RPCs settle", async () => {
     const queues = queueSnapshot("ringing");
+    queues[0].waiting[0].remote = "anonymous";
     queues[0].waiting[0].agent_id = user.userId;
     queues[0].waiting[0].agent_name = "Agent";
     mockPhone({queues});
@@ -4296,7 +4339,10 @@ test("a retried queue pickup admits its incoming call before the RPCs settle", a
         currentTarget: {dataset: {entryId: "7"}},
     });
     await until(() => dequeueStarted);
-    const incoming = new FakeCall({From: CALLER, CallSid: LEG});
+    const incoming = new FakeCall(
+        {From: CALLER, CallSid: LEG},
+        new Map([["QueueEntry", "7"]])
+    );
     created[0].emit("incoming", incoming);
     await until(() => phone.session === incoming);
     await waitFor(ANSWER);
