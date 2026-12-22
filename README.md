@@ -10,7 +10,7 @@ Each Odoo version has its own branch: [`19.0`](https://github.com/voicetel/voice
 [![Odoo 20.0](https://img.shields.io/badge/also%20for-Odoo%2020.0-lightgrey)](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0)
 ![Python](https://img.shields.io/badge/relay-python%20%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
-![Tests](https://img.shields.io/badge/tests-323%20Odoo%20%2B%20193%20browser%20%2B%20222%20relay-brightgreen)
+![Tests](https://img.shields.io/badge/tests-334%20Odoo%20%2B%20193%20browser%20%2B%20222%20relay-brightgreen)
 ![Calling](https://img.shields.io/badge/calling-PSTN%20%2B%20WebRTC-blue)
 ![Messaging](https://img.shields.io/badge/messaging-SMS%20%2B%20MMS-blue)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
@@ -136,7 +136,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 ### 📠 SIP
 
 - **Domains, extensions, IP access, trunking and BYOC** of the account are loaded into Odoo, on demand or by schedule, and changed from it.
-- **New Extension** creates, in one step, the extension a user's desk phone or softphone registers with at the provider. Its password is shown once and never stored. Odoo does not ring the extension or log its calls; see [Current limitations](#current-limitations).
+- **New Extension** creates, in one step, the extension a user's desk phone or softphone registers with at the provider. Its password is shown once and never stored. On VoiceML a user's preferred extension rings with their phone and browser, the panel can call an extension, and **Route Calls to Odoo** on a domain routes a desk phone's own calls through Odoo and logs them; see [SIP](docs/sip.md).
 - See [SIP](docs/sip.md).
 
 ### Call log, recordings and transcripts
@@ -185,7 +185,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 
 Read these before deploying. The full list is in [`docs/limitations.md`](docs/limitations.md).
 
-- **SIP is managed, not used by Odoo's own calls.** Domains, credentials, extensions, IP access, trunking and BYOC are loaded from the account and changed from Odoo ([SIP](docs/sip.md)). A call to a user does not ring their extension, calls placed from a desk phone are not in Odoo's log, and a phone is not provisioned from Odoo: you enter the extension and its password in it. The browser phone needs no SIP settings; it dials phone numbers, and colleagues by name.
+- **SIP calling is VoiceML only, and phones are not provisioned.** Domains, credentials, extensions, IP access, trunking and BYOC are loaded from the account and changed from Odoo on both providers ([SIP](docs/sip.md)). On VoiceML a user's preferred extension rings with their phone and browser, and a desk phone's calls go through Odoo once its domain has **Route Calls to Odoo**. You enter the extension and its password in the phone yourself, and Odoo's calls do not go out over a BYOC trunk. The browser phone needs no SIP settings.
 - **Browser recording has no pause**, and the only notice to the other party is the optional tone, which is not sent on Twilio. Check the law where you and your callers are before recording.
 - **Conferencing is bounded and host-controlled.** Up to ten participants; the host's departure ends the room, a guest's does not. A host who never joins is cleaned up after five minutes, and an ignored browser invitation expires after two minutes. Participant controls and audio stay in the tab with the phone.
 - **Inbound queues are bounded.** Queues hold 1 to 5000 callers and wait 5 to 600 seconds; full or agentless queues take the fallback. Pickup uses call-specific REST dequeue to the selected agent's browser; the first agent wins and the provider's Dial timeout owns the ringing result. Transfer is to a phone number or to a colleague, blind or after a consultation; the call on hold and the consultation must be in the same tab, the one with the phone. The panel holds two calls at most, the call on screen and one other; on Twilio, one call on hold per user, and no switching between two live calls. A parked call waits three minutes, then rings the user who parked it.

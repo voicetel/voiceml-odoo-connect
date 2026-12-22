@@ -46,7 +46,10 @@ day; it is off at first.
 *VoiceML › Configuration › SIP* (VoiceML administrators) shows the account's SIP
 domains, extensions, credential lists, IP access lists, trunking and BYOC, and changes
 them at the provider when saved. **New Extension** gives a user a desk phone or
-softphone line and shows its password once; Odoo does not keep it. See `docs/sip.md`.
+softphone line and shows its password once; Odoo does not keep it. On VoiceML an
+extension can be called from the browser phone, a user's preferred extension rings with
+their phone and browser, and **Route Calls to Odoo** on a domain routes a desk phone's
+own calls through Odoo. See `docs/sip.md`.
 
 ## Queues
 
