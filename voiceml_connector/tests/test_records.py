@@ -220,6 +220,8 @@ class TestRecords(VoiceMLCase):
         CallerId = self.env["voiceml.caller.id"]
         external = CallerId.create({"phone": "+1 802 988 6911", "name": "Desk"})
         self.assertEqual(external.phone, "+18025550102")
+        with self.assertRaisesRegex(ValidationError, "This caller ID already exists"):
+            CallerId.create({"phone": external.phone})
         with self.assertRaises(ValidationError):
             CallerId.create({"phone": "nope"})
         with self.assertRaises(ValidationError):

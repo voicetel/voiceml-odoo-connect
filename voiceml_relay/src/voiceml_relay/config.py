@@ -69,7 +69,8 @@ def load(environ: Mapping[str, str] | None = None) -> Config:
     trusted_proxy = env.get("RELAY_TRUSTED_PROXY") or ""
     problems = []
     try:
-        if not split_bind(bind)[1]:  # port 0 is for tests: any free port
+        # Port 0 is rejected here; tests construct Config directly.
+        if not split_bind(bind)[1]:
             raise ConfigError("RELAY_BIND must name a port from 1 to 65535")
     except ConfigError as exc:
         problems.append(str(exc))
