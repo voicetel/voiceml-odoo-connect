@@ -325,11 +325,55 @@ other keyword is refused, so a rule cannot be dropped silently.
 
 The templates are `voiceml_connector/i18n/voiceml_connector.pot` and
 `voiceml_crm/i18n/voiceml_crm.pot`. Regenerate them after changing strings, against a
-database that has both modules installed:
+database that has both modules installed. `odoo i18n export` reads the database host,
+user and password from a configuration file given with `-c` (not from `HOST`, `USER` or
+`PASSWORD` environment variables) and finds the modules through that file's
+`addons_path`, which must cover both Odoo's own addons directory and this repository:
 
 ```bash
-odoo i18n export -d test -o /tmp/voiceml_connector.pot voiceml_connector
-odoo i18n export -d test -o /tmp/voiceml_crm.pot voiceml_crm
+cat > /tmp/odoo-i18n.conf <<'EOF'
+[options]
+db_host = 127.0.0.1
+db_port = 5432
+db_user = odoo
+db_password = odoo
+addons_path = /usr/lib/python3/dist-packages/odoo/addons,/path/to/voiceml-odoo-connect
+EOF
+chmod 600 /tmp/odoo-i18n.conf
+
+odoo i18n export -c /tmp/odoo-i18n.conf -d test -o /tmp/voiceml_connector.pot voiceml_connector
+odoo i18n export -c /tmp/odoo-i18n.conf -d test -o /tmp/voiceml_crm.pot voiceml_crm
+```
+
+With the Docker stack from step 2 (`vml-test` network, `vml-db` database host,
+`voiceml-odoo:chrome` image, `test` database with both modules installed), bypass the
+image's `/entrypoint.sh` with `--entrypoint odoo` and pass `-c` on the subcommand.
+(`/entrypoint.sh` otherwise appends `--db_host` and similar flags after the arguments,
+which the `i18n` subcommand rejects.) Write `-o -` to standard output and redirect on
+the host, since a file written inside the container is removed with `--rm`
+(`--user root` lets the process read the `chmod 600` file):
+
+```bash
+cat > /tmp/odoo-i18n-docker.conf <<'EOF'
+[options]
+db_host = vml-db
+db_port = 5432
+db_user = odoo
+db_password = odoo
+addons_path = /usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons
+EOF
+chmod 600 /tmp/odoo-i18n-docker.conf
+
+docker run --rm --user root --entrypoint odoo --network vml-test \
+  -v "$PWD":/mnt/extra-addons:ro \
+  -v /tmp/odoo-i18n-docker.conf:/tmp/odoo-i18n.conf:ro \
+  voiceml-odoo:chrome \
+  i18n export -c /tmp/odoo-i18n.conf -d test -o - voiceml_connector > /tmp/voiceml_connector.pot
+docker run --rm --user root --entrypoint odoo --network vml-test \
+  -v "$PWD":/mnt/extra-addons:ro \
+  -v /tmp/odoo-i18n-docker.conf:/tmp/odoo-i18n.conf:ro \
+  voiceml-odoo:chrome \
+  i18n export -c /tmp/odoo-i18n.conf -d test -o - voiceml_crm > /tmp/voiceml_crm.pot
 ```
 
 On a push to the `19.0` branch, the OCB entry of the `tests` workflow exports the
