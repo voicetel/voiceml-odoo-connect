@@ -425,8 +425,11 @@ message from Odoo.
 - It does not start during a call, and a call that rings or is placed stops it. **Stop**
   and closing the audio view end it.
 - The result says whether calls work, with the delay, jitter, lost packets and quality,
-  or what failed: the sign-in, the TwiML App, or the network. On Twilio, the SDK
-  downloads the tone from Twilio.
+  or what failed: the sign-in, the TwiML App, or the network. On Twilio, this optional
+  check downloads the SDK's default sounds and `cowbell.mp3` from
+  `https://sdk.twilio.com/js/client/sounds/releases/1.0.0/`; normal phone registration
+  and call sounds are local. A strict `connect-src` or `media-src` policy, or an offline
+  environment, must allow `https://sdk.twilio.com` for the check.
 
 The choices are kept per user in this browser's local storage
 (`voiceml.phone.audio:<user id>`), and applied to every `Device` the phone signs in
@@ -1105,7 +1108,7 @@ leaves the `<Enqueue>`, and Twilio requests its action URL with the `QueueResult
 `redirected` or `redirected-from-bridged`; Odoo answers an empty `<Response/>` and
 leaves the call's state alone, since the call may be on hold or parked again by then.
 Twilio documents the request, not what it does with the answer for a call that was
-redirected. A blind transfer of a held call works the same way. _Unverified live._
+redirected. A blind transfer of a held call works the same way.
 
 ## Call parking
 
@@ -2359,10 +2362,9 @@ yet.
 Inbound queues are covered by tests for enqueue and position, timeout, abandon, full and
 no-agent fallback, call-specific pickup and retry races, control-before-callback
 linking, late callbacks, fallback-user controls, existing call controls, and cron
-dequeue to the signed fallback. The rebuilt browser phone has not been verified against
-a live account yet, the mini phone's window has been tested with a stand-in only, not in
-a browser's own Picture-in-Picture window, and several tabs have been tested in one page
-only, not in real browser tabs.
+dequeue to the signed fallback. The mini phone's window has been tested with a stand-in
+only, not in a browser's own Picture-in-Picture window, and several tabs have been
+tested in one page only, not in real browser tabs.
 
 ## SDK features the phone does not use
 
