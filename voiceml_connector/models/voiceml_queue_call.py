@@ -91,7 +91,7 @@ class VoiceMLQueueCall(models.Model):
         for entry in self:
             for agent in entry.queue_id.agent_ids:
                 entry.env["bus.bus"].sudo()._sendone(
-                    agent.partner_id,
+                    agent,
                     "voiceml_phone/queue",
                     {
                         "queue_id": entry.queue_id.id,

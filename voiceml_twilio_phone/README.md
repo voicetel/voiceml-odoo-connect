@@ -1,6 +1,6 @@
 # Twilio Browser Phone
 
-This optional Odoo 19 add-on gives a company whose provider is Twilio the VoiceML
+This optional Odoo 20 add-on gives a company whose provider is Twilio the VoiceML
 browser phone. It ships
 [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) and registers
 it as the phone's SDK for a Twilio company. Everything else (the phone panel, the
@@ -50,7 +50,12 @@ before releasing. To verify the pinned files against npm without updating them, 
 releases on pull requests; the scheduled check reports when npm `latest` differs without
 changing the files.
 
-## Upgrading
+## Upgrading to 19.0.2.0.0
 
-See [Upgrading](../docs/upgrading.md). The note for 19.0.2.0.0 covers what this add-on's
-upgrade moves to the connector and what it removes.
+The upgrade moves this add-on's former settings (the Twilio Browser Transport switch,
+the API key pair and the TwiML App SID) to the connector's **Browser Phone** fields, and
+merges **Ring Twilio Browser** into **Ring Browser Phone**. The add-on's own model,
+settings and the routes `/voiceml/webhook/twilio/status` and
+`/voiceml/webhook/twilio/dial` are gone; the connector's `/voiceml/webhook/phone/*`
+routes do their work. `voiceml_twilio_inbound` is retired: its routing of calls to the
+browser is part of the connector.
