@@ -120,6 +120,19 @@ class TestVoiceMLCrm(VoiceMLCase):
             second.record_model_id, "a lead of no company is nobody's to match"
         )
 
+    def test_create_lead_needs_an_external_number(self):
+        leads = self.env["crm.lead"].search_count([])
+        internal = self._call(201, direction="internal", from_number=False)
+        inbound = self._call(202, from_number=False)
+        outbound = self._call(203, direction="outbound", to_number=False)
+        for call in (internal, inbound, outbound):
+            with (
+                self.subTest(call=call.sid),
+                self.assertRaisesRegex(UserError, "external number"),
+            ):
+                call.action_voiceml_create_lead()
+        self.assertEqual(self.env["crm.lead"].search_count([]), leads)
+
     def test_create_lead_on_a_call_linked_elsewhere(self):
         partner = self.env["res.partner"].create({"name": "Explicit target"})
         call = self._call(
