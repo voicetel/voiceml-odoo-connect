@@ -57,12 +57,12 @@ Failed messages stay in Odoo's SMS queue with their reason and can be resent.
 - **Composing.** Odoo's SMS composer has an **Attachments** picker for VoiceML users
   when **Send SMS via VoiceML** is on; the browser phone's conversation has a paperclip
   button for pictures and files. Panel files arrive as validated base64 payloads, never
-  as client file paths. Both paths accept at most ten non-empty passive files (JPEG,
-  PNG, GIF, WebP, PDF, plain text, MP3, Ogg, WAV, MP4 or WebM) totaling 5 MB, must be
-  readable by the user, and must belong to the message's company. Active formats such as
-  HTML and SVG are refused. The browser phone checks the size of the chosen files before
-  it reads them: files that would take the message over 5 MB are not attached, and those
-  already attached stay.
+  as client file paths. Both paths accept at most ten files and 5 MB in total. Each file
+  must be non-empty, of a supported type (JPEG, PNG, GIF, WebP, PDF, plain text, MP3,
+  Ogg, WAV, MP4 or WebM), readable by the user and in the message's company. Active
+  formats such as HTML and SVG are refused. The browser phone checks the size of the
+  chosen files before it reads them: files that would take the message over 5 MB are not
+  attached, and those already attached stay.
 - **Queued delivery.** An MMS is stored as outgoing `sms.sms` rows with immutable
   snapshots of its attachments and its originating company (the target message's record
   company, or the target record's company for a message-less mass send, otherwise the
@@ -168,10 +168,10 @@ The message is posted on the first of these that exists:
 
 - The body as escaped plain text, with the message type `sms`.
 - The author is the matched contact, when there is one.
-- Up to ten media files totaling 5 MB are downloaded before any contact or target record
-  is created, then posted as native attachments on that target. Only the configured
-  provider host and the exact current account/message/media path are fetched. Redirects
-  must stay on that same resource; arbitrary links are never fetched.
+- Up to ten media files totalling 5 MB are downloaded before any contact or target
+  record is created, then posted as native attachments on that target. Only the
+  configured provider host and the exact current account/message/media path are fetched.
+  Redirects must stay on that same resource; arbitrary links are never fetched.
 - Images and passive document, audio and video formats are accepted with identity
   content encoding. Downloads stop at the remaining byte budget, including chunked
   responses. Unsupported, out-of-scope, empty or oversized items remain `https://`
@@ -222,7 +222,7 @@ and technical fields are refused when you save.
 
 ## Limits
 
-- Picture messages carry at most ten supported files totaling 5 MB and require an
+- Picture messages carry at most ten supported files totalling 5 MB and require an
   MMS-capable sending number; MMS is queued before delivery. Text-only SMS is unchanged.
 - One request per recipient, sent one after another.
 - See [Known limitations](limitations.md#sms) for threading and record-creation

@@ -206,10 +206,14 @@ The same route receives two requests:
 - The `<Record>` **action**, when the caller stops: Odoo answers "Thank you, goodbye."
   and hangs up.
 - The **recording status callback**: when `RecordingStatus` is `completed`, Odoo stores
-  the Recording SID on the call, schedules the download and notifies the user the call
-  was transferred to (by an agent or from the browser phone), else the colleague an
-  internal call rang, else the user the call was for, or else every member of the ring
-  group. It answers `204`.
+  the Recording SID on the call, schedules the download and notifies the first that
+  applies:
+  1. the user the call was transferred to, by an agent or from the browser phone;
+  2. the colleague an internal call rang;
+  3. the user the call was for;
+  4. every member of the ring group.
+
+  It answers `204`.
 
 ### To an app
 
@@ -434,7 +438,7 @@ sequenceDiagram
     P-->>R: bridged back to the browser
 ```
 
-- **Which leg.** On an outbound call, the leg Odoo dialed. On an inbound call, the
+- **Which leg.** On an outbound call, the leg Odoo dialled. On an inbound call, the
   caller's leg, after Odoo has checked with the provider that the browser leg is a live
   child call to this user's identity. A user controls only their own calls.
 - **End.** **End** in the panel completes the held party's call through the REST API.
@@ -705,7 +709,7 @@ to `machine` and ends the call through the REST API.
   inbound call to one of the company's numbers. Otherwise it is logged and ignored.
 - The TwiML App's status callback, set by **Route Browser Calls to Odoo**, posts the
   browser legs' own status here. It ends an [internal call](#to-a-colleague), logged
-  under the browser leg; for a call to a number, whose log entry is the dialed leg, the
+  under the browser leg; for a call to a number, whose log entry is the dialled leg, the
   browser leg's status is ignored.
 
 ## Records from calls
