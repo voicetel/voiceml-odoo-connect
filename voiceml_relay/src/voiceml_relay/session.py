@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import re
 import time
 from typing import Any
@@ -35,6 +36,30 @@ NAME = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 CODE = re.compile(r"\b[0-9]{3,6}\b")  # an error code inside a description
 MAX_MALFORMED = 10  # as many unidentified messages, and the socket is closed
 TRANSCRIPT_CHARS = 200000  # the most voiceml_relay_finish accepts
+
+
+def _positive_int(value: Any, default: int) -> int | None:
+    if value is None or value == "":
+        return default
+    if type(value) is bool:
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return parsed if parsed > 0 else None
+
+
+def _positive_seconds(value: Any, default: float) -> float | None:
+    if value is None or value == "":
+        return default
+    if type(value) is bool:
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return parsed if math.isfinite(parsed) and parsed > 0 else None
 
 
 class Ended(Exception):
@@ -227,9 +252,20 @@ class Session:
             return
         agent = start.get("agent") or {}
         llm = start.get("llm") or {}
+        max_turns = _positive_int(agent.get("max_turns"), 30)
+        max_duration = _positive_seconds(agent.get("max_duration"), 600)
+        if max_turns is None or max_duration is None:
+            self.log(
+                "start_refused",
+                logging.WARNING,
+                requested_call_sid=call_sid,
+                reason="invalid agent limits",
+            )
+            self.stop = True
+            return
         self.call_sid = call_sid
-        self.max_turns = int(agent.get("max_turns") or 30)
-        self.deadline = time.monotonic() + float(agent.get("max_duration") or 600)
+        self.max_turns = max_turns
+        self.deadline = time.monotonic() + max_duration
         self.profile = start.get("profile") or {}
         for tool in start.get("tools") or []:
             if isinstance(tool, dict) and "name" in tool and "schema" in tool:
