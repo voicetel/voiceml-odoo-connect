@@ -112,6 +112,24 @@ test("the speaker test says where the sound was played, or that it was not", asy
     }
 });
 
+test("a speaker test without SDK testOutput plays the local sound file", async () => {
+    const {audio} = await openAudio();
+    const played = [];
+    patchWithCleanup(audio, {
+        testOutput: undefined,
+        isOutputSelectionSupported: true,
+    });
+    patchWithCleanup(audio.speakerDevices, {
+        test: async (soundUrl) => played.push(soundUrl),
+    });
+    await contains(button("Play a test sound")).click();
+    await until(() => played.length === 1);
+    expect(played).toEqual([
+        "/voiceml_twilio_phone/static/lib/twilio-voice/sounds/outgoing.mp3",
+    ]);
+    expect(played[0]).not.toInclude("sdk.twilio.com");
+});
+
 test("a chosen device that is unplugged says so, and is back when plugged in", async () => {
     browser.localStorage.setItem(
         `voiceml.phone.audio:${user.userId}`,
