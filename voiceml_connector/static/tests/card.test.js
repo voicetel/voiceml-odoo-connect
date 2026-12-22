@@ -1,8 +1,13 @@
-import {Component, useState, xml} from "@odoo/owl";
+import {Component, proxy, t, useProps, xml} from "@odoo/owl";
 import {describe, expect, test, waitFor} from "@odoo/hoot";
-import {contains, onRpc, patchWithCleanup} from "@web/../tests/web_test_helpers";
+import {
+    contains,
+    getService,
+    mountWithCleanup,
+    onRpc,
+    patchWithCleanup,
+} from "@web/../tests/web_test_helpers";
 import {defineMailModels} from "@mail/../tests/mail_test_helpers";
-import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
 import {NumberCard} from "@voiceml_connector/webphone/card.esm";
 
 describe.current.tags("desktop");
@@ -55,16 +60,16 @@ class CardHost extends Component {
     static components = {NumberCard};
     static template = xml`
         <NumberCard
-            number="state.number"
-            onClose="close"
-            onCall="(number) => props.onCall(number)"
-            onText="(number) => props.onText(number)"
+            number="this.state.number"
+            onClose="() => this.close()"
+            onCall="(number) => this.props.onCall(number)"
+            onText="(number) => this.props.onText(number)"
         />
     `;
-    static props = {onCall: Function, onText: Function};
+    props = useProps({onCall: t.function(), onText: t.function()});
 
     setup() {
-        this.state = useState({number: A});
+        this.state = proxy({number: A});
     }
 
     close() {
@@ -99,12 +104,12 @@ async function mountCard() {
     });
     const actions = [];
     const notices = [];
-    patchWithCleanup(host.env.services.action, {
+    patchWithCleanup(getService("action"), {
         doAction: (action, options) => {
             actions.push({action, options});
         },
     });
-    patchWithCleanup(host.env.services.notification, {
+    patchWithCleanup(getService("notification"), {
         add: (message, options) => {
             notices.push({message: String(message), options});
         },

@@ -148,6 +148,17 @@ class TestWebhooks(VoiceMLHttpCase):
                     )
                 self.assertEqual(response.status_code, 503)
 
+    def test_oversized_webhook_body_is_rejected_before_signature(self):
+        body = "AccountSid=" + "x" * (64 * 1024)
+        for path in ("/voiceml/webhook/sms", "/voiceml/webhook/number"):
+            with self.subTest(path=path):
+                response = self.url_open(
+                    path,
+                    data=body,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                )
+                self.assertEqual(response.status_code, 413)
+
     def test_signature_required(self):
         params = {"CallSid": sid("CA", 1), "From": CALLER, "To": LINE}
         for signature in ("", "bad", None):
@@ -165,7 +176,7 @@ class TestWebhooks(VoiceMLHttpCase):
         self.assertFalse(self.env["voiceml.call"].search([]))
 
     def test_plain_http_base_url_refused(self):
-        self.env["ir.config_parameter"].set_param(
+        self.env["ir.config_parameter"].set_str(
             "web.base.url", "http://odoo.example.com"
         )
         response = self.post("/voiceml/webhook/number", {"CallSid": sid("CA", 1)})

@@ -1,6 +1,5 @@
 """Recordings made from the browser phone: one row per start and stop."""
 
-import base64
 import logging
 import re
 
@@ -11,6 +10,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import mute_logger
 
+from ..tools import audio as audio_tools
 from ..tools import client
 from .voiceml_call import MAX_AUDIO_TRIES
 
@@ -130,23 +130,21 @@ class VoiceMLCallRecording(models.Model):
     def _voiceml_fetch(self, sdk, maximum):
         self.ensure_one()
         try:
-            audio = sdk.recordings.get_audio(self.sid)
+            content = audio_tools.fetch(sdk, self.sid, maximum)
         except voiceml.VoiceMLError as exc:
             _logger.warning("Recording %s not downloaded: %s", self.sid, exc)
             self._voiceml_failed(
                 give_up=isinstance(exc, (voiceml.GoneError, voiceml.NotFoundError))
             )
             return 0
-        if len(audio.content) > maximum:
-            _logger.warning(
-                "Recording %s skipped: %d bytes", self.sid, len(audio.content)
-            )
+        if content is None:
+            _logger.warning("Recording %s skipped: exceeds %d bytes", self.sid, maximum)
             self.skipped = True
             return 0
         self.attachment_id = self.env["ir.attachment"].create(
             {
                 "name": f"recording-{self.call_id.sid}-{self.sid}.wav",
-                "datas": base64.b64encode(audio.content),
+                "raw": content,
                 "mimetype": "audio/wav",
                 "res_model": "voiceml.call",
                 "res_id": self.call_id.id,

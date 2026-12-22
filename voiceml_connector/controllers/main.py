@@ -16,6 +16,7 @@ from ..models.sms import SMS_ERRORS, SMS_STATES
 from ..models.voiceml_app import JINJA
 from ..models.voiceml_call import CALL_SID, MACHINE_ANSWERS, STATUS_RANK, _validated_in
 from ..models.voiceml_number import E164, MESSAGE_SID, PHONE_SID
+from ..tools import audio as audio_tools
 from ..tools import client
 from ..tools import media as media_tools
 from ..tools.jsonschema import SchemaError, validate
@@ -31,6 +32,8 @@ SMS_UUID = re.compile(r"^[0-9a-f]{32}$")
 RECORD_ID = re.compile(r"^[0-9]{1,9}$")  # ASCII digits only, unlike str.isdigit
 MAX_PARAMS = 100
 MAX_VALUE = 1600  # the longest concatenated SMS body
+# reject oversized webhook forms before form parsing and signature work
+MAX_WEBHOOK_BYTES = 64 * 1024
 # the few fields that are longer by nature, each with its own limit
 MAX_VALUES = {"TranscriptionText": 20000}
 # the only shape a relay may hand back when it ends a session
@@ -68,6 +71,9 @@ def webhook(path):
 
         def wrapper(self, **kwargs):
             raw = request.httprequest
+            length = raw.content_length
+            if length is not None and length > MAX_WEBHOOK_BYTES:
+                return request.make_response("", status=413)
             form = raw.form
             company = (
                 request.env["res.company"]
@@ -90,8 +96,8 @@ def webhook(path):
             except (LockError, MediaRetry):
                 # Contention and temporary media failures are retryable; never
                 # commit a partial post before asking the provider to retry.
-                env.clear()
-                request.env.clear()
+                env.transaction.clear()
+                request.env.transaction.clear()
                 return request.make_response("", status=503)
             if isinstance(result, bytes):
                 return request.make_response(result, [("Content-Type", "text/xml")])
@@ -107,6 +113,7 @@ def webhook(path):
             methods=["POST"],
             csrf=False,
             save_session=False,
+            max_content_length=MAX_WEBHOOK_BYTES,
         )(wrapper)
         return wrapper
 
@@ -875,7 +882,9 @@ class VoiceMLAudio(http.Controller):
             raise request.not_found()
         try:
             with client.client(call.company_id) as sdk:
-                audio = sdk.recordings.get_audio(recording_sid)
+                content = audio_tools.fetch(
+                    sdk, recording_sid, call._voiceml_max_recording_bytes()
+                )
         except UserError as exc:
             if isinstance(exc.__cause__, (voiceml.GoneError, voiceml.NotFoundError)):
                 return self._plain(
@@ -885,12 +894,11 @@ class VoiceMLAudio(http.Controller):
             return self._plain(
                 request.env._("The provider did not deliver this recording."), 502
             )
-        # the client hands over the whole file, so its size is known only now
-        if len(audio.content) > call._voiceml_max_recording_bytes():
+        if content is None:
             return self._plain(
                 request.env._("This recording is too large to play here."), 413
             )
-        return request.make_response(audio.content, [("Content-Type", "audio/wav")])
+        return request.make_response(content, [("Content-Type", "audio/wav")])
 
     def _plain(self, message, status):
         return request.make_response(

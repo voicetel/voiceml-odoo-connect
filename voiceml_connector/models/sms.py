@@ -1,4 +1,3 @@
-import base64
 import logging
 from collections import defaultdict
 from datetime import timedelta
@@ -6,7 +5,7 @@ from datetime import timedelta
 import voiceml
 
 from odoo import Command, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tools import SQL
 
 from ..tools import client
@@ -173,6 +172,20 @@ class SmsSms(models.Model):
                 )
             prepared.append(vals)
         sms = super().create(prepared)
+        # Conversation metadata comes from real SMS rows, never from
+        # caller-supplied message fields or notification rows.
+        done_messages = set()
+        for row in sms:
+            if not row.mail_message_id or row.mail_message_id.id in done_messages:
+                continue
+            done_messages.add(row.mail_message_id.id)
+            message = row.mail_message_id.sudo()
+            if (
+                message.message_type == "sms"
+                and not message.voiceml_sms_number
+                and row.number
+            ):
+                message.write({"voiceml_sms_number": row.number})
         if ids:
             # sudo() on sms.sms keeps the originating user id; validate media
             # with their rights (never sudo) before reading content or
@@ -192,7 +205,7 @@ class SmsSms(models.Model):
                         [
                             {
                                 "name": attachment.name,
-                                "datas": base64.b64encode(attachment.raw or b""),
+                                "raw": attachment.raw,
                                 "mimetype": media_tools.resolved_mimetype(
                                     attachment.name, attachment.mimetype
                                 )
@@ -223,7 +236,7 @@ class SmsSms(models.Model):
             for snap in snapshots
         )
 
-    def send(self, unlink_failed=False, unlink_sent=True, raise_exception=False):
+    def send(self, unlink_sent=True, raise_exception=False):
         media_rows = self.filtered("voiceml_attachment_ids")
         if (
             self.env.context.get("voiceml_defer_mms")
@@ -235,7 +248,6 @@ class SmsSms(models.Model):
             # skips synchronous sending via caller-supplied defer context.
             return
         return super().send(
-            unlink_failed=unlink_failed,
             unlink_sent=unlink_sent,
             raise_exception=raise_exception,
         )
@@ -266,7 +278,7 @@ class SmsSms(models.Model):
                 raise UserError(
                     self.env._("This file type cannot be sent as a picture message.")
                 )
-            size = attachment.file_size or len(attachment.raw or b"")
+            size = attachment.file_size or attachment.raw.size
             if size <= 0:
                 raise UserError(self.env._("An attached file is empty."))
             total += size
@@ -313,7 +325,7 @@ class SmsSms(models.Model):
                     [
                         {
                             "name": attachment.name,
-                            "datas": base64.b64encode(attachment.raw or b""),
+                            "raw": attachment.raw,
                             "mimetype": media_tools.resolved_mimetype(
                                 attachment.name, attachment.mimetype
                             ),
@@ -524,20 +536,23 @@ class SmsTracker(models.Model):
 class MailNotification(models.Model):
     _inherit = "mail.notification"
 
-    # inbound SMS looks the last conversation up by the sender's number
+    # set by the sms module when sending; never trusted for routing or panels
     sms_number = fields.Char(index="btree_not_null")
 
     @api.model_create_multi
     def create(self, vals_list):
-        notifications = super().create(vals_list)
-        # a text sent to a number joins the conversation with that number;
-        # the sms module makes these just before the commit
-        for notification in notifications:
-            message = notification.mail_message_id.sudo()
-            if (
-                notification.notification_type == "sms"
-                and notification.sms_number
-                and not message.voiceml_sms_number
-            ):
-                message.voiceml_sms_number = notification.sms_number
-        return notifications
+        if not self.env.su and any(
+            "sms_number" in vals or vals.get("notification_type") == "sms"
+            for vals in vals_list
+        ):
+            raise AccessError(self.env._("The account is not allowed to do this."))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su and (
+            "sms_number" in vals
+            or "sms_id_int" in vals
+            or vals.get("notification_type") == "sms"
+        ):
+            raise AccessError(self.env._("The account is not allowed to do this."))
+        return super().write(vals)

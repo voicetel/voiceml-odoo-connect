@@ -14,7 +14,7 @@ The browser runs the provider's official RTC SDK. Odoo has no phone stack of its
 | Provider | SDK                                                                                                                                | Shipped by                                                                                                                                      |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | VoiceML  | [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) (`@voicetel.com/voiceml-rtc`), whose browser bundle includes sip.js | `voiceml_connector`, in `static/lib/voiceml-rtc/voiceml-rtc.min.js`; see [bundled version](../voiceml_connector/static/lib/voiceml-rtc/VERSION) |
-| Twilio   | Twilio's [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript) 2.19.1 (`@twilio/voice-sdk`)                    | The optional add-on [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md)                                                                 |
+| Twilio   | Twilio's [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript) 2.19.2 (`@twilio/voice-sdk`)                    | The optional add-on [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md)                                                                 |
 
 Both bundles are shipped unmodified from their published npm packages. The VoiceML RTC
 SDK's licence (MIT with the Commons Clause restriction, VoiceTel) is in
@@ -423,11 +423,8 @@ message from Odoo.
 - It does not start during a call, and a call that rings or is placed stops it. **Stop**
   and closing the audio view end it.
 - The result says whether calls work, with the delay, jitter, lost packets and quality,
-  or what failed: the sign-in, the TwiML App, or the network. On Twilio, this optional
-  check downloads the SDK's default sounds and `cowbell.mp3` from
-  `https://sdk.twilio.com/js/client/sounds/releases/1.0.0/`; normal phone registration
-  and call sounds are local. A strict `connect-src` or `media-src` policy, or an offline
-  environment, must allow `https://sdk.twilio.com` for the check.
+  or what failed: the sign-in, the TwiML App, or the network. On Twilio, the SDK
+  downloads the tone from Twilio.
 
 The choices are kept per user in this browser's local storage
 (`voiceml.phone.audio:<user id>`), and applied to every `Device` the phone signs in
@@ -2091,7 +2088,7 @@ RPCs. On Twilio, Twilio's SDK uses Twilio's own endpoints; see Twilio's
 ## On a Twilio company
 
 Install [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md) beside the
-connector. It contains Twilio's Voice JavaScript SDK 2.19.1, its loader, which registers
+connector. It contains Twilio's Voice JavaScript SDK 2.19.2, its loader, which registers
 it as the browser phone's SDK for a Twilio company, and the route
 `/voiceml/webhook/twilio/app`, the TwiML App's address before 19.0.2.0.0. Everything
 else (the settings, the token, the tickets, the hold queue, transfer and parking, the
