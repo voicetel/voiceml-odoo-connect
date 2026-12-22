@@ -82,6 +82,9 @@ jobs:
     timeout-minutes: 10
     env:
       CI_RELAY: vml-ci-relay-${{ github.run_id }}-${{ github.run_attempt }}
+      # Throwaway values so `docker compose config` passes without real credentials.
+      POSTGRES_PASSWORD: ci-compose-postgres-password
+      RELAY_ODOO_API_KEY: ci-smoke-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
