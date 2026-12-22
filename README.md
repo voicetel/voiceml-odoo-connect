@@ -332,6 +332,10 @@ Everything is configured per company. This is the order that works on a new inst
 
 **Settings › VoiceML** opens for system administrators only; see [Who can configure what](docs/configuration.md#who-can-configure-what).
 
+Each company has its own account, browser phone, voicemail, SMS and AI settings.
+
+![The VoiceML settings: the provider's account and the browser phone](docs/images/settings.png)
+
 <a id="deploy-the-relay"></a>
 
 ## 🤖 Deploy the relay for AI agents
