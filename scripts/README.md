@@ -56,3 +56,17 @@ tests. Run both by hand from anywhere:
 python3 scripts/check_docs_single_home.py
 python3 scripts/test_check_docs_single_home.py
 ```
+
+## Add-on packages
+
+`check_addon_packages.py` builds each add-on as a wheel (the `whool` backend named in
+its `pyproject.toml`) and compares the files in it with the files git tracks, so a file
+an installation from the package would lack is noticed. It needs the `build` package and
+network access for the build backend. CI runs it and its offline unit tests in the
+`tests` workflow:
+
+```bash
+python3 -m pip install build
+python3 scripts/check_addon_packages.py
+python3 scripts/test_check_addon_packages.py
+```
