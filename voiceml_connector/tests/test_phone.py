@@ -2070,6 +2070,27 @@ class TestPhoneCalls(VoiceMLHttpCase):
         (dial,) = ET.fromstring(self.post("/voiceml/webhook/number", params).text)
         self.assertEqual([leg.tag for leg in dial], ["Number", "Number"])
 
+    def test_a_ring_group_rings_an_extension(self):
+        groups = "base.group_user,voiceml_connector.group_voiceml_user"
+        member = new_test_user(
+            self.env, "vml_ring_extension", groups=groups, voiceml_screen=False
+        )
+        extension = self._extension("105", user=member)
+        member.sudo().voiceml_extension_id = extension.id
+        self.env["voiceml.number"].create(
+            {
+                "phone": LINE,
+                "sid": sid("PN", 66),
+                "ring_user_ids": [(6, 0, member.ids)],
+            }
+        )
+        params = {"CallSid": sid("CA", 66), "From": OTHER_NUMBER, "To": LINE}
+        (dial,) = ET.fromstring(self.post("/voiceml/webhook/number", params).text)
+        self.assertEqual(
+            [(leg.tag, leg.text) for leg in dial],
+            [("Sip", "sip:105@sip.example.com")],
+        )
+
     def test_an_agent_hands_off_to_a_browser_only_user(self):
         groups = "base.group_user,voiceml_connector.group_voiceml_user"
         target = new_test_user(
@@ -2194,6 +2215,153 @@ class TestPhoneCalls(VoiceMLHttpCase):
             groups="base.group_user,voiceml_connector.group_voiceml_user",
             **values,
         )
+
+    def _extension(
+        self, username="101", user=None, domain_name="sip.example.com", company=None
+    ):
+        if PROVIDER != "voiceml":
+            self.skipTest("SIP extensions require VoiceML")
+        company = company or self.env.company
+        domain = (
+            self.env["voiceml.sip.domain"]
+            .with_context(voiceml_sync=True)
+            .create(
+                {
+                    "domain_name": domain_name,
+                    "sip_registration": True,
+                    "company_id": company.id,
+                }
+            )
+        )
+        credential_list = (
+            self.env["voiceml.sip.credential.list"]
+            .with_context(voiceml_sync=True)
+            .create(
+                {"friendly_name": f"Extensions {domain_name}", "company_id": company.id}
+            )
+        )
+        domain.with_context(voiceml_sync=True).write(
+            {
+                "register_credential_list_ids": [credential_list.id],
+                "call_credential_list_ids": [credential_list.id],
+            }
+        )
+        return (
+            self.env["voiceml.sip.credential"]
+            .with_context(voiceml_sync=True)
+            .create(
+                {
+                    "credential_list_id": credential_list.id,
+                    "username": username,
+                    "user_id": user.id if user else False,
+                }
+            )
+        )
+
+    def test_extension_ticket_dials_sip_without_exposing_uri(self):
+        extension = self._extension("101")
+        authorized = self.Call.with_user(self.user).action_browser_call(
+            False, False, False, False, extension.id
+        )
+        self.assertEqual(set(authorized), {"ticket", "to", "extension_id"})
+        self.assertEqual(
+            (authorized["to"], authorized["extension_id"]), ("101", extension.id)
+        )
+        row = self.Phone.search([("extension_id", "=", extension.id)])
+        self.assertEqual(
+            (row.direction, row.colleague_id), ("internal", self.env["res.users"])
+        )
+        response = self.post(
+            APP,
+            {
+                "CallSid": BROWSER,
+                "From": f"client:{self.identity()}",
+                "To": "extension",
+                "Ticket": authorized["ticket"],
+            },
+        )
+        (dial,) = ET.fromstring(response.text)
+        (sip,) = dial
+        self.assertEqual((sip.tag, sip.text), ("Sip", "sip:101@sip.example.com"))
+        self.assertEqual(dial.get("action"), f"{BASE_URL}{ACTION}")
+        log = self.Call.search([("sid", "=", BROWSER)])
+        self.assertEqual(
+            (log.direction, log.user_id, log.peer_user_id),
+            ("internal", self.user, self.env["res.users"]),
+        )
+        self._event("in-progress", call=LEG, browser=BROWSER)
+        self._action(
+            browser=BROWSER,
+            DialCallSid=LEG,
+            DialCallStatus="completed",
+            DialBridged="true",
+            DialCallDuration="12",
+        )
+        self.assertEqual(
+            self.Phone.search([("browser_sid", "=", BROWSER)]).state, "done"
+        )
+        self.assertEqual((log.status, log.duration), ("completed", 12))
+        self.assertFalse(self.Call.search([("sid", "=", LEG)]))
+        found = (
+            self.env["voiceml.sip.credential"]
+            .with_user(self.user)
+            .voiceml_phone_extensions("101")
+        )
+        self.assertEqual([item["extensionId"] for item in found], [extension.id])
+
+    def test_colleague_rings_preferred_extension(self):
+        colleague = self._colleague(voiceml_phone=CALLER, voiceml_screen=False)
+        colleague.sudo().write({"voiceml_ring_browser": True})
+        extension = self._extension("102", user=colleague)
+        colleague.sudo().voiceml_extension_id = extension.id
+        ticket = self.Call.with_user(self.user).action_browser_call(
+            False, False, colleague.id
+        )["ticket"]
+        response = self.post(
+            APP,
+            {
+                "CallSid": CONSULT,
+                "From": f"client:{self.identity()}",
+                "To": "colleague",
+                "Ticket": ticket,
+            },
+        )
+        (dial,) = ET.fromstring(response.text)
+        self.assertEqual([leg.tag for leg in dial], ["Client", "Sip", "Number"])
+        self.assertEqual(dial[1].text, "sip:102@sip.example.com")
+        log = self.Call.search([("sid", "=", CONSULT)])
+        self.assertEqual(
+            (log.direction, log.user_id, log.peer_user_id),
+            ("internal", self.user, colleague),
+        )
+
+    def test_direct_assigned_extension_logs_its_user(self):
+        colleague = self._colleague()
+        extension = self._extension("103", user=colleague)
+        authorized = self.Call.with_user(self.user).action_browser_call(
+            False, False, False, False, extension.id
+        )
+        response = self.post(
+            APP,
+            {
+                "CallSid": CONSULT,
+                "From": f"client:{self.identity()}",
+                "To": "extension",
+                "Ticket": authorized["ticket"],
+            },
+        )
+        (dial,) = ET.fromstring(response.text)
+        self.assertEqual(dial.find("Sip").text, "sip:103@sip.example.com")
+        log = self.Call.search([("sid", "=", CONSULT)])
+        self.assertEqual(log.peer_user_id, colleague)
+
+    def test_extension_company_is_enforced(self):
+        other = self.env["res.company"].create({"name": "Other"})
+        extension = self._extension("104", company=other)
+        with self.assertRaises(UserError):
+            self.Call.with_user(self.user).action_browser_call(
+                False, False, False, False, extension.id
+            )
 
     def test_transfer_an_inbound_call_to_a_colleague(self):
         colleague = self._colleague(voiceml_phone=CALLER, voiceml_screen=False)
