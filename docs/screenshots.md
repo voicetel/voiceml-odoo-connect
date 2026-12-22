@@ -60,7 +60,13 @@ Its calls are logged with the transcript and a summary.
 
 A number rings a user or a group, or goes to an app, an agent, a menu or a queue.
 
+![The numbers list, with the ring group and menu shown among the routing columns](images/numbers-list.png)
+
 ![The routing of a number that rings a group of three users](images/number-routing.png)
+
+A number can answer within its business hours, timezone and weekly schedule.
+
+![The Business Hours section of a number: Answer Within Hours, timezone, when closed, the message, the weekly schedule and the holidays](images/number-hours.png)
 
 A spoken menu sends the caller on by the key they press.
 
@@ -69,6 +75,10 @@ A spoken menu sends the caller on by the key they press.
 Desk phones and softphones sign in with the extensions managed in Odoo.
 
 ![The list of SIP extensions with their users](images/sip-extensions.png)
+
+A SIP domain says which devices may register and call, and can route its calls to Odoo.
+
+![The form of a SIP domain: devices, who is let in, calls into the domain, recording and other settings](images/sip-domain.png)
 
 Each company has its own account, browser phone, voicemail, SMS and AI settings.
 
