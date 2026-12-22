@@ -18,6 +18,19 @@ Trust assumptions for handshake verification:
   the relay port to the proxy and health checkers. Admission limits in
   ``handshake_limits`` bound Odoo verification work from any peer that can
   still connect directly.
+
+``GET /health`` liveness trust assumption:
+- ``/health`` is a constant-cost liveness probe (a fixed 3-byte body, no Odoo or
+  model requests, no session or handshake-limit state, never a WebSocket
+  upgrade). It is deliberately outside ``handshake_limits``: rate-limiting it
+  there would let WebSocket handshake floods starve Docker or load-balancer
+  probes, and a separate per-source limiter would add per-IP memory state that
+  spoofed sources could grow. Tight limits would also fail container probes
+  that share a NAT or proxy address.
+- Volumetric connection or HTTP floods are therefore bounded at the TLS proxy,
+  load balancer or firewall, which sees the traffic before Python handles a
+  request. Operators who do not want to answer liveness checks on the public
+  address should restrict ``/health`` at that proxy to health-check sources.
 """
 
 from __future__ import annotations
@@ -126,9 +139,11 @@ class Relay:
     async def process_request(
         self, connection: ServerConnection, request: Request
     ) -> Response | None:
-        """Refuse everything but a signed ``/ws/<company>`` under the session cap."""
+        """Answer ``/health`` cheaply; else require a signed ``/ws/<company>``."""
         path = request.path
         if path == "/health":
+            # Constant work, no stored state, no handshake tokens spent: keep
+            # liveness independent of call load; the proxy bounds floods.
             return connection.respond(HTTPStatus.OK, "ok\n")
         company_id = company_of(path)
         if company_id is None:
