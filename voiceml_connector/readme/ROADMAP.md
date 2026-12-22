@@ -1,2 +1,2 @@
-- A settings button to mint the relay API key (today it is a documented provisioning
-  command).
+- A settings button to mint the relay's API key (today minting uses the documented Odoo shell command).
+- Known limits and gaps are listed in [Known limitations](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/limitations.md).

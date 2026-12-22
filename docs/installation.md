@@ -6,21 +6,22 @@ For the administrator installing the connector. Next:
 
 ## What you need
 
-| Item                             | Detail                                                                                                                                                               |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Odoo                             | 20.0 Community, PostgreSQL 16 or later                                                                                                                               |
-| Python (Odoo)                    | Python 3.12 (recommended; the official `odoo:20.0` image used by `docker/odoo/Dockerfile` runs Python 3.12)                                                          |
-| Python packages                  | `voiceml` (0.9.9 or later), `packaging`, `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
-| Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                                                                               |
-| Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                |
-| For the browser phone on VoiceML | A signing key and a TwiML App on the account; browsers that may use the microphone, reach the VoiceML edge over secure WebSocket on TCP port 8443 and send UDP media |
-| For the browser phone on Twilio  | The optional `voiceml_twilio_phone` add-on, a signing key (API key) and a TwiML App on the account; browser microphone permission                                    |
-| For AI agents                    | `voiceml_relay` on a public `wss://` URL, and an OpenAI-compatible chat completions endpoint with its key                                                            |
-| For recorded-call analysis       | A model API with `/audio/transcriptions` and `/chat/completions`                                                                                                     |
-| Standard Odoo modules            | `base`, `bus`, `mail`, `phone_validation`, `rpc`, `sms`, `web`; `crm` for the optional `voiceml_crm` add-on                                                          |
+| Item                             | Detail                                                                                                                                                                                                                                                                                         |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Odoo                             | 20.0 Community, PostgreSQL 16 or later                                                                                                                                                                                                                                                         |
+| Python (Odoo)                    | Python 3.12 (recommended; the official `odoo:20.0` image used by `docker/odoo/Dockerfile` runs Python 3.12)                                                                                                                                                                                    |
+| Python packages                  | `voiceml` (0.9.9 or later), `packaging`, `phonenumbers` and `httpx` in Odoo's Python environment                                                                                                                                                                                               |
+| Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token), and at least one phone number on the account                                                                                                                                                                           |
+| Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                                                                                                                                          |
+| For the browser phone on VoiceML | A signing key (an API key resource of the account, not the API key used for REST) and a TwiML App on the account (Odoo can create the app); browsers that allow the microphone, reach the VoiceML edge over secure WebSocket on TCP port 8443 and send UDP media (VoiceML hosts no TURN relay) |
+| For the browser phone on Twilio  | The optional `voiceml_twilio_phone` add-on, a signing key (a separate API key resource of the account) and a TwiML App on the account (Odoo can create the app); browser microphone permission                                                                                                 |
+| For AI agents                    | `voiceml_relay` on a public `wss://` URL, and an OpenAI-compatible chat completions endpoint with its model name and key                                                                                                                                                                       |
+| For recorded-call analysis       | A model API with `/audio/transcriptions` and `/chat/completions`                                                                                                                                                                                                                               |
+| Standard Odoo modules            | `base`, `bus`, `mail`, `phone_validation`, `rpc`, `sms`, `web`; `crm` for the optional `voiceml_crm` add-on                                                                                                                                                                                    |
 
 Calls, click-to-call, the browser phone, voicemail, SMS and recorded-call analysis work
-without the relay. Only AI agents need it.
+without the relay. Only AI agents need it. For the browser phone to ring, the user also
+needs an Odoo tab open with the phone showing **Ready**.
 
 ## Try it locally with Docker Compose
 
@@ -28,15 +29,22 @@ without the relay. Only AI agents need it.
 package, and the relay.
 
 ```bash
+git clone --branch 20.0 https://github.com/voicetel/voiceml-odoo-connect.git
+cd voiceml-odoo-connect
 docker compose up --build
 ```
 
 - Odoo listens on `http://localhost:8069`; the repository is mounted as an addons path,
   so `voiceml_connector`, `voiceml_crm` and `voiceml_twilio_phone` appear in the Apps
-  list.
+  list. Create a database and install the modules as under
+  [Install the modules](#install-the-modules).
 - The relay listens on port 8765. It exits at start until `RELAY_ODOO_API_KEY` is set
   (see [Mint the relay's API key](#mint-the-relays-api-key)); set `RELAY_ODOO_DB` to
-  your database name as well.
+  your database name as well. Once you have the key, start it with:
+
+  ```bash
+  RELAY_ODOO_DB=<database> RELAY_ODOO_API_KEY=<key> docker compose up -d relay
+  ```
 
 This file is for development. It publishes both ports on `127.0.0.1` only, uses a fixed
 database password and has no TLS. Webhooks need a public `https://` URL, so a local
@@ -72,7 +80,8 @@ stack can only receive calls through a tunnel or a reverse proxy.
    `docker/odoo/odoo-requirements.in`, which pins `typing_extensions>=4.16`,
    `packaging`, `setuptools==68.2.2` and `voiceml==0.9.9`.
 
-3. Update the Apps list and install **VoiceML Connector**.
+3. Create a database if you have none yet, update the Apps list and install **VoiceML
+   Connector**.
 4. Optionally install **VoiceML CRM**. It needs Odoo's **CRM** app and installs it if it
    is missing. It has no settings of its own; see
    [VoiceML CRM](../voiceml_crm/README.md).
