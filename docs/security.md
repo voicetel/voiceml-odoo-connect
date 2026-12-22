@@ -159,8 +159,8 @@ token, and for each call a ticket.
   same ticket concurrently. Anything else is hung up, with a warning in the log.
 - **Call control.** Hold in the hold queue (Twilio), resume, transfer (blind and
   attended) and ending a held call act only on the user's own calls in the current
-  company. An attended transfer checks both calls it joins. A hold on VoiceML is done in
-  the call by the SDK and reaches no Odoo method. An outbound call is known from its
+  company. An attended transfer checks both calls it joins. A hold with the VoiceML RTC
+  SDK is done in the call and reaches no Odoo method. An outbound call is known from its
   ticket. On an incoming call Odoo checks the browser leg with the provider the first
   time: it must be in the company's account, ring `client:<identity>` of this user, be
   in progress and have a parent call. Anything else is refused, with a warning in the
@@ -269,16 +269,16 @@ token, and for each call a ticket.
   progress, **Reconnect** asks Odoo for a fresh access token through
   `voiceml_phone_registration()` and signs in again, and **Check calls** asks Odoo for a
   separate test-call token with `voiceml_phone_check()` (described above).
-- **STUN address discovery (VoiceML).** Both SDK bundles are served locally by Odoo as
-  static files; loading the browser phone does not download an SDK from a CDN. On
-  VoiceML, the bundled VoiceML RTC SDK (0.6.0) sends STUN binding requests directly from
-  the user's browser over UDP to Google (`stun.l.google.com`, UDP `19302`) and
+- **STUN address discovery (VoiceTel).** Both SDK bundles are served locally by Odoo as
+  static files; loading the browser phone does not download an SDK from a CDN. With
+  VoiceTel, the bundled VoiceML RTC SDK (0.6.0) sends STUN binding requests directly
+  from the user's browser over UDP to Google (`stun.l.google.com`, UDP `19302`) and
   Cloudflare (`stun.cloudflare.com`, UDP `3478`) to discover the browser's public
   network address for NAT traversal. Those requests reveal the browser's IP address to
   Google and Cloudflare; they carry no call audio and do not pass through Odoo. Egress
   firewalls must allow `stun.l.google.com:19302/udp` and `stun.cloudflare.com:3478/udp`
-  for VoiceML browser calls (see [Network](browser-phone.md#network)); on Twilio,
-  Twilio's SDK and access token supply ICE configuration instead.
+  for browser calls with VoiceTel (see [Network](browser-phone.md#network)); with
+  Twilio, Twilio's SDK and access token supply ICE configuration instead.
 - **Recording.** Only a system administrator chooses the company's **Record Browser
   Calls**; the setting asks to check the law where you and your callers are before you
   record. `voiceml.call.action_browser_recording` and `action_browser_record` answer
@@ -374,7 +374,8 @@ the LLM base URL decides where recordings go, only a system administrator can ch
   and at most 5 MB total. Panel uploads arrive as bounded base64 payloads and go through
   the same checks; active types such as HTML and SVG are refused before storage. A
   queued SMS keeps its originating company, including when composed for another allowed
-  company's record, and an MMS is never sent through the non-VoiceML text-only API.
+  company's record, and an MMS is never sent through the text-only SMS API that a
+  company without **Send SMS via VoiceML** uses.
 - Validated MMS files are copied into immutable snapshots bound to the SMS uuid, so
   later edits to the sender's upload do not change what the provider fetches. The queued
   SMS is sent only after the attachment rows commit. The provider gets one HMAC-SHA256
@@ -427,7 +428,7 @@ write, and each place is narrow:
 | Inbound SMS: finding the target, creating a contact, posting                                                                                                                      | The webhook user cannot write business records                                                                                                                                                                                                                                                                                                        |
 | SMS status and receipt reconciliation: updating the tracker, marking the SMS for deletion                                                                                         | Trackers are administrator-only technical records                                                                                                                                                                                                                                                                                                     |
 | Sending SMS: reading the chosen sender and the default number                                                                                                                     | The sending user may not read the SMS rows or the company settings                                                                                                                                                                                                                                                                                    |
-| Showing **Send From** only when the company sends through VoiceML                                                                                                                 | Users cannot read that company setting                                                                                                                                                                                                                                                                                                                |
+| Showing **Send From** only when the company has **Send SMS via VoiceML** on                                                                                                       | Users cannot read that company setting                                                                                                                                                                                                                                                                                                                |
 | Click-to-call and outbound agent calls: writing the call row                                                                                                                      | Users have read-only access to calls                                                                                                                                                                                                                                                                                                                  |
 | The browser phone's access token: reading the signing key and the TwiML App                                                                                                       | The settings are restricted to system administrators                                                                                                                                                                                                                                                                                                  |
 | Browser calls: issuing a ticket, hold, resume, blind and attended transfer, parking and pick-up, conferences, inbound queues and ending a held call; the browser phone's webhooks | Users and the webhook user cannot read `voiceml.phone.call`, `voiceml.phone.conference` and its participants; users cannot read `voiceml.queue.call`, and the webhook user cannot read `voiceml.queue`. Each method checks the user, company, host or invitee and the call before it acts, and each webhook its signature and the ticket, leg or room |
