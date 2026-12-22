@@ -58,8 +58,11 @@ itself and when it last registered. That is read when the page is opened and wit
 shown.
 
 On VoiceML, an extension can be called from the browser panel. A user's preferred
-extension also rings with their browser and phone. Calls placed by a desk phone still
-need their own webhook before they appear in Odoo's call log.
+extension also rings with their browser and phone. **Route Calls to Odoo** on a domain
+sets its Voice URL and status callback to signed Odoo URLs. A registered extension with
+an assigned user can then place calls through Odoo; the outbound call is logged with
+that user and the destination contact. Unknown, unregistered or unassigned callers are
+refused.
 
 ## Domains
 
