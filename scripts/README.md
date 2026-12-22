@@ -39,3 +39,17 @@ containers are on an internal Docker network and cannot reach a provider; the br
 phone runs on the module's own simulated phone. Look at every picture before you commit
 it, and keep the data fictional: made-up names, 555-0100 to 555-0199 numbers and
 `example.com` addresses.
+
+## Documentation single-home check
+
+`check_docs_single_home.py` keeps release-note headings ("Upgrading to …" and "After
+upgrading to …") in `docs/upgrading.md` and test totals ("<count> Odoo tests" and
+browser or relay totals) in `docs/development.md`, so other pages link instead of
+repeating numbers that drift. The `docs-single-home` pre-commit hook runs it over the
+repository on every commit (`always_run`, no file arguments), and CI runs its unit
+tests. Run both by hand from anywhere:
+
+```bash
+python3 scripts/check_docs_single_home.py
+python3 scripts/test_check_docs_single_home.py
+```
