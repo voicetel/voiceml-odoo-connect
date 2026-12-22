@@ -382,15 +382,16 @@ prose below explains how the behaviour works.
 
 ## Provider differences
 
-Under the VoiceML profile, `press_keys`, `switch_language`, per-agent speech providers,
-`interruptible` and `speechTimeout` are not available, and under the Twilio profile the
-tone when a browser recording starts is not sent. The browser phone works the same on
-both providers except for hold and video: on Twilio hold is a hold queue, which is also
-the second line during a call, with no switching and no **Hold and dial**, and video
-calls between colleagues are VoiceTel only. A company using Twilio needs the optional
-`voiceml_twilio_phone` add-on, which ships Twilio's SDK; without it that company has no
-browser phone and **Call** places a click-to-call by callback. See
-[Provider profiles](provider-profiles.md) and [Browser phone](browser-phone.md).
+Under the VoiceML profile, per-agent speech providers are not available, while
+`press_keys`, `switch_language`, `interruptible` and `speechTimeout` are available when
+the profile honours them. Under the Twilio profile the tone when a browser recording
+starts is not sent. The browser phone works the same on both providers except for hold
+and video: on Twilio hold is a hold queue, which is also the second line during a call,
+with no switching and no **Hold and dial**, and video calls between colleagues are
+VoiceTel only. A company using Twilio needs the optional `voiceml_twilio_phone` add-on,
+which ships Twilio's SDK; without it that company has no browser phone and **Call**
+places a click-to-call by callback. See [Provider profiles](provider-profiles.md) and
+[Browser phone](browser-phone.md).
 
 ## Administration
 

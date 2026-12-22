@@ -30,10 +30,17 @@ carries Twilio's Voice JavaScript SDK.
   "voiceml": {
     "api_host": "voiceml.voicetel.com",
     "voice_host": "voiceml.voicetel.com",
-    "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
+    "relay_attributes": [
+      "url",
+      "voice",
+      "language",
+      "welcomeGreeting",
+      "interruptible",
+      "speechTimeout"
+    ],
     "provider_attributes": "account",
-    "send_digits": false,
-    "language_switch": false,
+    "send_digits": true,
+    "language_switch": true,
     "recording_beep": true,
     "video_calls": true,
     "sip_devices": true
@@ -60,17 +67,17 @@ default.
 
 ## The keys
 
-| Key                   | Values                             | Effect                                                                                                                                                                                                                                          |
-| --------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api_host`            | A bare hostname                    | The default **API Host** when the provider is selected                                                                                                                                                                                          |
-| `voice_host`          | A bare hostname                    | The host of the v1 Voice resources: IP records and their domain mappings, connection policies and their targets, and BYOC trunks. Used while the company keeps the profile's API Host; another API Host serves everything itself                |
-| `relay_attributes`    | `"*"` or a list of attribute names | An allow-list of `<ConversationRelay>` attributes. `"*"`: every attribute the agent sets is sent, and the agent form shows **Interruptible** and **Speech Timeout**. A list: only the named attributes are sent, and the two fields are hidden. |
-| `provider_attributes` | `"account"` or `"per_call"`        | `per_call`: the agent form shows **TTS Provider** and **Transcription Provider**, and the markup carries `ttsProvider` and `transcriptionProvider` (if `relay_attributes` allows them). `account`: the account's own speech providers apply.    |
-| `send_digits`         | boolean                            | Whether the `press_keys` tool exists and the relay may send `sendDigits`                                                                                                                                                                        |
-| `language_switch`     | boolean                            | Whether the `switch_language` tool exists and the relay may send `language`                                                                                                                                                                     |
-| `recording_beep`      | boolean                            | Whether a recording the browser phone starts may ask the provider for a tone (`PlayBeep=true`), when the company's **Tone When Recording Starts** is on. The setting is shown under both profiles                                               |
-| `video_calls`         | boolean                            | Whether the provider joins the two browsers of a call directly when the TwiML asks for it, which a [video call between colleagues](browser-phone.md#video-calls) needs. Other providers show no **Video call** button                           |
-| `sip_devices`         | boolean                            | Whether the provider's SIP domains have settings for the devices registered on them. Where they do not, those fields are hidden and never sent. See [SIP](sip.md)                                                                               |
+| Key                   | Values                             | Effect                                                                                                                                                                                                                                                  |
+| --------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api_host`            | A bare hostname                    | The default **API Host** when the provider is selected                                                                                                                                                                                                  |
+| `voice_host`          | A bare hostname                    | The host of the v1 Voice resources: IP records and their domain mappings, connection policies and their targets, and BYOC trunks. Used while the company keeps the profile's API Host; another API Host serves everything itself                        |
+| `relay_attributes`    | `"*"` or a list of attribute names | An allow-list of `<ConversationRelay>` attributes. `"*"`: every attribute the agent sets is sent. A list: only the named attributes are sent. **Interruptible** and **Speech Timeout** are shown when their attribute is honoured and hidden otherwise. |
+| `provider_attributes` | `"account"` or `"per_call"`        | `per_call`: the agent form shows **TTS Provider** and **Transcription Provider**, and the markup carries `ttsProvider` and `transcriptionProvider` (if `relay_attributes` allows them). `account`: the account's own speech providers apply.            |
+| `send_digits`         | boolean                            | Whether the `press_keys` tool exists and the relay may send `sendDigits`                                                                                                                                                                                |
+| `language_switch`     | boolean                            | Whether the `switch_language` tool exists and the relay may send `language`                                                                                                                                                                             |
+| `recording_beep`      | boolean                            | Whether a recording the browser phone starts may ask the provider for a tone (`PlayBeep=true`), when the company's **Tone When Recording Starts** is on. The setting is shown under both profiles                                                       |
+| `video_calls`         | boolean                            | Whether the provider joins the two browsers of a call directly when the TwiML asks for it, which a [video call between colleagues](browser-phone.md#video-calls) needs. Other providers show no **Video call** button                                   |
+| `sip_devices`         | boolean                            | Whether the provider's SIP domains have settings for the devices registered on them. Where they do not, those fields are hidden and never sent. See [SIP](sip.md)                                                                                       |
 
 Only `url`, `dtmfDetection` and the `<Connect>` action are emitted whatever the profile
 says. `language`, `voice` and `welcomeGreeting` are emitted under the VoiceML profile
@@ -81,10 +88,10 @@ because its list names them; removing one from the list would stop it being sent
 | Behaviour                                        | VoiceML profile        | Twilio profile   |
 | ------------------------------------------------ | ---------------------- | ---------------- |
 | Default API host                                 | `voiceml.voicetel.com` | `api.twilio.com` |
-| `interruptible`, `speechTimeout` on the agent    | Hidden, not sent       | Shown, sent      |
+| `interruptible`, `speechTimeout` on the agent    | Shown, sent            | Shown, sent      |
 | `ttsProvider`, `transcriptionProvider` per agent | Hidden, not sent       | Shown, sent      |
-| `press_keys` tool                                | Not available          | Available        |
-| `switch_language` tool                           | Not available          | Available        |
+| `press_keys` tool                                | Available              | Available        |
+| `switch_language` tool                           | Available              | Available        |
 | Tone when a browser recording starts             | `PlayBeep=true` sent   | Not sent         |
 
 One difference is not in the file: the RTC SDK the browser phone runs is chosen by the

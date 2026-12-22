@@ -1030,7 +1030,7 @@ Look at the relay's log:
 ### The agent never uses a tool
 
 - The tool is not enabled on the agent.
-- `press_keys` and `switch_language` are unavailable under the VoiceML profile.
+- The provider profile does not allow `press_keys` or `switch_language`.
 - The model does not support function calling.
 - The system prompt does not tell the agent when to use it, or lacks the user ids for
   transfers and callbacks.
