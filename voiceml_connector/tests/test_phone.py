@@ -8,7 +8,7 @@ from xml.etree import ElementTree as ET
 import httpx
 
 from odoo import fields
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
 from .common import (
@@ -1907,6 +1907,14 @@ class TestPhoneCalls(VoiceMLHttpCase):
         with self.assertRaisesRegex(UserError, "at most 10"):
             conference._check_capacity()
 
+    def test_dial_lock_contention_is_retryable(self):
+        self._connected()
+        with patch.object(
+            type(self.Phone), "try_lock_for_update", return_value=self.Phone.browse()
+        ):
+            response = self._action()
+        self.assertEqual(response.status_code, 503)
+
     def test_ticket_redemption_checks_the_row_lock(self):
         row = self.Phone.create(
             {
@@ -1929,7 +1937,8 @@ class TestPhoneCalls(VoiceMLHttpCase):
         with patch.object(
             type(self.Phone), "try_lock_for_update", return_value=self.Phone.browse()
         ) as lock:
-            self.assertIsNone(row._use(self.env, sid("CA", 910), f"client:{identity}"))
+            with self.assertRaises(LockError):
+                row._use(self.env, sid("CA", 910), f"client:{identity}")
             lock.assert_called_once()
         self.assertEqual(row.state, "held")
         self.assertEqual(row.ticket, "q" * 32)

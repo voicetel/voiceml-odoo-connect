@@ -1,6 +1,7 @@
 import logging
 
 from odoo import http
+from odoo.exceptions import LockError
 
 from ..models.voiceml_call import CALL_SID, STATUS_RANK
 from ..tools.markup import E, response
@@ -96,6 +97,8 @@ class VoiceMLPhone(http.Controller):
         # a hold or a transfer being made holds the row: then this is its doing
         if item and item.state == "active" and state in STATUS_RANK:
             item = item.try_lock_for_update()
+            if not item:
+                raise LockError("The browser call is busy; retry the callback.")
         if item and item.state == "active" and state in STATUS_RANK:
             if item.direction == "internal":
                 if not item.logged:

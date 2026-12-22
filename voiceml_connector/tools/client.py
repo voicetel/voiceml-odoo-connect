@@ -1,5 +1,6 @@
 """The one place a VoiceML REST client is made."""
 
+import logging
 from contextlib import contextmanager
 
 import voiceml
@@ -8,13 +9,29 @@ from odoo.exceptions import UserError
 
 from . import profile
 
+_logger = logging.getLogger(__name__)
 TIMEOUT = 15.0
 # tests replace this with an httpx.Client on an httpx.MockTransport
 HTTP_CLIENT = None
 
 
+def _trusted_user(env):
+    user = env.user
+    return bool(
+        user
+        and (
+            user.has_group("base.group_system")
+            or user.has_group("voiceml_connector.group_voiceml_admin")
+        )
+    )
+
+
+def _detail(exc):
+    return str(getattr(exc, "message", "") or exc)[:300]
+
+
 def error_message(env, exc):
-    """An actionable message for an SDK exception; never includes credentials."""
+    """An actionable SDK error message; raw details are for system admins only."""
     messages = (
         (
             voiceml.AuthenticationError,
@@ -39,9 +56,16 @@ def error_message(env, exc):
     for cls, message in messages:
         if isinstance(exc, cls):
             return message
+    trusted = _trusted_user(env)
     if isinstance(exc, voiceml.ApiError):
-        return env._("The provider refused the request: %s", str(exc)[:300])
-    return env._("VoiceML client error: %s", str(exc)[:300])
+        _logger.debug("VoiceML API error: %s", exc, exc_info=exc)
+        if trusted:
+            return env._("The provider refused the request: %s", _detail(exc))
+        return env._("The provider refused the request.")
+    _logger.debug("VoiceML client error: %s", exc, exc_info=exc)
+    if trusted:
+        return env._("VoiceML client error: %s", _detail(exc))
+    return env._("VoiceML client error.")
 
 
 @contextmanager
