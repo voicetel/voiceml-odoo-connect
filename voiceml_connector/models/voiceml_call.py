@@ -11,6 +11,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import mute_logger
 
+from ..tools import audio as audio_tools
 from ..tools import client
 from ..tools.markup import E, response
 from .voiceml_number import E164
@@ -533,7 +534,7 @@ class VoiceMLCall(models.Model):
         for kind in self._voiceml_audio_wanted():
             sid = self[f"{kind}_sid"]
             try:
-                audio = sdk.recordings.get_audio(sid)
+                content = audio_tools.fetch(sdk, sid, maximum)
             except voiceml.VoiceMLError as exc:
                 _logger.warning(
                     "Recording %s of %s not downloaded: %s", sid, self.sid, exc
@@ -541,19 +542,19 @@ class VoiceMLCall(models.Model):
                 gone = isinstance(exc, (voiceml.GoneError, voiceml.NotFoundError))
                 self._voiceml_audio_failed(kind, give_up=gone)
                 continue
-            if len(audio.content) > maximum:
+            if content is None:
                 _logger.warning(
-                    "Recording %s of %s skipped: %d bytes",
+                    "Recording %s of %s skipped: exceeds %d bytes",
                     sid,
                     self.sid,
-                    len(audio.content),
+                    maximum,
                 )
                 self[AUDIO_STATE[kind][0]] = True
                 continue
             self[f"{kind}_id"] = self.env["ir.attachment"].create(
                 {
                     "name": f"{kind}-{self.sid}.wav",
-                    "datas": base64.b64encode(audio.content),
+                    "datas": base64.b64encode(content),
                     "mimetype": "audio/wav",
                     "res_model": self._name,
                     "res_id": self.id,
