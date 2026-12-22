@@ -1,5 +1,8 @@
 # Security model
 
+For whoever reviews the connector's security, and for the administrator before going
+live. Before: [Architecture](architecture.md).
+
 ## Trust boundaries
 
 | Party          | Reaches                                                                                                                  | Trusted for                                                                                                  | How it is authenticated                                                    |
