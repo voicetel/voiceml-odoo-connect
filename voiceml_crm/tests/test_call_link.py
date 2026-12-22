@@ -197,3 +197,117 @@ class TestVoiceMLCallLink(VoiceMLCase):
             ),
             1,
         )
+
+    def _sales_user(self, login, company):
+        return new_test_user(
+            self.env,
+            login,
+            groups="sales_team.group_sale_salesman,voiceml_connector.group_voiceml_user",
+            company_id=company.id,
+            company_ids=[(6, 0, [company.id])],
+            voiceml_phone=AGENT_PHONE,
+        )
+
+    def test_summary_note_not_posted_where_lead_audience_cannot_read_call(self):
+        other_sales = self._sales_user("vml_other_lead_sales", self.company)
+        other_company = self.env["res.company"].create({"name": "Other Co 156"})
+        company_b_reader = self._sales_user("vml_co_b_reader", other_company)
+        # Give a company B reader access to the shared company-less lead.
+        shared_companyless = self.Lead.create(
+            {
+                "name": "Companyless shared lead",
+                "type": "lead",
+                "company_id": False,
+                "user_id": False,
+                "phone": "+16313530701",
+            }
+        )
+        other_assigned = self._lead(
+            "Assigned to other sales", phone="+16313530702", user_id=other_sales.id
+        )
+        unassigned = self._lead(
+            "Unassigned shared lead", phone="+16313530703", user_id=False
+        )
+
+        # Each reader can read the lead but cannot read a call owned by self.user.
+        lead_reader_checks = [
+            (
+                other_assigned,
+                other_sales,
+                self.company.id,
+            ),
+            (
+                unassigned,
+                other_sales,
+                self.company.id,
+            ),
+            (
+                shared_companyless,
+                company_b_reader,
+                other_company.id,
+            ),
+        ]
+        for idx, (lead, reader, reader_company_id) in enumerate(lead_reader_checks):
+            call = self._call(
+                20 + idx,
+                from_number=lead.phone_sanitized,
+                user_id=self.user.id,
+                status="in-progress",
+                record_model_id=self.lead_model_id,
+                record_res_id=lead.id,
+            )
+            call_for_reader = call.with_user(reader).with_context(
+                allowed_company_ids=[reader_company_id]
+            )
+            lead_for_reader = lead.with_user(reader).with_context(
+                allowed_company_ids=[reader_company_id]
+            )
+            self.assertTrue(lead_for_reader.has_access("read"))
+            self.assertFalse(call_for_reader.has_access("read"))
+            notes_before = len(lead.message_ids)
+
+            self._finish(call)
+
+            self.assertEqual(call.record_res_id, lead.id, "link itself is kept")
+            self.assertEqual(len(lead.message_ids), notes_before, lead.name)
+            for msg in lead.message_ids:
+                self.assertNotIn("completed", (msg.body or "").lower())
+                self.assertNotIn(self.user.name, msg.body or "")
+
+        # The automatic number-matching branch must also respect this rule.
+        auto_call = self._call(
+            29,
+            from_number=other_assigned.phone_sanitized,
+            user_id=self.user.id,
+        )
+        notes_before = len(other_assigned.message_ids)
+        self._finish(auto_call)
+        self.assertEqual(auto_call.record_res_id, other_assigned.id)
+        self.assertEqual(len(other_assigned.message_ids), notes_before)
+
+    def test_summary_note_posted_to_lead_assigned_to_call_participant(self):
+        member = self._sales_user("vml_handoff_member", self.company)
+        lead = self._lead("Member lead", phone="+16313530710", user_id=member.id)
+        call = self._call(
+            30,
+            from_number="+16313530710",
+            user_id=self.user.id,
+            handoff_target_id=member.id,
+            status="in-progress",
+        )
+        self.assertTrue(
+            call.with_user(member)
+            .with_context(allowed_company_ids=[self.company.id])
+            .has_access("read"),
+            "handoff target can read this call under record rules",
+        )
+        self._finish(call)
+        self.assertEqual(call.record_res_id, lead.id)
+        self.assertEqual(
+            len(
+                lead.message_ids.filtered(
+                    lambda m: "call completed, 42" in (m.body or "")
+                )
+            ),
+            1,
+        )

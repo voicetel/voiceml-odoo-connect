@@ -61,8 +61,35 @@ class VoiceMLCall(models.Model):
             }
         )
 
+    def _voiceml_lead_note_audience_ok(self, lead):
+        """Whether the lead's assignee may read the call details in chatter.
+
+        Everyone who can read a lead reads its chatter. Unassigned leads are
+        shared with all salespeople and company-less leads across companies,
+        so call metadata is only logged when the lead is of the call's company
+        and its assignee is allowed to read the call itself.
+        """
+        self.ensure_one()
+        if not lead or not lead.company_id or lead.company_id != self.company_id:
+            return False
+        viewer = lead.user_id.sudo()
+        if not viewer or not viewer.has_group("voiceml_connector.group_voiceml_user"):
+            return False
+        if self.company_id not in viewer.company_ids:
+            return False
+        if viewer.has_group("voiceml_connector.group_voiceml_admin"):
+            return True
+        call = self.sudo()
+        participants = (
+            call.user_id
+            | call.handoff_target_id
+            | call.peer_user_id
+            | call.ring_user_ids
+        )
+        return viewer in participants
+
     def _voiceml_post_crm_summary(self, lead):
-        if lead and (not lead.company_id or lead.company_id == self.company_id):
+        if self._voiceml_lead_note_audience_ok(lead):
             lead.sudo()._message_log(body=self._voiceml_summary_body())
 
     def _voiceml_post_summary(self):
