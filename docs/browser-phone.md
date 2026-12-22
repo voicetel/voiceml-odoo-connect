@@ -94,338 +94,285 @@ before a tab with a call is closed.
 
 ## The panel
 
-The phone icon in the systray opens the panel. It is the same on both providers. How to
-use it is in the [User guide](user-guide.md#the-browser-phone); what follows is its
+The phone icon in the systray opens the panel, identically on both providers. How to use
+it is in the [User guide](user-guide.md#the-browser-phone); this section is its
 mechanism and RPC contracts.
 
 ### The header
 
-The header's states (**Ready**, **Connecting…**, **Offline**, **Sign-in refused**) and
-buttons are described in [The browser phone](user-guide.md#the-browser-phone). Mute the
-ringer sets `device.audio.incoming(false)` on the SDK: no ringtone plays, while the
-panel still opens and the systray icon still shows the bell. The phone-source button is
-offered only when the registration's `own_phone` is true. The ringer, call source and
-desktop alerts are kept per user in local storage
-(`voiceml.phone.preferences:<user id>`: `ringerMuted`, `callFrom` and `alerts`), on,
-`browser` and off by default. Do Not Disturb is kept in Odoo, on the user.
+States (**Ready**, **Connecting…**, **Offline**, **Sign-in refused**) and buttons are in
+[the guide](user-guide.md#the-browser-phone). Mute the ringer calls
+`device.audio.incoming(false)` on the SDK (no ringtone, but the panel still opens and
+the systray bell still shows). The phone-source button needs registration `own_phone`
+true. Local storage `voiceml.phone.preferences:<user id>` holds `ringerMuted` (default
+on), `callFrom` (`browser`) and `alerts` (off) per user; Do Not Disturb lives on the
+Odoo user.
 
 ### Do Not Disturb
 
 `res.users.voiceml_phone_dnd(60)` sets the user's **Do Not Disturb Until** an hour ahead
-and `voiceml_phone_dnd(False)` clears it; the method takes 1 to 1440 minutes and clears
-the field for any other value. The registration's `dnd_until` restores it after a page
-reload. It is also editable as a date and time on the user form (**VoiceML** tab, for
-those who may edit users) and in the user's preferences; a past time is not in force.
-Its effect on calls and what the user sees are in
-[Do Not Disturb](user-guide.md#do-not-disturb) and
-[Call routing](call-routing.md#to-a-user).
+and `voiceml_phone_dnd(False)` clears it; the method takes 1 to 1440 minutes, anything
+else clearing the field. Registration's `dnd_until` restores it after reload. The field
+also sits on the user form (**VoiceML** tab, for editors of users) and preferences (any
+date and time; past times are not in force). Call effects are in
+[Call routing](call-routing.md#to-a-user) and
+[Do Not Disturb](user-guide.md#do-not-disturb).
 
 ### Tabs
 
-The base tabs are **Keypad**, **Recent**, **Favorites**, **Messages** and
-**Activities**, shown while the phone is ready and no call is on screen, plus **Queues**
-for an agent of an active queue of the company and **Parked** when the company has
-parking slots. During a call and while not ready the keypad is shown alone (during a
-call **Messages** opens the conversations beside it);
-[Hold and dial](#hold-and-dial-voiceml) selects the keypad tab. What the tabs show and
-how they are used are in [The browser phone](user-guide.md#the-browser-phone); their
-data comes from [Recent calls](#recent-calls), [Messages](#messages),
-[Call activities](#call-activities), [Agent pickup](#agent-pickup) and
-[Picking up a parked call](#picking-up-a-parked-call).
+Base tabs (**Keypad**, **Recent**, **Favorites**, **Messages**, **Activities**) show
+only while ready with no call on screen, plus **Queues** for an agent of an active queue
+and **Parked** when the company has parking slots. During a call or while not ready only
+the keypad shows (**Messages** opens conversations beside a call);
+[Hold and dial](#hold-and-dial-voiceml) selects the keypad tab.
 
-Favourites are kept in local storage, up to 50, under
-`voiceml.phone.favorites:<provider>:<user id>`, as keys only: a number itself, or
-`user:<id>` for a colleague (the person, not a number). Opening the tab calls
-`res.users.voiceml_phone_colleagues("", ids)` for names and [statuses](#colleagues). An
-id the method does not return — including starred colleagues beyond its 15-colleague
-answer, or one who left the company — is listed as "A colleague" and cannot be called
-(`callable` false, as for `dnd` and `unreachable`). A failed lookup leaves favourite
-colleagues unnamed until a later load.
+Favourites live in local storage (`voiceml.phone.favorites:<provider>:<user id>`, up
+to 50) as keys only: a number, or `user:<id>` for a colleague. Opening the tab calls
+`res.users.voiceml_phone_colleagues("", ids)` for names and statuses. Ids it does not
+return (past its 15-colleague cap, or who left the company) render as "A colleague" with
+`callable` false, as do `dnd` and `unreachable` ones; a failed lookup leaves them
+unnamed until a later load.
 
 ### The dial field
 
-The dial field (`state.entry`, "Name or number") searches three sources `SEARCH_DELAY`
-(250 ms) after the last key, discarding a result if the field has since changed:
+The dial field (`state.entry`) searches `SEARCH_DELAY` (250 ms) after the last key,
+dropping results if the field changed meanwhile:
 
-- Colleagues (`state.colleagueMatches`, listed first) from
-  `voiceml_phone_colleagues(query)`: up to 15, ordered by name, matched by `name`.
+- Colleagues (`state.colleagueMatches`, first) from `voiceml_phone_colleagues(query)`:
+  up to 15 by `name`, ordered by name.
 - Unassigned extensions after them in `state.colleagueMatches` from
-  `voiceml_phone_extensions(query)`: up to 20, ordered by user name, matched by
-  `username`, queried only when no call is on screen (`!this.state.phase`). Every entry
-  of this combined colleague/extension list is rendered.
-- Contacts (`state.matches`) by `searchRead` on `res.partner`, `limit: MATCHES` (eight
-  contacts), ordered by name, `phone_sanitized` required and access rights applied:
-  `name` `ilike` when the field has a letter (`\p{L}`), `phone_sanitized` `ilike` with
-  three or more digits and no letter. With no letter and fewer than three digits no
-  contacts are listed; with neither letter nor digit nothing is searched.
+  `voiceml_phone_extensions(query)`: up to 20 by `username`, ordered by user name,
+  queried only when no call is on screen (`!this.state.phase`). Every entry of this
+  combined list renders.
+- Contacts (`state.matches`) via `searchRead` on `res.partner` (`limit: MATCHES`, eight
+  contacts, ordered by name, `phone_sanitized` required, access rights applied): `name`
+  `ilike` with a letter (`\p{L}`), `phone_sanitized` `ilike` with three or more digits
+  and no letter. No contacts list with fewer than three digits and no letter; neither
+  letter nor digit searches nothing.
 
-Outside a call, clicking a suggestion, the stars and the number-card icon work as in
-[Calling](user-guide.md#calling). The remaining behaviour:
+Click, star and number-card use outside a call are in [Calling](user-guide.md#calling);
+the remaining contract:
 
-- **Colleague and extension rows.** An extension calls `callExtension(extensionId)` (a
-  direct extension call, which `dial()` refuses during a call), never has a star and is
-  never a transfer or consult target. A colleague [calls](#calls-to-a-colleague) when
-  idle and [blind-transfers](#blind-transfer) during a call, disabled unless
-  `canRing(colleague)` and, during a call, `canTransfer`.
-- **Clicking a contact during a call** copies its number into `state.entry` for
-  **Transfer** instead of dialling.
-- **Enter (`onEntryKeydown`)** does nothing during a call. Otherwise it takes the first
-  `canRing` colleague or extension only when it is an extension or the field has a
-  letter, else the first contact only when the field has a letter, else dials the typed
-  text as **Dial** does.
-- **Text this number (`textEntry`)** renders only when
-  `!state.phase and state.status === 'registered'`, formats the typed value to E.164
-  from the company's country and opens its [conversation](#messages) on the **Messages**
-  tab; an empty field says "Enter the number to text."
-- **Search failures.** A failed contact `searchRead` shows "Could not load contacts." A
-  failed `voiceml_phone_colleagues` leaves `colleagueMatches` empty while contacts still
-  list; a failed extension lookup alone catches to `[]` so colleagues still list.
+- An extension row calls `callExtension(extensionId)` (`dial` with `extensionId`,
+  refused during a call by `dial()`), has no star and is no transfer/consult target. A
+  colleague row [calls](#calls-to-a-colleague) when idle and
+  [blind-transfers](#blind-transfer) during a call, disabled unless `canRing` (and
+  `canTransfer` in a call). Clicking a contact during a call copies its number to
+  `state.entry` for **Transfer**.
+- Enter (`onEntryKeydown`) is ignored in a call. Else it picks the first `canRing`
+  colleague/extension only if an extension or the field has a letter, else first contact
+  only if the field has a letter, else dials typed text as **Dial**.
+- **Text this number** (`textEntry`) renders only when
+  `!state.phase and state.status === 'registered'`, formats to E.164 (company country)
+  and opens the [conversation](#messages) on **Messages**; empty input says "Enter the
+  number to text."
+- Failures: contact `searchRead` failure shows "Could not load contacts."; a failed
+  `voiceml_phone_colleagues` empties `colleagueMatches` while contacts still list; a
+  failed extension lookup alone catches to `[]`, keeping colleagues.
 
 ### Colleagues
 
 `res.users.voiceml_phone_colleagues(query, ids=None)` answers colleagues of the current
-user: active internal users of the company with the VoiceML User group, other than the
-user, by `name` matching `query` or in `ids` (the starred favourites), at most 15 by
-name (`[]` for non-VoiceML users). Each is
-`{id, name, status, presence, extension, video}` (`extension` the preferred extension,
-`video` whether a [video call](#video-calls) would ring their browser). Unassigned
-extensions come from `voiceml.sip.credential.voiceml_phone_extensions(query)` (VoiceML
-users only, `[]` otherwise) with `id`, `extensionId`, `key` (`"extension:<id>"`),
-`name`, `username`, `domain` and `status` (`available` or `unreachable`). How the labels
-look to a user is in [Calling](user-guide.md#calling); the status contract is:
+company and VoiceML User group, other than the user, by `name` matching `query` or in
+`ids` (favourites), at most 15 by name (`[]` for non-VoiceML users). Each is
+`{id, name, status, presence, extension, video}` (`video` whether a
+[video call](#video-calls) would ring their browser). Unassigned extensions come from
+`voiceml.sip.credential.voiceml_phone_extensions(query)` (VoiceML users only, `[]` else)
+with `id`, `extensionId`, `key` (`"extension:<id>"`), `name`, `username`, `domain`,
+`status` (`available`/`unreachable`). User-facing labels are in
+[Calling](user-guide.md#calling); statuses are:
 
-| `status`      | Label shown    | `status` meaning                                                                   | `canRing` |
-| ------------- | -------------- | ---------------------------------------------------------------------------------- | --------- |
-| `available`   | `presence`     | Can be rung in the company: **VoiceML Phone**, **Ring Browser Phone** or extension | True      |
-| `busy`        | On a call      | Can be rung, and has a call in progress (below)                                    | True      |
-| `dnd`         | Do not disturb | **Do Not Disturb Until** in force                                                  | False     |
-| `unreachable` | No phone       | No VoiceML Phone, browser phone or callable preferred extension in the company     | False     |
+- `available` (`canRing` true): rung via a **VoiceML Phone**, **Ring Browser Phone** or
+  preferred extension; label from `presence`.
+- `busy` (`canRing` true, label "On a call"): rung and on a call (below).
+- `dnd` (`canRing` false, "Do not disturb"): **Do Not Disturb Until** in force.
+- `unreachable` (`canRing` false, "No phone"): no VoiceML Phone, browser phone or
+  callable preferred extension in the company.
 
-For `available`, `presence` is `Online` (`im_status` `online`), `Away` (`away`) or
-empty; it never decides `canRing` (`status` in `available`, `busy`). `busy` is best
-effort from the call log: an `in-progress` `voiceml.call` of the company created within
-four hours (`CALL_WINDOW`) with `user_id` or `peer_user_id` (**Colleague**) equal to the
-user, so a call whose last event went missing stops counting after four hours.
+`canRing` tests only `status` in `available`, `busy`; `presence` (`Online` for
+`im_status` `online`, `Away` for `away`, else empty) is a label only. `busy` is best
+effort from `in-progress` company `voiceml.call` rows created within `CALL_WINDOW` (four
+hours) with `user_id` or `peer_user_id` equal to the user, so lost final events expire
+after four hours.
 
 ### Recent calls
 
-`res.users.voiceml_phone_recent(limit=40)` answers the current user's latest calls in
-the current company, newest first, using normal `search` rights on the own-calls domain
-(`user_id`, `handoff_target_id`, `peer_user_id` or `ring_user_ids` naming them): those
-of the user, transferred or handed to them, internal calls that rang them and calls
-their ring group rang. `limit` must be an int in 1 to 100 (`MAX_RECENT`) or falls back
-to 40. An administrator gets this own-calls list too; a non-VoiceML user gets `[]`. Each
-line is
-`{id, direction, number, name, partner_id, colleague_id, outcome, duration, date}`:
-`number` is `from_number` on inbound and `to_number` on outbound, `name` the call's
-contact. An [internal call](#calls-to-a-colleague) has `direction` `outbound` for its
-`user_id` and `inbound` for `peer_user_id`, `name` the other user's name and
-`colleague_id` their id, with `number` `""` and `partner_id` `False`.
+`res.users.voiceml_phone_recent(limit=40)` (`limit` an int in 1 to `MAX_RECENT` = 100,
+else 40) answers the current company's newest calls matching the own-calls domain
+(`user_id`, `handoff_target_id`, `peer_user_id` or `ring_user_ids` naming the user)
+under normal `search` record rules. Administrators get this own-calls list too;
+non-VoiceML users `[]`. Lines are
+`{id, direction, number, name, partner_id, colleague_id, outcome, duration, date}`
+(`number` `from_number` or `to_number`, `name` contact). An
+[internal call](#calls-to-a-colleague) has `direction` `outbound` for `user_id` and
+`inbound` for `peer_user_id`, the other user's `name` and `colleague_id`, `number` `""`
+and `partner_id` `False`. (See also [Data model](data-model.md#resusers).)
 
-`outcome` is computed from the viewer's side:
+`outcome` from the viewer's side:
 
-| Returned `direction` | `outcome`                                                                  | Condition                                                                        |
-| -------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `inbound`            | `voicemail`                                                                | `voicemail_sid` set                                                              |
-| `inbound`            | `missed`                                                                   | Otherwise `missed` set, or `status` in `busy`, `failed`, `no-answer`, `canceled` |
-| `inbound`            | `answered` / `in_progress`                                                 | Otherwise `status` `completed` / anything else                                   |
-| `outbound`           | `answered`, `no_answer`, `busy`, `cancelled`, `failed`, else `in_progress` | `status` `completed`, `no-answer`, `busy`, `canceled`, `failed`, else other      |
+| `outcome`                                                         | Condition                                                                                 |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `voicemail` (inbound side)                                        | `voicemail_sid` set                                                                       |
+| `missed` (inbound side)                                           | Otherwise `missed` set, or `status` in `busy`, `failed`, `no-answer`, `canceled`          |
+| `answered` / `in_progress` (inbound side)                         | Otherwise `status` `completed` / other                                                    |
+| `answered`, `no_answer`, `busy`, `cancelled`, `failed` (outbound) | `status` `completed`, `no-answer`, `busy`, `canceled`, `failed` (`in_progress` otherwise) |
 
-Labels, grouping, arrows and the per-line buttons (call back, text, number card, open
-record, favourite) are in [Calling](user-guide.md#calling).
+Labels, grouping, arrows and per-line buttons (call back, text, number card, open, star)
+are in [Calling](user-guide.md#calling).
 
-The `missed` flag on `voiceml.call` is set by the `<Dial>` action of a call to a user
+`missed` on `voiceml.call` is set by the `<Dial>` actions of a call to a user
 (`/voiceml/webhook/dial/<user>`, including colleague transfers) and of a ring group
-(`/voiceml/webhook/ring/dial/<number>`) on dial status no answer, busy or failed; a
-declined screening is not a miss. It is needed because the caller's own leg usually ends
-`completed` after hearing voicemail. Calls logged before the field existed are not
-marked ([Known limitations](limitations.md#calls)).
+(`/voiceml/webhook/ring/dial/<number>`) on dial status no answer, busy or failed — a
+declined screening is not a miss — because the caller's leg usually ends `completed`
+after voicemail. Calls logged before the field are unmarked
+([Known limitations](limitations.md#calls)).
 
 ### The caller card
 
-Every call on screen has a caller card, described in
-[During a call](user-guide.md#during-a-call) and
-[Incoming calls](user-guide.md#incoming-calls). Its contact lookup (`identifyCaller`)
-runs only for an E.164 `state.remote` (`/^\+\d+$/`), by `searchRead` on `res.partner`
-(`phone_sanitized` equal, `limit: 2`, the user's rights): one match sets `callerName`
-and `callerId`, several set `callerShared` (naming nobody and offering neither **Open
-contact** nor **Create contact**), and none offers **Create contact**, whose dialog
-pre-fills the number and re-runs the lookup on close. A failed lookup leaves the number
-shown. For a `client:<identity>` caller the card names a colleague instead via
-`res.users.voiceml_phone_identify(identity)` (VoiceML users only: matches only an
-identity of the same `database.uuid` hash and the current company belonging to an active
-internal VoiceML user there, else `False`, shown as "A colleague"), with no contact
-buttons. Lookups apply their result only while `this.session === call`. **Text the
-caller** and **Number card** appear only for an E.164 number and open the
-[conversation](#messages) beside the call and the [number card](#number-card) (without
-**Call** during the call). The call log's own contact match is separate; see
-[Known limitations](limitations.md#calls).
+Layout and buttons are in [During a call](user-guide.md#during-a-call) and
+[Incoming calls](user-guide.md#incoming-calls); lookups apply results only while
+`this.session === call`. For an E.164 `state.remote` (`/^\+\d+$/`) that does not start
+with `client:`, `identifyCaller` runs `searchRead` on `res.partner` (`phone_sanitized`
+equal, `limit: 2`, user rights): one match sets `callerName`/`callerId`, several set
+`callerShared` (no name, no **Open contact**/**Create contact**), none offers **Create
+contact** (dialog pre-fills number, re-looks up on close); failure leaves the number.
+For `client:<identity>` callers `res.users.voiceml_phone_identify(identity)` (VoiceML
+users only: same `database.uuid` hash, current company, active internal VoiceML user,
+else `False` shown as "A colleague") names a colleague without contact buttons. **Text
+the caller** and **Number card** appear only for E.164 numbers and open the
+[thread](#messages) beside the call and the [card](#number-card) (without **Call**
+during a call). Call-log contact matching is separate
+([Known limitations](limitations.md#calls)).
 
 ### Tones
 
-During a connected call the keypad and keyboard digits, `*` and `#` call
-`call.sendDigits(digit)`, one tone per press with no key repeat. Keyboard events are
-ignored while a field, text area, list or editor has focus or Ctrl, Alt or Cmd is held.
-Sent tones are kept in `state.tones` truncated to the last 24 characters (`.slice(-24)`)
-and displayed as "Tones: …" under the caller card. How they are used is in
-[During a call](user-guide.md#during-a-call).
+On a connected call keypad and keyboard digits, `*` and `#` call
+`call.sendDigits(digit)` once per press (no repeat), ignored while a field, text area,
+list or editor has focus or Ctrl, Alt or Cmd is held. `state.tones` keeps the last 24
+characters (`.slice(-24)`) shown as "Tones: …"
+([the guide](user-guide.md#during-a-call)).
 
 ### The systray
 
-The systray reflects call and panel state while the panel is closed or open:
-
-- With a call on screen and the panel closed it shows the connected duration and a red
-  **Hang up** (which rejects the call instead when it is still ringing in).
-- The phone icon carries a bell while a call rings or [waits](#a-call-waiting), a pause
-  sign for a call in the [hold queue](#hold-queue-twilio), the users icon for a pending
-  [conference invitation](#participants-and-invitations), and a red badge with the total
-  unread [conversations](#messages) count, fetched as soon as registration arrives.
-- In [practice](#practice-mode) it carries a **Practice** badge.
-
-User-facing systray behaviour is also in [During a call](user-guide.md#during-a-call).
+With a call on screen and the panel closed it shows connected duration and red **Hang
+up** (rejecting while still ringing in). The phone icon shows a bell on ringing or
+[waiting](#a-call-waiting) calls, a pause sign for a [hold queue](#hold-queue-twilio)
+call, the users icon for a pending
+[conference invitation](#participants-and-invitations), an unread
+[conversation](#messages) badge from registration on, and **Practice** in
+[practice](#practice-mode).
 
 ### Desktop alerts
 
-Enabling alerts calls the browser's Notification permission request; afterwards only
-calls that start ringing while the Odoo page is hidden show a notification, with title
-`"Incoming call"` and body `"Open Odoo to answer."` and no caller identity (see
-[Security model](security.md#the-browser-phone)). Clicking it focuses the Odoo window
-and opens the panel. The notification is closed when the call is answered or ends, and a
-call ringing on a visible page never raises one. Failures say why: an unsupported
-browser gets "This browser cannot show desktop alerts." and a refused permission "The
-browser does not allow desktop alerts for this site. Allow them in the site settings."
-How to turn them on and off is in [Desktop alerts](user-guide.md#desktop-alerts).
+Alerts request Notification permission and fire only for calls starting to ring on a
+hidden page: `"Incoming call"` / `"Open Odoo to answer."`, naming nobody
+([Security model](security.md#the-browser-phone)). Click focuses Odoo and opens the
+panel; answer or end closes the notification. Failure texts are "This browser cannot
+show desktop alerts." and "The browser does not allow desktop alerts for this site.
+Allow them in the site settings." ([guide](user-guide.md#desktop-alerts)).
 
 ### Audio and phone checks
 
-The sliders icon toggles the audio view. Only **Reconnect** calls Odoo — releasing the
-`Device` and signing in again with a fresh `voiceml_phone_registration()` token — and is
-disabled during a call. Device selection and tests run in the browser against the SDK;
-how to use them is in
-[Audio devices and phone checks](user-guide.md#audio-devices-and-phone-checks), and
-their privacy rules in [Security model](security.md#the-browser-phone).
+Only **Reconnect** talks to Odoo (releases `Device`, re-registers via
+`voiceml_phone_registration()`, disabled in a call); devices and tests are local
+([guide](user-guide.md#audio-devices-and-phone-checks),
+[privacy](security.md#the-browser-phone)).
 
-- **Microphone constraint.** A chosen input is passed as
-  `device.audio.setAudioConstraints({deviceId: {ideal: <id>}})`. The SDK opens that
-  microphone only for a call and closes it afterwards; when it is not connected the call
-  falls back to the browser default instead of failing. **Browser default** calls
-  `unsetAudioConstraints()`.
-- **Outputs.** Speaker and ringtone selectors are offered only where
-  `device.audio.isOutputSelectionSupported` is true, and set the SDK's `speakerDevices`
-  and `ringtoneDevices`.
-- **Microphone and speaker tests.** Three seconds of microphone measurement, nothing
-  recorded or sent: on VoiceML via `device.audio.testMicrophone()`, on Twilio via Web
-  Audio level metering in the panel. Outcomes distinguish heard sound, open but silent
-  input, permission refused, no usable device (in use or missing), and a browser lacking
-  the test API. A speaker test uses `device.audio.testOutput()` on VoiceML, and on
-  Twilio `speakerDevices.test()` where output selection is supported, else a
-  browser-generated tone (nothing downloaded). A microphone the browser already blocks
-  is reported on opening where the browser exposes permission state, without opening it.
-- **Audio details (VoiceML).** `runDiagnostics()` reports microphone access, reported
-  input/output counts, output-selection support and hardware-controls support; it opens
-  no microphone, plays nothing and keeps no device identifiers.
-- **Device names and permission.** Until the page may use the microphone the browser
-  withholds device labels, so lists show numbered placeholders. **Allow the microphone**
-  requests capture once, closes it immediately and re-reads the labels.
-- **Persistence and hot-plug.** Choices are stored in local storage under
-  `voiceml.phone.audio:<user id>` and applied to every `Device` the panel creates. Lists
-  follow `devicechange` events. A chosen device that is currently absent stays selected
-  while the browser default is used; a device that cannot be used when chosen shows
-  "This device could not be used." and is not stored.
+- **Constraints.** Chosen microphone:
+  `device.audio.setAudioConstraints({deviceId: {ideal: <id>}})` — opened by the SDK only
+  for a call and closed after, falling back to default if absent; **Browser default**
+  calls `unsetAudioConstraints()`. Speaker and ringtone appear only if
+  `device.audio.isOutputSelectionSupported` and set `speakerDevices` and
+  `ringtoneDevices`.
+- **Tests.** Microphone test measures three seconds, records and sends nothing:
+  `device.audio.testMicrophone()` on VoiceML, Web Audio level bar on Twilio. Results
+  separate heard sound, open-but-silent, permission refused, no usable device and
+  unsupported browser, and report an already-blocked permission on open without opening
+  the mic. Speaker test: `device.audio.testOutput()` on VoiceML; on Twilio
+  `speakerDevices.test()` where outputs can be chosen, else a browser tone (nothing
+  downloaded).
+- **Audio details (VoiceML).** `runDiagnostics()` reports mic access, input/output
+  counts, output selection and hardware-key support; opens no mic, plays nothing, stores
+  no device ids.
+- **Naming and persistence.** Labels are withheld by the browser until mic permission:
+  **Allow the microphone** captures once, closes at once and re-lists. Choices live in
+  local storage `voiceml.phone.audio:<user id>` applied to every `Device`; lists follow
+  `devicechange`. An absent chosen device stays chosen with the default used; an
+  unusable choice shows "This device could not be used." and is not stored.
 
-**Call check.** **Check calls** runs a real test call through `Device.runPreflight()` on
-a separate `Device` instance to measure sign-in, network and audio in both directions,
-without ringing anybody or using the microphone:
+**Call check.** Runs `Device.runPreflight()` on its own `Device` instance (sign-in,
+network and audio both ways, ringing nobody, no microphone) for about 20 seconds:
 
-- `res.users.voiceml_phone_check()` mints a token that lives five minutes and carries a
-  single-use ticket as a TwiML App parameter; its identity is the user's with `_check`
-  appended. That identity is never rung (the SDK's preflight declines what rings its own
-  device), and it cannot redeem a real call's ticket nor vice versa.
-- Odoo answers the ticket's Voice URL request with a `<Say>` message and hangs up. No
-  `voiceml.call` is created; the provider bills the test as a browser call.
-- The check does not start during a call, and an incoming or placed call stops it.
-  **Stop** or closing the audio view also ends it.
-- The panel reports overall success with delay, jitter, packet loss and quality, or
-  which stage failed: sign-in, TwiML App or network.
-- On Twilio `runPreflight()` downloads the SDK's default sounds and `cowbell.mp3` from
-  `https://sdk.twilio.com/js/client/sounds/releases/1.0.0/` (normal registration and
-  call sounds are served locally by Odoo). A strict `connect-src` or `media-src` CSP or
-  an offline network must therefore allow `https://sdk.twilio.com` for the check to run.
+- `res.users.voiceml_phone_check()` issues a five-minute token with a single-use TwiML
+  App ticket parameter and identity `<identity>_check`. That identity is never rung (SDK
+  preflight declines calls ringing its device) and neither its ticket nor real tickets
+  cross-redeem ([Security model](security.md#the-browser-phone)).
+- Odoo answers its ticket with `<Say>` and hang-up: no `voiceml.call` row, billed as a
+  browser call by the provider.
+- Blocked during a call and stopped by an incoming or placed call, **Stop** or closing
+  the audio view. Reports delay, jitter, packet loss and quality, or failure of sign-in,
+  TwiML App or network.
+- Twilio preflight downloads SDK sounds and `cowbell.mp3` from
+  `https://sdk.twilio.com/js/client/sounds/releases/1.0.0/` (normal sounds are local): a
+  strict `connect-src`/`media-src` CSP or offline network must allow
+  `https://sdk.twilio.com` for the check.
 
 ### Mute and hang-up keys
 
-On VoiceML the panel binds browser hardware mute and hang-up keys through
-`device.audio.hardwareControls`, which sits on the Media Session (`togglemicrophone` and
-`hangup`):
-
-- Taken when a call is answered, only in the tab holding the audio, and released when no
-  answered call is on screen. Ringing calls are never answered or declined by a key.
-- They share the **Mute** state and follow the active line after **Switch** or **Hold
-  and answer**. Absent browser/OS support simply means no key events; **Audio details**
-  reports support. Twilio's SDK has no equivalent, so the keys are unused on Twilio.
-
-When an in-use microphone or speaker is unplugged (SDK `deviceChange` listing lost
-devices), the panel shows "A microphone or speaker in use was disconnected. The phone
-uses the browser's default device." (also in
-[Audio devices and phone checks](user-guide.md#audio-devices-and-phone-checks)).
+VoiceML binds headset/system mute and hang-up via `device.audio.hardwareControls` (Media
+Session `togglemicrophone`, `hangup`): taken on answer only in the audio tab, released
+with no answered call, never answering or rejecting a ring, sharing **Mute** state and
+following **Switch** or Hold and answer; **Audio details** reports support, Twilio's SDK
+has none. An unplugged in-use device (SDK `deviceChange` listing lost devices) shows the
+guide's default-device notice
+([Audio devices](user-guide.md#audio-devices-and-phone-checks)).
 
 ### Call errors
 
-A failed call is cleared with a notice chosen by its SDK error code. What the user
-should do for each notice is in [If a call fails](user-guide.md#if-a-call-fails).
+Failed calls clear with a notice keyed by SDK error code; user remedies are in
+[If a call fails](user-guide.md#if-a-call-fails).
 
-| SDK error | Notice                                                                                        |
-| --------- | --------------------------------------------------------------------------------------------- |
-| 31401     | The browser refused the microphone. Allow it for this site, then call again.                  |
-| 31402     | No microphone could be used. Check that one is connected and not used by another application. |
-| 31003     | The connection to the phone server timed out. Check the network or the firewall.              |
-| 31005     | The connection to the phone server was lost. Check the network or the firewall.               |
-| 53405     | The call's audio could not be connected. The network may block it: check the firewall.        |
-| Any other | The phone could not complete the call.                                                        |
+- `31401`: "The browser refused the microphone. Allow it for this site, then call
+  again."
+- `31402`: "No microphone could be used. Check that one is connected and not used by
+  another application."
+- `31003`: "The connection to the phone server timed out. Check the network or the
+  firewall."
+- `31005`: "The connection to the phone server was lost. Check the network or the
+  firewall."
+- `53405`: "The call's audio could not be connected. The network may block it: check the
+  firewall."
+- Any other code, or `device.connect()` failing to yield a call: "The phone could not
+  complete the call."
 
-A `device.connect()` that never yields a call also gets "The phone could not complete
-the call.". Not every SDK `error` ends a call (for example a failed tone send): the
-panel queries `call.status()`. If the call is still up it stays on screen with "The
-phone reported a problem with the call."; a fatal audio failure (53405) ends the call
-first and the notice is still shown.
+Not every SDK `error` ends a call (a failed tone send does not): the panel checks
+`call.status()`. A live call stays on screen with "The phone reported a problem with the
+call."; fatal audio failure (53405) ends it first and still shows its notice.
 
 ### A lost connection during a call
 
-Both SDKs attempt to recover a dropped network path by themselves and emit
-`reconnecting` and `reconnected`; what the user sees is in
-[If the connection drops during a call](user-guide.md#if-the-connection-drops-during-a-call).
-While reconnecting, the panel, the [mini phone](#mini-phone) and
-[following tabs](#several-tabs) show "Connection lost. Reconnecting…" (the
-[other line](#the-other-line-voiceml) shows it in its own banner):
-
-- **Mute**, keypad tones and **Hang up** remain enabled. Hold, transfer, consult, park,
-  record, conference and the second line are disabled until the call reconnects.
-- On `reconnected` the banner clears and mute and hold states re-sync from the SDK call.
-- If recovery fails the SDK ends the call and the panel reports the error under
-  [Call errors](#call-errors). The header's **Offline** state is independent of this
-  in-call reconnection.
+Both SDKs recover dropped paths themselves (`reconnecting`, `reconnected`
+[guide](user-guide.md#if-the-connection-drops-during-a-call)). Meanwhile the guide's
+reconnecting banner shows on the panel, [mini phone](#mini-phone) and
+[other tabs](#several-tabs) (other line in its banner). **Mute**, tones and **Hang up**
+stay enabled; hold, transfer, consult, park, record, conference and second line wait. On
+reconnect mute and hold re-sync from the SDK call; unrecoverable failure ends the call
+with a [call error](#call-errors). Header **Offline** is separate.
 
 ### Call quality
 
-The SDK's `warning` and `warning-cleared` events drive two in-call banners in both the
-panel and the mini phone; user guidance is in
-[If the sound is bad](user-guide.md#if-the-sound-is-bad):
+`warning` and `warning-cleared` events drive banners in panel and mini phone
+([guide](user-guide.md#if-the-sound-is-bad)): any network warning (`high-jitter`,
+`high-rtt`, `low-mos`, packet loss) shows "The network is poor: the sound may break
+up."; `constant-audio-input-level` alone while not muted shows "Your microphone sends no
+sound. Check that it is not muted." `constant-audio-output-level` is ignored. Banners
+clear with the last matching warning, hide during hold or reconnect, and track per line.
+Only warning names are read: metrics and addresses are never shown, logged or sent.
 
-| Notice                                                      | Trigger                                                                              |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| The network is poor: the sound may break up.                | Any active network warning (`high-jitter`, `high-rtt`, `low-mos`, packet loss, etc.) |
-| Your microphone sends no sound. Check that it is not muted. | `constant-audio-input-level` alone, while the user has not muted the call            |
-
-`constant-audio-output-level` is ignored (the remote party may be silent). Banners clear
-when the last matching warning clears, are suppressed during hold or reconnect, and are
-tracked separately for each line. Only the warning name is read: metrics and network
-addresses from the event are never displayed, logged or sent to Odoo.
-
-**Feedback (`call.postFeedback()`).** After an answered call the panel offers a rating
-unless the call was a conference or practice call: thumb up posts score 5; thumb down
-collects a reason (choppy sound, one side heard nothing, long delay, noise, echo, call
-dropped) and posts score 1 with that issue. The SDK sends it to the provider; Odoo
-receives and stores nothing, and nothing is sent unless the user clicks.
+**Feedback (`call.postFeedback()`).** After an answered non-conference, non-practice
+call, thumb up sends score 5 and thumb down with a reason (choppy, one side silent,
+delay, noise, echo, dropped) sends score 1 plus issue to the provider through the SDK;
+Odoo keeps nothing and nothing goes unless clicked.
 
 ## Calls from the browser
 
