@@ -32,6 +32,22 @@ jobs:
         run: python3 scripts/test_check_docs_single_home.py
       - name: Check unreleased dependencies
         run: python3 scripts/check_unreleased_deps.py requirements.txt test-requirements.txt
+  packages:
+    runs-on: ubuntu-latest
+    name: Build add-on packages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Test the package file-list check
+        run: python3 scripts/test_check_addon_packages.py
+      - name: Install the build front end
+        run: python3 -m pip install build==1.6.1
+      - name: Build each add-on and compare its files with the repository
+        run: python3 scripts/check_addon_packages.py
   test:
     runs-on: ubuntu-22.04
     container: ${{ matrix.container }} # zizmor: ignore[unpinned-images]
