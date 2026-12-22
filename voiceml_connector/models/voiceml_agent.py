@@ -139,14 +139,19 @@ class VoiceMLAgent(models.Model):
         [("Google", "Google"), ("Deepgram", "Deepgram")]
     )
     per_call_provider = fields.Boolean(compute="_compute_provider_flags")
-    extended_relay = fields.Boolean(compute="_compute_provider_flags")
+    honours_interruptible = fields.Boolean(compute="_compute_provider_flags")
+    honours_speech_timeout = fields.Boolean(compute="_compute_provider_flags")
 
     @api.depends("company_id.voiceml_provider")
     def _compute_provider_flags(self):
         for agent in self:
             current = profile.get(self.env, agent.company_id.voiceml_provider)
+            honoured = current["relay_attributes"]
             agent.per_call_provider = current["provider_attributes"] == "per_call"
-            agent.extended_relay = current["relay_attributes"] == "*"
+            agent.honours_interruptible = honoured == "*" or "interruptible" in honoured
+            agent.honours_speech_timeout = (
+                honoured == "*" or "speechTimeout" in honoured
+            )
 
     @api.constrains(
         "language",
