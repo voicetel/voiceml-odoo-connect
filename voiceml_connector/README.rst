@@ -1,6 +1,6 @@
-=================
-VoiceML Connector
-=================
+=======================
+VoiceML/TwiML connector
+=======================
 
 .. 
    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -19,23 +19,39 @@ VoiceML Connector
 
 |badge1| |badge2|
 
-Connects Odoo to `VoiceTel <https://voicetel.com>`__
-`VoiceML <https://voicetel.com/voiceml/>`__ and Twilio: inbound call
-routing to users, ring groups, queues, spoken menus, apps or AI voice
-agents, with call logging, recordings, voicemail and transcripts. A
-WebRTC browser phone runs the provider's RTC SDK (the VoiceML RTC SDK is
-bundled on VoiceML; ``voiceml_twilio_phone`` brings Twilio's on a Twilio
-company), with click-to-call, hold, transfer, conferencing and parking.
-SMS and picture messages work in Odoo's composer and in the panel; AI
-voice agents run through the separate ``voiceml_relay`` service, and
-``voiceml_crm`` optionally links calls to leads and opportunities. SIP
-domains, extensions, credential lists, IP access, trunking and BYOC can
-be loaded from the provider account and managed in Odoo. Read the
-`documentation
-index <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/README.md>`__
-or the `feature
-overview <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0>`__
-in the repository.
+Connects self-hosted Odoo 19 and 20 Community to VoiceTel or Twilio:
+inbound call routing to users, ring groups, queues, spoken menus, apps
+or AI voice agents, with call logging, recordings, voicemail and
+transcripts. A WebRTC browser phone runs the provider's RTC SDK (the
+VoiceML RTC SDK is bundled for VoiceTel; ``voiceml_twilio_phone`` brings
+Twilio's for a company using Twilio), with click-to-call, hold,
+transfer, conferencing and parking. SMS and picture messages work in
+Odoo's composer and in the panel; AI voice agents run through the
+separate ``voiceml_relay`` service, and ``voiceml_crm`` optionally links
+calls to leads and opportunities. SIP domains, extensions, credential
+lists, IP access, trunking and BYOC can be loaded from the provider
+account and managed in Odoo. The module requires a self-hosted Odoo 19
+or 20 Community installation and a VoiceTel or Twilio account; each Odoo
+version has its own release (branches ``19.0`` and ``20.0``); it is not
+available on Odoo Online SaaS because it includes Python code. Python
+package requirements are listed in ``requirements.txt``. The store
+summary in ``static/description/index.html`` is maintained manually with
+local images and styles. Project:
+`voicetel/voiceml-odoo-connect <https://github.com/voicetel/voiceml-odoo-connect>`__.
+Provider: `VoiceTel <https://voicetel.com>`__. Privacy: `VoiceTel
+privacy policy <https://voicetel.com/legal/#privacy>`__. For connector
+or add-on issues, open a ticket through `GitHub
+Issues <https://github.com/voicetel/voiceml-odoo-connect/issues>`__ with
+the module name and version, steps to reproduce, and the expected and
+actual behavior. Please use GitHub rather than support email for these
+issues. For VoiceTel service or account issues, email
+support@voicetel.com. VoiceTel does not support Twilio's products or
+TwiML itself; for Twilio account, API, TwiML or service issues, contact
+`Twilio Support <https://help.twilio.com>`__. This project is
+community-driven and source-available. We welcome
+`issues <https://github.com/voicetel/voiceml-odoo-connect/issues>`__ and
+`pull
+requests <https://github.com/voicetel/voiceml-odoo-connect/pulls>`__.
 
 **Table of contents**
 
@@ -45,21 +61,20 @@ in the repository.
 Installation
 ============
 
-Install **VoiceML Connector** (``voiceml_connector``) on Odoo Community;
-add **VoiceML CRM** (``voiceml_crm``) for links to leads and
-opportunities. On a Twilio company, add ``voiceml_twilio_phone`` for the
-browser phone on Twilio's Voice JavaScript SDK; on VoiceML the VoiceML
-RTC SDK is already bundled. For AI voice agents, also deploy
-``voiceml_relay`` behind a public ``wss://`` reverse proxy; calls, the
-browser phone and SMS work without it. Python packages, Odoo module
-dependencies, the Docker Compose quickstart and relay deployment steps
-are in `Installation and
-deployment <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/installation.md>`__.
-Read
-`Upgrading <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/upgrading.md>`__
-before every upgrade, or follow `Getting
-started <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/getting-started.md>`__
-for a first call.
+Install **VoiceML/TwiML connector** (``voiceml_connector``) on
+self-hosted Odoo 19 and 20 Community; it is not available on Odoo Online
+SaaS because it includes Python code. Add **VoiceML CRM**
+(``voiceml_crm``) for links to leads and opportunities. Install the
+Python packages listed in ``requirements.txt``, including
+``voiceml>=0.9.9``, before installing the module. For a company using
+Twilio, add ``voiceml_twilio_phone`` for the browser phone on Twilio's
+Voice JavaScript SDK; for VoiceTel the VoiceML RTC SDK is already
+bundled. For AI voice agents, also deploy ``voiceml_relay`` behind a
+public secure WebSocket reverse proxy; calls, the browser phone and SMS
+work without it. Provider webhooks require a public HTTPS
+``web.base.url`` and a TLS-terminating proxy with ``proxy_mode = True``.
+Installation, deployment and upgrade runbooks are maintained in
+``docs/installation.md`` and ``docs/upgrading.md``.
 
 Configuration
 =============
@@ -67,42 +82,34 @@ Configuration
 Settings are per company under **Settings › VoiceML** (system
 administrators); **VoiceML › Configuration** holds numbers, caller IDs,
 menus, queues, apps, agents and SIP. ``web.base.url`` must be the public
-``https://`` URL the provider calls, set and frozen, and Odoo must run
-behind a TLS-terminating proxy with ``proxy_mode = True``. After
-entering the account, press **Sync Account**, choose a default caller
-ID, set each user's **VoiceML Phone**, route numbers, then set up
-**Browser Phone** and press **Route Browser Calls to Odoo**. The full
-setup order and browser phone procedure are in
-`Configuration <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/configuration.md>`__.
-Managing the account's SIP configuration is in
-`SIP <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sip.md>`__,
-and known limits and numbers are in `Known
-limitations <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/limitations.md>`__.
+HTTPS URL the provider calls, set and frozen, and Odoo must run behind a
+TLS-terminating proxy with ``proxy_mode = True``. After entering the
+account, press **Sync Account**, choose a default caller ID, set each
+user's **VoiceML Phone**, route numbers, then set up **Browser Phone**
+and press **Route Browser Calls to Odoo**. The full setup order and
+browser phone procedure are maintained in ``docs/configuration.md``. SIP
+administration is maintained in ``docs/sip.md``, and known limits and
+numbers are maintained in ``docs/limitations.md``.
 
 Usage
 =====
 
 Everyday work with calls, the panel, colleagues and contacts, transfer,
-conferencing, queues, parking and call activities is in the `User
-guide <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/user-guide.md>`__.
-Sending and receiving text and picture messages from the composer or the
-panel's **Messages** tab is covered in
-`SMS <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sms.md>`__.
-AI voice agents, including consent-gated calls to a contact, are covered
-in `AI voice
-agents <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/ai-agents.md>`__.
-Extensions and SIP lines are covered in
-`SIP <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sip.md>`__;
-with ``voiceml_crm``, open **VoiceML Calls** on a lead or opportunity or
-press **Call via Callback**.
+conferencing, queues, parking and call activities is maintained in
+``docs/user-guide.md``. Sending and receiving text and picture messages
+from the composer or the panel's **Messages** tab is maintained in
+``docs/sms.md``. AI voice agents, including consent-gated calls to a
+contact, are maintained in ``docs/ai-agents.md``. Extensions and SIP
+lines are maintained in ``docs/sip.md``; with ``voiceml_crm``, open
+**VoiceML Calls** on a lead or opportunity or press **Call via
+Callback**.
 
 Known issues / Roadmap
 ======================
 
 - A settings button to mint the relay's API key (today minting uses the
   documented Odoo shell command).
-- Known limits and gaps are listed in `Known
-  limitations <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/limitations.md>`__.
+- Known limits and gaps are maintained in ``docs/limitations.md``.
 
 Bug Tracker
 ===========

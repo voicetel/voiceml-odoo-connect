@@ -1,4 +1,4 @@
-Everyday work with calls, the panel, colleagues and contacts, transfer, conferencing, queues, parking and call activities is in the [User guide](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/user-guide.md).
-Sending and receiving text and picture messages from the composer or the panel's **Messages** tab is covered in [SMS](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sms.md).
-AI voice agents, including consent-gated calls to a contact, are covered in [AI voice agents](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/ai-agents.md).
-Extensions and SIP lines are covered in [SIP](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sip.md); with `voiceml_crm`, open **VoiceML Calls** on a lead or opportunity or press **Call via Callback**.
+Everyday work with calls, the panel, colleagues and contacts, transfer, conferencing, queues, parking and call activities is maintained in `docs/user-guide.md`.
+Sending and receiving text and picture messages from the composer or the panel's **Messages** tab is maintained in `docs/sms.md`.
+AI voice agents, including consent-gated calls to a contact, are maintained in `docs/ai-agents.md`.
+Extensions and SIP lines are maintained in `docs/sip.md`; with `voiceml_crm`, open **VoiceML Calls** on a lead or opportunity or press **Call via Callback**.
