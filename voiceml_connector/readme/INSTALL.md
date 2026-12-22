@@ -21,12 +21,11 @@ Before any upgrade, bring the Python package up to date:
 `pip install --upgrade "voiceml>=0.9.9" packaging`. Odoo refuses to upgrade the module with an
 older one.
 
+Update with `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the modules
+installed). The runbook and the note for each release are in `docs/upgrading.md`; two
+need action afterwards: 19.0.2.0.0, where a VoiceML company sets the browser phone up
+again, and 19.0.2.2.0, where **Route Browser Calls to Odoo** is pressed again.
+
 To move a database from Odoo 19, first update the connector there to its latest version
 from the `19.0` branch: its upgrade steps run on Odoo 19 only. Then upgrade the database
 to Odoo 20 and update the module with the code of the `20.0` branch.
-
-When upgrading a database that is already on Odoo 20 to 20.0.2.37.0, two migrations
-run: one leaves one default caller ID per company (a validated one first, otherwise the
-oldest) before a unique index is added, and one moves each automatically created SMS
-contact, named after its number and with no company, to the one company its texts
-belong to.
