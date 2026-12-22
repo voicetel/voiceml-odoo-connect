@@ -97,7 +97,7 @@ class TestVoiceMLCallLink(VoiceMLCase):
             second.message_ids.filtered(lambda msg: "completed, 42" in msg.body)
         )
 
-    def test_fallback_click_to_call_without_lead_id_leaves_ambiguous_leads_unlinked(self):
+    def test_fallback_without_lead_id_leaves_duplicates_unlinked(self):
         first = self._lead("First duplicate")
         second = self._lead("Second duplicate")
 
