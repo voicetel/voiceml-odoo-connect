@@ -141,7 +141,7 @@ voiceml_connector/
 
 The VoiceML RTC SDK is loaded on demand when the phone registers, not in the asset
 bundle. The optional add-on `voiceml_twilio_phone` holds Twilio's Voice JavaScript SDK
-2.19.1, its loader, and one legacy route, `/voiceml/webhook/twilio/app`, which answers
+2.19.2, its loader, and one legacy route, `/voiceml/webhook/twilio/app`, which answers
 TwiML Apps that still point at the address used before 19.0.2.0.0. It has no models or
 settings of its own. See [Browser phone](browser-phone.md).
 

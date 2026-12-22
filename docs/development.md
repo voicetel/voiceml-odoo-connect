@@ -37,7 +37,7 @@ voiceml_connector/static/lib/voiceml-rtc/
 ├── VERSION                 the bundled npm release
 └── LICENSE                 MIT with the Commons Clause restriction, VoiceTel
 voiceml_twilio_phone/static/lib/twilio-voice/
-├── twilio.min.js           Twilio's Voice JavaScript SDK 2.19.1
+├── twilio.min.js           Twilio's Voice JavaScript SDK 2.19.2
 ├── VERSION                 the bundled npm release
 └── LICENSE.md
 ```

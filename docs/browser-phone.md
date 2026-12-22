@@ -14,7 +14,7 @@ The browser runs the provider's official RTC SDK. Odoo has no phone stack of its
 | Provider | SDK                                                                                                                                | Shipped by                                                                                                                                      |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | VoiceML  | [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) (`@voicetel.com/voiceml-rtc`), whose browser bundle includes sip.js | `voiceml_connector`, in `static/lib/voiceml-rtc/voiceml-rtc.min.js`; see [bundled version](../voiceml_connector/static/lib/voiceml-rtc/VERSION) |
-| Twilio   | Twilio's [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript) 2.19.1 (`@twilio/voice-sdk`)                    | The optional add-on [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md)                                                                 |
+| Twilio   | Twilio's [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript) 2.19.2 (`@twilio/voice-sdk`)                    | The optional add-on [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md)                                                                 |
 
 Both bundles are shipped unmodified from their published npm packages. The VoiceML RTC
 SDK's licence (MIT with the Commons Clause restriction, VoiceTel) is in
@@ -2088,7 +2088,7 @@ RPCs. On Twilio, Twilio's SDK uses Twilio's own endpoints; see Twilio's
 ## On a Twilio company
 
 Install [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md) beside the
-connector. It contains Twilio's Voice JavaScript SDK 2.19.1, its loader, which registers
+connector. It contains Twilio's Voice JavaScript SDK 2.19.2, its loader, which registers
 it as the browser phone's SDK for a Twilio company, and the route
 `/voiceml/webhook/twilio/app`, the TwiML App's address before 19.0.2.0.0. Everything
 else (the settings, the token, the tickets, the hold queue, transfer and parking, the
