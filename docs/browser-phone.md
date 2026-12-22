@@ -101,16 +101,18 @@ The identity is
 is unique per database, company and user, so two databases on one account never ring
 each other's users. It is also the name of the user's hold queue on Twilio.
 
-The browser never receives the signing secret, a SIP password, or call data. The panel
-renews the token before it expires (`tokenWillExpire`, then `updateToken`), and again
-after an expired-token error (VoiceML 31205 or Twilio 20104), for example when the
-computer wakes. Concurrent notices share one renewal per device. If Odoo is temporarily
-unreachable, renewal retries with backoff while the SDK keeps its current token. A
-response for a device that has been replaced or signed out is ignored. A sign-in the
-platform refuses (20101, 31201, 31202, 31203, 31207) shows "Sign-in refused" with a
-**Retry** button. The SDK reconnects by itself after a network loss; the panel shows
-**Offline** until it is registered again. `closeProtection` asks before a tab with a
-call is closed.
+The browser never receives the signing secret or a SIP password. The access token
+contains no call data; the panel's authenticated requests return only the signed-in
+user's own held calls, queue entries, invitations, recent calls, messages and
+number-card history. The panel renews the token before it expires (`tokenWillExpire`,
+then `updateToken`), and again after an expired-token error (VoiceML 31205 or Twilio
+20104), for example when the computer wakes. Concurrent notices share one renewal per
+device. If Odoo is temporarily unreachable, renewal retries with backoff while the SDK
+keeps its current token. A response for a device that has been replaced or signed out is
+ignored. A sign-in the platform refuses (20101, 31201, 31202, 31203, 31207) shows
+"Sign-in refused" with a **Retry** button. The SDK reconnects by itself after a network
+loss; the panel shows **Offline** until it is registered again. `closeProtection` asks
+before a tab with a call is closed.
 
 ## The panel
 
