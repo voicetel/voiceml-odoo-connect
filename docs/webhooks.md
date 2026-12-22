@@ -1,7 +1,7 @@
 # Webhook reference
 
 For the developer reading or extending a route. Before: [Call routing](call-routing.md).
-The models the routes write: [Data model](data-model.md).
+Next: [Data model](data-model.md) or [Browser phone](browser-phone.md).
 
 Every route the module exposes, with the parameters it reads and what it answers.
 Parameter names are the ones Twilio documents for the corresponding request.
@@ -344,9 +344,8 @@ phone's own recordings, started from the panel or by the company's **Always** po
 `RecordingStatusCallback` when it starts a recording through the REST API. With the
 `voiceml_twilio_phone` add-on, `/voiceml/webhook/twilio/app` answers like
 `/voiceml/webhook/phone/app`, for a TwiML App still routed to its address before
-19.0.2.0.0. They follow the common rules above and are described in
-[Browser phone](browser-phone.md#webhooks). Inbound queues add signed wait, leave and
-fallback routes: `/voiceml/webhook/queue/wait/<id>` reports position and timeout,
+19.0.2.0.0. They follow the common rules above. Inbound queues add signed wait, leave
+and fallback routes: `/voiceml/webhook/queue/wait/<id>` reports position and timeout,
 `/voiceml/webhook/queue/left/<id>` handles abandon, bridge, control redirects and
 fallback outcomes, `/voiceml/webhook/queue/agent/<id>` rings the selected agent for the
 exact dequeued caller, `/voiceml/webhook/queue/answered/<id>` links the answered agent
