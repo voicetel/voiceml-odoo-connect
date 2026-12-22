@@ -84,7 +84,7 @@ def main(argv: list[str]) -> int:
     root = Path(argv[1]).resolve() if len(argv) > 1 else Path.cwd()
     names = addons(root)
     if not names:
-        print(f"{root}: no add-on with a pyproject.toml", file=sys.stderr)
+        sys.stderr.write(f"{root}: no add-on with a pyproject.toml\n")
         return 1
     failed = False
     for addon in names:
@@ -92,16 +92,17 @@ def main(argv: list[str]) -> int:
             try:
                 wheel = build_wheel(root, addon, Path(scratch))
             except (subprocess.CalledProcessError, ValueError) as exc:
-                print(f"{addon}: the wheel could not be built: {exc}", file=sys.stderr)
+                sys.stderr.write(f"{addon}: the wheel could not be built: {exc}\n")
                 failed = True
                 continue
             packaged = packaged_files(wheel)
             problems = compare(addon, tracked_files(root, addon), packaged)
-        for problem in problems:
-            print(problem, file=sys.stderr)
+        sys.stderr.write("".join(f"{problem}\n" for problem in problems))
         failed = failed or bool(problems)
         if not problems:
-            print(f"{addon}: {wheel.name} holds its {len(packaged)} tracked files")
+            sys.stdout.write(
+                f"{addon}: {wheel.name} holds its {len(packaged)} tracked files\n"
+            )
     return 1 if failed else 0
 
 
