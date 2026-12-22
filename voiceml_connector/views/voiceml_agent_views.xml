@@ -60,10 +60,17 @@
                         </group>
                     </group>
                     <group name="provider">
-                        <field name="extended_relay" invisible="1" />
+                        <field name="honours_interruptible" invisible="1" />
+                        <field name="honours_speech_timeout" invisible="1" />
                         <field name="per_call_provider" invisible="1" />
-                        <field name="interruptible" invisible="not extended_relay" />
-                        <field name="speech_timeout" invisible="not extended_relay" />
+                        <field
+                            name="interruptible"
+                            invisible="not honours_interruptible"
+                        />
+                        <field
+                            name="speech_timeout"
+                            invisible="not honours_speech_timeout"
+                        />
                         <field name="tts_provider" invisible="not per_call_provider" />
                         <field
                             name="transcription_provider"
