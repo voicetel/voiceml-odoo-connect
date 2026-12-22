@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0-20261215\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 23:04+0000\n"
-"PO-Revision-Date: 2026-12-22 23:04+0000\n"
+"POT-Creation-Date: 2026-12-22 23:14+0000\n"
+"PO-Revision-Date: 2026-12-22 23:14+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -3283,6 +3283,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "Choose a target model to create records from calls."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "Choose a timezone."
 msgstr ""
 
@@ -5268,11 +5274,6 @@ msgstr ""
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__direction__inbound
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_phone_call__direction__inbound
 msgid "Inbound"
-msgstr ""
-
-#. module: voiceml_connector
-#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_number_view_form
-msgid "Inbound SMS"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7300,6 +7301,11 @@ msgid "Recording too large or empty"
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_number_view_form
+msgid "Records from Calls and SMS"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_extension_view_list
@@ -7775,6 +7781,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_activation_code__server
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__server
 msgid "Server"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call_recording__session_id
+msgid "Session"
 msgstr ""
 
 #. module: voiceml_connector
@@ -9908,6 +9919,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_sms_sms__voiceml_number_id
 msgid "VoiceML Sender"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_sms__voiceml_sender_removed
+msgid "VoiceML Sender Removed"
 msgstr ""
 
 #. module: voiceml_connector
