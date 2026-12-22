@@ -98,10 +98,10 @@ ring group they were a member of at the time. An internal call is thus seen by i
 users and by administrators. Other calls answered by an agent are visible to
 administrators. A user sees the browser recordings of exactly the calls they see.
 
-The rules are loaded once and are not overwritten by a module update. Databases
-installed before 19.0.1.1.0 get the ring-group clause of the own-calls rule from the
-19.0.1.1.0 migration, which runs when the module is upgraded, and databases installed
-before 19.0.2.2.0 its **Colleague** clause from the 19.0.2.2.0 migration.
+Odoo 20 keeps access rights and these rules in one list, `security/ir.access.csv`: a
+line with a group allows an operation on the records of its domain, and a line without
+one restricts everybody to the records of their companies. A module update brings the
+list up to date.
 
 ## Technical users
 
