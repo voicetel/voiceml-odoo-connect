@@ -64,6 +64,7 @@ class VoiceMLMenu(models.Model):
                 "Gather",
                 E("Say", prompt[:1600]),
                 numDigits=1,
+                finishOnKey="",  # # is a selectable menu option
                 timeout=self.timeout,
                 action=action,
             )
