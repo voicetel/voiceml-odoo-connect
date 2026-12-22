@@ -49,7 +49,6 @@ MAX_AUDIO_TRIES = 5
 # a price that has not arrived after this many polls is given up on
 MAX_PRICE_TRIES = 12
 DURATION = re.compile(r"[0-9]{1,6}")
-_MISSING_LINK_MSG = "The record linked to this call no longer exists."
 # per kind of audio: the fields that say it was given up on, and how often it failed
 AUDIO_STATE = {
     "recording": ("audio_skipped", "audio_tries"),
@@ -605,7 +604,9 @@ class VoiceMLCall(models.Model):
             else None
         )
         if not target:
-            raise UserError(_MISSING_LINK_MSG)
+            raise UserError(
+                self.env._("The record linked to this call no longer exists.")
+            )
         target.check_access("read")
         return {
             "type": "ir.actions.act_window",
