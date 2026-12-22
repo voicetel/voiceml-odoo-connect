@@ -19,6 +19,10 @@ Each Odoo version has its own branch: [`19.0`](https://github.com/voicetel/voice
 
 > **Status:** The Odoo modules and the relay are covered by automated tests that run against mock providers, under both provider profiles. Live provider verification is complete. See [Current limitations](#current-limitations) and [Verification](#verification).
 
+![The browser phone ringing over a contact's page in Odoo, with the caller's name and the Answer and Reject buttons](docs/images/incoming-call.png)
+
+*The browser phone on a contact's page. The call log, AI agent transcripts, CRM and settings are in the [screenshots](docs/screenshots.md); all names and numbers in them are fictional.*
+
 ## 📚 Table of Contents
 
 - [🏗️ How it works](#how-it-works)
@@ -536,6 +540,7 @@ docs/                         Architecture, installation, configuration and refe
 
 | You want to | Read |
 | --- | --- |
+| See what it looks like | [Screenshots](docs/screenshots.md) |
 | Understand how the pieces fit | [Architecture](docs/architecture.md) |
 | Install Odoo, the modules and the relay | [Installation and deployment](docs/installation.md) |
 | Set up the account, users, numbers and agents | [Configuration](docs/configuration.md) |

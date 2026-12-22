@@ -19,3 +19,23 @@ download and confirms that the vendored files match the published npm release
 the registry metadata could also forge the integrity value. Pin the reviewed commit
 after checking the upstream release notes and diff; do not treat a green check as proof
 of publisher authenticity.
+
+## Taking the screenshots again
+
+`screenshots/run.sh` takes the pictures of
+[`docs/screenshots.md`](../docs/screenshots.md) and writes them to `docs/images`. It
+needs Docker and the browser-test image:
+
+```bash
+docker build -t voiceml-odoo:test docker/odoo
+docker build --build-arg BASE=voiceml-odoo:test -t voiceml-odoo:test-chrome docker/odoo-test
+bash scripts/screenshots/run.sh                 # all of them
+bash scripts/screenshots/run.sh call-log menu   # only these
+```
+
+It installs the modules in a throwaway database, fills it with the fictional data of
+`screenshots/seed.py`, and drives headless Chrome with `screenshots/capture.py`. The
+containers are on an internal Docker network and cannot reach a provider; the browser
+phone runs on the module's own simulated phone. Look at every picture before you commit
+it, and keep the data fictional: made-up names, 555-0100 to 555-0199 numbers and
+`example.com` addresses.
