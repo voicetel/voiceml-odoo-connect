@@ -47,6 +47,27 @@ const CONFERENCE = "voiceml_phone/conference";
 const SIGN_IN_REFUSED = new Set([20101, 31201, 31202, 31203, 31207]);
 // Twilio and VoiceML respectively.
 const TOKEN_EXPIRED = new Set([20104, 31205]);
+// Twilio's default call sounds served by Odoo instead of sdk.twilio.com. Every
+// Device.SoundName is listed: the SDK preloads all of them when a Device is
+// built and falls back to its CDN URL for any key left out.
+const TWILIO_SOUNDS_BASE = "/voiceml_twilio_phone/static/lib/twilio-voice/sounds";
+const TWILIO_SOUNDS = {
+    incoming: `${TWILIO_SOUNDS_BASE}/incoming.mp3`,
+    outgoing: `${TWILIO_SOUNDS_BASE}/outgoing.mp3`,
+    disconnect: `${TWILIO_SOUNDS_BASE}/disconnect.mp3`,
+    dtmf0: `${TWILIO_SOUNDS_BASE}/dtmf-0.mp3`,
+    dtmf1: `${TWILIO_SOUNDS_BASE}/dtmf-1.mp3`,
+    dtmf2: `${TWILIO_SOUNDS_BASE}/dtmf-2.mp3`,
+    dtmf3: `${TWILIO_SOUNDS_BASE}/dtmf-3.mp3`,
+    dtmf4: `${TWILIO_SOUNDS_BASE}/dtmf-4.mp3`,
+    dtmf5: `${TWILIO_SOUNDS_BASE}/dtmf-5.mp3`,
+    dtmf6: `${TWILIO_SOUNDS_BASE}/dtmf-6.mp3`,
+    dtmf7: `${TWILIO_SOUNDS_BASE}/dtmf-7.mp3`,
+    dtmf8: `${TWILIO_SOUNDS_BASE}/dtmf-8.mp3`,
+    dtmf9: `${TWILIO_SOUNDS_BASE}/dtmf-9.mp3`,
+    dtmfs: `${TWILIO_SOUNDS_BASE}/dtmf-star.mp3`,
+    dtmfh: `${TWILIO_SOUNDS_BASE}/dtmf-hash.mp3`,
+};
 // How long the dial field waits for more typing before it searches.
 const SEARCH_DELAY = 250;
 const MATCHES = 8;
@@ -767,12 +788,16 @@ export class Webphone extends Component {
             if (!current()) {
                 return;
             }
-            const device = new Device(registration.token, {
+            const options = {
                 logLevel: "error",
                 closeProtection: true,
                 // A second call may ring during a call: the panel offers it
                 allowIncomingWhileBusy: true,
-            });
+            };
+            if (!practice && registration.sdk === "twilio") {
+                options.sounds = TWILIO_SOUNDS;
+            }
+            const device = new Device(registration.token, options);
             this.device = device;
             this.applyRinger();
             applyAudioChoices(device);
