@@ -6,6 +6,9 @@ from Odoo. It is for VoiceML administrators.
 The browser phone needs none of this: it signs in with an access token, and no SIP
 password is ever sent to a browser. See [Browser phone](browser-phone.md).
 
+SIP management is covered by automated tests with a simulated provider and has also been
+verified against a live VoiceML account.
+
 ## How it stays in step with the provider
 
 The provider is the source of truth, and Odoo a remote control for it.
