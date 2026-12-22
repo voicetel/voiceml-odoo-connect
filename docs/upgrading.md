@@ -1,0 +1,257 @@
+# Upgrading
+
+For the administrator upgrading an existing installation. Before:
+[Installation](installation.md). After: [Configuration](configuration.md).
+
+A module update is not safely reversible by putting the old code back. Migrations can
+rename columns, remove views and metadata, and drop tables. Before every upgrade, make a
+backup of **both PostgreSQL and Odoo's filestore**, restore it once on an isolated
+scratch environment, and keep the exact old source and image references needed to run
+it.
+
+### 1. Drain the service and record the release
+
+Choose a maintenance window. Let ordinary calls finish, stop the relay, stop Odoo's HTTP
+and cron workers, and leave PostgreSQL running for the backup. Make the reverse proxy
+answer `503` while Odoo is down; providers can then retry their callbacks. Stopping the
+relay disconnects its live calls. Stopped before Odoo and with its stop timeout of 120
+seconds, it delivers their transcripts first; a relay that is killed, or stopped after
+Odoo, loses them. See [Operating it](relay.md#operating-it).
+
+Record all of the following in the backup's manifest:
+
+- the source tag and full commit (`git describe --tags` and `git rev-parse HEAD`);
+- the Odoo and relay image names and immutable digests (`docker image inspect`);
+- the Odoo Python environment, including the `voiceml` package version;
+- the database name, filestore location, and installed VoiceML add-ons and versions.
+
+### 2. Back up PostgreSQL and the filestore
+
+The commands below use the development Compose service names as an example. Adapt them
+to the production host; do not run them against the development stack and assume that
+proves a production backup. Set `DB` to the production database and choose an encrypted,
+access-controlled backup directory outside the host:
+
+```bash
+export DB=odoo
+export BACKUP=/secure-backups/voiceml/$(date -u +%Y%m%dT%H%M%SZ)
+mkdir -p "$BACKUP"
+chmod 700 "$BACKUP"
+
+# Odoo and the relay are stopped; PostgreSQL is still running.
+docker compose exec -T db pg_dump -U odoo --format=custom "$DB" \
+  > "$BACKUP/postgres.pgdump"
+docker compose run --rm --no-deps --entrypoint tar odoo \
+  -C /var/lib/odoo/filestore -cf - "$DB" > "$BACKUP/filestore.tar"
+```
+
+The filestore is `/var/lib/odoo/filestore/<database>` in the supplied image. It contains
+recordings, MMS attachments, and other binary content that a SQL dump does not contain.
+Also record a content manifest before the upgrade:
+
+```bash
+docker compose run --rm --no-deps --entrypoint bash odoo \
+  -c 'cd /var/lib/odoo/filestore/"$1" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum' \
+  _ "$DB" > "$BACKUP/filestore.sha256"
+sha256sum "$BACKUP/postgres.pgdump" "$BACKUP/filestore.tar" \
+  > "$BACKUP/archive.sha256"
+```
+
+Database dumps and filestores contain customer data and provider credentials. Encrypt
+them in transit and at rest, restrict access, and copy them off the source host.
+
+### 3. Prove that the backup restores
+
+On an isolated scratch host or Compose project, with no provider, mail, or
+public-webhook access, restore into an empty database and empty filestore:
+
+```bash
+docker compose exec -T db createdb -U odoo "$DB"
+docker compose exec -T db pg_restore -U odoo --no-owner --dbname="$DB" \
+  < "$BACKUP/postgres.pgdump"
+docker compose run --rm --no-deps --user root -v "$BACKUP":/backup:ro \
+  --entrypoint bash odoo \
+  -c 'mkdir -p /var/lib/odoo/filestore/"$1" && tar -C /var/lib/odoo/filestore/"$1" -xf /backup/filestore.tar --strip-components=1 && chown -R odoo:odoo /var/lib/odoo/filestore' \
+  _ "$DB"
+```
+
+`pg_restore` reads the custom dump directly; do not pipe its contents through a text
+tool. Compare the restored files using the same relative-path checksum command as in the
+backup, with `diff -u` against `filestore.sha256`. Start the **recorded old
+source/image** on scratch with cron disabled (for example `--max-cron-threads=0`), or
+use `odoo shell` for verification. Query representative calls, messages, and companies,
+and read a known attachment or recording to prove that its database row and filestore
+content agree. The restore is not ready merely because `pg_restore` exited 0.
+
+### 4. Apply and validate the update
+
+Only after that restore succeeds, bring the Python package up to date in Odoo's
+environment, then restart Odoo and upgrade the modules:
+
+```bash
+pip install --upgrade "voiceml>=0.9.9" packaging
+```
+
+With an older package Odoo stops the upgrade with "External dependency version mismatch"
+and the version it found. Odoo reads the version with the `packaging` package, which the
+official image does not have.
+
+Update the code, restart Odoo with
+`-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (leave out the add-ons that are
+not installed), and restart the relay. Keep the service in maintenance until the upgrade
+log is clean, the module versions are the expected ones, representative records and
+filestore objects open, and signed provider smoke checks pass. Then resume normal Odoo
+workers and the relay and remove the proxy's maintenance response. Stop and roll back on
+a migration exception, unexpected data mismatch, missing filestore content, or failed
+critical call/message check.
+
+### 5. Roll back by restoring the matched backup
+
+After a destructive migration, **rollback means restoring the pre-upgrade backup**. Do
+not start the old code against the new or partially migrated database, and do not try to
+reverse dropped tables with ad-hoc SQL.
+
+1. Stop the relay and every new Odoo worker. Preserve the failed database, filestore,
+   logs, and image references separately for diagnosis.
+2. Restore PostgreSQL into a clean database (or drop/recreate the maintenance database
+   only after the failed copy is preserved), then restore the matching filestore. Both
+   must come from the same backup generation.
+3. Repeat the attachment/recording and record checks. Deploy the exact old source
+   commit, image digests, and Python dependency versions recorded in the manifest.
+4. Start the old stack with cron/public access still disabled, verify its module
+   versions and critical records, then enable workers and provider access. Reconcile
+   provider callbacks received after the maintenance window before treating recovery as
+   complete.
+5. Revert any provider-console routing or TwiML App changes separately. A database and
+   filestore restore does not change provider-side configuration. In particular, the
+   19.0.2.0.0 migration itself leaves provider routing unchanged, but the manual routing
+   actions described below do not.
+
+Keep the known-good backup until the old or replacement release has passed validation.
+Restoring an older filestore over a newer database (or the reverse) can permanently
+orphan recordings and attachments.
+
+## From Odoo 19
+
+The connector for Odoo 20 has no steps for databases of earlier connector versions:
+
+1. On Odoo 19, update the connector to its latest version from the `19.0` branch, and
+   follow the notes below for the versions you pass.
+2. Upgrade the database to Odoo 20 with Odoo's upgrade service, as for any Odoo
+   database. This step has not been tried with the connector yet: test it on a copy.
+3. Run the connector from the `20.0` branch, with
+   `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the add-ons installed).
+
+What is different on Odoo 20:
+
+- It needs PostgreSQL 16 or later.
+- Odoo's own **Call** button on a phone field calls through VoiceML for VoiceML users,
+  where Odoo 19 had a second button beside it. It still opens the device's phone for
+  everyone else, and for a user with neither a browser phone nor a VoiceML Phone.
+- The access rights and the rules on which records a user sees are one list,
+  `security/ir.access.csv`. It is updated with the module.
+
+A database that is already on Odoo 20 gets, with the update to 20.0.2.37.0 or later, the
+two repairs described below under 19.0.2.34.0 and 19.0.2.35.0.
+
+## Upgrade notes by release
+
+Odoo runs the migrations of every release between the installed one and the new one, in
+order, so an upgrade can pass several releases at once. Read the notes from the release
+you have upwards, and do what each asks after the upgrade.
+
+## Upgrade notes by release
+
+Odoo runs the migrations of every release between the installed one and the new one, in
+order, so an upgrade can pass several releases at once. Read the notes from the release
+you have upwards, and do what each asks after the upgrade.
+
+### Upgrading to 19.0.1.1.0
+
+This and the sections below are about updates on Odoo 19.
+
+The migration updates the "own calls" record rule on existing databases, so that
+ring-group members can read the calls that rang them. The rule is loaded once and never
+overwritten by a plain module update, which is why a migration carries the change. New
+databases get the rule at installation.
+
+### Upgrading to 19.0.2.0.0
+
+`voiceml_connector` 19.0.2.0.0 and `voiceml_twilio_phone` 19.0.2.0.0 replace the SIP
+browser phone with the provider's RTC SDK; see [Browser phone](browser-phone.md). The
+migration:
+
+- moves the settings of the Twilio add-on (**Twilio Browser Transport**, the API key SID
+  and secret, the TwiML App SID) to the connector's **Browser Phone** settings;
+- merges **Ring VoiceML Browser** and **Ring Twilio Browser** into **Ring Browser
+  Phone**: a user who rang in the browser in a company, under either flag, still does;
+- drops the SIP domain, credential list and credential tables, so no SIP password stays
+  in the database, and the tables of the old pending browser calls and Twilio dial
+  tickets;
+- retires `voiceml_twilio_inbound`, whose work is now done by the connector. Its
+  directory is gone from the repository; Odoo logs two warnings once, that its manifest
+  is missing.
+
+For `voiceml_twilio_phone` itself: its own model and settings are gone, and so are its
+routes `/voiceml/webhook/twilio/status` and `/voiceml/webhook/twilio/dial`; the
+connector's `/voiceml/webhook/phone/*` routes do their work.
+
+After the upgrade:
+
+1. **On a VoiceML company** the browser phone is off. Create a signing key on the
+   account, enter it with a TwiML App under **Settings › VoiceML › Browser Phone**,
+   switch on **Browser Phone** and press **Route Browser Calls to Odoo**; see
+   [Configuration](configuration.md#7-the-browser-phone). Until then users have
+   click-to-call by callback.
+2. **On a Twilio company** the phone keeps working: `voiceml_twilio_phone` still answers
+   the TwiML App's old address, `/voiceml/webhook/twilio/app`. Press **Route Browser
+   Calls to Odoo** to move the app to the new address, `/voiceml/webhook/phone/app`.
+3. The upgrade changes nothing on the provider, and the SIP credentials stay on the
+   account. 19.0.2.0.0 itself dropped the SIP tables and did not answer
+   `/voiceml/webhook/sip`, but current versions answer that route. On VoiceML, a SIP
+   domain whose Voice URL points at `/voiceml/webhook/sip` routes calls from a
+   registered extension with an assigned **User** through Odoo and logs them (unknown,
+   unregistered or unassigned callers are refused). To point a domain at Odoo or set
+   this routing after the upgrade, open **VoiceML › Configuration › SIP › Domains**,
+   open the domain and press **Route Calls to Odoo**: it sets the domain's Voice URL to
+   `/voiceml/webhook/sip` and its status callback to `/voiceml/webhook/call-status` (the
+   company's base URL must start with `https://`). From 19.0.2.38.0, load credentials
+   with **Load SIP Configuration** and change or delete them under **VoiceML ›
+   Configuration › SIP › Domains** and **Credential Lists** (see [SIP](sip.md)), or do
+   so in the provider's console. Their passwords cannot be read back: give a phone a new
+   one with **New Password**.
+
+Phone favorites that the SIP phone stored in the browser move to the browser phone: the
+upgrade records where they were, and each browser moves its own the first time it signs
+in.
+
+### Upgrading to 19.0.2.2.0
+
+`voiceml_connector` 19.0.2.2.0 adds calls between colleagues from the browser phone and
+Do Not Disturb; see [Browser phone](browser-phone.md#calls-to-a-colleague). The
+migration updates the "own calls" record rule of an existing database, so that the
+colleague an internal call rang can read it.
+
+After the upgrade, press **Route Browser Calls to Odoo** again under **Settings ›
+VoiceML › Browser Phone** in each company with a browser phone. It adds the TwiML App's
+status callback, `/voiceml/webhook/call-status`, from which a call to a colleague gets
+its final status. Until then such a call may keep a status short of its final one.
+
+### Upgrading to 19.0.2.8.0
+
+The migration puts the texts sent and received before 19.0.2.8.0 in the browser phone's
+conversations by naming their number. A text whose number it cannot name stays out of
+them.
+
+### Upgrading to 19.0.2.34.0
+
+The migration leaves one default caller ID per company before the module adds a unique
+index on it. A validated caller ID wins over an unvalidated one; otherwise the oldest
+stays the default. Check the default caller ID of each company after the upgrade.
+
+### Upgrading to 19.0.2.35.0
+
+The migration gives automatically created SMS contacts their company. A contact named
+after its number, with no company, whose texts through the connector all belong to one
+company, is moved to that company. Named contacts, and numbers that texted more than one
+company, are left as they are.
