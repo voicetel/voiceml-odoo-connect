@@ -6,5 +6,8 @@ connector's browser phone. Install it beside `voiceml_connector`; see
 are in the [user guide](../docs/user-guide.md) and
 [Known limitations](../docs/limitations.md).
 
+VoiceML/TwiML Connector is free and community maintained: there are no licence fees and
+no required continued development or consulting fees. It just works.
+
 Trademark notice: VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio
 is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.

@@ -40,5 +40,8 @@ Installation, upgrading and the rest of the documentation are in
 [docs/](../docs/README.md); day-to-day use is in the
 [User guide](../docs/user-guide.md#calls-on-leads-and-opportunities).
 
+VoiceML/TwiML Connector is free and community maintained: there are no licence fees and
+no required continued development or consulting fees. It just works.
+
 Trademark notice: VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio
 is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.
