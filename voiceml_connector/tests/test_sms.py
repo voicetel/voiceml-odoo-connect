@@ -225,7 +225,7 @@ class TestSms(VoiceMLHttpCase):
         self.line.ignored = True
         self.assertFalse(self.send())
         self.assertEqual(self.notification().notification_status, "exception")
-        self.assertIn("default", self.notification().failure_reason)
+        self.assertIn("Default SMS Number", self.notification().failure_reason)
         api = self.company._get_sms_api_class()(self.env)
         sms = self.env["sms.sms"].create(
             {
