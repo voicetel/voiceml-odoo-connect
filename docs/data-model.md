@@ -580,11 +580,11 @@ and ring groups, transfers, agent handoffs and colleagues' calls pass them by. A
 the past is not in force.
 
 `voiceml_ring_browser` (Ring Browser Phone) is a company-dependent Boolean that only
-VoiceML administrators read and write, not the user. It makes calls to the user ring
-their browser phone, alongside their VoiceML Phone when they have one, on both
-providers: when the user is called, through a ring group, through an agent's transfer,
-and through a colleague's transfer or call from the browser phone. It defaults to off,
-and does not ring while Do Not Disturb is in force.
+VoiceML administrators who may edit users read and write it, not the user. It makes
+calls to the user ring their browser phone, alongside their VoiceML Phone when they have
+one, on both providers: when the user is called, through a ring group, through an
+agent's transfer, and through a colleague's transfer or call from the browser phone. It
+defaults to off, and does not ring while Do Not Disturb is in force.
 
 `voiceml_phone_favorites_from` (system administrators only) is set by the upgrade to
 19.0.2.0.0: the browser storage keys under which the SIP phone kept the user's

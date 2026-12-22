@@ -1,6 +1,6 @@
 - **Numbers**: route each synced number to one destination — a user (ring their own
   phone, with optional screening and voicemail), a ring group (several users at once), a
-  spoken menu, an app (markup / Python / method call flow), or an AI agent. A number with
+  queue, a spoken menu, an app (markup / Python / method call flow), or an AI agent. A number with
   no destination answers with a polite message.
 - **Browser phone**: a phone icon in the web client registers with the provider's RTC
   SDK and dials phone numbers, answers, mutes, sends DTMF, holds and resumes (in the
@@ -104,7 +104,8 @@
   phone or softphone line in one step and shows its password once; domains, credential
   lists, IP access lists, trunking and BYOC are loaded from the account with **Load SIP
   Configuration** and changed at the provider when saved. A call to a user does not ring
-  their extension, and a desk phone's own calls are not logged.
+  On VoiceML a user's preferred extension rings with their phone and browser, and a
+  desk phone's calls go through Odoo once its domain has **Route Calls to Odoo**.
 - **Click-to-call**: every phone field shows a call button. With a registered browser
   phone it dials from the browser; otherwise it rings your own phone first, then dials
   the number. With a **VoiceML Phone** set, the laptop icon in the browser phone's

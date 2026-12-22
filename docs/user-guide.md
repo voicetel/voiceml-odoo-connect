@@ -31,8 +31,9 @@ and the first to answer takes the call. If the number answers only within busine
 hours, a caller outside them hears the closed message or reaches your voicemail, as your
 administrator chose.
 
-A desk phone or softphone extension your administrator gave you is not rung by calls to
-you in Odoo, and calls made from it are not in **VoiceML › Calls**.
+On VoiceML, a desk phone or softphone extension can ring with your phone and browser
+when it is your preferred one, and its own calls go through Odoo once its domain has
+**Route Calls to Odoo**. On Twilio, extensions are managed but not rung or logged.
 
 ### Do Not Disturb
 
@@ -134,8 +135,8 @@ has a badge counting its waiting callers.
 
 - Type a number in the field ("Name or number"), or press the keypad, and press the dial
   button or **Enter**. You can type a number the way you would write it: Odoo puts it in
-  international form before it is dialled, using your company's country. The phone dials
-  phone numbers only, not extensions.
+  international form before it is dialled, using your company's country. It dials phone
+  numbers, and on VoiceML also SIP extensions.
 - **To find a contact**, type part of their name, or three digits or more of their
   number, in the same field. Up to eight contacts are listed under it; click one to call
   it. **Enter** calls the first contact listed when you typed a name. The star next to a

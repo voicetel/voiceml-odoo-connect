@@ -13,10 +13,11 @@ providers, under both provider profiles. Live provider verification is complete.
 
 ## Out of scope by design
 
-- **SIP is managed, not used by Odoo's own calls.** Domains, credentials, extensions,
-  trunking and BYOC are loaded and changed in Odoo (see [SIP](sip.md)). Calls to a user
-  do not ring their extension, calls placed from a desk phone are not logged, and Odoo's
-  calls do not go out over a BYOC trunk.
+- **SIP calling is VoiceML only.** Domains, credentials, extensions, trunking and BYOC
+  are loaded and changed in Odoo on both providers (see [SIP](sip.md)). Calling an
+  extension from the browser phone, ringing a user's preferred extension and routing a
+  desk phone's own calls through Odoo need VoiceML, whose provider profile has SIP
+  devices. Odoo's calls do not go out over a BYOC trunk.
 - **No desk-phone provisioning.** Enter the extension, the domain and the password in
   the phone. VoiceML's activation codes are made in its portal.
 - **The provider is the source of truth for SIP.** A change made at the provider reaches
@@ -24,16 +25,11 @@ providers, under both provider profiles. Live provider verification is complete.
   loads at most every hour and is off at first. An extension of digits has at most six.
   Whether a device is registered is shown on VoiceML only; Twilio does not say it. See
   [SIP](sip.md).
-- **No calls to extensions.** The browser phone dials phone numbers, formatted to E.164
-  from the company's country, and colleagues by name; it cannot dial a SIP extension,
-  and there are no feature codes. A user is reached through a number routed to them, a
-  menu option, a ring group, an agent's transfer, or a colleague's call or transfer from
-  the browser phone.
-- **Conferences are bounded and host-controlled.** There are at most ten participants.
-  The host's departure ends the room; a guest's does not. A host who never confirms a
-  join is cleaned up after five minutes, and an ignored browser invitation expires after
-  two minutes. Participant controls and audio stay in the tab with the phone. See
-  [Conferencing](browser-phone.md#conferencing).
+- **No feature codes.** The browser phone dials phone numbers, formatted to E.164 from
+  the company's country, colleagues by name and, on VoiceML, extensions. A user is
+  reached through a number routed to them, a menu option, a ring group, an agent's
+  transfer, or a colleague's call or transfer from the browser phone; on VoiceML their
+  preferred extension rings too.
 - **Inbound queues are bounded.** A queue holds 1 to 5000 callers and waits 5 to 600
   seconds. Full queues, inactive queues and queues with no reachable agent take the
   optional fallback user or a goodbye. Pickup uses call-specific REST dequeue to the
@@ -116,10 +112,10 @@ providers, under both provider profiles. Live provider verification is complete.
   Twilio, a caller the transfer moves out of the hold queue makes Twilio request the
   queue's action URL; Twilio documents the request, not what it does with the answer for
   a redirected call. A blind transfer of a held call does the same.
-- **Conferencing.** A room holds at most ten participants. The host's departure ends it;
-  a guest's does not. Participant controls and audio stay in the tab with the phone. A
-  host who never confirms a join is cleaned up after five minutes, and an ignored
-  browser invitation expires after two minutes. See
+- **Conferencing is host-controlled.** A room holds at most ten participants. The host's
+  departure ends it; a guest's does not. Participant controls and audio stay in the tab
+  with the phone. A host who never confirms a join is cleaned up after five minutes, and
+  an ignored browser invitation expires after two minutes. See
   [Conferencing](browser-phone.md#conferencing).
 - **Call parking.** A company has at most 20 slots, six by default. Only the call on
   screen can be parked, and a call is picked up only while no call is on screen. A

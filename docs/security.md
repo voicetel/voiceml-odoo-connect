@@ -20,23 +20,29 @@
 | VoiceML Webhook         | nothing        | Held only by the webhook technical user                                            |
 | VoiceML Relay           | nothing        | Held only by the relay technical user                                              |
 
-Odoo's Settings group implies VoiceML / Administrator.
+Odoo's system administrators (**Role**: **Administrator** on the user form) are VoiceML
+administrators.
 
 Some actions need more than the group that can open the form:
 
-| Action                                                                                                 | Needs                                                                       |
-| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| **Sync Account**, **Get Balance**                                                                      | VoiceML / Administrator                                                     |
-| **Ring Browser Phone** on a user                                                                       | VoiceML / Administrator                                                     |
-| **Route Browser Calls to Odoo**                                                                        | VoiceML / Administrator, in a settings block only system administrators see |
-| Reading or writing the API key, the LLM API key or the browser phone settings (signing key, TwiML App) | Settings (system administrator)                                             |
-| Changing the provider, the API host, the LLM base URL or the relay URL                                 | Settings (system administrator)                                             |
+| Action                                                                                                 | Needs                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sync Account**, **Get Balance**, **Route Browser Calls to Odoo**                                     | VoiceML / Administrator by the method's own check; the buttons are in **Settings › VoiceML**, which opens for system administrators only |
+| **Load SIP Configuration**                                                                             | VoiceML / Administrator                                                                                                                  |
+| **Ring Browser Phone** on a user                                                                       | VoiceML / Administrator, with the right to edit users (a system administrator, or Odoo's **Access Rights**)                              |
+| Reading or writing the API key, the LLM API key or the browser phone settings (signing key, TwiML App) | Settings (system administrator)                                                                                                          |
+| Changing the provider, the API host, the LLM base URL or the relay URL                                 | Settings (system administrator)                                                                                                          |
 
-The last row exists because those four values decide where the API key and the language
-model key are sent. A VoiceML administrator who could point the API host or the LLM base
-URL at a server of their own would receive a key they are not allowed to read. A change
-by anyone else is refused with "Only system administrators can change the provider, the
-API host, the LLM base URL and the relay URL."
+The company's settings are fields of the company. They are shown in **Settings ›
+VoiceML**, to system administrators only; through Odoo's API, a user with **Access
+Rights** can also write those that have no restriction of their own, such as the parking
+slots or **Record Browser Calls**. The keys and the browser phone's settings are
+restricted to system administrators, and so are the four values of the last row, because
+they decide where the API key and the language model key are sent: someone who could
+point the API host or the LLM base URL at a server of their own would receive a key they
+are not allowed to read. A change by anyone else is refused with "Only system
+administrators can change the provider, the API host, the LLM base URL and the relay
+URL."
 
 ## Access rights
 

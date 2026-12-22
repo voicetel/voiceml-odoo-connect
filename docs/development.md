@@ -117,7 +117,7 @@ docker run --rm --network vml-test \
 ```
 
 Run it a second time with `VOICEML_TEST_PROVIDER=twilio`. The variable selects the
-provider profile the whole suite runs under. Under each profile it runs 322 Odoo tests
+provider profile the whole suite runs under. Under each profile it runs 334 Odoo tests
 (Python) and 193 browser tests (192 in the connector, 1 in `voiceml_twilio_phone`).
 
 Continuous integration does the same. The `tests` workflow runs the suite on Odoo and on
