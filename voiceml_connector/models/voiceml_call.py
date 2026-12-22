@@ -672,21 +672,38 @@ class VoiceMLCall(models.Model):
         return destination
 
     @api.model
-    def action_browser_call(self, number, lead_id=False, user_id=False, video=False):
+    def action_browser_call(
+        self, number, lead_id=False, user_id=False, video=False, extension_id=False
+    ):
         """Authorize one browser call. The browser gets a ticket, nothing else.
 
-        To a phone ``number``, or to a colleague (``user_id``), who is rung
-        like any call to them. The provider sends the ticket back when the
-        browser calls, so the destination is read from Odoo, never from the
-        browser's request. A ``video`` call rings a colleague's browser only.
+        To a phone ``number``, a colleague (``user_id``), or an extension
+        (``extension_id``). The provider sends the ticket back when the browser
+        calls, so the destination is read from Odoo, never from the browser's
+        request. A ``video`` call rings a colleague's browser only.
         """
         user = self._voiceml_phone_user()
         company = self.env.company
         if not company._voiceml_phone_ready():
             return False
         colleague = self.env["res.users"]
+        extension = self.env["voiceml.sip.credential"]
         destination = False
-        if user_id:
+        if extension_id:
+            if user_id or number:
+                raise UserError(self.env._("Choose one destination."))
+            if video:
+                raise UserError(self.env._("An extension call is audio only."))
+            extension = (
+                extension.sudo()
+                .browse(extension_id if isinstance(extension_id, int) else 0)
+                .exists()
+            )
+            if not extension or not extension._voiceml_call_allowed(company, user):
+                raise UserError(
+                    self.env._("This extension cannot take a call right now.")
+                )
+        elif user_id:
             colleague = user._voiceml_transfer_target(user_id, company)
         else:
             destination = self._voiceml_destination(number)
@@ -729,8 +746,15 @@ class VoiceMLCall(models.Model):
                 record,
                 colleague,
                 video=bool(video),
+                extension=extension,
             )
         )
+        if extension:
+            return {
+                "ticket": ticket,
+                "to": extension.username,
+                "extension_id": extension.id,
+            }
         if colleague:
             return {
                 "ticket": ticket,

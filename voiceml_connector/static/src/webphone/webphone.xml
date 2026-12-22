@@ -1045,7 +1045,7 @@
                             <li
                                 t-foreach="state.colleagueMatches"
                                 t-as="colleague"
-                                t-key="colleague.id"
+                                t-key="colleague.key ? colleague.key : colleague.id"
                                 class="d-flex justify-content-between align-items-center"
                             >
                                 <button
@@ -1053,6 +1053,7 @@
                                     class="btn btn-link btn-sm text-start text-truncate"
                                     t-on-click="pickColleague"
                                     t-att-data-user-id="colleague.id"
+                                    t-att-data-extension-id="colleague.extensionId ? colleague.extensionId : false"
                                     t-att-disabled="!canRing(colleague) or !canTransfer"
                                     title="Transfer to this colleague"
                                 >
@@ -1065,8 +1066,9 @@
                                     class="btn btn-link btn-sm text-start text-truncate"
                                     t-on-click="pickColleague"
                                     t-att-data-user-id="colleague.id"
+                                    t-att-data-extension-id="colleague.extensionId ? colleague.extensionId : false"
                                     t-att-disabled="!canRing(colleague)"
-                                    title="Call this colleague"
+                                    t-att-title="colleague.extensionId ? 'Call this extension' : 'Call this colleague'"
                                 >
                                     <i class="fa fa-user-circle-o me-1" />
                                     <t t-esc="colleague.name" />
@@ -1082,6 +1084,7 @@
                                     <i class="fa fa-video-camera" />
                                 </button>
                                 <button
+                                    t-if="!colleague.extensionId"
                                     class="btn btn-sm"
                                     t-on-click="toggleFavoriteColleague"
                                     t-att-data-user-id="colleague.id"
