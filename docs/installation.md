@@ -28,27 +28,66 @@ needs an Odoo tab open with the phone showing **Ready**.
 `compose.yaml` at the repository root starts PostgreSQL 16, Odoo 19.0 with the `voiceml`
 package, and the relay.
 
-```bash
-git clone --branch 19.0 https://github.com/voicetel/voiceml-odoo-connect.git
-cd voiceml-odoo-connect
-docker compose up --build
-```
+Docker Compose reads `.env` in the directory containing `compose.yaml` and interpolates
+every `${...:?}` variable in the whole file on every `docker compose` command. Both
+`POSTGRES_PASSWORD` and `RELAY_ODOO_API_KEY` must therefore be non-empty in `.env` even
+for commands that only build or start `db` and `odoo`.
 
-- Odoo listens on `http://localhost:8069`; the repository is mounted as an addons path,
-  so `voiceml_connector`, `voiceml_crm` and `voiceml_twilio_phone` appear in the Apps
-  list. Create a database and install the modules as under
-  [Install the modules](#install-the-modules).
-- The relay listens on port 8765. It exits at start until `RELAY_ODOO_API_KEY` is set
-  (see [Mint the relay's API key](#mint-the-relays-api-key)); set `RELAY_ODOO_DB` to
-  your database name as well. Once you have the key, start it with:
+1. Clone the branch and create a `.env` file readable only by its owner:
 
-  ```bash
-  RELAY_ODOO_DB=<database> RELAY_ODOO_API_KEY=<key> docker compose up -d relay
-  ```
+   ```bash
+   git clone --branch 19.0 https://github.com/voicetel/voiceml-odoo-connect.git
+   cd voiceml-odoo-connect
+   install -m 600 /dev/null .env
+   ```
 
-This file is for development. It publishes both ports on `127.0.0.1` only, uses a fixed
-database password and has no TLS. Webhooks need a public `https://` URL, so a local
-stack can only receive calls through a tunnel or a reverse proxy.
+   Fill `.env` with an editor using plain `NAME=value` lines (no `export` or quotes),
+   with a temporary non-empty placeholder for the relay key:
+
+   ```text
+   POSTGRES_PASSWORD=<choose a database password>
+   RELAY_ODOO_API_KEY=pending-mint
+   ```
+
+   `.env` holds secrets and is **not** listed in this repository's `.gitignore`. Keep
+   its mode at `0600` (`chmod 600 .env`), never stage or commit it (`git add` explicit
+   paths only, never `git add .`), and never pass either value on a command line.
+
+2. Build and start only PostgreSQL and Odoo, not the relay:
+
+   ```bash
+   docker compose up -d --build db odoo
+   ```
+
+   Odoo listens on `http://localhost:8069`; the repository is mounted as an addons path,
+   so `voiceml_connector`, `voiceml_crm` and `voiceml_twilio_phone` appear in the Apps
+   list. Create a database and install the modules as under
+   [Install the modules](#install-the-modules).
+
+3. Once the database exists and the modules are installed, mint the relay's API key as
+   described under [Mint the relay's API key](#mint-the-relays-api-key). For this
+   Compose stack, open the shell with
+   `docker compose exec odoo /entrypoint.sh odoo shell -d <database>` instead of
+   `odoo shell -d <database>` so Odoo gets the container's database host and password.
+
+4. In `.env`, replace the placeholder on the `RELAY_ODOO_API_KEY` line with the key just
+   printed. Set `RELAY_ODOO_DB=<database>` too if the database is not named `odoo`
+   (`compose.yaml` defaults `RELAY_ODOO_DB` to `odoo`). Keep mode `0600`, then start the
+   relay:
+
+   ```bash
+   docker compose up -d relay
+   ```
+
+   `compose.yaml` sets `RELAY_BIND` to `0.0.0.0:8765` (published on `127.0.0.1:8765`),
+   `RELAY_ODOO_URL` to `http://odoo:8069` on the private Compose network, and
+   `stop_grace_period` to `120s`. It sets no restart policy: a relay started without a
+   valid `RELAY_ODOO_API_KEY` exits with status 2 and stays stopped until
+   `docker compose up -d relay` is run again with a valid key.
+
+This file is for development. It publishes both ports on `127.0.0.1` only, uses the
+database password from `.env` and has no TLS. Webhooks need a public `https://` URL, so
+a local stack can only receive calls through a tunnel or a reverse proxy.
 
 ## Install the modules
 
@@ -134,16 +173,123 @@ image's Python (3.12 on the official `odoo:19.0` image); on the `19.0` branch Od
 uses OCA's pinned `py3.10` images (Python 3.10) for compatibility with OCA's Odoo 19
 test environment.
 
+### Mint the relay's API key
+
+The relay signs in to Odoo over RPC as the technical user `__voiceml_relay__`
+(`voiceml_connector.user_voiceml_relay`), which is active and has no login password.
+Nobody can sign in to Odoo's web interface with it, so its API key is the relay's only
+way in, and there is no settings button for it. Mint this key **before** starting the
+relay: if `RELAY_ODOO_API_KEY` is empty or missing at startup, the relay prints
+`"RELAY_ODOO_API_KEY is required"` and exits with status 2.
+
+In an Odoo shell (`odoo shell -d <database>` on an Odoo host with the addons path set;
+for the local Compose stack use
+`docker compose exec odoo /entrypoint.sh odoo shell -d <database>`):
+
+```python
+relay = env.ref("voiceml_connector.user_voiceml_relay")
+key = env(user=relay.id, su=True)["res.users.apikeys"]._generate(
+    scope="rpc", name="relay", expiration_date=None
+)
+env.cr.commit()
+print(key)
+```
+
+Put the printed value in `RELAY_ODOO_API_KEY` in an env file with mode `0600` (see
+[With Docker](#with-docker) or [Without Docker](#without-docker)), never on a command
+line. The key is shown once; Odoo stores only a hash of it.
+
+**Key rotation.** Replace a key in these four steps, in order. Never delete the old key
+before the relay is running on the new one, and identify keys by their numeric `id`,
+because key names are not unique.
+
+1. **List existing keys and mint a new one.** In `odoo shell -d <database>` (or the
+   Compose shell command above), print the existing keys, note their `id` values, then
+   mint a new key. The snippet below leaves existing keys in place:
+
+   ```python
+   relay = env.ref("voiceml_connector.user_voiceml_relay")
+   apikeys = env["res.users.apikeys"].sudo()
+   domain = [("user_id", "=", relay.id)]
+   print([(k.id, k.name, str(k.create_date)) for k in apikeys.search(domain)])
+   key = env(user=relay.id, su=True)["res.users.apikeys"]._generate(
+       scope="rpc", name="relay", expiration_date=None
+   )
+   env.cr.commit()
+   print(key)
+   ```
+
+   The `id` values in the first list are the old keys. Re-running the same search after
+   minting shows the new key with an `id` that was not in that list.
+
+2. **Put the new key on the relay and restart it.** Replace `RELAY_ODOO_API_KEY` in the
+   relay's env file (`relay.env` below, or `.env` for Compose; keep mode `0600`) and
+   restart the relay so it loads the new environment:
+   - With `docker run`, remove and recreate the container with the `docker run` command
+     under [With Docker](#with-docker) (`docker restart` alone reuses the container's
+     old environment and ignores edits to `relay.env`).
+   - With Compose, run `docker compose up -d relay` (Compose recreates the container
+     when `.env` changes).
+   - Without Docker, restart the systemd service (which re-reads `EnvironmentFile=`) or
+     source `relay.env` again in a fresh shell and start `voiceml-relay`.
+
+   A restart closes live WebSocket connections and lets the relay finish delivering
+   their transcripts within its drain limit (see [Operating it](relay.md#operating-it)),
+   so rotate outside peak call times when live agent calls matter. If several relay
+   replicas share the key, update and restart them one at a time.
+
+3. **Verify the relay on the new key.** Confirm `/health` returns `200` and run a test
+   call to an AI agent (see [Check the deployment](#check-the-deployment)). Check the
+   relay log for `session_started` and no `verify_unavailable` entries with HTTP
+   `status` `401` or `403` (which mean Odoo refused the relay's API key).
+
+4. **Delete the old key last.** Only after step 3 passes, in `odoo shell -d <database>`
+   (or the Compose shell) delete each recorded old key `id`, never the new key's `id`:
+
+   ```python
+   old_id = 0  # replace 0 with the old key's id recorded in step 1
+   assert old_id > 0, "replace old_id with the old key's id first"
+   env["res.users.apikeys"].sudo().browse(old_id).unlink()
+   env.cr.commit()
+   ```
+
+   Deleting the old key first would break any relay restart or replica still holding it,
+   and would leave no working key if the new one was copied incorrectly.
+
 ### With Docker
+
+Build the image and prepare `relay.env` with mode `0600`, outside any directory you
+commit from:
 
 ```bash
 docker build -t voiceml-relay voiceml_relay
+install -m 600 /dev/null relay.env
+```
+
+Fill `relay.env` with an editor using plain `NAME=value` lines (no `export` or quotes):
+
+```text
+RELAY_BIND=0.0.0.0:8765
+RELAY_ODOO_URL=https://odoo.example.com
+RELAY_ODOO_DB=production
+RELAY_ODOO_API_KEY=<paste the key printed above>
+```
+
+Set `RELAY_ODOO_URL` to Odoo's origin (scheme and host, optional port, no path) and
+`RELAY_ODOO_DB` to the Odoo database name (`RELAY_ODOO_DB` is required when Odoo serves
+more than one database). Inside the container keep `RELAY_BIND` on `0.0.0.0:8765` so
+Docker's port forwarding reaches it; the `-p 127.0.0.1:8765:8765` mapping below still
+publishes it on the host's loopback only.
+
+`relay.env` holds a secret and is not listed in this repository's `.gitignore`. Keep its
+mode at `0600` (`chmod 600 relay.env`) and never stage or commit it. Do not pass the key
+with `-e` on the command line: command-line arguments appear in shell history and in the
+host's process list while the command runs. Start the container from the file with
+`--env-file`:
+
+```bash
 docker run -d --name voiceml-relay --stop-timeout 120 -p 127.0.0.1:8765:8765 \
-  -e RELAY_BIND=0.0.0.0:8765 \
-  -e RELAY_ODOO_URL=https://odoo.example.com \
-  -e RELAY_ODOO_DB=production \
-  -e RELAY_ODOO_API_KEY=... \
-  voiceml-relay
+  --env-file relay.env voiceml-relay
 ```
 
 The image runs as a non-root user, listens on `0.0.0.0:8765` and has a health check on
@@ -166,12 +312,40 @@ with IPv6. Proxy settings (`HTTP_PROXY`) do not apply to the check.
 
 ### Without Docker
 
+Install the package into the Python environment that will run the relay (Python versions
+are covered in [Deploy the relay](#deploy-the-relay) above). Create `relay.env` with
+mode `0600` in a private directory outside the checkout:
+
 ```bash
 pip install ./voiceml_relay
-RELAY_BIND=127.0.0.1:8765 RELAY_ODOO_URL=https://odoo.example.com \
-  RELAY_ODOO_DB=production RELAY_ODOO_API_KEY=... voiceml-relay
+install -m 600 /dev/null relay.env
 ```
 
+Fill `relay.env` with an editor using plain `NAME=value` lines:
+
+```text
+RELAY_BIND=127.0.0.1:8765
+RELAY_ODOO_URL=https://odoo.example.com
+RELAY_ODOO_DB=production
+RELAY_ODOO_API_KEY=<paste the key printed above>
+```
+
+Here `RELAY_BIND` is `127.0.0.1:8765` so the plain listener answers only on loopback
+behind a reverse proxy on the same host (see
+[TLS and the reverse proxy](#tls-and-the-reverse-proxy)). Use a private interface
+address instead only when the TLS proxy runs on another host.
+
+Keep `relay.env` at mode `0600` (`chmod 600 relay.env`) and never commit it. Load it
+into the environment without putting the key on the command line:
+
+```bash
+set -a
+. ./relay.env
+set +a
+voiceml-relay
+```
+
+Under systemd, point `EnvironmentFile=` at this file instead of sourcing it in a shell.
 All settings are in [The relay service](relay.md#configuration).
 
 ### TLS and the reverse proxy
@@ -186,45 +360,70 @@ it as `wss://`. Two details matter because of the handshake signature:
   and `/health`. A path prefix is not supported: do not publish it under a sub-path and
   do not rewrite the path.
 
-An nginx example:
+This single nginx example applies per-client and per-host handshake rate limits, passes
+the WebSocket upgrade on `/ws/` only, leaves `/health` outside the handshake limits and
+answers `404` on every other path. Put the three `limit_*_zone` lines inside nginx's
+`http { ... }` block and the `server { ... }` block in the site's TLS configuration
+(adjust the rates, bursts and connection limit for the expected call rate and the
+provider's shared addresses):
 
 ```nginx
+# Inside nginx's http { ... } block:
+limit_req_zone $binary_remote_addr zone=relay_client:10m rate=8r/s;
+limit_req_zone $server_name zone=relay_host:1m rate=40r/s;
+limit_conn_zone $server_name zone=relay_connections:1m;
+
 server {
     listen 443 ssl;
     server_name relay.example.com;
+    ssl_certificate /etc/ssl/relay/fullchain.pem;
+    ssl_certificate_key /etc/ssl/relay/privkey.pem;
 
-    location / {
+    location /ws/ {
+        limit_req zone=relay_client burst=12 nodelay;
+        limit_req zone=relay_host burst=64 nodelay;
+        limit_req_status 429;
+        limit_conn relay_connections 200;
         proxy_pass http://127.0.0.1:8765;
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location = /health {
+        proxy_pass http://127.0.0.1:8765;
+    }
+
+    location / {
+        return 404;
     }
 }
 ```
 
-With this, the company's **Relay URL** is `wss://relay.example.com`, without a path.
+- With this block the company's **Relay URL** is `wss://relay.example.com`, with no
+  path. `proxy_set_header Host $http_host` sends the client's `Host` header verbatim so
+  the rebuilt URL matches `<Relay URL>/ws/<company id>`. Keep `proxy_pass` on loopback
+  (`127.0.0.1:8765`) or a private address reachable only by this proxy, and point
+  `ssl_certificate` and `ssl_certificate_key` at the deployment's certificate.
+- `proxy_set_header X-Real-IP $remote_addr` replaces any incoming `X-Real-IP` with one
+  client address on `/ws/`. Set `RELAY_TRUSTED_PROXY` and review the edge limits in
+  [Edge limits for WebSocket upgrades](relay.md#edge-limits-for-websocket-upgrades).
+- `proxy_read_timeout` and `proxy_send_timeout` (`3600s`) bound idle gaps between
+  successive reads from or writes to the upstream WebSocket, not total call length.
+  `3600s` covers the full 1 to 3,600 s range of `RELAY_IDLE_TIMEOUT` (default `60` s;
+  see [Configuration](relay.md#configuration)), while WebSocket traffic resets the idle
+  read timer. Each call's total length is capped by the agent's **Maximum Call
+  Duration** (`max_duration`, default `600` s, 10 to 14,400 s; see
+  [Limits](ai-agents.md#limits)), and graceful stops use the 120-second container stop
+  timeout (`stop_grace_period` in Compose, `--stop-timeout 120` with `docker run`; see
+  [Operating it](relay.md#operating-it)).
 
 Use `https://` for `RELAY_ODOO_URL` unless the relay and Odoo share a private network;
 the API key is sent on every request.
-
-### Mint the relay's API key
-
-The relay signs in to Odoo with an API key of the relay technical user. There is no
-button for this yet. In an Odoo shell (`odoo shell -d <database>`):
-
-```python
-relay = env.ref("voiceml_connector.user_voiceml_relay")
-key = env(user=relay.id, su=True)["res.users.apikeys"]._generate(
-    scope="rpc", name="relay", expiration_date=None
-)
-env.cr.commit()
-print(key)
-```
-
-Put the printed value in `RELAY_ODOO_API_KEY`. It is shown once. To rotate it, delete
-the key under the relay user's **API Keys** and mint a new one.
 
 ### Check the deployment
 
@@ -238,6 +437,16 @@ The `403` comes from the relay itself: a request without exactly one well-formed
 `X-Twilio-Signature` header is refused before Odoo is asked. A `503` on `/ws/<id>` means
 the relay could not reach Odoo, its session cap is reached, or too many signature checks
 are waiting. A `429` means signature checks came too fast, from one source or in total.
+
+These three requests all pass through the nginx block above (`location = /health`,
+`location /ws/` and `location /`) and none of them uses `RELAY_ODOO_API_KEY`. To prove
+the key itself works, place a test call to an AI agent and look for `session_started`
+and `session_finished` in the relay's JSON log. A `verify_unavailable` log line with
+`status` `401` or `403` on a signed handshake means Odoo refused the relay's API key:
+check `RELAY_ODOO_DB` and mint a fresh key as under
+[Mint the relay's API key](#mint-the-relays-api-key). If the process exits with status 2
+and prints `"RELAY_ODOO_API_KEY is required"`, it started without a non-empty
+`RELAY_ODOO_API_KEY` in its environment or env file.
 
 ## After installing
 
