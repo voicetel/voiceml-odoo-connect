@@ -11,6 +11,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import html2plaintext
 
 from ..tools import media as media_tools
+from ..tools.sms_api import VOICEML_SMS_CONTEXT_KEYS
 from .voiceml_number import E164
 from .voiceml_phone import CHECK
 
@@ -48,20 +49,15 @@ CALL_WINDOW = timedelta(hours=4)
 MAX_DND = 24 * 60
 IDENTITY = re.compile(r"^(?:client:)?odoo_([0-9a-f]{16})_([0-9]{1,9})_([0-9]{1,9})$")
 
-USER_FIELDS = [
-    "voiceml_phone",
-    "voiceml_ring_timeout",
-    "voiceml_caller_id_id",
-    "voiceml_greeting",
-    "voiceml_screen",
-    "voiceml_dnd_until",
-]
-
 
 class ResUsers(models.Model):
     _inherit = "res.users"
 
-    voiceml_phone = fields.Char("VoiceML Phone", help="Your own phone, in E.164 form.")
+    voiceml_phone = fields.Char(
+        "VoiceML Phone",
+        user_writeable=True,
+        help="Your own phone, in E.164 form.",
+    )
     voiceml_ring_browser = fields.Boolean(
         "Ring Browser Phone",
         company_dependent=True,
@@ -84,35 +80,33 @@ class ResUsers(models.Model):
         "Extension",
         domain="[('id', 'in', voiceml_extension_ids)]",
         groups="voiceml_connector.group_voiceml_admin",
+        user_writeable=True,
         help="The extension to ring in addition to this user's phone and browser.",
     )
-    voiceml_ring_timeout = fields.Integer("Ring Timeout", default=20)
+    voiceml_ring_timeout = fields.Integer(
+        "Ring Timeout", default=20, user_writeable=True
+    )
     voiceml_caller_id_id = fields.Many2one(
         "voiceml.caller.id",
         "Outgoing Caller ID",
+        user_writeable=True,
         domain="[('state', '=', 'validated'), ('company_id', 'in', company_ids)]",
     )
-    voiceml_greeting = fields.Text("Voicemail Greeting")
+    voiceml_greeting = fields.Text("Voicemail Greeting", user_writeable=True)
     voiceml_dnd_until = fields.Datetime(
         "Do Not Disturb Until",
         copy=False,
+        user_writeable=True,
         help="Until then nothing rings you: calls to you go to your voicemail; "
         "ring groups, transfers, agent handoffs and colleagues' calls pass you by.",
     )
     voiceml_screen = fields.Boolean(
         "Screen Calls",
         default=True,
+        user_writeable=True,
         help="Hear who is calling and press 1 to accept, so your mobile's "
         "voicemail never takes the call.",
     )
-
-    @property
-    def SELF_READABLE_FIELDS(self):
-        return super().SELF_READABLE_FIELDS + USER_FIELDS
-
-    @property
-    def SELF_WRITEABLE_FIELDS(self):
-        return super().SELF_WRITEABLE_FIELDS + USER_FIELDS
 
     @api.onchange("voiceml_phone")
     def _onchange_voiceml_phone(self):
@@ -176,7 +170,12 @@ class ResUsers(models.Model):
             return {}
         company = self.env.company
         # practice needs no provider: every VoiceML user may have it
-        answer = {"sdk": company.sudo().voiceml_provider, "practice": True}
+        answer = {
+            "sdk": company.sudo().voiceml_provider,
+            "practice": True,
+            # the user's own phone, which may place their calls by callback instead
+            "own_phone": bool(user.sudo().voiceml_phone),
+        }
         if not company._voiceml_phone_ready():
             return answer
         answer["token"] = company._voiceml_phone_token(
@@ -186,8 +185,6 @@ class ResUsers(models.Model):
         answer["recording"] = company.sudo().voiceml_browser_recording or "off"
         answer["video"] = company._voiceml_phone_video()
         answer["park_slots"] = company.sudo().voiceml_park_slots
-        # the user's own phone, which may place their calls by callback instead
-        answer["own_phone"] = bool(user.sudo().voiceml_phone)
         answer["conference_invite"] = (
             self.env["voiceml.phone.call"].sudo()._conference_invite_for(user, company)
         )
@@ -244,8 +241,8 @@ class ResUsers(models.Model):
                 ),
             ]
         )
-        for partner in users.partner_id:
-            self.env["bus.bus"].sudo()._sendone(partner, kind, payload)
+        for recipient in users:
+            self.env["bus.bus"].sudo()._sendone(recipient, kind, payload)
 
     @api.model
     def _voiceml_sms_messages(self, number=None, limit=THREAD_SCAN):
@@ -439,7 +436,7 @@ class ResUsers(models.Model):
         total = 0
         for item in attachments:
             if isinstance(item, int) and not isinstance(item, bool):
-                existing |= self.env["ir.attachment"].browse(item)
+                existing |= self.env["ir.attachment"].with_user(user).browse(item)
                 continue
             if not isinstance(item, dict):
                 raise UserError(self.env._("An attached file is invalid."))
@@ -469,7 +466,7 @@ class ResUsers(models.Model):
             vals.append(
                 {
                     "name": name,
-                    "datas": base64.b64encode(content),
+                    "raw": content,
                     "mimetype": mimetype,
                     "type": "binary",
                     "company_id": company.id,
@@ -489,6 +486,8 @@ class ResUsers(models.Model):
         if not user.has_group("voiceml_connector.group_voiceml_user"):
             raise UserError(self.env._("Only VoiceML users can send texts."))
         company = self.env.company
+        if company.id not in user._get_company_ids():
+            raise UserError(self.env._("Unknown company."))
         number = self.env["voiceml.call"]._voiceml_destination(number)
         body = body.strip() if isinstance(body, str) else ""
         if attachments and not company.sudo().voiceml_sms:
@@ -505,16 +504,24 @@ class ResUsers(models.Model):
                 self.env._("A text has at most %s characters.", MAX_SMS_BODY)
             )
         target = self._voiceml_sms_target(number)
-        context = (
-            {
-                "voiceml_attachment_ids": media.ids,
-                "voiceml_defer_mms": True,
-                "voiceml_company_id": company.id,
-            }
-            if media
-            else {}
-        )
-        message = target.with_context(**context)._message_sms(
+        # Strip any caller-supplied media or defer flags even when this send
+        # carries no media of its own.
+        context = {
+            key: value
+            for key, value in self.env.context.items()
+            if key not in VOICEML_SMS_CONTEXT_KEYS
+            and key != "default_voiceml_number_id"
+        }
+        if media:
+            context.update(
+                {
+                    "voiceml_attachment_ids": media.ids,
+                    "voiceml_defer_mms": True,
+                    "voiceml_company_id": company.id,
+                }
+            )
+        sender_env = target.with_env(target.env(context=context))
+        message = sender_env._message_sms(
             body,
             subtype_id=self.env["ir.model.data"]._xmlid_to_res_id("mail.mt_comment"),
             partner_ids=[],
@@ -573,7 +580,7 @@ class ResUsers(models.Model):
         """What names this database's company on the account: identities, queues."""
         company = company or self.env.company
         namespace = hashlib.sha256(
-            self.env["ir.config_parameter"].sudo().get_param("database.uuid").encode()
+            self.env["ir.config_parameter"].sudo().get_str("database.uuid").encode()
         ).hexdigest()[:16]
         return f"odoo_{namespace}_{company.id}"
 
