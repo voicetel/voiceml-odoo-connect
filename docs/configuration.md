@@ -809,9 +809,10 @@ per message. See [Sending](sms.md#sending) and
   never sent `PlayBeep=true`, so no tone plays; Odoo speaks no notice, so give notice in
   a greeting or script where required. Video calls between colleagues are not offered.
   See [Recording](#recording) and [Video calls](#video-calls).
-- **AI agents:** `press_keys` and `switch_language` tools and per-agent **TTS
-  Provider**, **Transcription Provider**, **Interruptible** and **Speech Timeout (ms)**
-  are available with Twilio (not with VoiceTel); see
+- **AI agents:** `press_keys`, `switch_language`, **Interruptible** and **Speech Timeout
+  (ms)** are available with both providers when the profile honours them. Per-agent
+  **TTS Provider** and **Transcription Provider** are available with Twilio (not with
+  VoiceTel); see
   [What each profile changes](provider-profiles.md#what-each-profile-changes).
 
 **Verify the deployment.**
