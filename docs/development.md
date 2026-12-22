@@ -130,6 +130,13 @@ installs the oldest `voiceml` package the connector declares (`requirements.txt`
 the manifest); the others take the latest. Raise the minimum in the manifest when the
 code needs a newer one.
 
+Use Python 3.12 for local development. Odoo runs on its base image's Python:
+`docker/odoo/Dockerfile` builds on `odoo:19.0`, which runs Python 3.12 (3.12.3 on the
+pinned image). Odoo CI uses the Python of OCA's pinned images: on `19.0` that is Python
+3.10 (`py3.10-odoo19.0` and `py3.10-ocb19.0`). Python 3.10 is end-of-life (2026-10-01)
+and treated as legacy / best-effort; it stays in Odoo CI only because those are OCA's
+Odoo 19 images, not because we target 3.10 for new deployments.
+
 The `production images` workflow also builds the actual Odoo production image and its
 derived browser-test image, then runs both provider profiles from that artifact. It
 checks production dependency imports, the declared VoiceML Python SDK and non-root
@@ -150,16 +157,22 @@ pytest --cov --cov-fail-under=95
 mypy
 ```
 
-The `relay` workflow runs these on Python 3.10 and 3.12 and fails below 95% coverage. It
-is triggered by changes under `voiceml_relay/`, to the workflow file, and to
+The `relay` workflow runs these on Python 3.10 and 3.12 and fails below 95% coverage.
+Production runs Python 3.12 (`python:3.12-slim` in `voiceml_relay/Dockerfile`), and
+Python 3.12 is the recommended version for local development. Python 3.10 (end-of-life
+2026-10-01) is legacy / best-effort compatibility: `pyproject.toml` still allows
+`>=3.10`, but 3.10 is not a production target. The workflow is triggered by changes
+under `voiceml_relay/`, to the workflow file, and to
 `voiceml_connector/tools/jsonschema.py`, because the relay's copy of the schema subset
 must stay equal to the connector's.
 
-Run the suite on both Python versions before proposing a relay change. They resolve
-different major versions of `websockets` (16 on Python 3.10, 17 on 3.12), and the order
-in which the two ends of a loopback connection resume differs, so a test that depends on
-the session still running when the client acts can pass on one and fail on the other.
-Give a scenario its own model script and switch Odoo off while the session is idle.
+Keep both Python versions passing before proposing a relay change: CI gates on
+`test (3.12)` and `test (3.10)`. The two versions resolve different major versions of
+`websockets` (17 on Python 3.12, 16 on legacy Python 3.10), which is why 3.10 stays in
+CI even though it is legacy. The order in which the two ends of a loopback connection
+resume differs between `websockets` versions, so a test that depends on the session
+still running when the client acts can pass on one and fail on the other. Give a
+scenario its own model script and switch Odoo off while the session is idle.
 
 ## How the tests are built
 
