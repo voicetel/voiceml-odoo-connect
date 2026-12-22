@@ -1,7 +1,8 @@
 # Security model
 
-For whoever reviews the connector's security, and for the administrator before going
-live. Before: [Architecture](architecture.md).
+For whoever reviews the connector's security, and the administrator before going live.
+Before: [Architecture](architecture.md). Next: [Known limitations](limitations.md) or
+[Troubleshooting](troubleshooting.md).
 
 ## Trust boundaries
 
@@ -216,11 +217,13 @@ token, and for each call a ticket.
   state, invite, remove and leave check the VoiceML group, current company and host.
   Browser invitations check the invitee, company, active room and fresh single-use
   ticket; pending invitees receive only the room id and host name. Joined guests receive
-  the authorised snapshot. Ordinary call-control methods refuse a conference leg. Signed
-  conference callbacks match the company, room name and known provider SID. A host leave
-  ends the room; a guest leave closes only that guest's row. Expired invitations and
-  terminal participants release capacity, and a cron ends a room whose host never
-  confirms a join after five minutes.
+  the authorised snapshot. The bus notice `voiceml_phone/conference` carries that
+  snapshot to the host and joined guests, and to a pending invitee only the room id and
+  host name. Ordinary call-control methods refuse a conference leg. Signed conference
+  callbacks match the company, room name and known provider SID. A host leave ends the
+  room; a guest leave closes only that guest's row. Expired invitations and terminal
+  participants release capacity, and a cron ends a room whose host never confirms a join
+  after five minutes.
 - **Texts in the panel.** `res.users.voiceml_phone_threads`, `voiceml_phone_unread`,
   `voiceml_phone_thread` and `voiceml_phone_text` answer only a VoiceML user. They read
   the SMS chatter messages with the user's own rights, so a user sees only the texts on
@@ -261,7 +264,11 @@ token, and for each call a ticket.
   recorded, stored or sent. **Allow the microphone** opens it once, only for the browser
   to name its devices, and closes it at once. The chosen devices' ids are kept in the
   browser's local storage (`voiceml.phone.audio:<user id>`), never in Odoo; the panel
-  hands them only to the SDK. A chosen microphone is opened only for calls.
+  hands them only to the SDK. A chosen microphone is opened only for calls. The speaker
+  test plays a tone in the browser and sends nothing to the provider. When no call is in
+  progress, **Reconnect** asks Odoo for a fresh access token through
+  `voiceml_phone_registration()` and signs in again, and **Check calls** asks Odoo for a
+  separate test-call token with `voiceml_phone_check()` (described above).
 - **STUN address discovery (VoiceML).** Both SDK bundles are served locally by Odoo as
   static files; loading the browser phone does not download an SDK from a CDN. On
   VoiceML, the bundled VoiceML RTC SDK (0.6.0) sends STUN binding requests directly from
@@ -289,20 +296,6 @@ token, and for each call a ticket.
   phone stored are gone from the database. The credentials themselves stay on the
   provider account until they are deleted there. The SIP models of
   [SIP](sip.md#credential-lists) have the same names and store no password.
-
-- **Conferences** (`voiceml.phone.conference` and
-  `voiceml.phone.conference.participant`) are readable and writable by system
-  administrators only. The conference RPCs check the VoiceML group, company and host;
-  invitation acceptance checks the invitee, company, active room and fresh ticket.
-  Ordinary call-control RPCs refuse a leg already in a conference. Ticket redemption
-  locks its row before checking and consuming it. Conference callbacks require the
-  company signature and match the room name and, once known, provider SID.
-- **Conference notifications** (`voiceml_phone/conference`) go to the host and joined
-  guests with the authorised snapshot. A pending invitee receives only the conference id
-  and host name, never the participant list.
-- **Text notifications** (`voiceml_phone/sms`) carry nothing, and go to every internal
-  VoiceML user of the company; the panel then asks Odoo, which answers with the texts
-  that user may read.
 - **Desktop alerts** name nobody: "Incoming call" and "Open Odoo to answer." only.
 - **Practice** sends nothing to the provider and asks Odoo for no token and no ticket:
   its device and calls exist in the page only. Odoo offers it to VoiceML users only.
@@ -313,9 +306,6 @@ token, and for each call a ticket.
   following tabs through a BroadcastChannel, which reaches the tabs of the same browser
   and Odoo address only. Nothing of it goes to Odoo or to the provider, and a following
   tab holds no token.
-- **The audio view** sends nothing to Odoo but the **Reconnect** request. The microphone
-  test measures the level in the browser and records nothing. The chosen devices' ids
-  are kept in the browser's local storage only, and handed to the SDK.
 
 ### Recorded-call analysis
 
