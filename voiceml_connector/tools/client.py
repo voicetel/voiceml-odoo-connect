@@ -17,7 +17,13 @@ HTTP_CLIENT = None
 
 def _trusted_user(env):
     user = env.user
-    return bool(user and user.has_group("base.group_system"))
+    return bool(
+        user
+        and (
+            user.has_group("base.group_system")
+            or user.has_group("voiceml_connector.group_voiceml_admin")
+        )
+    )
 
 
 def _detail(exc):
