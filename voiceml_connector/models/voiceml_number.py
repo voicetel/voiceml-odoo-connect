@@ -338,20 +338,22 @@ class VoiceMLNumber(models.Model):
 
     @api.model
     def _voiceml_sms_target(self, env, company, sender, line, partner):
-        notification = env["mail.notification"].search(
+        # Thread on protected conversation metadata of real SMS messages,
+        # never on mutable mail.notification rows.
+        message = env["mail.message"].search(
             [
-                ("notification_type", "=", "sms"),
-                ("sms_number", "=", sender),
-                ("mail_message_id.record_company_id", "=", company.id),
+                ("message_type", "=", "sms"),
+                ("voiceml_sms_number", "=", sender),
+                ("voiceml_sms_inbound", "=", False),
+                ("record_company_id", "=", company.id),
             ],
             order="id desc",
             limit=1,
         )
-        message = notification.mail_message_id
-        if message.model and message.res_id and message.model in env:
+        if message and message.model and message.res_id and message.model in env:
             record = env[message.model].browse(message.res_id).exists()
             if record and "message_post" in dir(record):
-                # The notification's company describes the original send. A
+                # The message's company describes the original send. A
                 # shared target is valid, but one since moved elsewhere isn't.
                 record_company = (
                     record.company_id if "company_id" in record._fields else False
