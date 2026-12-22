@@ -1,11 +1,13 @@
 from psycopg2 import IntegrityError
 from voiceml.webhooks import compute_signature
 
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.modules.neutralize import get_neutralization_queries
 from odoo.tests import new_test_user, tagged
 from odoo.tools import mute_logger
 
-from .common import ACCOUNT_SID, API_KEY, VoiceMLCase
+from ..tools import client
+from .common import ACCOUNT_SID, API_KEY, BASE_URL, VoiceMLCase
 
 
 @tagged("post_install", "-at_install")
@@ -245,3 +247,53 @@ class TestCompany(VoiceMLCase):
             }
         )
         self.assertEqual(self.company.voiceml_api_host, "api.example.com")
+
+    def test_a_neutralized_copy_cannot_reach_the_provider(self):
+        """Odoo runs the module's neutralize.sql on a copy of the database."""
+        company = self.company.sudo()
+        company.write(
+            {
+                "voiceml_signing_key_sid": "SK" + "a" * 32,
+                "voiceml_signing_key_secret": "signing-secret",
+                "voiceml_phone_app_sid": "AP" + "b" * 32,
+                "voiceml_phone_enabled": True,
+                "voiceml_llm_url": "https://llm.example.com/v1",
+                "voiceml_llm_key": "llm-key",
+                "voiceml_analyze_calls": True,
+                "voiceml_fetch_prices": True,
+                "voiceml_sip_sync": "hourly",
+            }
+        )
+        url = f"{BASE_URL}/voiceml/webhook/number"
+        signature = compute_signature(API_KEY, url, {})
+        self.assertTrue(company._voiceml_verify(url, {}, signature))
+        self.assertTrue(company._voiceml_phone_configured())
+        self.env.flush_all()
+        queries = list(get_neutralization_queries(["voiceml_connector"]))
+        self.assertTrue(queries, "the module has a neutralize.sql")
+        for query in queries:
+            self.env.cr.execute(query)
+        self.env.invalidate_all()
+        self.assertRecordValues(
+            company,
+            [
+                {
+                    "voiceml_api_key": False,
+                    "voiceml_signing_key_secret": False,
+                    "voiceml_llm_key": False,
+                    "voiceml_phone_enabled": False,
+                    "voiceml_analyze_calls": False,
+                    "voiceml_fetch_prices": False,
+                    "voiceml_sip_sync": "off",
+                    # what is no secret stays, to show what the copy was
+                    "voiceml_account_sid": ACCOUNT_SID,
+                }
+            ],
+        )
+        # nothing is asked of the provider, no browser registers, no webhook passes
+        with self.assertRaisesRegex(UserError, "API key first"):
+            with client.client(company):
+                self.fail("a client was made without a key")
+        self.assertFalse(company._voiceml_phone_configured())
+        self.assertFalse(company._voiceml_phone_ready())
+        self.assertFalse(company._voiceml_verify(url, {}, signature))

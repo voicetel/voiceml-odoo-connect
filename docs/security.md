@@ -411,6 +411,9 @@ write, and each place is narrow:
 
 ## Things to decide before going live
 
+- **Copies of the database.** A copy holds the keys and acts on the real account.
+  Neutralize every copy before it starts; see
+  [Copies of the database](installation.md#copies-of-the-database).
 - **Caller ID is not identity.** The agent finds the caller's contact from the calling
   number. `update_contact` never changes a contact that has an Odoo login; for other
   contacts, enable it only where a wrong or forged caller ID cannot do harm.
