@@ -10,7 +10,7 @@
     "installable": True,
     "depends": ["base", "bus", "mail", "phone_validation", "rpc", "sms", "web"],
     "external_dependencies": {
-        "python": ["httpx", "packaging", "phonenumbers", "voiceml>=0.9.9"]
+        "python": ["httpx>=0.27", "packaging", "phonenumbers", "voiceml>=0.9.9"]
     },
     "data": [
         "security/voiceml_groups.xml",
