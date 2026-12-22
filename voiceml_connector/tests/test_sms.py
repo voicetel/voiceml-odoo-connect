@@ -225,7 +225,7 @@ class TestSms(VoiceMLHttpCase):
         self.line.ignored = True
         self.assertFalse(self.send())
         self.assertEqual(self.notification().notification_status, "exception")
-        self.assertIn("default", self.notification().failure_reason)
+        self.assertIn("Default SMS Number", self.notification().failure_reason)
         api = self.company._get_sms_api_class()(self.env)
         sms = self.env["sms.sms"].create(
             {
@@ -329,7 +329,7 @@ class TestSms(VoiceMLHttpCase):
         )
         self.company.voiceml_sms_number_id = False
         self.assertFalse(self.send(), "nothing is sent without a sender")
-        self.assertIn("default VoiceML number", self.notification().failure_reason)
+        self.assertIn("Default SMS Number", self.notification().failure_reason)
 
     def test_other_companies_use_super(self):
         self.company.voiceml_sms = False
