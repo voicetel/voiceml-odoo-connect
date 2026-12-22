@@ -21,6 +21,7 @@ from .llm import CHARS, HISTORY, LLM, LLMError
 from .odoo import Odoo, OdooError
 
 CALL_SID = re.compile(r"^CA[0-9A-Za-z]{32}$")
+BASE_URL = re.compile(r"^https?://[^/\s?#@]+(?:[/?#]|$)")
 DIGITS = re.compile(r"^[0-9w#*]{1,32}$")
 LANGUAGE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 SORRY = "I am sorry, something went wrong. Please call again later."
@@ -65,6 +66,46 @@ def _positive_seconds(value: Any, default: float) -> float | None:
     except (TypeError, ValueError, OverflowError):
         return None
     return parsed if math.isfinite(parsed) and parsed > 0 else None
+
+
+def _start_problem(start: dict[str, Any]) -> str:
+    """Why an Odoo ``voiceml_relay_start`` answer has the wrong shape, or ``""``.
+
+    Only fixed field descriptions are returned, never values from the answer,
+    so the reason is safe to put in a structured log line.
+    """
+    agent = start.get("agent")
+    if not isinstance(agent, dict):
+        return "agent is not an object"
+    llm = start.get("llm")
+    if not isinstance(llm, dict):
+        return "llm is not an object"
+    base_url = llm.get("base_url")
+    if not isinstance(base_url, str) or not BASE_URL.match(base_url):
+        return "llm.base_url is not an http(s) URL"
+    for field in ("model", "key"):
+        if not isinstance(llm.get(field, ""), str):
+            return f"llm.{field} is not a string"
+    profile = start.get("profile")
+    if profile is not None and not isinstance(profile, dict):
+        return "profile is not an object"
+    tools = start.get("tools")
+    if tools is None:
+        return ""
+    if not isinstance(tools, list):
+        return "tools is not a list"
+    for tool in tools:
+        if not isinstance(tool, dict):
+            return "tool is not an object"
+        name = tool.get("name")
+        if not isinstance(name, str) or not name:
+            return "tool.name is not a non-empty string"
+        if not isinstance(tool.get("schema"), dict):
+            return "tool.schema is not an object"
+        description = tool.get("description")
+        if description is not None and not isinstance(description, str):
+            return "tool.description is not a string"
+    return ""
 
 
 class Ended(Exception):
@@ -283,6 +324,16 @@ class Session:
             self.log("start_refused", logging.WARNING, status=exc.status)
             self.stop = True
             return
+        problem = _start_problem(start)
+        if problem:
+            self.log(
+                "start_refused",
+                logging.WARNING,
+                requested_call_sid=call_sid,
+                reason=problem,
+            )
+            self.stop = True
+            return
         agent = start.get("agent") or {}
         llm = start.get("llm") or {}
         max_turns = _positive_int(agent.get("max_turns"), 30)
@@ -301,15 +352,14 @@ class Session:
         self.deadline = time.monotonic() + max_duration
         self.profile = start.get("profile") or {}
         for tool in start.get("tools") or []:
-            if isinstance(tool, dict) and "name" in tool and "schema" in tool:
-                self.schemas[tool["name"]] = tool["schema"]
-                self.tools.append(
-                    {
-                        "name": tool["name"],
-                        "description": tool.get("description") or "",
-                        "parameters": tool["schema"],
-                    }
-                )
+            self.schemas[tool["name"]] = tool["schema"]
+            self.tools.append(
+                {
+                    "name": tool["name"],
+                    "description": tool.get("description") or "",
+                    "parameters": tool["schema"],
+                }
+            )
         self.llm = LLM(
             self.config.timeout,
             llm.get("base_url", ""),
