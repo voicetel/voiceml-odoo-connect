@@ -26,16 +26,10 @@ jobs:
           persist-credentials: false
       - name: Test the translation artifact path checks
         run: python3 scripts/test_stage_translation_templates.py
-      - run: |
-          for reqfile in requirements.txt test-requirements.txt ; do
-              if [ -f "${reqfile}" ] ; then
-                  # reject non-comment lines that contain a / (i.e. URLs, relative paths)
-                  if grep "^[^#].*/" "${reqfile}" ; then
-                      echo "Unreleased dependencies found in ${reqfile}."
-                      exit 1
-                  fi
-              fi
-          done
+      - name: Test the unreleased dependency checks
+        run: python3 scripts/test_check_unreleased_deps.py
+      - name: Check unreleased dependencies
+        run: python3 scripts/check_unreleased_deps.py requirements.txt test-requirements.txt
   test:
     runs-on: ubuntu-22.04
     container: ${{ matrix.container }} # zizmor: ignore[unpinned-images]
