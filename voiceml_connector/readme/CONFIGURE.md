@@ -36,8 +36,23 @@ Two things must be true before any webhook or relay handshake is accepted:
   print(key)
   ```
 
-Use **Sync Account** to register the apps on the account and to mirror its numbers and
-caller IDs, and **Get Balance** to refresh the cached balance.
+Use **Sync Account** to register the apps on the account, to mirror its numbers and
+caller IDs and to load its SIP configuration, and **Get Balance** to refresh the cached
+balance. **SIP Configuration** loads the SIP configuration by itself every hour or every
+day; it is off at first.
+
+## SIP
+
+*VoiceML › Configuration › SIP* (VoiceML administrators) shows the account's SIP
+domains, extensions, credential lists, IP access lists, trunking and BYOC, and changes
+them at the provider when saved. **New Extension** gives a user a desk phone or
+softphone line and shows its password once; Odoo does not keep it. See `docs/sip.md`.
+
+## Queues
+
+*VoiceML › Configuration › Queues*: a company queue with agents, capacity (1 to 5000
+callers), wait timeout (5 to 600 seconds) and a fallback user. A number routed to it
+puts callers in it; agents pick them up from the browser phone's **Queues** tab.
 
 ## Numbers
 
@@ -68,6 +83,9 @@ Under *Settings › VoiceML › Browser Phone* (system administrators, both prov
 - **Call Parking**: the number of parking slots of the company, 6 by default, at most
   20; 0 turns parking off. A parked call nobody picks up within three minutes rings the
   user who parked it.
+- **Video Calls Between Colleagues**: a video call button beside a colleague, on VoiceML
+  only. A video call is not recorded, and a company that records every browser call
+  (**Always**) is not offered it.
 
 **Ring Browser Phone** on a user (VoiceML administrators, per company) makes calls to
 that user ring their browser too. **Do Not Disturb Until** on a user (or in their own

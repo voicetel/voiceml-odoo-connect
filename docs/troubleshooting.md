@@ -10,7 +10,7 @@ Start with the symptom. Each entry gives the likely causes in the order worth ch
 | Odoo's server log                            | Warnings from `odoo.addons.voiceml_connector`, and tracebacks |
 | The relay's standard error                   | One JSON line per warning or error                            |
 | **VoiceML › Calls**                          | Whether a call was logged, its status and its agent outcome   |
-| **Settings › Technical › Scheduled Actions** | When the four VoiceML jobs last ran                           |
+| **Settings › Technical › Scheduled Actions** | When the eight VoiceML jobs last ran                          |
 | The browser's developer console              | Registration and connection errors of the browser phone's SDK |
 
 ## Webhooks
@@ -47,28 +47,37 @@ says the provider profile is invalid, the log names the file and the problem.
 
 ### A webhook answers 405
 
-The request was not a `POST`. Every provider-facing route accepts `POST` only; set the
-method to `POST` in the provider's console, or save the number again to push it.
+The request was not a `POST`. Every provider webhook (`/voiceml/webhook/...`) accepts
+`POST` only; set the method to `POST` in the provider's console, or save the number
+again to push it. The picture-message files under `/voiceml/media/...` are fetched with
+`GET`.
+
+### A webhook answers 503
+
+The request met another request working on the same record, or a temporary download
+failure of a received picture. Nothing was decided, and the provider retries. If it
+keeps answering `503`, look in Odoo's log.
 
 ### Saving a number fails
 
-| Message                                           | Cause                                                         |
-| ------------------------------------------------- | ------------------------------------------------------------- |
-| Odoo's base URL must use https for VoiceML.       | `web.base.url` is not `https://`                              |
-| Set the VoiceML Account SID and API key first.    | The account is not configured                                 |
-| The provider rejected the Account SID or API key. | Wrong credentials, or the wrong provider or API host          |
-| Could not reach the provider; check the API host. | Odoo cannot reach the API host                                |
-| Route a number to one destination only.           | More than one of user, app, agent, menu and ring group is set |
-| A ring group has at most 10 members.              | Remove members, or split the group over two numbers           |
-| Open and close hours are 0 to 24.                 | A business-hours value is out of range                        |
+| Message                                           | Cause                                                                |
+| ------------------------------------------------- | -------------------------------------------------------------------- |
+| Odoo's base URL must use https for VoiceML.       | `web.base.url` is not `https://`                                     |
+| Set the VoiceML Account SID and API key first.    | The account is not configured                                        |
+| The provider rejected the Account SID or API key. | Wrong credentials, or the wrong provider or API host                 |
+| Could not reach the provider; check the API host. | Odoo cannot reach the API host                                       |
+| Route a number to one destination only.           | More than one of user, app, agent, menu, queue and ring group is set |
+| A ring group has at most 10 members.              | Remove members, or split the group over two numbers                  |
+| Open and close hours are 0 to 24.                 | A business-hours value is out of range                               |
 
 ## Calls
 
 ### The number says "Sorry, this number cannot take calls right now."
 
 The number has no destination, or the `To` number in the request is not one of the
-company's synced numbers. Open the number and set a destination; press **Sync Account**
-if the number is missing.
+company's synced numbers, or the number's user is archived, not an internal user, or not
+a member of the number's company. Open the number and set a destination; press **Sync
+Account** if the number is missing.
 
 ### The user's phone does not ring
 
@@ -90,8 +99,9 @@ opens it only between the holiday's own hours.
 
 ### A menu says "Sorry, this option is not available."
 
-The option leads to a menu of another company. Open the menu and choose a submenu of the
-same company.
+The option leads to a menu of another company: open the menu and choose a submenu of the
+same company. Or the option's user is archived, not an internal user, or not a member of
+the menu's company: choose another user.
 
 ### The user answers but is never connected
 
@@ -103,7 +113,8 @@ console.
 
 Voicemail is offered when the dial ends as `no-answer`, `busy` or `failed`, or when the
 provider reports `DialBridged=false`. Check the parameters of the request to
-`/voiceml/webhook/dial/<id>` in the provider's console.
+`/voiceml/webhook/dial/<id>` (for a ring group, `/voiceml/webhook/ring/dial/<id>`) in
+the provider's console.
 
 ### Calls are not logged, or stay "Queued"
 
@@ -323,6 +334,23 @@ until then.
 checked again and the colleague can no longer be rung: archived, no longer a VoiceML
 user or a member of the company, no phone, or Do Not Disturb. Nothing was called.
 
+### There is no Video call button
+
+The camera button beside a colleague is shown only when all of these hold:
+
+1. The company's provider is VoiceML. Twilio has no video calls.
+2. **Video Calls Between Colleagues** is on in **Settings › VoiceML › Browser Phone**,
+   and the company's browser phone is set up. The phone reads it when the page loads:
+   reload.
+3. **Record Browser Calls** is not **Always**: a recorded call has no video.
+4. The colleague has **Ring Browser Phone** in this company and can be called (not Do
+   not disturb), the panel is not in practice and not on a call, and the browser
+   supports video.
+
+"The browser blocks the camera for this site." means the camera permission is blocked:
+allow it in the browser's site settings, then turn the camera on again. The call itself
+goes on.
+
 ### A call to a colleague stays "In Progress" or "Queued"
 
 The call log takes an internal call's final status from its `<Dial>` action and from the
@@ -455,17 +483,22 @@ The messages are in [Hold and transfer](#hold-and-transfer).
   and fallback callbacks replay their exact stored TwiML; they do not repeat entry
   creation, fallback routing or call-log writes.
 
-| Message                                                     | Cause                                                                                                  |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| You are not an agent of this queue.                         | The current user is not in the queue's agent list                                                      |
-| This call is no longer waiting.                             | It was picked up, abandoned, timed out, or the entry no longer exists                                  |
-| The provider could not dequeue this call. Retry the pickup. | A member 404 had no stored agent document proving an earlier dequeue; retry, and preserve any fallback |
-| Another agent is picking up this call.                      | The selected agent is already ringing; the first agent wins                                            |
-| This agent cannot take a browser call.                      | The agent lacks Ring Browser Phone, is in Do Not Disturb, or is otherwise unreachable                  |
-| The browser phone is not set up.                            | Complete the company's browser-phone settings before picking up                                        |
-| Practice: queue calls are real.                             | Practice cannot pick up a real inbound queue call                                                      |
-| A queue holds 1 to 5000 callers.                            | **Max Size** is outside the provider-supported range                                                   |
-| A queue wait is 5 to 600 seconds.                           | **Wait Timeout** is outside the supported range                                                        |
+| Message                                                     | Cause                                                                                                                                                                                                         |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| You are not an agent of this queue.                         | The current user is not in the queue's agent list                                                                                                                                                             |
+| This call is no longer waiting.                             | It was picked up, abandoned, timed out, or the entry no longer exists                                                                                                                                         |
+| The provider could not dequeue this call. Retry the pickup. | A member 404 had no stored agent document proving an earlier dequeue; retry, and preserve any fallback                                                                                                        |
+| Another agent is picking up this call.                      | The selected agent is already ringing; the first agent wins                                                                                                                                                   |
+| This agent cannot take a browser call.                      | The agent lacks Ring Browser Phone in the queue's company, has Do Not Disturb on, is archived, is not a member of the company or lacks the VoiceML / User group, or the company's browser phone is not set up |
+| The browser phone is not set up.                            | Complete the company's browser-phone settings before picking up                                                                                                                                               |
+| Practice: queue calls are real.                             | Practice cannot pick up a real inbound queue call                                                                                                                                                             |
+| A queue holds 1 to 5000 callers.                            | **Max Size** is outside the provider-supported range                                                                                                                                                          |
+| A queue wait is 5 to 600 seconds.                           | **Wait Timeout** is outside the supported range                                                                                                                                                               |
+| Queue agents must belong to the queue's company.            | An agent of the queue is not a member of the queue's company                                                                                                                                                  |
+| Odoo's base URL must use https.                             | The queue's webhook addresses are signed on Odoo's base URL, which must be `https://`                                                                                                                         |
+
+A caller who reaches no agent and has no fallback user hears "No agent is available
+right now. Please try again later." and the call ends.
 
 ### Call parking
 
@@ -560,16 +593,17 @@ in the hold queue or on the other line is brought back on screen first.
   and texts of the current company that the user may read: a VoiceML user reads their
   own calls only. A call logged by hand is a note on the contact, not a call.
 
-| Message                              | Cause                                                                                     |
-| ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Could not load the number card.      | Odoo did not answer, or the number cannot be put in E.164 form from the company's country |
-| Only VoiceML users can log calls.    | The user does not have the VoiceML / User group                                           |
-| Choose the direction and the result. | **Log a call** was sent without a valid direction or result                               |
-| A call lasts 0 to 600 minutes.       | The minutes are not a whole number from 0 to 600                                          |
+| Message                                                         | Cause                                                                                     |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Could not load the number card.                                 | Odoo did not answer, or the number cannot be put in E.164 form from the company's country |
+| Only VoiceML users can log calls.                               | The user does not have the VoiceML / User group                                           |
+| Choose the direction and the result.                            | **Log a call** was sent without a valid direction or result                               |
+| A call lasts 0 to 600 minutes.                                  | The minutes are not a whole number from 0 to 600                                          |
+| Several contacts have this number: log the call on the contact. | Several contacts share the number; log the call on the contact's own record               |
 
 A call logged by hand is posted with the user's own rights: a user who may not post on
-the contact, or may not create contacts when the number has none (or several), is
-refused by Odoo with an access error.
+the contact, or may not create contacts when the number has none, is refused by Odoo
+with an access error.
 
 ### Call activities
 
@@ -865,7 +899,9 @@ never recover, check that the job is active.
 
 ### There is no Send From field
 
-**Send From** is shown only when the current company has **Send SMS via VoiceML** on.
+**Send From** is shown only when the current company has **Send SMS via VoiceML** on,
+and only to users with the VoiceML / User group. The composer's **Attachments** field
+follows the same rule.
 
 ### Replies do not land where expected
 
@@ -888,11 +924,49 @@ check read access to both the attachment and its target record.
 - **This number cannot send picture messages.** Its provider capabilities report MMS
   false. Sync numbers in Settings or choose an MMS-capable sender.
 - **A file is refused when composing.** Check the passive type, read access as the
-  sender, the company, at most ten files and 5 MB total.
+  sender, the company, at most ten files and 5 MB total. The messages are "A picture
+  message can carry at most 10 files.", "This file type cannot be sent as a picture
+  message.", "A picture message can carry at most 5 MB of media." and "An attached file
+  no longer exists."
 - **The message waits in Odoo's SMS queue.** MMS is queued so attachments commit before
   the provider fetches them; check Odoo's SMS scheduler and that the base URL is `https`
   and the API key is set. A signed media URL that expires after one hour or is altered
   answers `404` to the provider.
+
+## SIP
+
+**VoiceML › Configuration › SIP** is described in [SIP](sip.md).
+
+- **A desk phone or softphone does not ring for calls to its user.** By design: calls
+  routed to a user in Odoo ring their **VoiceML Phone** and browser phone, not their
+  extensions.
+- **Calls made from an extension are not in VoiceML › Calls.** By design: they do not
+  pass through Odoo.
+- **Something changed at the provider does not show in Odoo.** Open **SIP › Load SIP
+  Configuration**, or set **SIP Configuration** in **Settings › VoiceML** to every hour
+  or every day; the job "VoiceML: load SIP configurations" then loads it. Then open
+  **SIP › Sync Report**: its **Error** column says why a kind of resource could not be
+  loaded. Odoo keeps what it had of that kind.
+
+| Message                                                                                              | Cause                                                                                                          | What to do                                                 |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| … The provider had already made _N_ of the changes. Load the SIP configuration to see them here.     | A change to several records was refused after others were accepted                                             | Load the SIP configuration, then retry the rest            |
+| This cannot be changed at the provider. Create a new record instead, and delete this one.            | The field is fixed once the record exists: a domain name, a user name, an IP record's address or prefix length | Create a new record, and delete the old one                |
+| The provider's list does not end.                                                                    | The provider's listing had more pages than Odoo reads; nothing was removed                                     | Load again later                                           |
+| The provider returned no SID.                                                                        | The provider accepted the new record but did not name it                                                       | Load the SIP configuration to see whether it was made      |
+| The provider has not assigned _address_ to this account. Ask it to, then load the SIP configuration. | A new IP record for an address the account does not own                                                        | Ask VoiceTel to assign it, then load the SIP configuration |
+| Devices do not register with this domain.                                                            | **New Extension** on a domain without **Devices Register**                                                     | Turn on **Devices Register**, or choose another domain     |
+| Devices do not register with this domain by that list.                                               | The list chosen is not one of the domain's **Credential Lists for Registration**                               | Choose one of those lists, or leave it empty               |
+| An extension has at most 6 digits: a longer one can be taken for a phone number.                     | An extension of digits only is longer than six                                                                 | Use a shorter extension                                    |
+| The domain already has an extension _name_.                                                          | A list the domain registers with already has that user name                                                    | Choose another extension                                   |
+| A user name has 1 to 32 characters, without spaces or any of @ : ; < > ".                            | The credential's user name is empty, too long, or has one of those characters                                  | Choose another user name                                   |
+| The user must belong to the extension's company.                                                     | The extension's **User** is not a member of the company                                                        | Choose a user of the company                               |
+| A domain is a host name in small letters, such as example.vml.voice.tel.                             | The domain name is not a host name                                                                             | Write it in small letters, without scheme or path          |
+| _value_ is not an http or https URL.                                                                 | A URL of a domain or a BYOC trunk                                                                              | Use an `http://` or `https://` address                     |
+| _value_ is not an IP address.                                                                        | An entry of an IP access list, or an IP record                                                                 | Write one IPv4 or IPv6 address                             |
+| The prefix length of _address_ is 1 to _bits_.                                                       | **Prefix Length** is 0 or above 32 (IPv4) or 128 (IPv6)                                                        | Use 32 for one IPv4 address, 24 for its `/24` network      |
+| A target is a SIP address, such as sip:pbx.example.com.                                              | A connection policy's target is not a SIP address                                                              | Write it as `sip:host`                                     |
+| Priority is 0 to 65535, and weight 1 to 65535.                                                       | A connection policy target's **Priority** or **Weight** is out of range                                        | Use a value in range                                       |
 
 ## AI agents
 
@@ -950,9 +1024,10 @@ the agent's handoff targets.
 ### Transfers do not happen
 
 The agent ended the call with a goodbye instead. The target must be a handoff target of
-that agent, belong to the company and have a VoiceML Phone or **Ring Browser Phone** (in
-a company whose browser phone is set up); otherwise Odoo treats the request as a
-hang-up. An agent that was archived during the call also ends with the goodbye.
+that agent, be active, belong to the company, not have Do Not Disturb on, and have a
+VoiceML Phone or **Ring Browser Phone** (in a company whose browser phone is set up);
+otherwise Odoo treats the request as a hang-up. An agent that was archived during the
+call also ends with the goodbye.
 
 ### No transcript or summary
 

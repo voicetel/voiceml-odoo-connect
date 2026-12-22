@@ -13,8 +13,8 @@ company whose provider is Twilio:
   streams a language model's replies and runs the agent's tools through Odoo.
 - **`voiceml_twilio_phone`** (optional):
   [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) for the
-  browser phone on a Twilio company. It holds nothing else; the phone itself is the
-  connector's.
+  browser phone on a Twilio company, and tells the connector that a Twilio company has a
+  browser phone SDK. It holds nothing else; the phone itself is the connector's.
 
 All three are written to Twilio's documented TwiML, REST API and ConversationRelay
 contract, so the same code runs against [VoiceTel](https://voicetel.com)
@@ -56,6 +56,9 @@ the SDK file differs; see [Browser phone](browser-phone.md).
   phone, the browser phone or both, with optional call screening and voicemail), a ring
   group, a spoken menu, an app (a markup template, a Python snippet or a model method),
   or an AI agent.
+- **Inbound queues.** A number can route to a company queue. Callers hear their
+  position, and agents pick up waiting calls from the browser phone's **Queues** tab; a
+  full queue, a timeout or an abandoned call takes the fallback.
 - **Browser phone.** On both providers, a phone icon in the web client registers with
   the provider's RTC SDK on a short-lived access token from Odoo, and dials phone
   numbers, answers, rejects, mutes and sends DTMF. It holds and resumes calls: in the
@@ -68,7 +71,8 @@ the SDK file differs; see [Browser phone](browser-phone.md).
   hang-up. A call can be parked in one of the company's slots for any colleague to pick
   up from their own browser phone; one nobody picks up within three minutes rings the
   user who parked it. It searches colleagues and contacts, calls colleagues by name with
-  their status, and keeps favourites. Its **Messages** tab shows the user's texts as
+  their status, and keeps favourites. On VoiceML, when the company switches it on, a
+  colleague can be called with video. Its **Messages** tab shows the user's texts as
   conversations by number, with unread counts, and sends replies through the company's
   SMS sending. A number card shows a number's contact, its latest calls and texts and
   the contact's records in other apps, and logs a call made elsewhere; the
@@ -99,9 +103,14 @@ the SDK file differs; see [Browser phone](browser-phone.md).
   recorded-call summary on a lead or opportunity, **Call via Callback**, automatic
   linking of a call to the one open lead with that number, and **Create CRM Lead** on a
   call.
-- **SMS.** Outbound through Odoo's standard SMS framework with delivery receipts;
-  inbound threaded to the conversation that last texted that number, and shown in the
-  browser phone's conversations.
+- **SMS and MMS.** Outbound through Odoo's standard SMS framework with delivery
+  receipts, with up to ten pictures or files totaling 5 MB from a sending number that
+  supports MMS; inbound threaded to the conversation that last texted that number, its
+  pictures and supported files kept as attachments, and shown in the browser phone's
+  conversations.
+- **SIP.** The account's SIP domains, extensions, credential lists, IP access lists,
+  trunking and BYOC are loaded into Odoo and changed from it; **New Extension** gives a
+  user a desk phone or softphone line. See [SIP](sip.md).
 - **AI voice agents.** An agent answers a number or calls a contact, talks through a
   language model, and can use a fixed list of tools (look up or update the caller's
   contact, create a record, schedule a callback, log a note, transfer to a person, end
@@ -115,14 +124,16 @@ the SDK file differs; see [Browser phone](browser-phone.md).
 - **No calls to or from SIP extensions.** SIP domains, extensions, trunking and BYOC are
   managed from Odoo (see [SIP](sip.md)), but a call to a user does not ring their
   extension, and a desk phone's own calls are not logged. Phones are not provisioned.
-- **Bounded inbound queues** with agent pickup, and no WhatsApp, RCS or fax.
+- **No WhatsApp, RCS or fax.** Inbound queues are bounded: 1 to 5000 callers, and a wait
+  of 5 to 600 seconds.
 
 See [Known limitations](limitations.md) for the full list.
 
 ## Requirements at a glance
 
-- Odoo 19.0 Community (PostgreSQL), with the modules `base`, `mail`, `phone_validation`,
-  `rpc`, `sms` and `web` (all standard). The CRM add-on also needs `crm`.
+- Odoo 19.0 Community (PostgreSQL), with the modules `base`, `bus`, `mail`,
+  `phone_validation`, `rpc`, `sms` and `web` (all standard). The CRM add-on also needs
+  `crm`.
 - The Python packages `voiceml` (0.9.9 or later), `packaging`, `phonenumbers` and
   `httpx` in Odoo's environment.
 - A VoiceML or Twilio account: Account SID and API key (for Twilio, the Auth Token).

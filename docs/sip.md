@@ -13,7 +13,8 @@ The provider is the source of truth, and Odoo a remote control for it.
 - **Load SIP Configuration** (also **Load From Provider** above each list) reads the
   whole configuration of the current company's account. What is new there appears, what
   changed there changes here, and what was deleted there disappears here. It sends
-  nothing. If something cannot be read, nothing is changed in Odoo.
+  nothing. If a kind of resource cannot be read, Odoo keeps what it has of that kind; if
+  the account cannot be reached at all, nothing is changed in Odoo.
 - **A change made in Odoo is made at the provider at once,** when you save. If the
   provider refuses it, you see its message and Odoo keeps the old values. Deleting a
   record in Odoo deletes the resource at the provider.
@@ -38,9 +39,12 @@ company.
 softphone. An extension is a credential that devices register with: every credential of
 a list that a domain accepts for registration is shown here, also one made elsewhere.
 
-**New Extension** asks for the extension, the user, and the domain, and does the rest.
-It makes the password and shows it once with the domain: enter both in the phone. If the
-domain accepts no list for registration yet, it makes one and lets it register and call.
+**New Extension** asks for the extension, the user, the domain and the **Credential
+List** that keeps the extension, and does the rest. The list is one the domain accepts
+for registration, by default one whose devices may also call. It makes the password and
+shows it once with the domain: enter both in the phone. If no list is chosen, for
+example because the domain accepts none for registration yet, it makes one and lets it
+register and call.
 
 - An extension of digits has at most six: a longer one can be taken for a phone number.
 - **User** says whose phone it is. It is kept in Odoo only, and a load leaves it alone.
@@ -63,11 +67,12 @@ A domain is where SIP devices sign in and where SIP calls arrive.
 | Field                                                 | Meaning                                                                                                                                                                                                                    |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Domain**                                            | The host name, such as `example.vml.voice.tel` on VoiceML or `example.sip.twilio.com` on Twilio. It cannot be changed later: create another domain.                                                                        |
+| **Description**                                       | A label for the domain                                                                                                                                                                                                     |
 | **Devices Register**                                  | Phones and softphones may sign in to the domain                                                                                                                                                                            |
 | **Require Encryption**                                | Accept TLS and SRTP only                                                                                                                                                                                                   |
 | **Transfers**, **Transfer Caller ID**                 | Whether the domain's devices may transfer a call, where to, and which number the third party sees. VoiceML only                                                                                                            |
-| **Voice URL**, **Fallback URL**                       | Where a call into the domain is answered with TwiML                                                                                                                                                                        |
-| **Status URL**                                        | Told when such a call ends                                                                                                                                                                                                 |
+| **Voice URL**, **Fallback URL**                       | Where a call into the domain is answered with TwiML, with **Voice Method** and **Fallback Method** (`POST` or `GET`)                                                                                                       |
+| **Status URL**                                        | Told when such a call ends, with **Status Method**                                                                                                                                                                         |
 | **Emergency Calls**                                   | Allow emergency calls, presenting the number whose SID is in **Emergency Caller SID**. Check the rules that apply where the devices are, and the address of the number, before relying on it                               |
 | **Record Device Calls**, **Silence at Start and End** | Whether the provider records the calls that the domain's devices place. VoiceML only. These calls do not pass through Odoo: the company's recording settings do not apply to them, and the recordings stay at the provider |
 | **BYOC Trunk**                                        | The trunk of your own carrier for the domain, see [BYOC](#your-own-carrier-byoc)                                                                                                                                           |
@@ -125,9 +130,10 @@ controller with a fixed address:
   owns it.
 
 **SIP › IP Records** shows the account's IP records and says which domain takes the
-calls of each. An address and its prefix length cannot be changed. VoiceML assigns
-addresses to an account itself: a new record is refused in Odoo until it has, with a
-message that says so. Ask VoiceTel, then load the configuration and choose the domain.
+calls of each. An address and its prefix length cannot be changed. The provider assigns
+addresses to an account itself: it refuses a new record for an address it has not
+assigned to the account, and Odoo says so. On VoiceML, ask VoiceTel, then load the
+configuration and choose the domain.
 
 ## Your own carrier (BYOC)
 

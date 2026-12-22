@@ -28,16 +28,18 @@ browser phone in the web client, running the provider's own RTC SDK,
 places calls, rings for calls to the user, holds them, transfers them to
 a number or to a colleague, runs controlled conferences with invitations
 and participant state, routes inbound calls to company queues for agent
-pickup, parks them for a colleague to pick up, and shows the user's
-texts as conversations by number, with replies and picture messages sent
-from the panel and received images and supported files as access-checked
+pickup, parks them for a colleague to pick up, places video calls
+between colleagues on VoiceML, and shows the user's texts as
+conversations by number, with replies and picture messages sent from the
+panel and received images and supported files as access-checked
 attachments, a number card with the contact's recent calls, texts and
 records, and the user's call activities. Calls, recordings, voicemail,
 transcripts and SMS are logged on the contact, and stored recordings of
 ordinary calls can be transcribed and summarised through a model API.
-The optional ``voiceml_crm`` add-on links calls to CRM leads and
-opportunities. The same module also works against Twilio when the
-provider is switched.
+The account's SIP domains, extensions, trunking and BYOC are loaded into
+Odoo and changed from it. The optional ``voiceml_crm`` add-on links
+calls to CRM leads and opportunities. The same module also works against
+Twilio when the provider is switched.
 
 **Table of contents**
 
@@ -51,8 +53,8 @@ Installation
    packages ``voiceml`` (0.9.9 or later), ``packaging``,
    ``phonenumbers`` and ``httpx`` available (the VoiceML RTC SDK is
    bundled). See ``requirements.txt``. The module depends on the
-   standard modules ``base``, ``mail``, ``phone_validation``, ``rpc``,
-   ``sms`` and ``web``.
+   standard modules ``base``, ``bus``, ``mail``, ``phone_validation``,
+   ``rpc``, ``sms`` and ``web``.
 2. Optionally install ``voiceml_crm`` as well, to link calls to CRM
    leads and opportunities. It depends on ``crm`` and on this module.
 3. Deploy ``voiceml_relay`` alongside Odoo so the module's public
@@ -80,14 +82,24 @@ rule that lets ring-group members see the calls that rang them.
 
 When upgrading to 19.0.2.0.0, update with
 ``-u voiceml_connector,voiceml_crm,voiceml_twilio_phone`` (the modules
-installed). The SIP extensions and their passwords are dropped and
+installed). The old SIP tables and their passwords are dropped and
 ``voiceml_twilio_inbound`` is retired; a VoiceML company then sets up
-the browser phone with a signing key and a TwiML App.
+the browser phone with a signing key and a TwiML App. From 19.0.2.38.0
+the account's SIP configuration can be loaded again under *VoiceML ›
+Configuration › SIP*; passwords cannot be read back.
 
 When upgrading to 19.0.2.2.0, update with ``-u voiceml_connector``: a
 migration updates the record rule so that the colleague an internal call
 rang can see it. Then press **Route Browser Calls to Odoo** again, so
 that calls between colleagues get their final status.
+
+When upgrading to 19.0.2.34.0, a migration leaves one default caller ID
+per company (a validated one first, otherwise the oldest) before a
+unique index is added.
+
+When upgrading to 19.0.2.35.0, a migration moves each automatically
+created SMS contact, named after its number and with no company, to the
+one company its texts belong to.
 
 Configuration
 =============
@@ -139,9 +151,27 @@ accepted:
      env.cr.commit()
      print(key)
 
-Use **Sync Account** to register the apps on the account and to mirror
-its numbers and caller IDs, and **Get Balance** to refresh the cached
-balance.
+Use **Sync Account** to register the apps on the account, to mirror its
+numbers and caller IDs and to load its SIP configuration, and **Get
+Balance** to refresh the cached balance. **SIP Configuration** loads the
+SIP configuration by itself every hour or every day; it is off at first.
+
+SIP
+---
+
+*VoiceML › Configuration › SIP* (VoiceML administrators) shows the
+account's SIP domains, extensions, credential lists, IP access lists,
+trunking and BYOC, and changes them at the provider when saved. **New
+Extension** gives a user a desk phone or softphone line and shows its
+password once; Odoo does not keep it. See ``docs/sip.md``.
+
+Queues
+------
+
+*VoiceML › Configuration › Queues*: a company queue with agents,
+capacity (1 to 5000 callers), wait timeout (5 to 600 seconds) and a
+fallback user. A number routed to it puts callers in it; agents pick
+them up from the browser phone's **Queues** tab.
 
 Numbers
 -------
@@ -178,6 +208,10 @@ providers):
 - **Call Parking**: the number of parking slots of the company, 6 by
   default, at most 20; 0 turns parking off. A parked call nobody picks
   up within three minutes rings the user who parked it.
+- **Video Calls Between Colleagues**: a video call button beside a
+  colleague, on VoiceML only. A video call is not recorded, and a
+  company that records every browser call (**Always**) is not offered
+  it.
 
 **Ring Browser Phone** on a user (VoiceML administrators, per company)
 makes calls to that user ring their browser too. **Do Not Disturb
@@ -211,9 +245,11 @@ Usage
   and any VoiceML user of the company picks it up from the **Parked**
   tab; a parked call nobody picks up within three minutes rings the user
   who parked it. Colleagues can also be called by name; the call is
-  logged as an **Internal** call that both users see. With **Ring
-  Browser Phone**, calls to the user ring it together with their own
-  phone.
+  logged as an **Internal** call that both users see. On VoiceML, with
+  **Video Calls Between Colleagues** on, the camera button beside a
+  colleague places a video call to their browser; it is not recorded.
+  With **Ring Browser Phone**, calls to the user ring it together with
+  their own phone.
 - **Recording from the browser phone**: under the company's **Record
   Browser Calls**, nothing is recorded (**Off**, the default), a
   **Record** button starts and stops a recording (**User's Choice**;
@@ -310,14 +346,21 @@ Usage
   ``E(...)`` elements, a model method named ``voiceml_route_*``, or a
   spoken menu of digit choices.
 - **Caller IDs**: verify external numbers by call, and pick one default.
+- **SIP**: under *VoiceML › Configuration › SIP*, **New Extension**
+  gives a user a desk phone or softphone line in one step and shows its
+  password once; domains, credential lists, IP access lists, trunking
+  and BYOC are loaded from the account with **Load SIP Configuration**
+  and changed at the provider when saved. A call to a user does not ring
+  their extension, and a desk phone's own calls are not logged.
 - **Click-to-call**: every phone field shows a call button. With a
   registered browser phone it dials from the browser; otherwise it rings
   your own phone first, then dials the number. With a **VoiceML Phone**
   set, the laptop icon in the browser phone's header ("Place calls from
   your phone") makes the panel place your calls to numbers that way too;
   colleagues are still called from the browser.
-- **AI agents**: configure the greeting (it must disclose an
-  AI/assistant), system prompt, language, voice, calling window and
+- **AI agents**: configure the greeting (it must say that the caller is
+  speaking with an AI: "AI", or a word such as "virtual", "automated" or
+  "artificial"), system prompt, language, voice, calling window and
   tools; then call a contact from the agent list, or route a number to
   the agent. The agent answers through the relay, running its tools
   (find/update contact, create record, schedule callback, log note,
