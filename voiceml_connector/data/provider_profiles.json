@@ -2,10 +2,17 @@
   "voiceml": {
     "api_host": "voiceml.voicetel.com",
     "voice_host": "voiceml.voicetel.com",
-    "relay_attributes": ["url", "voice", "language", "welcomeGreeting"],
+    "relay_attributes": [
+      "url",
+      "voice",
+      "language",
+      "welcomeGreeting",
+      "interruptible",
+      "speechTimeout"
+    ],
     "provider_attributes": "account",
-    "send_digits": false,
-    "language_switch": false,
+    "send_digits": true,
+    "language_switch": true,
     "recording_beep": true,
     "video_calls": true,
     "sip_devices": true

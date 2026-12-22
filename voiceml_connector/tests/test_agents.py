@@ -217,6 +217,26 @@ class TestAgents(AgentSetup, VoiceMLCase):
         self.env.invalidate_all()
         self.assertEqual(len(self.agent.tool_ids), len(TOOLS) + len(GATED))
 
+    def test_form_shows_what_the_provider_honours(self):
+        flags = ["honours_interruptible", "honours_speech_timeout"]
+        for honoured, expected in (
+            (["url", "interruptible"], (True, False)),
+            (["url", "speechTimeout"], (False, True)),
+            (["url"], (False, False)),
+            ("*", (True, True)),
+        ):
+            with self.subTest(honoured=honoured):
+                with patch.dict(ACTIVE, {"relay_attributes": honoured}):
+                    self.agent.invalidate_recordset(flags)
+                    self.assertEqual(
+                        (
+                            self.agent.honours_interruptible,
+                            self.agent.honours_speech_timeout,
+                        ),
+                        expected,
+                    )
+        self.agent.invalidate_recordset(flags)
+
     def test_tool_schema_keywords(self):
         # the relay validates with a fixed keyword set; the schemas Odoo sends
         # must stay inside it or the relay will refuse every tool call
@@ -275,9 +295,10 @@ class TestAgents(AgentSetup, VoiceMLCase):
         )
         self.assertEqual(relay.get("welcomeGreeting"), self.agent.welcome_greeting)
         always = {"url", "language", "welcomeGreeting", "dtmfDetection"}
-        extended = ACTIVE["relay_attributes"] == "*"
+        honoured = ACTIVE["relay_attributes"]
+        sent = honoured == "*" or "interruptible" in honoured
         self.assertEqual(
-            set(relay.keys()), always | ({"interruptible"} if extended else set())
+            set(relay.keys()), always | ({"interruptible"} if sent else set())
         )
         self.agent.write(
             {"voice": "alloy", "speech_timeout": 1200, "tts_provider": "Google"}
@@ -285,7 +306,8 @@ class TestAgents(AgentSetup, VoiceMLCase):
         relay = ET.fromstring(self.agent._voiceml_twiml())[0][0]
         self.assertEqual(relay.get("voice"), "alloy")
         self.assertEqual(
-            "speechTimeout" in relay.attrib, ACTIVE["relay_attributes"] == "*"
+            "speechTimeout" in relay.attrib,
+            honoured == "*" or "speechTimeout" in honoured,
         )
         self.assertEqual(
             "ttsProvider" in relay.attrib, ACTIVE["provider_attributes"] == "per_call"
@@ -794,6 +816,35 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         for company_id in (0, str(self.company.id), None, True):
             with self.assertRaisesRegex(UserError, "Unknown company"):
                 relay.voiceml_relay_verify(company_id, url, "x")
+
+    def test_gated_tools_refused_where_the_provider_lacks_them(self):
+        # both shipped profiles allow the gated tools; a profile without them
+        # must still refuse them when linked, offered or called
+        off = {"send_digits": False, "language_switch": False}
+        gated = ("press_keys", "switch_language")
+        links = [
+            Command.link(self.env.ref(f"voiceml_connector.tool_{name}").id)
+            for name in gated
+        ]
+        with patch.dict(ACTIVE, off):
+            for link in links:
+                with (
+                    self.assertRaisesRegex(ValidationError, "provider"),
+                    self.cr.savepoint(),
+                ):
+                    self.agent.tool_ids = [link]
+        self.agent.tool_ids = links
+        self.agent_call(1)
+        with patch.dict(ACTIVE, off):
+            with self.mock_api(no_provider_call):
+                start = self.relay().voiceml_relay_start(sid("CA", 1), self.company.id)
+            offered = {tool["name"] for tool in start["tools"]}
+            self.assertFalse(offered & set(gated), offered)
+            for name, args in zip(
+                gated, ({"digits": "1"}, {"language": "fr-CA"}), strict=True
+            ):
+                with self.assertRaisesRegex(AccessError, "not enabled"):
+                    self.tool(name, args)
 
     def test_start(self):
         self.agent_call(1, partner_id=self.partner.id)
