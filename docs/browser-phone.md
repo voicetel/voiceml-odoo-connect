@@ -1251,182 +1251,147 @@ Simulated calls run entirely in the page; no provider or ticket RPC is involved:
 
 ## Mini phone
 
-During a connected call, **Shrink to a mini phone** (the compress icon, among the call's
-buttons) closes the panel and shows the call in a mini phone. It works the same on both
-providers and in [practice](#practice-mode).
+The mini phone shows the screen call while the main panel is closed, on both providers
+and in practice. How to open, use and close it is in
+[The mini phone](user-guide.md#the-mini-phone).
 
 ### Where it shows
 
-- **In a window of its own**, in a browser with Document Picture-in-Picture
-  (`documentPictureInPicture.requestWindow`: Chromium-based browsers, in a secure
-  context). The panel asks for the window on the click itself, since the browser opens
-  one only on a user's action, at 280 × 160 pixels. The browser keeps the window above
-  other windows. The panel copies the page's style sheets into it (each sheet's rules,
-  or a link to a sheet whose rules it cannot read) and moves the mini phone there.
-- **In the page** otherwise, and when the browser refuses the window: fixed in the
-  bottom right corner of the Odoo page, 16rem wide, above the page's content.
+- **Own window.** Where `documentPictureInPicture` exists (secure context) the click
+  handler calls `documentPictureInPicture.requestWindow` (280 × 160 px) synchronously on
+  user activation. It copies style sheets in (`cssRules` where readable, a `<link>` to
+  `href` where cross-origin rules are blocked) and moves the mini phone element into
+  that window.
+- **In the page.** Without the API, or if the window request fails, it renders fixed
+  bottom-right of the Odoo page (`16rem` wide, above page content).
 
 ### What it shows
 
-| Element           | What it does                                                                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The caller        | The name the [caller card](#the-caller-card) shows: the contact, the colleague, or the number                                                                                        |
-| The duration      | The connected call's duration                                                                                                                                                        |
-| On hold           | While the call is [held in the call](#hold-in-the-call-voiceml)                                                                                                                      |
-| **Mute**          | As the panel's                                                                                                                                                                       |
-| **Hold**          | As the panel's. On a Twilio company the call goes to the [hold queue](#hold-queue-twilio): the browser call ends, the mini phone closes with it, and the panel opens with **Resume** |
-| **Keypad**        | Shows a keypad under the buttons; each key sends a [tone](#tones), as the panel's keypad does                                                                                        |
-| Back to the panel | Closes the mini phone, and its window, and opens the panel; the call goes on                                                                                                         |
-| **Hang up**       | Ends the call                                                                                                                                                                        |
-
-The mini phone shows the call on screen, and a call waiting: "Also calling: …" with
-**Hold and answer** and **Decline**, as in the panel. Transfer, consult, park,
-recording, messages and the other line are in the panel.
+Binds the same session state as the panel: caller label from the
+[caller card](#the-caller-card), duration, hold flag, Mute/Hold/Keypad
+(`call.sendDigits` tones)/Back/Hang up and the waiting-call controls
+([A call waiting](#a-call-waiting)). A Twilio **Hold** enqueues the party and ends the
+browser leg, which closes the mini phone and reopens the panel. Transfer, consult, park,
+record and messages are panel-only ([Known limitations](limitations.md#the-numbers)).
 
 ### Closing it
 
-- **Back to the panel** closes the mini phone and opens the panel. The call goes on.
-- **Closing the mini phone's window** (its `pagehide`) brings the panel back with the
-  call. The call goes on.
-- **The phone icon** closes the mini phone and opens the panel, as **Back to the panel**
-  does.
-- **The end of the call on screen** closes the mini phone and its window, whoever hangs
-  up. When something is left (another line on hold, a call in the hold queue, or a call
-  waiting), the panel opens to show it; otherwise it stays closed.
-
-Closing the mini phone never ends the call, and the panel and the mini phone are never
-on screen together. The window belongs to the Odoo tab: when the tab is closed or
-reloaded the window closes too, and the browser call ends, as it does without the mini
-phone; the browser asks first.
+- **Back to the panel**, the phone icon or `pagehide` on the PiP window (closing the
+  floating window) reopens the panel with the call up. Panel and mini phone are never
+  open together; closing the mini phone never ends the call.
+- When the screen call ends, the mini phone and window close; the panel opens only if an
+  other line, hold-queue call or waiting call remains.
+- The PiP window belongs to the Odoo tab: closing or reloading the tab closes it and
+  ends the browser call (`closeProtection` prompts first).
 
 ### The keyboard
 
-In the page, the computer keyboard's digits, `*` and `#` send tones as in the panel; see
-[Tones](#tones). In the mini phone's own window they do not: a key pressed there does
-not reach the Odoo page. The window's buttons, its keypad included, act on the call.
+In-page mini phone keys use the page's `keydown` tone handler ([Tones](#tones)). Keys
+pressed inside a PiP window fire on its own `document`, never on Odoo's `browser`, so
+only the mini phone's buttons and keypad send tones there.
 
 ## Several tabs
 
-With several Odoo tabs open in one browser, one tab holds the phone: it alone registers
-the SDK's `Device` and has the audio, that is the microphone, the speaker, the ringtone,
-the [audio devices and checks](#audio-and-phone-checks) and the
-[desktop alerts](#desktop-alerts). The other tabs follow it: they show its call and
-control it. It works the same on both providers.
+One tab of a browser holds the SDK `Device` and audio (microphone, outputs, ringtone,
+audio checks and desktop alerts); the others mirror its call and send commands to it.
+Both providers work the same. Button layouts and what users see in each tab are in
+[Several tabs](user-guide.md#several-tabs); caveats in
+[Known limitations](limitations.md#calls).
 
 ### Which tab holds the phone
 
-The tabs agree through a Web Lock and a BroadcastChannel, both named
-`voiceml.phone:<user id>` (`static/src/webphone/tabs.esm.js`). Both reach the tabs of
-the same browser and Odoo address only: another browser, or another computer, registers
-a phone of its own.
+`PhoneTabs` (`static/src/webphone/tabs.esm.js`) coordinates tabs of one browser profile
+and Odoo origin via a Web Lock and `BroadcastChannel` both named
+`voiceml.phone:<user id>`. Other browsers or machines elect separately.
 
-- **The first tab** to start takes the lock at once (`ifAvailable`) and registers. A tab
-  that starts while another holds it follows, and waits in the lock's queue.
-- **Closing or reloading the tab with the phone** releases the lock: the next tab in the
-  queue takes the phone and registers. A call in progress in the closed tab ends, as it
-  does with a single tab, and the browser asks first.
-- **Use this tab** ("Use this tab for the phone"), in a following tab between calls,
-  moves the phone there: the tab takes the lock from the other (`steal`) and registers,
-  and the other tab releases its `Device` and follows. During a call, a practice call
-  included, it is refused: "Finish the current call before switching." Taken from a tab
-  in [practice](#practice-mode), the phone ends that tab's practice.
-- **Take the call here**, in a following tab during a call, brings the call along; see
-  [Taking a call to another tab](#taking-a-call-to-another-tab).
-- **Closing a following tab** changes nothing for the call.
-- **The Call button on phone fields**, in a following tab, asks the tab with the phone
-  to dial. The button leaves the call to it only once that tab has answered that it
-  dials; a tab whose phone is busy, in practice or not registered by then refuses, and
-  the button places its callback. Without an answer within four seconds (the tab was
-  closed, or is stuck) the callback is placed too. A tab carries out no request older
-  than three seconds, so the number is not called twice.
-
-A browser without BroadcastChannel or Web Locks (`navigator.locks`, which browsers offer
-in a secure context) shares nothing: every tab registers its own phone and rings, as
-before 19.0.2.13.0. [Practice](#practice-mode) runs in the tab with the phone only; the
-other tabs are told of it.
+- **Election.** `start()` requests the lock with `{ifAvailable: true}`: if free it
+  becomes leader (`onLeader` registers the `Device`); else `onFollower` runs and
+  `wait()` queues `navigator.locks.request` behind an `AbortController`. A leader keeps
+  the lock with an unresolved promise until `stop()` or steal. Closing or reloading the
+  leader releases it and the next queued tab takes over (the closed tab's browser call
+  ends, behind `closeProtection`).
+- **Demotion and takeover.** `followPhone()` releases this tab's `Device`, clears
+  conference state and `practice` (losing leadership ends practice), sets
+  `status: "elsewhere"`, posts `{type: "hello"}` and refreshes unread counts; it never
+  calls `voiceml_phone_registration()` and holds no token
+  ([Security model](security.md#the-browser-phone)). `takeOver()` (**Use this tab**)
+  aborts its queued `wait()` and requests `{steal: true}`; the old leader's lock
+  callback aborts and re-queues as a follower. Between calls only: refused when
+  `phoneBusy` ("Finish the current call before switching.").
+- **Unsupported browser.** Without `BroadcastChannel` or `navigator.locks.request`
+  (`PhoneTabs.supported()` false) no channel opens and every tab becomes leader and
+  registers its own `Device`.
+- **Acknowledged `ask`.** Only phone-field **Call** buttons use
+  `ask("dial", {number, leadId})` (call-control buttons use unacknowledged `command`
+  messages). Every message carries `from` (per-tab random id). With no known leader
+  (`this.phone`, learned from `state.from`) `ask` resolves `false` immediately.
+  Otherwise it posts `{type: "ask", id, to, name: "dial", args, until}` with
+  `until = now + ASK_WAIT` (`ASK_WAIT = 3000` ms, shared clock) and settles on the first
+  of an `answer` or a 4 s timer (`ASK_WAIT + ANSWER_GRACE`, grace 1000 ms) with `false`.
+  The leader runs `onAsk` and posts `{type: "answer", id, accepted}` only if
+  `this.leader`, `to` matches its `id` and `Date.now() <= until`. A deadline checked
+  before execution means a request unanswered at 4 s was never run, so the callback
+  fallback cannot dial twice.
 
 ### Taking a call to another tab
 
-**Take the call here** ("Continue this call in this tab") is offered in a following tab
-while the other one has a single connected call: no second line, no call waiting or in
-the hold queue, no conference and no practice. It works the same on both providers:
+Offered on followers when the leader's broadcast `canHandOver` holds: `canControl`
+(`phase === "active"` with `callSid`, not `pending`, `reconnecting`, `conferencePending`
+or `conference`) and no `otherLine`, `waiting`, `dialing`, `held` or `practice`.
+Walkthrough in [Several tabs](user-guide.md#several-tabs).
 
-1. The tab with the phone asks Odoo to move the other party to the user's
-   [hold queue](#hold-queue-twilio) (`action_browser_hold`), on VoiceML too, and lets
-   its browser leg go.
-2. The asking tab takes the lock and registers, so that one tab has the audio.
-3. It resumes the call with a single-use ticket (`action_browser_resume`). A call that
-   was muted is muted again as soon as it connects, and one that was on hold on VoiceML
-   goes back on hold.
+1. Follower posts `{type: "handoff", id, idle: false}` and arms `handoffTimer`
+   (`HANDOFF_WAIT = 15000` ms). Leader re-checks `canHandOver` (refusing immediately if
+   a handoff is already running, so simultaneous tabs cannot both win) and calls
+   `voiceml.call.action_browser_hold(call_sid)` — even on VoiceML, moving the party to
+   the [hold queue](#hold-queue-twilio) — then disconnects its browser `Call` and posts
+   `{type: "handoff-ready", id, muted, onHold, held}`. A failed hold posts
+   `handoff-refused` with `reason` and leaves the call untouched.
+2. The follower matching `id` stores `{held, muted, onHold}` and calls `tabs.takeOver()`
+   to steal the lock and register its `Device`.
+3. On becoming leader `finishHandoff()` calls `resume()` (`action_browser_resume`
+   ticket, new browser leg to the queue) and on `accept`, before audio is heard,
+   restores `muted` and (for a held call) re-applies hold.
 
-The other party hears "Please hold." in between. Their leg, the call log entry and the
-rights on the call stay the same; only the browser leg is new, so the panel's timer
-starts again and a [recording](#recording) made by the user ends.
+The remote leg, `voiceml.call` and its rights survive; only the browser leg is new, so
+the panel timer restarts and user-started [recording](#recording) ends with the old leg.
+Refusal, 15 s timeout or failed resume leaves the party held or in place with the
+guide's warning and manual **Resume**.
 
-If Odoo refuses the hold, or the other tab does not answer within 15 seconds, the call
-stays where it is. If the call cannot be resumed in the new tab, it waits in the hold
-queue with **Resume**. Of two tabs asking at once, one gets the call.
-
-The RTC SDK's own `handoffCall()` and `connectToken` are not used: the platform ends the
-first call, the other party with it, and runs the TwiML App for a new one. No reconnect
-credential is therefore read, stored or sent between tabs.
+SDK `handoffCall()` and `connectToken` are not used: the platform ends the first browser
+leg and runs the TwiML App for the new one, so no reconnect credential is read, stored
+or sent between tabs (see
+[Development](development.md#sdk-features-the-panel-does-not-use)).
 
 ### A following tab
 
-The panel of a following tab says "The phone is in another tab.", with a green dot while
-that tab's phone is ready. Between calls it says "Calls ring and are answered there; a
-Call button here dials through it." and offers **Use this tab**. It has neither the
-[header](#the-header)'s buttons nor the panel's [tabs](#tabs): the keypad, the recent
-calls, the favourites, the messages, the queues, the parked calls and the activities,
-the ringer, practice, Do Not Disturb, desktop alerts and the audio view are in the tab
-with the phone.
+The leader's `tellTabs()` posts `{type: "state", state, from}` on watched changes, with
+`JSON.parse(JSON.stringify(...))` copies of nested values. `state` keys: `status`,
+`phase`, `remote`, `callerName`, `elapsed`, `muted`, `onHold`, `reconnecting`, `busy`,
+`canHandOver`, `canControl`, `secondLineDisabled`, `practice`, `callsFromPhone`,
+`otherLine`, `waiting`, `held`, `conference`, `conferenceHost`, `conferencePending`. A
+new follower posts `{type: "hello"}` on `followPhone()` and the leader answers at once
+with `tellTabs()`.
 
-The tab with the phone tells the others what its call is doing: its state, the caller as
-the [caller card](#the-caller-card) names them, the duration, mute and hold, the other
-line, a call waiting and a call in the hold queue, and whether it is in practice or
-places calls from the user's phone. A call that starts ringing there, or starts waiting,
-opens the panel of every following tab, and their systray icon shows the bell while it
-rings or waits. A following tab shows the call with:
+A follower stores `state` in `state.away` and sets `state.open = true` only on
+transition into ringing (`phase === "incoming"` or `waiting` when not already ringing).
+Its systray shows the bell while ringing/waiting, and neither duration nor **Hang up**.
+It renders no header buttons or panel tabs; its hold-queue buttons, practice notice and
+layout are in [the guide](user-guide.md#several-tabs).
 
-| Element                     | What it does                                                                            |
-| --------------------------- | --------------------------------------------------------------------------------------- |
-| The caller                  | The name the caller card shows, or the number                                           |
-| The duration                | The connected call's duration                                                           |
-| On hold                     | While the call is on hold                                                               |
-| "On hold: _name or number_" | [The other line](#the-other-line-voiceml), on VoiceML                                   |
-| "Also calling: _name_"      | A [call waiting](#a-call-waiting), with **Hold and answer** and **Decline**             |
-| **Answer** and **Reject**   | While the call rings                                                                    |
-| **Mute**                    | During a connected call                                                                 |
-| **Hold**                    | As the panel's, while the call is connected and no change is in progress                |
-| **Switch**                  | With another line: holds the call and goes back to the other, as the panel's **Switch** |
-| **Hang up**                 | Ends the call                                                                           |
-
-Each button sends a command to the tab with the phone, which acts on its call as its own
-button does; the audio stays in that tab. Under the buttons the panel says "The audio,
-transfers and the keypad are in the other tab.": the keypad's [tones](#tones),
-[transfer](#blind-transfer), [consult](#consult), [park](#call-parking),
-[recording](#recording), [Hold and dial](#hold-and-dial-voiceml) and the
-[mini phone](#mini-phone) are there. The systray of a following tab shows neither the
-call's duration nor its **Hang up** button.
-
-**The hold queue (Twilio).** While no call is on screen, a following tab shows a call in
-the [hold queue](#hold-queue-twilio) as "On hold: _number_", with **Resume** ("Resume
-the call on hold") and **End** ("End the call on hold"). Resume brings the call back to
-the tab with the phone.
-
-**Practice.** While the tab with the phone is in [practice](#practice-mode), a following
-tab says "The tab with the phone is practising: calls to you do not ring in this
-browser." and shows its practice calls as any call.
-
-**The Call button** on a phone field in a following tab first puts the number in E.164
-form (`res.users.voiceml_dial_number`), then places the call through the tab with the
-phone, from the browser, when that phone is ready, on no call, not in practice and not
-placing calls from the user's phone. Otherwise, and for a number that cannot be
-formatted, the button places its own click-to-call by callback.
-
-**Texts.** A new text is announced in every tab. A following tab reads the unread count
-when it starts following. It reads no registration, so the pause sign of a call in the
-hold queue shows on its systray icon from the next change on.
+- **Commands.** Buttons post `{type: "command", name, from}`. The leader's `runCommand`
+  executes `answer`, `reject`, `hangup`, `toggleMute`, `toggleHold`, `switchLines`,
+  `holdAndAnswer`, `declineWaiting`, `resume` (hold queue) and `hangupHeld` on its own
+  calls (others ignored); audio stays in the leader, so tones, transfer, consult, park,
+  record, Hold and dial and mini phone stay there too.
+- **Call button on phone fields.** Follower checks `canDialForTab(state.away)`
+  (`status === "registered"`, `!busy`, `!practice`, `!callsFromPhone`), normalises via
+  `res.users.voiceml_dial_number` and awaits `ask("dial", {number, leadId})`;
+  `dialForTab` re-checks `canDialForTab` on the leader and dials. Any failed check,
+  normalisation failure, refusal or timeout places the follower's own callback.
+- **Texts.** `voiceml_phone/sms` reaches every tab and followers read unread counts on
+  `followPhone()`. Since followers never read registration, the hold-queue pause icon
+  appears on their systray from the next `voiceml_phone/held` change on.
 
 ## Conferencing
 
