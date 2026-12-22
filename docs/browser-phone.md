@@ -20,7 +20,7 @@ The browser runs the provider's official RTC SDK. Odoo has no phone stack of its
 
 | Provider | SDK                                                                                                                                | Shipped by                                                                                                                                      |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| VoiceML  | [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) (`@voicetel.com/voiceml-rtc`), whose browser bundle includes sip.js | `voiceml_connector`, in `static/lib/voiceml-rtc/voiceml-rtc.min.js`; see [bundled version](../voiceml_connector/static/lib/voiceml-rtc/VERSION) |
+| VoiceTel | [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) (`@voicetel.com/voiceml-rtc`), whose browser bundle includes sip.js | `voiceml_connector`, in `static/lib/voiceml-rtc/voiceml-rtc.min.js`; see [bundled version](../voiceml_connector/static/lib/voiceml-rtc/VERSION) |
 | Twilio   | Twilio's [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript) 2.19.2 (`@twilio/voice-sdk`)                    | The optional add-on [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md)                                                                 |
 
 Both bundles are shipped unmodified from their published npm packages. The VoiceML RTC
@@ -83,14 +83,14 @@ The browser never receives the signing secret or a SIP password. The access toke
 contains no call data; the panel's authenticated requests return only the signed-in
 user's own held calls, queue entries, invitations, recent calls, messages and
 number-card history. The panel renews the token before it expires (`tokenWillExpire`,
-then `updateToken`), and again after an expired-token error (VoiceML 31205 or Twilio
-20104), for example when the computer wakes. Concurrent notices share one renewal per
-device. If Odoo is temporarily unreachable, renewal retries with backoff while the SDK
-keeps its current token. A response for a device that has been replaced or signed out is
-ignored. A sign-in the platform refuses (20101, 31201, 31202, 31203, 31207) shows
-"Sign-in refused" with a **Retry** button. The SDK reconnects by itself after a network
-loss; the panel shows **Offline** until it is registered again. `closeProtection` asks
-before a tab with a call is closed.
+then `updateToken`), and again after an expired-token error (31205 with VoiceTel or
+20104 with Twilio), for example when the computer wakes. Concurrent notices share one
+renewal per device. If Odoo is temporarily unreachable, renewal retries with backoff
+while the SDK keeps its current token. A response for a device that has been replaced or
+signed out is ignored. A sign-in the platform refuses (20101, 31201, 31202,
+31203, 31207) shows "Sign-in refused" with a **Retry** button. The SDK reconnects by
+itself after a network loss; the panel shows **Offline** until it is registered again.
+`closeProtection` asks before a tab with a call is closed.
 
 ## The panel
 
@@ -287,15 +287,15 @@ Only **Reconnect** talks to Odoo (releases `Device`, re-registers via
   `device.audio.isOutputSelectionSupported` and set `speakerDevices` and
   `ringtoneDevices`.
 - **Tests.** Microphone test measures three seconds, records and sends nothing:
-  `device.audio.testMicrophone()` on VoiceML, Web Audio level bar on Twilio. Results
-  separate heard sound, open-but-silent, permission refused, no usable device and
-  unsupported browser, and report an already-blocked permission on open without opening
-  the mic. Speaker test: `device.audio.testOutput()` on VoiceML; on Twilio
-  `speakerDevices.test()` where outputs can be chosen, else a browser tone (nothing
-  downloaded).
-- **Audio details (VoiceML).** `runDiagnostics()` reports mic access, input/output
-  counts, output selection and hardware-key support; opens no mic, plays nothing, stores
-  no device ids.
+  `device.audio.testMicrophone()` with the VoiceML RTC SDK, Web Audio level bar with
+  Twilio's SDK. Results separate heard sound, open-but-silent, permission refused, no
+  usable device and unsupported browser, and report an already-blocked permission on
+  open without opening the mic. Speaker test: `device.audio.testOutput()` with the
+  VoiceML RTC SDK; with Twilio's SDK `speakerDevices.test()` where outputs can be
+  chosen, else a browser tone (nothing downloaded).
+- **Audio details (VoiceML RTC SDK).** `runDiagnostics()` reports mic access,
+  input/output counts, output selection and hardware-key support; opens no mic, plays
+  nothing, stores no device ids.
 - **Naming and persistence.** Labels are withheld by the browser until mic permission:
   **Allow the microphone** captures once, closes at once and re-lists. Choices live in
   local storage `voiceml.phone.audio:<user id>` applied to every `Device`; lists follow
@@ -321,12 +321,12 @@ network and audio both ways, ringing nobody, no microphone) for about 20 seconds
 
 ### Mute and hang-up keys
 
-VoiceML binds headset/system mute and hang-up via `device.audio.hardwareControls` (Media
-Session `togglemicrophone`, `hangup`): taken on answer only in the audio tab, released
-with no answered call, never answering or rejecting a ring, sharing **Mute** state and
-following **Switch** or Hold and answer; **Audio details** reports support, Twilio's SDK
-has none. An unplugged in-use device (SDK `deviceChange` listing lost devices) shows the
-guide's default-device notice
+The VoiceML RTC SDK binds headset/system mute and hang-up via
+`device.audio.hardwareControls` (Media Session `togglemicrophone`, `hangup`): taken on
+answer only in the audio tab, released with no answered call, never answering or
+rejecting a ring, sharing **Mute** state and following **Switch** or Hold and answer;
+**Audio details** reports support, Twilio's SDK has none. An unplugged in-use device
+(SDK `deviceChange` listing lost devices) shows the guide's default-device notice
 ([Audio devices](user-guide.md#audio-devices-and-phone-checks)).
 
 ### Call errors
@@ -500,7 +500,7 @@ scope, **Video Calls Between Colleagues** and **Always** exclusion in
    </Dial>
    ```
 
-   `BypassMedia` joins the browsers directly (VoiceML's own media servers carry sound
+   `BypassMedia` joins the browsers directly (VoiceTel's own media servers carry sound
    only); `Video` marks the call kind to the callee's panel.
 
 3. Sound connects first; the caller's camera starts after answer via
@@ -553,10 +553,11 @@ User steps are in [Hold](user-guide.md#hold) and
 providers; blind transfer, attended transfer and parking always move the remote leg via
 Odoo REST calls. Hold splits by SDK capability:
 
-- SDKs with `call.hold()` (VoiceML): [in the call](#hold-in-the-call-voiceml), with no
-  Odoo server or webhook involvement; **Resume** continues the same call.
-- Without it (Twilio): in the [hold queue](#hold-queue-twilio) moved by Odoo; **Resume**
-  places a new browser call.
+- SDKs with `call.hold()` (the VoiceML RTC SDK):
+  [in the call](#hold-in-the-call-voiceml), with no Odoo server or webhook involvement;
+  **Resume** continues the same call.
+- Without it (Twilio's SDK): in the [hold queue](#hold-queue-twilio) moved by Odoo;
+  **Resume** places a new browser call.
 
 ### Moving the other party's leg
 
@@ -644,11 +645,11 @@ Sources: VoiceML RTC SDK README and CHANGELOG 0.4.1 (`call.hold()`); TwiML
 
 ## Two lines
 
-A panel holds at most two calls: the call on screen and one other (a waiting call, or on
-VoiceML a call held beside it; [Known limitations](limitations.md#the-numbers)).
-`Device` gets `allowIncomingWhileBusy: true` so the SDK reports calls arriving during
-another. Buttons and switching steps are in
-[A second call](user-guide.md#a-second-call).
+A panel holds at most two calls: the call on screen and one other (a waiting call, or,
+with the VoiceML RTC SDK, a call held beside it;
+[Known limitations](limitations.md#the-numbers)). `Device` gets
+`allowIncomingWhileBusy: true` so the SDK reports calls arriving during another. Buttons
+and switching steps are in [A second call](user-guide.md#a-second-call).
 
 Beside a held call `device.connect()` is refused and `call.accept()` would end it, so
 where `device.capabilities` reports them the panel uses the VoiceML RTC SDK's multi-call
@@ -671,9 +672,10 @@ screen call ends first, the waiting call rings on screen normally.
 
 Holds the screen call by its provider's **Hold** and answers the waiting call:
 
-- VoiceML: `call.hold(true)`, kept as [the other line](#the-other-line-voiceml).
-- Twilio: `action_browser_hold` to the [hold queue](#hold-queue-twilio), ending the
-  browser leg at once.
+- With the VoiceML RTC SDK: `call.hold(true)`, kept as
+  [the other line](#the-other-line-voiceml).
+- With Twilio's SDK: `action_browser_hold` to the [hold queue](#hold-queue-twilio),
+  ending the browser leg at once.
 
 If the waiting caller hangs up mid-hold the first call is unheld; if the hold is refused
 nothing is answered and both stay as they were ([guide](user-guide.md#a-second-call)).
@@ -706,18 +708,18 @@ two remote parties via REST on both providers. Buttons, steps and notices are in
 Allowed on a connected screen call with no other line, hold-queue call or waiting call,
 for a typed number (non-number input says "Enter the number to consult.") or a runnable
 colleague in the transfer list. Holds the screen call by the provider's second-line
-mechanism ([other line](#the-other-line-voiceml) on VoiceML,
-[hold queue](#hold-queue-twilio) on Twilio) and dials the number or
+mechanism ([other line](#the-other-line-voiceml) with the VoiceML RTC SDK,
+[hold queue](#hold-queue-twilio) with Twilio's SDK) and dials the number or
 [colleague](#calls-to-a-colleague) as **Dial**. A refused hold dials nothing.
 
 ### Transfer to the call on screen
 
 Works for any held call (not only **Consult**) with a connected screen call via
 `voiceml.call.action_browser_join(call_sid, other_sid=False, session_id=False)`:
-`call_sid` is the screen browser leg, `other_sid` the VoiceML other line or `session_id`
-the Twilio hold-queue row. Odoo checks both legs as for hold/transfer, refuses self-join
-("Choose the call to transfer to.") and moves both remote parties by REST `Twiml` update
-into a two-party room:
+`call_sid` is the screen browser leg, `other_sid` the other line held by the VoiceML RTC
+SDK or `session_id` the Twilio hold-queue row. Odoo checks both legs as for
+hold/transfer, refuses self-join ("Choose the call to transfer to.") and moves both
+remote parties by REST `Twiml` update into a two-party room:
 
 ```xml
 <Response>
@@ -750,9 +752,9 @@ Only a hold placed by **Consult** releases automatically when the consultation e
 without transfer (also for failed transfer targets); others follow
 [The other line](#the-other-line-voiceml):
 
-- VoiceML: other line returns on screen and resumes in the call.
-- Twilio: new browser call via `action_browser_resume(session_id)` (failure notice in
-  [the guide](user-guide.md#consulting-before-a-transfer)).
+- With the VoiceML RTC SDK: other line returns on screen and resumes in the call.
+- With Twilio's SDK: new browser call via `action_browser_resume(session_id)` (failure
+  notice in [the guide](user-guide.md#consulting-before-a-transfer)).
 
 ### The call log and recording
 
@@ -1060,8 +1062,8 @@ Simulated calls stay in the page; no provider or ticket RPC runs:
   button in another tab places a real callback (as in the guide).
 - **Incoming call button:** rings `+15005550006` (platform test number), or as a
   [call waiting](#a-call-waiting) during a call.
-- **Controls:** mute, tones (shown, reaching nobody) and VoiceML-style in-call
-  `call.hold()` hold on both providers, plus [Hold and answer](#hold-and-answer),
+- **Controls:** mute, tones (shown, reaching nobody) and in-call `call.hold()` hold, as
+  in the VoiceML RTC SDK, on both providers, plus [Hold and answer](#hold-and-answer),
   [Hold and dial](#hold-and-dial-voiceml), switch, [Consult](#consult) and
   [return](#coming-back).
 - **Hand-offs and disabled features:** transfer prints the guide's message and ends the
@@ -1166,9 +1168,9 @@ Walkthrough in [Several tabs](user-guide.md#several-tabs).
 1. Follower posts `{type: "handoff", id, idle: false}` and arms `handoffTimer`
    (`HANDOFF_WAIT = 15000` ms). Leader re-checks `canHandOver` (refusing immediately if
    a handoff is already running, so simultaneous tabs cannot both win) and calls
-   `voiceml.call.action_browser_hold(call_sid)` — even on VoiceML, moving the party to
-   the [hold queue](#hold-queue-twilio) — then disconnects its browser `Call` and posts
-   `{type: "handoff-ready", id, muted, onHold, held}`. A failed hold posts
+   `voiceml.call.action_browser_hold(call_sid)` — even with VoiceTel, moving the party
+   to the [hold queue](#hold-queue-twilio) — then disconnects its browser `Call` and
+   posts `{type: "handoff-ready", id, muted, onHold, held}`. A failed hold posts
    `handoff-refused` with `reason` and leaves the call untouched.
 2. The follower matching `id` stores `{held, muted, onHold}` and calls `tabs.takeOver()`
    to steal the lock and register its `Device`.
@@ -1363,7 +1365,7 @@ limits in [Known limitations](limitations.md#calls). Both providers work the sam
 `POST /Calls/<browser leg>/Recordings.json` with `RecordingChannels=dual` and status
 callback `/voiceml/webhook/phone/recording/<id>`, stopping with
 `POST .../Recordings/<RE…>.json` `Status=stopped`. With **Tone When Recording Starts**
-on and provider profile `recording_beep` true (VoiceML yes, Twilio no) it sends
+on and provider profile `recording_beep` true (`voiceml` yes, `twilio` no) it sends
 `PlayBeep=true`. There is no pause: stopping and starting makes a new recording.
 
 **Always.** Outbound browser calls (numbers and colleagues) record from their `<Dial>`
@@ -1407,7 +1409,7 @@ sent the signing secret or a SIP password.
 
 ## Network
 
-VoiceML hosts no TURN relay. A browser on VoiceML needs:
+VoiceTel provides no TURN relay. A browser of a company using VoiceTel needs:
 
 - WSS to the SDK's signalling edge. The token names the account; the platform takes the
   device to the account's first SIP domain with registration enabled, where `client:`
@@ -1415,7 +1417,7 @@ VoiceML hosts no TURN relay. A browser on VoiceML needs:
 - Outbound UDP to the platform's media servers, for the audio. On a network that blocks
   UDP, calls have no audio.
 
-**Default STUN servers.** On VoiceML, the bundled VoiceML RTC SDK (0.6.0) configures
+**Default STUN servers.** With VoiceTel, the bundled VoiceML RTC SDK (0.6.0) configures
 `RTCPeerConnection` with two default STUN servers because Odoo passes no `iceServers`
 override: `stun:stun.l.google.com:19302` (Google, `stun.l.google.com` UDP port `19302`)
 and `stun:stun.cloudflare.com:3478` (Cloudflare, `stun.cloudflare.com` UDP port `3478`).
@@ -1424,12 +1426,12 @@ discover its public (server-reflexive) address for NAT traversal. Those requests
 the browser's IP address to Google and Cloudflare; STUN packets carry no call audio and
 neither server relays media. Allow `stun.l.google.com:19302/udp` and
 `stun.cloudflare.com:3478/udp` in egress firewall rules alongside the outbound UDP media
-traffic above: blocking them can stop VoiceML browser calls from establishing media. On
-Twilio, Twilio's SDK and access token supply ICE configuration instead of these
-defaults.
+traffic above: blocking them can stop browser calls with VoiceTel from establishing
+media. With Twilio, Twilio's SDK and access token supply ICE configuration instead of
+these defaults.
 
 Odoo itself needs no WebSocket port: it serves only the `https` webhooks and the panel's
-RPCs. On Twilio, Twilio's SDK uses Twilio's own endpoints; see Twilio's
+RPCs. With Twilio, Twilio's SDK uses Twilio's own endpoints; see Twilio's
 [network connectivity requirements](https://www.twilio.com/docs/voice/sdks/network-connectivity-requirements).
 
 ## On a Twilio company
