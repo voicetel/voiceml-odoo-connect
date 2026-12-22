@@ -3,7 +3,7 @@ from unittest.mock import patch
 import httpx
 
 from odoo import fields
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, LockError, UserError
 from odoo.tests import new_test_user, tagged
 
 from odoo.addons.voiceml_connector.tests.common import VoiceMLCase, json_response, sid
@@ -66,12 +66,12 @@ class TestVoiceMLCrm(VoiceMLCase):
         self._finish(call)
         self.assertEqual(call.action_open_record()["res_id"], self.lead.id)
         self.assertEqual(call.record_model_id.model, "crm.lead")
-        self.assertEqual(
-            len(
-                self.lead.message_ids.filtered(lambda msg: "completed, 42" in msg.body)
-            ),
-            1,
+        notes = self.lead.message_ids.filtered(
+            lambda msg: "A call was logged" in msg.body
         )
+        self.assertEqual(len(notes), 1)
+        self.assertNotIn("completed", notes.body)
+        self.assertNotIn("42", notes.body)
         self._call(
             2,
             user_id=False,
@@ -145,6 +145,24 @@ class TestVoiceMLCrm(VoiceMLCase):
             call.with_user(self.user).action_voiceml_create_lead()
         self.assertEqual(self.env["crm.lead"].search_count([]), leads)
         self.assertEqual(call.record_res_id, partner.id)
+
+    def test_create_lead_while_the_call_is_locked(self):
+        """A call another transaction holds is refused with a plain message."""
+        call = self._call(1)
+        leads = self.env["crm.lead"].search_count([])
+        with (
+            patch.object(
+                self.registry["voiceml.call"],
+                "lock_for_update",
+                side_effect=LockError("Cannot grab a lock on records"),
+            ),
+            self.assertRaisesRegex(UserError, "being updated") as caught,
+        ):
+            call.with_user(self.user).action_voiceml_create_lead()
+        # the web client shows a UserError as a message, a LockError as a crash
+        self.assertIs(type(caught.exception), UserError)
+        self.assertEqual(self.env["crm.lead"].search_count([]), leads)
+        self.assertFalse(call.record_model_id)
 
     def test_crm_callback_links_exact_lead(self):
         duplicate = self.lead.copy()

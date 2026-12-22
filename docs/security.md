@@ -290,7 +290,9 @@ token, and for each call a ticket.
   `/voiceml/webhook/phone/recording/<id>` is signed like every webhook and accepted only
   for a leg of that browser call.
 - **The rows.** `voiceml.phone.call` is readable by system administrators only and has a
-  multi-company rule. Rows older than a day are deleted when a new ticket is issued.
+  multi-company rule. Unused tickets and the rows of finished calls are deleted a day
+  after they were made, when a new ticket is issued; a row still live after two days is
+  deleted too.
 - **No SIP password remains.** The 19.0.2.0.0 upgrade drops the old tables of the SIP
   domains, credential lists and credentials, so the extension passwords the SIP browser
   phone stored are gone from the database. The credentials themselves stay on the

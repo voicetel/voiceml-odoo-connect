@@ -63,13 +63,17 @@ bash scripts/update-voiceml-rtc.sh --check
 ```
 
 The script verifies the tarball against npm's SHA-512 integrity value, copies the
-browser bundle and license byte for byte, and records the version in `VERSION`. The
-**VoiceML RTC SDK** workflow runs the updater's offline tests and verifies the pinned
-files of both SDKs (`--verify voiceml`, `--verify twilio`) against npm on pull requests
-and pushes to `19.0`. The **Browser SDK freshness** workflow compares both with npm
-`latest` daily (`--check`), without changing the files. Review the upstream release
-notes and run the browser tests before releasing: one of them checks that the bundle
-provides the `Device` and methods the phone uses.
+browser bundle and license byte for byte, and records the version in `VERSION`. It also
+writes the version to `SDK_VERSION` in the provider's loader
+(`voiceml_connector/static/src/webphone/sdk.esm.js`,
+`voiceml_twilio_phone/static/src/sdk.esm.js`), which puts it in the bundle's URL so that
+browsers fetch the new bundle after an upgrade; `--check` and `--verify` fail when the
+two differ. The **VoiceML RTC SDK** workflow runs the updater's offline tests and
+verifies the pinned files of both SDKs (`--verify voiceml`, `--verify twilio`) against
+npm on pull requests and pushes to `19.0`. The **Browser SDK freshness** workflow
+compares both with npm `latest` daily (`--check`), without changing the files. Review
+the upstream release notes and run the browser tests before releasing: one of them
+checks that the bundle provides the `Device` and methods the phone uses.
 
 ### SDK features the panel does not use
 
@@ -294,12 +298,13 @@ signed locally, and the only sockets are loopback servers for the tests.
 | `test_js.py`           | Runs the connector's whole Hoot suite in `static/tests/`: `call_button.test.js` (the Call button), `card.test.js` (the number card), `webphone.test.js` (the panel, on a stand-in `Device`), ten panel files on the bundled SDK and `rtc_contract.test.js` (the bundled VoiceML RTC SDK); see [Browser phone tests](#browser-phone-tests)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `test_benchmarks.py`   | Load tests and profiling; excluded from the normal run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
-`voiceml_crm/tests/` has two files:
+`voiceml_crm/tests/` has three files:
 
-| File                | Covers                                                                                                                                                                                                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `test_crm.py`       | Automatic lead matching and the chatter note, ambiguous and explicit targets, Call via Callback, Create CRM Lead, browser calls linked to a lead, recorded-call analysis and the summary on the lead                                                                                             |
-| `test_call_link.py` | The link between a call and a lead: the exact lead among duplicates on a callback, the final status checked again under the lock, the summary note posted once and only where the lead's readers may read the call, a deleted lead's link cleared, and Create CRM Lead replacing a dangling link |
+| File                   | Covers                                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test_crm.py`          | Automatic lead matching, ambiguous and explicit targets, Call via Callback, Create CRM Lead, browser calls linked to a lead, recorded-call analysis and the summary on the lead |
+| `test_call_link.py`    | Linking, the chatter note and who can read it, dangling links                                                                                                                   |
+| `test_translations.py` | Every message in the module's Python code is in its translation template                                                                                                        |
 
 Markup is always asserted by parsing the XML, never by comparing strings.
 
@@ -533,9 +538,10 @@ other keyword is refused, so a rule cannot be dropped silently.
 
 The templates are `voiceml_connector/i18n/voiceml_connector.pot` and
 `voiceml_crm/i18n/voiceml_crm.pot`. Regenerate them after changing strings, against a
-database that has both modules installed. `odoo i18n export` reads the database host,
-user and password from a configuration file given with `-c` (not from `HOST`, `USER` or
-`PASSWORD` environment variables) and finds the modules through that file's
+database that has both modules installed. A test of `voiceml_crm` fails when a message
+in its Python code is missing from its template. `odoo i18n export` reads the database
+host, user and password from a configuration file given with `-c` (not from `HOST`,
+`USER` or `PASSWORD` environment variables) and finds the modules through that file's
 `addons_path`, which must cover both Odoo's own addons directory and this repository:
 
 ```bash

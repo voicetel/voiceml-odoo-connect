@@ -549,7 +549,7 @@ it, so the user's phone keeps ringing.
   configured. Only VoiceML users have conversations.
 - **Call log.** The leg to the destination of a call from the browser is logged as an
   outbound call when the provider reports it, on both providers, and its status follows
-  the provider's events. On a CRM lead the outcome is written to that lead once.
+  the provider's events. On a CRM lead a note that a call was logged is added once.
 
 ### Network
 
