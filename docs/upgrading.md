@@ -1,13 +1,15 @@
 # Upgrading
 
 For the administrator upgrading an existing installation. Before:
-[Installation](installation.md). After: [Configuration](configuration.md).
+[Installation](installation.md). Next: [Configuration](configuration.md).
 
 A module update is not safely reversible by putting the old code back. Migrations can
 rename columns, remove views and metadata, and drop tables. Before every upgrade, make a
 backup of **both PostgreSQL and Odoo's filestore**, restore it once on an isolated
 scratch environment, and keep the exact old source and image references needed to run
 it.
+
+## Upgrade runbook
 
 ### 1. Drain the service and record the release
 
@@ -160,12 +162,6 @@ Odoo runs the migrations of every release between the installed one and the new 
 order, so an upgrade can pass several releases at once. Read the notes from the release
 you have upwards, and do what each asks after the upgrade.
 
-## Upgrade notes by release
-
-Odoo runs the migrations of every release between the installed one and the new one, in
-order, so an upgrade can pass several releases at once. Read the notes from the release
-you have upwards, and do what each asks after the upgrade.
-
 ### Upgrading to 19.0.1.1.0
 
 This and the sections below are about updates on Odoo 19.
@@ -221,7 +217,7 @@ After the upgrade:
    so in the provider's console. Their passwords cannot be read back: give a phone a new
    one with **New Password**.
 
-Phone favorites that the SIP phone stored in the browser move to the browser phone: the
+Phone favourites that the SIP phone stored in the browser move to the browser phone: the
 upgrade records where they were, and each browser moves its own the first time it signs
 in.
 
