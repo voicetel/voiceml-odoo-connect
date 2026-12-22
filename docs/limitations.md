@@ -11,6 +11,33 @@ Odoo 20).
 The modules and the relay are covered by automated tests that run against mock
 providers, under both provider profiles. Live provider verification is complete.
 
+## The numbers
+
+Every number and timer, each once. Where it is described is linked.
+
+| What                                  | Value                                                                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Queue capacity, and the wait          | 1 to 5,000 callers; 5 to 600 seconds                                                                                   |
+| Queue timeout check                   | Every minute                                                                                                           |
+| Parking slots                         | 0 to 20 per company, six by default                                                                                    |
+| A parked call rings its parker back   | Three minutes                                                                                                          |
+| A parking pick-up ticket              | Two minutes                                                                                                            |
+| Conference participants               | Ten, including the host                                                                                                |
+| A room whose host never joins         | Closed after five minutes                                                                                              |
+| A browser invitation to a conference  | Two minutes                                                                                                            |
+| Calls in the panel                    | Two: the call on screen and one other                                                                                  |
+| Hold on Twilio                        | One call per user and company, 15 minutes                                                                              |
+| Colleagues listed, and contacts found | 15; eight                                                                                                              |
+| The number card's history             | Twelve calls and texts, six related models                                                                             |
+| The Activities tab                    | 50 activities                                                                                                          |
+| Conversations                         | 30, of 50 texts each, from the latest 500 texts                                                                        |
+| A text                                | 1,600 characters                                                                                                       |
+| Pictures and files in a message       | Ten files, 5 MB in total, either direction                                                                             |
+| Recorded-call analysis                | Seven days old at most; 25 MB; four attempts; 100,000-character transcript; 8,000-character summary; two calls per run |
+| An agent's turn                       | 120 seconds; the summary 15 seconds, then 60 seconds to deliver                                                        |
+| The browser phone's access token      | One hour                                                                                                               |
+| The relay's stop                      | 120 seconds to stop, with transcripts delivered                                                                        |
+
 ## Out of scope by design
 
 - **SIP calling is VoiceML only.** Domains, credentials, extensions, trunking and BYOC
@@ -34,9 +61,10 @@ providers, under both provider profiles. Live provider verification is complete.
   preferred extension rings too.
 - **Inbound queues are bounded.** A queue holds 1 to 5000 callers and waits 5 to 600
   seconds. Full queues, inactive queues and queues with no reachable agent take the
-  optional fallback user or a goodbye. Pickup uses call-specific REST dequeue to the
-  selected agent's browser; the first agent wins and the provider's Dial timeout owns
-  the ringing result. See [Inbound queues](browser-phone.md#inbound-queues). Call
+  optional fallback user or a goodbye. An agent picks up the caller they chose from the
+  **Queues** tab, and the first agent to pick up gets the call; a pick-up needs a free
+  screen and is not available in practice. A check runs every minute for a caller whose
+  timeout was missed. See [Inbound queues](browser-phone.md#inbound-queues). Call
   parking remains separate; see [Browser phone](browser-phone.md#call-parking).
 - **A ring group has at most ten members**, the number of simultaneous `<Number>` nouns
   the provider documents for one `<Dial>`.
@@ -207,7 +235,9 @@ providers, under both provider profiles. Live provider verification is complete.
 - **Video calls are between colleagues, on VoiceML only.** They need the company's
   **Video Calls Between Colleagues** switch. The two browsers exchange picture and sound
   directly, so a video call is not recorded, and a company whose **Record Browser
-  Calls** is **Always** is not offered video calls.
+  Calls** is **Always** is not offered video calls. Video is chosen when the call
+  starts; there is no screen sharing, and no choice of camera in the panel: the
+  browser's own setting decides. The VoiceML service must act on `BypassMedia`.
 - **Older calls are not marked Missed.** A call logged before the **Missed** field
   existed, that nobody answered, whose caller left no voicemail and whose leg completed,
   shows as Answered in the panel's recent calls.
