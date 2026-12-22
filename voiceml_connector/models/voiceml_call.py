@@ -165,6 +165,9 @@ class VoiceMLCall(models.Model):
     voicemail_transcript = fields.Text(readonly=True)
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "A call is logged once.")
+    _record_analysis_idx = models.Index(
+        "(record_model_id, record_res_id, analysis_state, date_end)"
+    )
 
     @api.model
     def _voiceml_partner(self, number):
