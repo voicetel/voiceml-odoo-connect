@@ -761,7 +761,9 @@ class VoiceMLWebhooks(http.Controller):
         if not agent or not agent.active or not call or call.agent_id != agent:
             # an unknown or archived agent, or a call that is not this agent's
             return hangup(env, env._("Thank you for calling, goodbye."))
-        if params.get("SessionStatus") == "failed" and not call.agent_outcome:
+        # a session the relay only saw disconnect failed, if the provider says so
+        failed = params.get("SessionStatus") == "failed"
+        if failed and not call._voiceml_agent_settled():
             _logger.warning(
                 "Agent session of %s failed: %s", call.sid, params.get("ErrorCode", "")
             )
