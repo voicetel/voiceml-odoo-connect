@@ -48,6 +48,7 @@ class TestRecords(VoiceMLCase):
             self.number.with_context(voiceml_sync=True).write(
                 {"user_id": self.user.id, "app_id": app.id}
             )
+        self.number.with_context(voiceml_sync=True).user_id = self.user
         with self.assertRaisesRegex(ValidationError, "one destination"):
             self.number.with_context(voiceml_sync=True).ring_user_ids = [
                 Command.set([self.user.id])
@@ -177,7 +178,7 @@ class TestRecords(VoiceMLCase):
         self.assertEqual(len(api.updates), 1, "ignored and sync writes are not pushed")
 
     def test_push_needs_https(self):
-        self.env["ir.config_parameter"].sudo().set_param(
+        self.env["ir.config_parameter"].sudo().set_str(
             "web.base.url", "http://odoo.example.com"
         )
         with self.assertRaisesRegex(UserError, "https"):
@@ -302,7 +303,7 @@ class TestRecords(VoiceMLCase):
         )
         (legacy | first | second).invalidate_recordset(["is_default"])
 
-        path = file_path("voiceml_connector/migrations/19.0.2.34.0/pre-migrate.py")
+        path = file_path("voiceml_connector/migrations/20.0.2.37.0/pre-caller-ids.py")
         spec = importlib.util.spec_from_file_location("voiceml_pre_2_34", path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)

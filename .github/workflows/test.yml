@@ -3,11 +3,11 @@ name: tests
 on:
   pull_request:
     branches:
-      - "19.0*"
+      - "20.0*"
   push:
     branches:
-      - "19.0"
-      - "19.0-ocabot-*"
+      - "20.0"
+      - "20.0-ocabot-*"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -46,19 +46,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - container: ghcr.io/oca/oca-ci/py3.10-odoo19.0@sha256:b080a8b8e787a4fc2b9f45740ff0ff772269deb47181d874d73ea6c53123fc14
+          - container: ghcr.io/oca/oca-ci/py3.12-odoo20.0@sha256:b64ae1013148cbf96940312ffe59157bd5ad63a741c4aead019e7982fefc6c8e
             name: test with Odoo
-          - container: ghcr.io/oca/oca-ci/py3.10-ocb19.0@sha256:202863a97b1767584c8c769b90889d632cee561dde4620a0925a48725aff2452
+          - container: ghcr.io/oca/oca-ci/py3.12-ocb20.0@sha256:f9f9895d0799d85179b03bcae316d1210c95060b58d5ad239af7377fb5d8f181
             name: test with OCB
             makepot: "true"
             # the oldest voiceml package the connector declares; the others take the latest
             oldest: "true"
-          - container: ghcr.io/oca/oca-ci/py3.10-odoo19.0@sha256:b080a8b8e787a4fc2b9f45740ff0ff772269deb47181d874d73ea6c53123fc14
+          - container: ghcr.io/oca/oca-ci/py3.12-odoo20.0@sha256:b64ae1013148cbf96940312ffe59157bd5ad63a741c4aead019e7982fefc6c8e
             name: test with Odoo (Twilio profile)
             provider: twilio
     services:
       postgres:
-        image: postgres:13@sha256:4689940c683801b4ab839ab3b0a0a3555a5fe425371422310944e89eca7d8068
+        image: postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
         env:
           POSTGRES_USER: odoo
           POSTGRES_PASSWORD: odoo
@@ -108,7 +108,7 @@ jobs:
       - name: Upload translation templates for publishing
         if:
           matrix.makepot == 'true' && github.event_name == 'push' && github.ref ==
-          'refs/heads/19.0'
+          'refs/heads/20.0'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: translation-templates-${{ github.run_attempt }}
