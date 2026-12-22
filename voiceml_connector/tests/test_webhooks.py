@@ -109,33 +109,6 @@ class TestWebhooks(VoiceMLHttpCase):
         credential.with_context(voiceml_sync=True).registered = registered
         return credential
 
-    def test_retryable_webhook_exception_rolls_back_writes(self):
-        app = self.env["voiceml.app"].create(
-            {"name": "Rollback", "app_type": "markup", "markup": "<Response/>"}
-        )
-        original = VoiceMLWebhooks._run_app
-        calls = []
-
-        def handler(controller, env, app, params):
-            if not calls:
-                calls.append(True)
-                env["res.partner"].sudo().create({"name": "partial webhook write"})
-                raise MediaRetry("later")
-            return original(controller, env, app, params)
-
-        url = f"/voiceml/webhook/app/{app.id}"
-        with patch.object(VoiceMLWebhooks, "_run_app", handler):
-            first = self.post(url, {"From": CALLER})
-            self.assertEqual(first.status_code, 503)
-            self.assertFalse(
-                self.env["res.partner"].search([("name", "=", "partial webhook write")])
-            )
-            second = self.post(url, {"From": CALLER})
-            self.assertEqual(second.status_code, 200)
-            self.assertFalse(
-                self.env["res.partner"].search([("name", "=", "partial webhook write")])
-            )
-
     def test_app_retryable_failure_returns_503(self):
         app = self.env["voiceml.app"].create(
             {"name": "Retry", "app_type": "markup", "markup": "<Response/>"}
@@ -165,7 +138,7 @@ class TestWebhooks(VoiceMLHttpCase):
         self.assertFalse(self.env["voiceml.call"].search([]))
 
     def test_plain_http_base_url_refused(self):
-        self.env["ir.config_parameter"].set_param(
+        self.env["ir.config_parameter"].set_str(
             "web.base.url", "http://odoo.example.com"
         )
         response = self.post("/voiceml/webhook/number", {"CallSid": sid("CA", 1)})

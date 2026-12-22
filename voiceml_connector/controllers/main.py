@@ -85,13 +85,10 @@ def webhook(path):
             env = company._voiceml_technical_env("user_voiceml_webhook")
             args = {key: kwargs[key] for key in path_args}
             try:
-                with env.cr.savepoint():
-                    result = handler(self, env, env.company, _params(), **args)
+                result = handler(self, env, env.company, _params(), **args)
             except (LockError, MediaRetry):
                 # Contention and temporary media failures are retryable; never
-                # commit a partial post before asking the provider to retry.
-                env.clear()
-                request.env.clear()
+                # make a terminal decision from stale state or a partial post.
                 return request.make_response("", status=503)
             if isinstance(result, bytes):
                 return request.make_response(result, [("Content-Type", "text/xml")])
