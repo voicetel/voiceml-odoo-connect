@@ -188,7 +188,7 @@ Each profile uses its own database on `vml-db`, dropped and recreated by name wi
 start clean. Each run prints its own totals, and they grow with almost every change:
 Odoo ends with `0 failed, 0 error(s) of N tests` for the profile, and the browser steps
 print Hoot's `Passed N tests` for the connector and for `voiceml_twilio_phone`. On
-2026-12-22 that was 411 Odoo tests and 240 browser tests (228 in the connector, 12 in
+2026-12-22 that was 417 Odoo tests and 240 browser tests (228 in the connector, 12 in
 the add-on) under each profile.
 
 The Odoo test containers use `--rm` and remove themselves on exit. Once you no longer
