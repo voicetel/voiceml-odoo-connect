@@ -761,161 +761,97 @@ Sources: VoiceML RTC SDK README and CHANGELOG 0.4.1 (`call.hold()`); TwiML
 
 ## Two lines
 
-A tab's panel has at most two calls: the call on screen and one other, which is either a
-call waiting to be answered or, on VoiceML, a call on hold beside it. The panel creates
-the SDK's `Device` with `allowIncomingWhileBusy: true`, so that the SDK reports a call
-that arrives during another one. Nothing of it is new on the server: the waiting caller
-is named with the caller card's lookups, and a hold on Twilio is the hold queue's.
+A panel holds at most two calls: the call on screen and one other (a waiting call, or on
+VoiceML a call held beside it; [Known limitations](limitations.md#the-numbers)).
+`Device` is created with `allowIncomingWhileBusy: true` so the SDK reports calls
+arriving during another. Button labels, switching steps and what the user sees are in
+[A second call](user-guide.md#a-second-call).
 
-**The SDK's multi-call controls.** A `Device` is for one call unless asked otherwise,
-and a call on hold is still a call: beside one, `device.connect()` is refused, and
-`call.accept()` ends it. Where `device.capabilities` reports them, the panel therefore
-uses the VoiceML RTC SDK's additional controls:
+Beside a held call the single-call methods fail (`device.connect()` is refused and
+`call.accept()` would end the held call), so where `device.capabilities` reports them
+the panel uses the VoiceML RTC SDK's multi-call controls:
 
-| Action                                       | Control                      | Capability    |
-| -------------------------------------------- | ---------------------------- | ------------- |
-| A call placed or consulted beside a held one | `device.connectAdditional()` | `multiCall`   |
-| A call answered beside a held one            | `device.answerWaiting(call)` | `callWaiting` |
-| **Switch**                                   | `device.swapCall(call)`      | `swap`        |
+| Action                              | SDK method                   | Capability    |
+| ----------------------------------- | ---------------------------- | ------------- |
+| Place or consult beside a held call | `device.connectAdditional()` | `multiCall`   |
+| Answer beside a held call           | `device.answerWaiting(call)` | `callWaiting` |
+| **Switch**                          | `device.swapCall(call)`      | `swap`        |
 
-Each call placed this way still needs its own dial ticket. The panel keeps its limit of
-two calls, and Odoo still makes the transfer and the conference: the SDK has neither. An
-SDK without `device.capabilities`, such as Twilio's, keeps the single-call methods; its
-second line is the hold queue, so its browser never carries two calls.
-
-Versions 19.0.2.5.0 to 19.0.2.20.0 used the single-call methods on VoiceML: **Hold and
-answer** ended the held call, and **Hold and dial** and **Consult** could not place the
-second one. Upgrade if users take or place second calls.
+Each added leg still redeems its own dial ticket. Without multi-call capabilities
+(Twilio's SDK) single-call methods are used and the second line is the hold queue, so
+the browser never carries two SDK calls.
 
 ### A call waiting
 
-While the call on screen is connected and there is neither another line nor a waiting
-call, a new incoming call is offered beside it: a banner "Also calling: _name or
-number_", named as the [caller card](#the-caller-card) names callers (the contact when
-exactly one contact the user may read has the E.164 number, the colleague for a call
-from `client:<identity>`, otherwise the number), with two buttons:
-
-- **Hold and answer** holds the call on screen and answers the waiting call; see
-  [Hold and answer](#hold-and-answer).
-- **Decline** rejects the waiting call with the SDK's `call.reject()`, as **Reject**
-  does for an incoming call. The call on screen goes on.
-
-The panel opens for a waiting call, as for any call that rings, unless the call on
-screen is in the [mini phone](#mini-phone), which shows the waiting call itself; the
-systray icon shows the bell, and the [other tabs](#several-tabs) open too. With
-[desktop alerts](#desktop-alerts) on, a waiting call to a hidden page shows the same
-desktop alert as any incoming call; clicking it brings the Odoo window to the front and
-opens the panel. A waiting call that ends before it is answered (its caller hangs up,
-for example) leaves the banner.
-
-A call that arrives while the panel already has a waiting call or another line, or while
-the call on screen is not connected (still ringing, dialling or ending), is ignored by
-the panel, so the user's phone and their browser phone in another browser keep ringing.
-
-If the call on screen ends while a call waits, the waiting call rings on screen as an
-ordinary incoming call, with **Answer** and **Reject**.
+Offered only while the screen call is connected and no other line or waiting call
+exists; otherwise the panel ignores the new leg so other devices keep ringing.
+**Decline** calls `call.reject()` and leaves the screen call up. The banner label uses
+the [caller card](#the-caller-card) lookup. Auto-opening of the panel and other tabs,
+the mini phone view, systray bell and desktop alerts follow
+[A second call](user-guide.md#a-second-call). A waiting call that ends before answer
+clears; if the screen call ends while one waits, the waiting call becomes an ordinary
+incoming call on screen.
 
 ### Hold and answer
 
-**Hold and answer** first holds the call on screen, the way the panel's **Hold** does on
-that provider, then answers the waiting call, which becomes the call on screen.
+Holds the screen call by that provider's normal **Hold** and answers the waiting call:
 
-| Provider | The call on screen                                                                                                                                                                                                     |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VoiceML  | [Held in the call](#hold-in-the-call-voiceml) (`call.hold(true)`) and kept as [the other line](#the-other-line-voiceml)                                                                                                |
-| Twilio   | Its other party goes to the [hold queue](#hold-queue-twilio) (`action_browser_hold`), and the browser leg is ended at once. The hold queue banner then shows the held party, with **Resume** once no call is on screen |
+| Provider | The first call                                                                           |
+| -------- | ---------------------------------------------------------------------------------------- |
+| VoiceML  | `call.hold(true)` in the call, kept as [the other line](#the-other-line-voiceml)         |
+| Twilio   | `action_browser_hold` to the [hold queue](#hold-queue-twilio); browser leg ended at once |
 
-When the waiting caller hangs up while the hold is being made, there is nobody to
-answer, and the first call comes back off hold.
-
-When the hold is refused, nothing is answered: the call on screen stays as it was and
-the other call keeps waiting. The panel shows Odoo's message, for example "You already
-have a call on hold." on Twilio when a call is already in the hold queue, or "The other
-party did not accept the hold change."
+If the waiting caller hangs up during the hold, the first call comes back off hold. If
+the hold is refused nothing is answered and both calls stay as they were, with the hold
+refusal notice ([A second call](user-guide.md#a-second-call)).
 
 ### Hold and dial (VoiceML)
 
-During a connected call with no other line, the plus button, "Hold and dial another
-call", holds the call on screen in the call and keeps it as
-[the other line](#the-other-line-voiceml). The screen is then free: the panel shows the
-keypad tab, and the user dials a number or a colleague as usual. A refused hold shows
-"The other party did not accept the hold change." and the call stays on screen. The
-button is shown only for an SDK that offers `call.hold()`, so on VoiceML. On Twilio,
-**Hold** already frees the line, since the other party waits in the hold queue, and the
-user dials after it.
+Shown only for an SDK with `call.hold()` during a connected call with no other line: it
+holds in-call as [the other line](#the-other-line-voiceml) and selects the keypad tab
+for a normal dial. A refused hold keeps the call on screen. On Twilio, **Hold** already
+frees the browser line, so the user holds and dials.
 
 ### The other line (VoiceML)
 
-A call held in the call and kept aside shows as a banner, "On hold: _name or number_",
-with:
+Each line keeps its own SDK `Call` and its caller card, duration, tones, mute, hold and
+recording state, restored when it returns to screen. **Switch** uses `swapCall`: when
+the platform refuses one side's change, the SDK takes the screen call back off hold so
+both stay as they were.
 
-- **Switch**, while a call is on screen: holds the call on screen and takes the other
-  line off hold, so that the two change places. It is enabled when the call on screen is
-  connected and no hold change is in progress. When the platform refuses either change,
-  the SDK takes the call on screen off hold again and both lines stay as they were.
-- **Resume**, when no call is on screen: takes the other line off hold and brings it
-  back on screen.
-- **End** ("End the other call"): hangs up the other line. The call on screen goes on.
-- **Transfer**, while the call on screen is connected: sends the other line's party to
-  the call on screen; see [Attended transfer](#attended-transfer).
-
-Each line keeps its own caller card, duration, tones, mute, hold and recording state,
-and finds them again when it comes back on screen. **Mute**, the keypad's tones,
-**Transfer** and **Record** act on the call on screen only.
-
-When the call on screen ends, by either side or by a transfer, the other line comes back
-on screen still on hold: press **Hold** to take it off hold. A line held by **Consult**
-is taken off hold by itself; see [Coming back](#coming-back). When the other line's
-party hangs up, the banner goes, and the call on screen goes on. While the screen is
-free and the other line waits, a new incoming call rings on screen as an ordinary call,
-and the user may place one.
-
-A refused change shows "The other party did not accept the hold change."
-
-On Twilio there is no switching between two live calls: Twilio's SDK has no hold, and a
-user has one [hold queue](#hold-queue-twilio). The second line there is the hold queue:
-hold one call, take or place another, and resume the held one once the line is free.
+A new incoming call can ring on screen while the other line is held and the screen is
+free. When the screen call ends, the other line comes back on screen still on hold
+unless **Consult** put it there ([Coming back](#coming-back)). Twilio cannot switch
+between two live calls and has one hold queue
+([Known limitations](limitations.md#calls)).
 
 ## Attended transfer
 
-The user speaks to the new party first, then hands the call over or goes back to the
-caller. It works on both providers with the same panel: the consultation is a second
-call, as in [Two lines](#two-lines), and Odoo makes the transfer through the REST API.
+The consultation is a second browser call as in [Two lines](#two-lines) and Odoo bridges
+the two remote parties through the REST API on both providers. Steps, buttons and spoken
+or panel notices are in
+[Consulting before a transfer](user-guide.md#consulting-before-a-transfer); limits are
+in [Known limitations](limitations.md#the-numbers).
 
 ### Consult
 
-During a connected call, while the second line is free (no other line, no call in the
-hold queue and no waiting call), the panel offers:
-
-- **Consult first, then transfer** (the speech-bubble icon), beside the keypad's
-  **Transfer**, for the number typed in the dial field. A field that holds no phone
-  number shows "Enter the number to consult."
-- **Consult** ("Consult this colleague first"), beside each colleague's **Transfer** in
-  the **Transfer to a colleague** list. It is disabled for a colleague who cannot be
-  rung.
-
-The call on screen goes on hold as for a second line: on VoiceML it is
-[held in the call](#hold-in-the-call-voiceml) and kept as
-[the other line](#the-other-line-voiceml); on Twilio its other party goes to the
-[hold queue](#hold-queue-twilio). Then the panel calls the number or the colleague, as
-**Dial** does; a colleague is rung as for any
-[call to a colleague](#calls-to-a-colleague). That call is the consultation. When the
-hold is refused, nothing is dialled and the panel shows the message, as for
-[Hold and answer](#hold-and-answer).
+Allowed only on a connected screen call with no other line, hold-queue call or waiting
+call. The panel offers consultation beside **Transfer** for the typed number (non-number
+input says "Enter the number to consult.") and per runnable colleague in the transfer
+list. It puts the screen call on hold by that provider's second-line mechanism — in the
+call as [the other line](#the-other-line-voiceml) on VoiceML, or in the
+[hold queue](#hold-queue-twilio) on Twilio — and then dials the number or
+[colleague](#calls-to-a-colleague) as **Dial** does. A refused hold dials nothing.
 
 ### Transfer to the call on screen
 
-While the call on screen is connected, the "On hold" banner (the other line on VoiceML,
-the hold queue on Twilio) has a **Transfer** button, "Transfer the call on hold to this
-call". It works for any call on hold and any connected call on screen: after
-**Consult**, and also after **Hold and answer**, **Hold and dial**, or on Twilio a call
-placed after **Hold**.
-
-The panel calls `voiceml.call.action_browser_join(call_sid, other_sid, session_id)` with
-the browser leg on screen, and either the other line's browser leg (VoiceML) or the call
-in the hold queue (Twilio). Odoo checks both calls as for hold and transfer, refuses the
-same call twice ("Choose the call to transfer to."), and moves the other party of each
-with a REST call update (`Twiml`) into a room of their own:
+**Transfer** in the hold banner works for any held call (not only one from **Consult**)
+once the screen call is connected. The panel calls
+`voiceml.call.action_browser_join(call_sid, other_sid=False, session_id=False)` with
+`call_sid` the browser leg on screen and `other_sid` (VoiceML other line) or
+`session_id` (Twilio hold queue) for the held call. Odoo checks both legs as for hold
+and transfer, refuses joining a call to itself ("Choose the call to transfer to.") and
+moves both remote parties by REST `Twiml` update into a two-party room:
 
 ```xml
 <Response>
@@ -931,107 +867,77 @@ with a REST call update (`Twiml`) into a room of their own:
 </Response>
 ```
 
-The room has a random name and room for two. There is no beep, and silence while the
-first party waits for the second (`waitUrl=""`). Both parties start it and either one
-ends it, so when one hangs up the other is let go. The two talk to each other; the
-browser leaves both calls, and the panel shows "The call was transferred."
+The room name is random (`odoo-` plus 32 hex digits), `maxParticipants` is 2,
+`endConferenceOnExit="true"` on both legs so either hang-up ends the room for both, and
+`waitUrl=""` keeps the first party in silence. Both browser legs leave.
 
-**Order and failure.** The consulted party is moved first:
-
-- When the provider refuses that move, nothing has changed: both calls stay as they
-  were, and Odoo shows its message, "The provider refused the request: …".
-- When the caller then cannot follow, Odoo logs "The caller of browser call _id_ was not
-  transferred". The consulted party hears "The transfer could not be completed." and is
-  hung up. The caller stays on hold with the user, and the panel shows "The transfer
-  could not be completed: the call on hold comes back." It brings the caller back when
-  the consultation ends, as below.
-
-**A colleague on the call on screen.** When the call on screen is with a colleague's
-browser phone (the colleague consulted, who answered in their browser, or a colleague
-who called the user), their browser phone controls the caller after the transfer: their
-**Hold** and **Transfer** move the caller, no longer the user who transferred it. Their
-caller card still shows that user.
+The held party is moved first. If that REST move fails nothing changes and Odoo raises
+"The provider refused the request: …". If the caller then cannot follow, Odoo logs "The
+caller of browser call _id_ was not transferred", `action_browser_join` returns `False`
+(leaving the caller on hold), Odoo speaks a failure notice to and hangs up the consulted
+party, and the panel returns the caller off hold when the consultation ends. After a
+successful transfer to a colleague's browser phone, that colleague's panel controls the
+transferred caller's hold and transfer.
 
 ### Coming back
 
-When the consultation ends without a transfer (the user hangs up, the other party hangs
-up or does not answer, or the call cannot be placed), the caller comes back off hold by
-itself:
+A hold placed by **Consult** is released automatically when the consultation ends
+without transfer (either hang-up, no answer or failed dial); any other hold is not,
+unless a transfer to it failed:
 
-| Provider | The caller                                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| VoiceML  | The other line comes back on screen and is taken off hold in the call                                                                       |
-| Twilio   | The panel resumes the call from the hold queue, a new browser call. When that fails: "The call on hold could not be resumed: press Resume." |
-
-A call on hold that **Consult** did not put there is not resumed by itself, unless a
-transfer to it failed: it comes back as described in [Two lines](#two-lines).
+| Provider | The caller                                                                                                      |
+| -------- | --------------------------------------------------------------------------------------------------------------- |
+| VoiceML  | The other line returns on screen and is resumed in the call                                                     |
+| Twilio   | New browser call via `action_browser_resume(session_id)`; on failure shows the guide's manual-**Resume** notice |
 
 ### The call log and recording
 
-The caller's call log entry (the entry of the held call's other party) gets
-**Transferred By**, the user, and **Transferred To**, the colleague on the call on
-screen (consulted, or who called the user), or else **Transferred To Number**, the
-number of the call on screen. The contact's chatter gets "Call transferred by _user_ to
-_colleague or number_.", as after a [blind transfer](#blind-transfer). The consultation
-is logged as any browser call: an outbound call to the number, or an internal call to
-the colleague.
+Transfer fields and the chatter note on the original caller's call log entry are the
+same as for a [blind transfer](#blind-transfer). The consultation itself is logged as an
+ordinary outbound or internal browser call.
 
-When the caller's call is recorded by its number (an inbound call to a number routed to
-a user with **Record User Calls** on), the room is recorded from the start
-(`record="record-from-start"`), with the recording status callback
-`/voiceml/webhook/phone/joined/<id>`. The completed recording is stored as the call's
-**Recording After Transfer**, as after a blind transfer, and downloaded like any
-recording. Otherwise the room is not recorded; a [browser recording](#recording) ends
-with its browser leg.
+When the held call's number has **Record User Calls** on, the room is recorded from the
+start (`record="record-from-start"`) with recording callback
+`/voiceml/webhook/phone/joined/<id>`, saved as **Recording After Transfer**. Otherwise
+the room is unrecorded and a [browser recording](#recording) ends with its browser leg
+([Known limitations](limitations.md#calls)).
 
-**The hold queue's action on Twilio.** A caller the transfer moves out of the hold queue
-leaves the `<Enqueue>`, and Twilio requests its action URL with the `QueueResult`
-`redirected` or `redirected-from-bridged`; Odoo answers an empty `<Response/>` and
-leaves the call's state alone, since the call may be on hold or parked again by then.
-Twilio documents the request, not what it does with the answer for a call that was
-redirected. A blind transfer of a held call works the same way.
+On Twilio, moving a caller out of the hold queue makes the provider request the
+`<Enqueue>` action URL with `QueueResult` `redirected` or `redirected-from-bridged`
+(also on a blind transfer of a held call). Odoo answers an empty `<Response/>` and
+leaves the row's state alone, since it may be on hold or parked again by then; Twilio
+documents the request, not its handling of the answer for a redirected call.
 
 ## Call parking
 
-A user parks a call in one of the company's slots, and any browser phone user of the
-company picks it up from their own panel. It works the same on both providers: Odoo
-moves the other party's leg into the slot's queue through the REST API, and a pick-up
-brings it from that queue to the taker's browser, as a resume from the
-[hold queue](#hold-queue-twilio) does.
+Odoo moves the other party's leg into a company queue slot through the REST API on both
+providers, and a pick-up bridges it to the taker's browser like a hold-queue
+[resume](#hold-queue-twilio). How to park and pick up, and the notices and chatter
+texts, are in [Parking a call](user-guide.md#parking-a-call); numeric limits are in
+[Known limitations](limitations.md#the-numbers).
 
 ### The slots
 
-A company has six slots by default, set in **Settings › VoiceML › Browser Phone › Call
-Parking** (0 to 20; see [Configuration](configuration.md#call-parking)). With 0, parking
-is off: the panel has neither the **Parked** tab nor the **Park** button. Slots are
-numbered from 1. Each is a queue on the account, named
-`odoo_<first 16 hexadecimal digits of sha256(database.uuid)>_<company id>_park_<slot>`,
-so two databases or two companies on one account never share a slot. A slot holds one
-call: a unique index on the company and slot of the parked browser calls.
+**Call Parking** sets 0 to 20 slots (six by default;
+[Configuration](configuration.md#call-parking)); 0 disables parking (no **Park** button
+or **Parked** tab). Slots are numbered from 1, each a provider queue named
+`odoo_<first 16 hex of sha256(database.uuid)>_<company id>_park_<slot>` (unique per
+database and company), with a unique index on company and slot holding one call.
 
-`res.users.voiceml_phone_parked()` answers the slots of the current company, to VoiceML
-users only (`[]` otherwise). A free slot is `{slot, remote: false}`; an occupied one is
-`{slot, remote, name, since, parked_by, mine}`: the other party's number, the name of
-the call log entry's contact when the user may read that contact (otherwise empty), when
-it was parked, the name of the user who parked it, and whether that is the current user.
-
-The panel reads the slots when the **Parked** tab opens, when **Park** is pressed, after
-a refused park or pick-up, and on each bus notification `voiceml_phone/parked`. Odoo
-sends that notification to every internal VoiceML user of the company whenever a call is
-parked, picked up or leaves its slot.
+`res.users.voiceml_phone_parked()` answers the current company's slots to VoiceML users
+only (`[]` otherwise): `{slot, remote: false}` when free, or
+`{slot, remote, name, since, parked_by, mine}` when occupied (`name` only when the user
+may read that contact). Panels read slots when **Parked** opens, on **Park**, after a
+refused park or pick-up and on `voiceml_phone/parked`, a payload-free bus notification
+sent to all internal VoiceML users of the company on every park, pick-up or slot exit.
 
 ### Parking a call
 
-During a connected call on screen, held in the call or not, **Park** (the car icon)
-shows the slots. Each free slot has a **Park** button, "Park the call in slot _N_"; an
-occupied one shows who is parked there and by whom. The call in the hold queue (Twilio)
-and the other line (VoiceML) are not parked: only the call on screen.
-
-The panel calls `voiceml.call.action_browser_park(call_sid, slot)`. Odoo checks the call
-as for hold and transfer (the user's own live browser leg), and refuses a slot outside 1
-to the company's number ("There is no such parking slot.") and an occupied one ("Slot
-_N_ is taken."). It notes the call as parked (the slot, the user who parked it, the
-time), then moves the other party with a REST call update (`Twiml`):
+Only the call on screen can be parked, not the other line or hold-queue call.
+`voiceml.call.action_browser_park(call_sid, slot)` checks the user's own live browser
+leg as for hold and transfer and refuses a slot outside 1 to the company's count ("There
+is no such parking slot.") or an occupied one. Odoo writes the parking note (slot,
+parking user, time) before moving the remote party by REST `Twiml` update:
 
 ```xml
 <Response>
@@ -1042,59 +948,43 @@ time), then moves the other party with a REST call update (`Twiml`):
 </Response>
 ```
 
-The parked party hears "Please hold." and a 20-second pause, again and again (the wait
-URL). The browser leg ends; the panel shows "The call is parked in slot _N_." and hangs
-the leg up after five seconds if the provider has not. The contact of the call log entry
-gets "Call parked by _user_ in slot _N_." in its chatter.
-
-When two users park a call in the same slot at the same moment, the unique index refuses
-the second: "Slot _N_ is taken.", and that call is not moved.
+The wait URL serves the hold prompt with 20-second pauses. The browser leg ends (hung up
+by the panel after five seconds if needed) and the contact's chatter records the park.
+Two simultaneous parks of one slot are decided by the unique index: the loser is refused
+as slot-taken and its leg is never moved.
 
 ### Picking up a parked call
 
-While no call is on screen, the **Parked** tab lists the slots: "Free", or the parked
-party (the contact's name, otherwise the number) and "by _user_", with **Pick up**
-("Pick up the call in slot _N_"). The panel calls
-`voiceml.call.action_browser_pick_up(slot)`, which answers `{ticket, remote}`, and
-places a browser call with that single-use ticket, as a resume does. The TwiML App
-answers
-`<Dial action="/voiceml/webhook/phone/dial"><Queue>odoo_…_park_<slot></Queue></Dial>`,
-which bridges the parked party to the taker's browser.
+With no call on screen, **Pick up** calls `voiceml.call.action_browser_pick_up(slot)`
+and dials a browser call with its `{ticket, remote}`'s single-use ticket, as a resume
+does. The TwiML App answers
+`<Dial action="/voiceml/webhook/phone/dial"><Queue>odoo_…_park_<slot></Queue></Dial>`.
 
-- **The first to pick up wins.** The pick-up locks the parked call and gives the ticket
-  to the taker. While that ticket may still be used (two minutes), any other user is
-  refused: "Someone else is picking up this call." The user who parked the call picks it
-  up as anyone else does.
-- **An empty slot.** A slot that is free, or whose party has waited its three minutes,
-  answers "Nobody is parked in this slot."
-- **The taker's call.** From then on the call is the taker's: their **Hold**,
-  **Transfer**, **Park** and **Record** act on it, and the call log entry's user becomes
-  the taker. The contact's chatter gets "Parked call picked up by _user_.", unless the
-  user who parked the call took it back. Under **Always**, the pick-up's `<Dial>`
-  records the call from the answer, as a resume does.
+- **Race.** `action_browser_pick_up` locks the parked row and gives the ticket to that
+  user; for the ticket's life (two minutes) anyone else is refused. The parker gets no
+  priority. A free or expired slot refuses with nobody-parked (strings in the guide).
+- **Ownership.** The call log's `user_id` becomes the taker, so their controls and call
+  visibility apply; chatter notes the pick-up except when the parker took it back. Under
+  **Always** the pick-up `<Dial>` records from the answer.
 
 ### A parked call nobody picks up
 
-After three minutes the wait URL answers `<Leave/>`, and the queue's action,
-`/voiceml/webhook/phone/unparked/<id>`, rings the user who parked the call exactly as
-any [call to them](#calls-to-a-user): phone and browser phone together, their screening
-and ring timeout, Do Not Disturb, and their voicemail when they do not answer. The slot
-is free from then on.
+After three minutes the wait URL answers `<Leave/>` and
+`/voiceml/webhook/phone/unparked/<id>` rings the user who parked the call as any
+[call to a user](#calls-to-a-user) (screening, ring timeout, Do Not Disturb and
+voicemail included), freeing the slot.
 
-- **A party who hangs up** while parked frees the slot (the status of their leg, or the
-  queue's action).
-- **A request that never comes.** When the provider asks neither the wait URL nor the
-  queue's action again, the slot is freed two minutes after the timeout, the next time
-  the slots are read.
-- **The wait URL** answers `<Leave/>` for any leg but the parked party's and for a call
-  that has ended. Odoo notes the parking just before it asks the provider to make it, so
-  a party in the queue for less than 30 seconds is told to hold even before that note is
-  committed.
-- **The queue's action** answers `<Hangup/>` for a party that was picked up (bridged)
-  and for any other leg.
+- **Hang-up while parked** frees the slot (leg status or queue action).
+- **Missing callbacks.** When the provider requests neither the wait URL nor the action
+  after the timeout, the next slot read frees the slot two minutes after the timeout.
+- **The wait URL** answers `<Leave/>` for any leg but the parked party's and for an
+  ended call; because Odoo writes the parking row just before the REST move, a party
+  queued for under 30 seconds is still told to hold.
+- **The queue action** answers `<Hangup/>` for a bridged (picked-up) party and for any
+  other leg.
 
-Sources: TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) (the wait
-URL, `QueueTime`, the action and `QueueResult`) and
+Sources: TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) (wait URL,
+`QueueTime`, action and `QueueResult`) and
 [`<Queue>`](https://www.twilio.com/docs/voice/twiml/queue).
 
 ## Messages
