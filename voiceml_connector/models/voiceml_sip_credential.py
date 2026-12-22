@@ -74,7 +74,7 @@ class VoiceMLSipCredentialList(models.Model):
     caller_id_state = fields.Selection(
         [("known", "Known"), ("unknown", "Unknown")],
         compute="_compute_caller_id_state",
-        help="Set when the name is a phone number, which VoiceML presents as the "
+        help="Set when the name is a phone number, which VoiceTel presents as the "
         "caller ID of the list's devices.",
     )
 
@@ -346,7 +346,7 @@ class VoiceMLSipCredential(models.Model):
         self.check_access("write")
         if not self._voiceml_profile()["sip_devices"]:
             raise UserError(
-                self.env._("Activation codes are available on VoiceML only.")
+                self.env._("Activation codes are available with VoiceTel only.")
             )
         domains = self._voiceml_activation_domains()
         if not domains:

@@ -49,15 +49,15 @@ relay URL."
 
 **Settings › VoiceML › Account**
 
-| Field               | Meaning                                                                                                                                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Voice Provider      | `VoiceML` (VoiceTel's service) or `Twilio`. Selects the [provider profile](provider-profiles.md). System administrators only.                                                         |
-| API Host            | Filled from the profile when the provider changes; editable. A bare hostname such as `voiceml.voicetel.com`. Requests always use `https`. System administrators only.                 |
-| VoiceML Account SID | `AC` followed by 32 letters or digits. One account can be linked to one company only.                                                                                                 |
-| API Key             | The account's API key. It authenticates REST requests and is the key webhooks are signed with. On Twilio this is the Auth Token. Readable and writable by system administrators only. |
-| Fetch Call Prices   | Read the price of finished calls every five minutes.                                                                                                                                  |
-| Balance             | The last balance read with **Get Balance**.                                                                                                                                           |
-| SIP Configuration   | **Off** (the default), **Every Hour** or **Every Day**: load the account's SIP configuration by itself. **Loaded** shows when it was last loaded. See [SIP](#8-sip).                  |
+| Field             | Meaning                                                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Voice Provider    | `VoiceTel` or `Twilio`. Selects the [provider profile](provider-profiles.md). System administrators only.                                                                             |
+| API Host          | Filled from the profile when the provider changes; editable. A bare hostname such as `voiceml.voicetel.com`. Requests always use `https`. System administrators only.                 |
+| Account SID       | `AC` followed by 32 letters or digits. One account can be linked to one company only.                                                                                                 |
+| API Key           | The account's API key. It authenticates REST requests and is the key webhooks are signed with. On Twilio this is the Auth Token. Readable and writable by system administrators only. |
+| Fetch Call Prices | Read the price of finished calls every five minutes.                                                                                                                                  |
+| Balance           | The last balance read with **Get Balance**.                                                                                                                                           |
+| SIP Configuration | **Off** (the default), **Every Hour** or **Every Day**: load the account's SIP configuration by itself. **Loaded** shows when it was last loaded. See [SIP](#8-sip).                  |
 
 Buttons:
 
@@ -339,8 +339,8 @@ described in [Browser phone](browser-phone.md).
 ### Setting it up, in order
 
 Before you start: the provider credentials are entered under [Account](#1-account)
-(**Voice Provider** chosen, **VoiceML Account SID** and **API Key** filled in — the Auth
-Token on Twilio) and **Sync Account** has been pressed (see
+(**Voice Provider** chosen, **Account SID** and **API Key** filled in — the Auth Token
+on Twilio) and **Sync Account** has been pressed (see
 [Sync the account](#2-sync-the-account)) so the account's numbers and validated caller
 IDs are in Odoo; Odoo answers on public `https://` with `web.base.url` set to it (see
 [Make Odoo reachable](installation.md#make-odoo-reachable)); for a company using Twilio,
@@ -544,9 +544,9 @@ it, so the user's phone keeps ringing.
   single-use ticket; the first to pick up wins.
 - **Texts.** The **Messages** tab uses the company's SMS settings: a text from the panel
   is sent as any SMS of the company, through the provider from the **Default SMS
-  Number** when **Send SMS via VoiceML** is on (see [SMS](#9-sms)), and a text comes in
-  through a number's SMS URL, set when its routing is saved. Nothing else needs to be
-  configured. Only VoiceML users have conversations.
+  Number** when **Send SMS via the Voice Provider** is on (see [SMS](#9-sms)), and a
+  text comes in through a number's SMS URL, set when its routing is saved. Nothing else
+  needs to be configured. Only VoiceML users have conversations.
 - **Call log.** The leg to the destination of a call from the browser is logged as an
   outbound call when the provider reports it, on both providers, and its status follows
   the provider's events. On a CRM lead a note that a call was logged is added once.
@@ -598,18 +598,18 @@ How each resource is set up is described in [SIP](sip.md).
 
 **Settings › VoiceML › SMS**
 
-| Field                | Meaning                                                           |
-| -------------------- | ----------------------------------------------------------------- |
-| Send SMS via VoiceML | Route this company's outgoing SMS through the account             |
-| Default SMS Number   | The number messages are sent from unless the sender picks another |
+| Field                           | Meaning                                                           |
+| ------------------------------- | ----------------------------------------------------------------- |
+| Send SMS via the Voice Provider | Route this company's outgoing SMS through the account             |
+| Default SMS Number              | The number messages are sent from unless the sender picks another |
 
-**Send From** in the SMS composer is shown only when **Send SMS via VoiceML** is on, and
-lists only the company's numbers that are not ignored. Synced numbers also record the
-provider's SMS and MMS capabilities; outbound picture messages require an MMS-capable
-sending number, accept at most ten supported attachments totalling 5 MB, and are queued
-so Odoo can serve signed media URLs to the provider. The composer shows **Attachments**
-and the browser phone reply box has a paperclip button when **Send SMS via VoiceML** is
-on.
+**Send From** in the SMS composer is shown only when **Send SMS via the Voice Provider**
+is on, and lists only the company's numbers that are not ignored. Synced numbers also
+record the provider's SMS and MMS capabilities; outbound picture messages require an
+MMS-capable sending number, accept at most ten supported attachments totalling 5 MB, and
+are queued so Odoo can serve signed media URLs to the provider. The composer shows
+**Attachments** and the browser phone reply box has a paperclip button when **Send SMS
+via the Voice Provider** is on.
 
 Details are in [SMS](sms.md).
 
@@ -744,24 +744,24 @@ keys see [Provider profiles](provider-profiles.md).
 **Base URL first.** Set `web.base.url` to the public `https://` address and
 `web.base.url.freeze` to `True` as in
 [Make Odoo reachable](installation.md#make-odoo-reachable). Without `https://`, saving a
-number's routing is refused with "Odoo's base URL must use https for VoiceML."
+number's routing is refused with "Odoo's base URL must use https for the voice
+provider."
 
 **Provider and credentials.** Under **Settings › VoiceML › Account** (system
 administrators only), set **Voice Provider** to **Twilio**: **API Host** fills in as
 `api.twilio.com` from the profile (editable, system administrators only). Enter:
 
-- **VoiceML Account SID**: the Twilio Account SID (`AC` followed by 32 letters or
-  digits). The label stays the same on Twilio; one account links to one company only.
+- **Account SID**: the Twilio Account SID (`AC` followed by 32 letters or digits). One
+  account links to one company only.
 - **API Key**: the Twilio **Auth Token**, not an API key SID and secret. Odoo uses it
   for HTTP Basic REST authentication and to verify `X-Twilio-Signature` webhooks. Both
   fields are readable and writable by system administrators only (see
   [Secrets](security.md#secrets)).
 
-**SMS.** Under **Settings › VoiceML › SMS**, switch on **Send SMS via VoiceML** and
-choose a synced **Default SMS Number**. The switch keeps its VoiceML label on Twilio,
-and it wins over Odoo's `sms_twilio` provider when both are set; see
-[SMS](sms.md#enabling). Inbound replies follow
-[Inbound routing](sms.md#inbound-routing).
+**SMS.** Under **Settings › VoiceML › SMS**, switch on **Send SMS via the Voice
+Provider** and choose a synced **Default SMS Number**. The switch wins over Odoo's
+`sms_twilio` provider when both are set; see [SMS](sms.md#enabling). Inbound replies
+follow [Inbound routing](sms.md#inbound-routing).
 
 **Browser phone add-on.** Install **VoiceML/TwiML Phone** (`voiceml_twilio_phone`)
 beside `voiceml_connector` for the Twilio browser phone; it ships Twilio's Voice
@@ -816,8 +816,8 @@ per message. See [Sending](sms.md#sending) and
 
 **Verify the deployment.**
 
-1. **Balance and reachability.** With **Voice Provider**, **VoiceML Account SID**, **API
-   Key** and `https://` `web.base.url` saved (see [Account](#1-account)), press **Get
+1. **Balance and reachability.** With **Voice Provider**, **Account SID**, **API Key**
+   and `https://` `web.base.url` saved (see [Account](#1-account)), press **Get
    Balance**: **Balance** fills.
    `curl -i -X POST https://<public-host>/voiceml/webhook/number` returns an empty
    **403** (a **404** means wrong database routing; see
@@ -828,10 +828,10 @@ per message. See [Sending](sms.md#sending) and
 3. **Inbound call.** Route a number to your user via **Ring User** and save (pushing its
    URLs to Twilio). Call it from another phone: it rings and appears in **VoiceML ›
    Calls** with final status and duration.
-4. **Test SMS.** With **Send SMS via VoiceML** and **Default SMS Number** set, send a
-   text per [Sending](sms.md#sending) and check the receipt updates its status
-   ([Delivery receipts](sms.md#delivery-receipts)). Reply from the receiving phone and
-   confirm the reply lands on the expected record or conversation.
+4. **Test SMS.** With **Send SMS via the Voice Provider** and **Default SMS Number**
+   set, send a text per [Sending](sms.md#sending) and check the receipt updates its
+   status ([Delivery receipts](sms.md#delivery-receipts)). Reply from the receiving
+   phone and confirm the reply lands on the expected record or conversation.
 5. **Browser phone.** After [Setting it up, in order](#setting-it-up-in-order), reload
    Odoo: the panel shows **Ready**. Under the audio view's **Call check** press **Check
    calls** and see it pass. Place a browser call and check it in **VoiceML › Calls**.
@@ -839,6 +839,6 @@ per message. See [Sending](sms.md#sending) and
    browser, and try hold and resume.
 
 If webhooks answer `403`, `web.base.url` differs from the public address Twilio called,
-**API Key** is not the Auth Token, or `AccountSid` is not the company's **VoiceML
-Account SID** (sub-accounts are refused). See
+**API Key** is not the Auth Token, or `AccountSid` is not the company's **Account SID**
+(sub-accounts are refused). See
 [Every webhook answers 403](troubleshooting.md#every-webhook-answers-403).

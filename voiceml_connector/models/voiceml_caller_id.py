@@ -135,7 +135,9 @@ class VoiceMLCallerId(models.Model):
             "/voiceml/webhook/caller-id", f"caller_id={self.id}"
         )
         if not callback:
-            raise UserError(self.env._("Odoo's base URL must use https for VoiceML."))
+            raise UserError(
+                self.env._("Odoo's base URL must use https for the voice provider.")
+            )
         with client.client(self.company_id) as sdk:
             request = sdk.outgoing_caller_ids.create(
                 phone_number=self.phone,

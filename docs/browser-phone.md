@@ -883,9 +883,9 @@ counts are unchanged.
 
 `res.users.voiceml_phone_text(number, body, attachments=None)` trims `body` to
 `MAX_SMS_BODY` (1,600) and raises `UserError` on empty text without attachments ("Write
-the text first."), over-limit length or attachments without **Send SMS via VoiceML**
-("Attachments require VoiceML SMS for this company."). It posts an SMS with the user's
-own rights on the target record chain in
+the text first."), over-limit length or attachments without **Send SMS via the Voice
+Provider** ("Attachments need Send SMS via the Voice Provider for this company."). It
+posts an SMS with the user's own rights on the target record chain in
 [SMS](sms.md#conversations-on-the-browser-phone) (latest SMS-capable thread record, one
 matching contact, else a new contact named after the number — so lacking post or create
 rights refuses), sends via the company's normal SMS path (Default SMS Number REST with

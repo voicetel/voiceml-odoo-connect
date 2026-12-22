@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Project-Id-Version: Odoo Server 19.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 22:52+0000\n"
-"PO-Revision-Date: 2026-12-22 22:52+0000\n"
+"POT-Creation-Date: 2026-12-22 23:17+0000\n"
+"PO-Revision-Date: 2026-12-22 23:17+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -87,8 +87,8 @@ msgstr ""
 msgid ""
 "A Video call button beside a colleague in the browser phone. The two "
 "browsers exchange picture and sound directly, so a video call cannot be "
-"recorded, and none is offered while Recording is Always. VoiceML only, and "
-"your VoiceML service must support it."
+"recorded, and none is offered while Recording is Always. VoiceTel only, and "
+"VoiceTel's VoiceML service must support it."
 msgstr ""
 
 #. module: voiceml_connector
@@ -97,7 +97,7 @@ msgstr ""
 msgid ""
 "A Video call button beside a colleague in the browser phone. The two "
 "browsers exchange picture and sound directly, so a video call cannot be "
-"recorded. VoiceML only; not offered to a company that always records."
+"recorded. VoiceTel only; not offered to a company that always records."
 msgstr ""
 
 #. module: voiceml_connector
@@ -386,6 +386,11 @@ msgid "Account Number"
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid "Account SID"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu_option__action
 msgid "Action"
 msgstr ""
@@ -408,7 +413,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_sip_credential.py:0
 #: code:addons/voiceml_connector/wizards/sip_credential.py:0
-msgid "Activation codes are available on VoiceML only."
+msgid "Activation codes are available with VoiceTel only."
 msgstr ""
 
 #. module: voiceml_connector
@@ -2634,7 +2639,7 @@ msgstr ""
 #: code:addons/voiceml_connector/models/res_users.py:0
 #: code:addons/voiceml_connector/tools/sms_api.py:0
 #: code:addons/voiceml_connector/wizards/sms_composer.py:0
-msgid "Attachments require VoiceML SMS for this company."
+msgid "Attachments need Send SMS via the Voice Provider for this company."
 msgstr ""
 
 #. module: voiceml_connector
@@ -2959,12 +2964,6 @@ msgid "Call this number"
 msgstr ""
 
 #. module: voiceml_connector
-#. odoo-javascript
-#: code:addons/voiceml_connector/static/src/phone_field/call_button.esm.js:0
-msgid "Call through VoiceML"
-msgstr ""
-
-#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_call.py:0
 msgid "Call to %s"
@@ -2980,6 +2979,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/res_partner.py:0
 msgid "Call with an AI Agent"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/phone_field/call_button.esm.js:0
+msgid "Call with the browser phone or your phone"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3128,7 +3133,7 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/tools/sms_api.py:0
-msgid "Choose a default VoiceML number and use an https base URL."
+msgid "Choose a Default SMS Number and use an https base URL."
 msgstr ""
 
 #. module: voiceml_connector
@@ -3948,11 +3953,6 @@ msgid "EST5EDT"
 msgstr ""
 
 #. module: voiceml_connector
-#: model:ir.model.constraint,message:voiceml_connector.constraint_res_company_voiceml_account_sid_uniq
-msgid "Each VoiceML account can be linked to one company only."
-msgstr ""
-
-#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_caller_id_default_uniq
@@ -3967,6 +3967,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.constraint,message:voiceml_connector.constraint_voiceml_sip_sync_kind_uniq
 msgid "Each kind has one line per company."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.constraint,message:voiceml_connector.constraint_res_company_voiceml_account_sid_uniq
+msgid "Each provider account can be linked to one company only."
 msgstr ""
 
 #. module: voiceml_connector
@@ -5493,7 +5498,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields,help:voiceml_connector.field_sms_composer__voiceml_number_id
-msgid "Leave empty to use the company's default VoiceML number."
+msgid "Leave empty to use the company's Default SMS Number."
 msgstr ""
 
 #. module: voiceml_connector
@@ -6135,7 +6140,7 @@ msgstr ""
 #: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
 #: code:addons/voiceml_connector/models/voiceml_number.py:0
 #: code:addons/voiceml_connector/models/voiceml_sip.py:0
-msgid "Odoo's base URL must use https for VoiceML."
+msgid "Odoo's base URL must use https for the voice provider."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7611,7 +7616,7 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_sms
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_sms
-msgid "Send SMS via VoiceML"
+msgid "Send SMS via the Voice Provider"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7680,7 +7685,7 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/tools/client.py:0
-msgid "Set the VoiceML Account SID and API key first."
+msgid "Set the Account SID and API key first."
 msgstr ""
 
 #. module: voiceml_connector
@@ -7692,8 +7697,8 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,help:voiceml_connector.field_voiceml_sip_credential_list__caller_id_state
 msgid ""
-"Set when the name is a phone number, which VoiceML presents as the caller ID"
-" of the list's devices."
+"Set when the name is a phone number, which VoiceTel presents as the caller "
+"ID of the list's devices."
 msgstr ""
 
 #. module: voiceml_connector
@@ -8164,12 +8169,6 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
-#: code:addons/voiceml_connector/tools/profile.py:0
-msgid "The VoiceML provider profile is invalid, calls are blocked: %s"
-msgstr ""
-
-#. module: voiceml_connector
-#. odoo-python
 #: code:addons/voiceml_connector/models/ir_attachment.py:0
 #: code:addons/voiceml_connector/models/mail_message.py:0
 #: code:addons/voiceml_connector/models/sms.py:0
@@ -8559,7 +8558,7 @@ msgstr ""
 #: code:addons/voiceml_connector/tools/sms_api.py:0
 msgid ""
 "The number chosen in Send From cannot send for this company; choose one of "
-"the company's own VoiceML numbers that is not ignored."
+"the company's own numbers that is not ignored."
 msgstr ""
 
 #. module: voiceml_connector
@@ -8960,6 +8959,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "The user must belong to the number's company."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/profile.py:0
+msgid "The voice provider profile is invalid, calls are blocked: %s"
 msgstr ""
 
 #. module: voiceml_connector
@@ -9476,12 +9481,6 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
-#: code:addons/voiceml_connector/tools/profile.py:0
-msgid "Unknown VoiceML provider %s."
-msgstr ""
-
-#. module: voiceml_connector
-#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
 msgid "Unknown agent call."
 msgstr ""
@@ -9499,6 +9498,12 @@ msgstr ""
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
 #: code:addons/voiceml_connector/wizards/sms_composer.py:0
 msgid "Unknown company."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/profile.py:0
+msgid "Unknown voice provider %s."
 msgstr ""
 
 #. module: voiceml_connector
@@ -9630,13 +9635,30 @@ msgid "Voice Provider"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_account_sid
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_account_sid
+msgid "Voice Provider Account SID"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_byoc_trunk__voice_url
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__voice_url
 msgid "Voice URL"
 msgstr ""
 
 #. module: voiceml_connector
-#: model:ir.model.fields.selection,name:voiceml_connector.selection__res_company__voiceml_provider__voiceml
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "Voice provider client error."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/tools/client.py:0
+msgid "Voice provider client error: %s"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.ui.menu,name:voiceml_connector.menu_voiceml_root
 #: model:res.groups.privilege,name:voiceml_connector.privilege_voiceml
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
@@ -9648,12 +9670,6 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model,name:voiceml_connector.model_voiceml_agent
 msgid "VoiceML AI Agent"
-msgstr ""
-
-#. module: voiceml_connector
-#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_account_sid
-#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_account_sid
-msgid "VoiceML Account SID"
 msgstr ""
 
 #. module: voiceml_connector
@@ -9843,18 +9859,6 @@ msgid "VoiceML callback"
 msgstr ""
 
 #. module: voiceml_connector
-#. odoo-python
-#: code:addons/voiceml_connector/tools/client.py:0
-msgid "VoiceML client error."
-msgstr ""
-
-#. module: voiceml_connector
-#. odoo-python
-#: code:addons/voiceml_connector/tools/client.py:0
-msgid "VoiceML client error: %s"
-msgstr ""
-
-#. module: voiceml_connector
 #: model:ir.actions.server,name:voiceml_connector.cron_reconcile_sms_receipts_ir_actions_server
 msgid "VoiceML: ask for missing SMS delivery receipts"
 msgstr ""
@@ -9892,6 +9896,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.actions.server,name:voiceml_connector.cron_analyze_recordings_ir_actions_server
 msgid "VoiceML: transcribe and summarize recorded calls"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields.selection,name:voiceml_connector.selection__res_company__voiceml_provider__voiceml
+msgid "VoiceTel"
 msgstr ""
 
 #. module: voiceml_connector
@@ -10047,8 +10056,8 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,help:voiceml_connector.field_voiceml_sip_extension_wizard__credential_list_id
 msgid ""
-"Where the extension is kept. On VoiceML a list named after a phone number "
-"gives its extensions that caller ID."
+"Where the extension is kept. With VoiceTel a list named after a phone number"
+" gives its extensions that caller ID."
 msgstr ""
 
 #. module: voiceml_connector
