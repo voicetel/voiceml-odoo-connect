@@ -336,7 +336,7 @@ class VoiceMLQueue(models.Model):
         return hangup(env)
 
     def _agent_document(self, env, company, entry):
-        """Ring the selected agent's browser for this specific dequeued caller."""
+        """Ring the selected agent's browser or extension for this dequeued caller."""
         from ..controllers.main import hangup
 
         entry = entry.try_lock_for_update()
@@ -348,6 +348,8 @@ class VoiceMLQueue(models.Model):
         if entry.agent_document:
             return entry.agent_document.encode()
         identity = entry.agent_id._voiceml_browser_client(company.sudo())
+        extension = entry.agent_id._voiceml_extension(company)
+        uri = extension._voiceml_sip_uri(company) if extension else False
         remaining = int(
             (
                 entry.enqueued_at
@@ -355,7 +357,7 @@ class VoiceMLQueue(models.Model):
                 - fields.Datetime.now()
             ).total_seconds()
         )
-        if not identity:
+        if not (identity or uri):
             entry._finish("done", "no_agents")
             return self._fallback(env, company, entry)
         if remaining < 5:
@@ -373,15 +375,16 @@ class VoiceMLQueue(models.Model):
         )
         if not (left and answered):
             raise UserError(self.env._("Odoo's base URL must use https."))
+        legs = []
+        progress = {"statusCallback": answered, "statusCallbackEvent": "answered"}
+        if identity:
+            legs.append(E("Client", identity, **progress))
+        if uri:
+            legs.append(E("Sip", uri, **progress))
         document = response(
             E(
                 "Dial",
-                E(
-                    "Client",
-                    identity,
-                    statusCallback=answered,
-                    statusCallbackEvent="answered",
-                ),
+                *legs,
                 action=left,
                 method="POST",
                 answerOnBridge=True,
@@ -411,8 +414,13 @@ class VoiceMLQueue(models.Model):
             raise UserError(self.env._("This call is no longer waiting."))
         if entry._expire():
             raise UserError(self.env._("This call is no longer waiting."))
-        if not user._voiceml_browser_client(self.company_id.sudo()):
-            raise UserError(self.env._("This agent cannot take a browser call."))
+        if not (
+            user._voiceml_browser_client(self.company_id.sudo())
+            or user._voiceml_extension(self.company_id)
+        ):
+            raise UserError(
+                self.env._("This agent cannot take a browser or extension call.")
+            )
         # Only local work happens under the claim lock. The provider call is a
         # separate RPC after this transaction commits.
         entry.write({"state": "ringing", "agent_id": user.id, "end_reason": False})

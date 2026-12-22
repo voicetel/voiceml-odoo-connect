@@ -7,7 +7,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.http import request as http_request
 from odoo.tests import new_test_user, tagged
 
-from .common import ACCOUNT_SID, BASE_URL, VoiceMLHttpCase, json_response, sid
+from .common import ACCOUNT_SID, BASE_URL, PROVIDER, VoiceMLHttpCase, json_response, sid
 
 CALLER = "+18029886911"
 LINE = "+15005550006"
@@ -127,6 +127,37 @@ class TestQueues(VoiceMLHttpCase):
 
     def identity(self, user=None):
         return (user or self.user)._voiceml_phone_identity(self.company)
+
+    def _extension(self, username="106", user=None):
+        if PROVIDER != "voiceml":
+            self.skipTest("SIP extensions require VoiceML")
+        domain = (
+            self.env["voiceml.sip.domain"]
+            .with_context(voiceml_sync=True)
+            .create({"domain_name": "sip.example.com", "sip_registration": True})
+        )
+        credential_list = (
+            self.env["voiceml.sip.credential.list"]
+            .with_context(voiceml_sync=True)
+            .create({"friendly_name": "Queue extensions"})
+        )
+        domain.with_context(voiceml_sync=True).write(
+            {
+                "register_credential_list_ids": [credential_list.id],
+                "call_credential_list_ids": [credential_list.id],
+            }
+        )
+        return (
+            self.env["voiceml.sip.credential"]
+            .with_context(voiceml_sync=True)
+            .create(
+                {
+                    "credential_list_id": credential_list.id,
+                    "username": username,
+                    "user_id": user.id if user else False,
+                }
+            )
+        )
 
     def queue(self, **values):
         values.setdefault("name", f"Support {self.Queue.search_count([]) + 1}")
@@ -276,6 +307,67 @@ class TestQueues(VoiceMLHttpCase):
         _response, nobody = self.inbound(api, nobody_sid, queue)
         self.assertEqual(nobody.state, "done")
         self.assertEqual(nobody.end_reason, "no_agents")
+
+    def test_extension_only_agent_can_pick_up_and_answer(self):
+        agent = new_test_user(
+            self.env,
+            "vml_queue_extension",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            voiceml_screen=False,
+        )
+        extension = self._extension("106", user=agent)
+        agent.sudo().voiceml_extension_id = extension.id
+        queue = self.queue(agent_ids=[(6, 0, agent.ids)])
+        api = QueueApi()
+        call_sid = sid("CA", 703)
+        _response, entry = self.inbound(api, call_sid, queue)
+        self.pickup(api, entry, agent)
+        document = self.post(
+            f"/voiceml/webhook/queue/agent/{entry.id}", {"CallSid": call_sid}
+        )
+        (dial,) = ET.fromstring(document.text)
+        self.assertEqual(
+            [(leg.tag, leg.text) for leg in dial],
+            [("Sip", "sip:106@sip.example.com")],
+        )
+        browser_sid = sid("CA", 704)
+        api.call_details[browser_sid] = {
+            "sid": browser_sid,
+            "account_sid": ACCOUNT_SID,
+            "to": "sip:106@sip.example.com",
+            "status": "in-progress",
+            "parent_call_sid": call_sid,
+        }
+        with self.mock_api(api.handler):
+            response = self.post(
+                f"/voiceml/webhook/queue/answered/{entry.id}",
+                {"CallSid": browser_sid, "ParentCallSid": call_sid},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(entry.agent_call_id.browser_sid, browser_sid)
+        self.assertEqual(entry.state, "active")
+
+    def test_queue_rings_browser_and_extension(self):
+        agent = new_test_user(
+            self.env,
+            "vml_queue_browser_extension",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            voiceml_screen=False,
+        )
+        agent.sudo().voiceml_ring_browser = True
+        extension = self._extension("107", user=agent)
+        agent.sudo().voiceml_extension_id = extension.id
+        queue = self.queue(agent_ids=[(6, 0, agent.ids)])
+        api = QueueApi()
+        call_sid = sid("CA", 705)
+        _response, entry = self.inbound(api, call_sid, queue)
+        self.pickup(api, entry, agent)
+        document = self.post(
+            f"/voiceml/webhook/queue/agent/{entry.id}", {"CallSid": call_sid}
+        )
+        (dial,) = ET.fromstring(document.text)
+        self.assertEqual([leg.tag for leg in dial], ["Client", "Sip"])
+        self.assertEqual(dial[1].text, "sip:107@sip.example.com")
 
     def test_pickup_selects_the_exact_caller_and_assigns_the_log(self):
         queue = self.queue()

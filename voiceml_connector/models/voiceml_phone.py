@@ -532,9 +532,14 @@ class VoiceMLPhoneCall(models.Model):
         remote = sdk.calls.get(call_sid)
         parent = remote.parent_call_sid or ""
         identity = user._voiceml_phone_identity(company)
+        extension = user._voiceml_extension(company)
+        uri = extension._voiceml_sip_uri(company) if extension else False
+        destinations = {f"client:{identity}"}
+        if uri:
+            destinations.add(uri)
         if (
             remote.account_sid != company.sudo().voiceml_account_sid
-            or remote.to != f"client:{identity}"
+            or remote.to not in destinations
             or remote.status != "in-progress"
             or not CALL_SID.fullmatch(parent)
         ):
