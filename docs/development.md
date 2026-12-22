@@ -106,22 +106,49 @@ docker run -d --name vml-db --network vml-test \
 docker build -t voiceml-odoo:test docker/odoo
 docker build -t voiceml-odoo:chrome docker/odoo-test
 
+# VoiceML profile, on its own test database
+docker exec vml-db dropdb -U odoo --if-exists test_voiceml
 docker run --rm --network vml-test \
   -e HOST=vml-db -e USER=odoo -e PASSWORD=odoo \
   -e VOICEML_TEST_PROVIDER=voiceml \
   -v "$PWD":/mnt/extra-addons:ro voiceml-odoo:chrome \
-  odoo -d test -i voiceml_connector,voiceml_crm,voiceml_twilio_phone \
+  odoo -d test_voiceml -i voiceml_connector,voiceml_crm,voiceml_twilio_phone \
+       --test-enable \
+       --test-tags /voiceml_connector,/voiceml_crm,/voiceml_twilio_phone \
+       --stop-after-init
+
+# Twilio profile, on a separate test database
+docker exec vml-db dropdb -U odoo --if-exists test_twilio
+docker run --rm --network vml-test \
+  -e HOST=vml-db -e USER=odoo -e PASSWORD=odoo \
+  -e VOICEML_TEST_PROVIDER=twilio \
+  -v "$PWD":/mnt/extra-addons:ro voiceml-odoo:chrome \
+  odoo -d test_twilio -i voiceml_connector,voiceml_crm,voiceml_twilio_phone \
        --test-enable \
        --test-tags /voiceml_connector,/voiceml_crm,/voiceml_twilio_phone \
        --stop-after-init
 ```
 
-Run it a second time with `VOICEML_TEST_PROVIDER=twilio`. The variable selects the
-provider profile the whole suite runs under. Each run prints its own totals, and they
-grow with almost every change: Odoo ends with `0 failed, 0 error(s) of N tests` for the
-profile, and the browser steps print Hoot's `Passed N tests` for the connector and for
-`voiceml_twilio_phone`. On 2026-12-22 that was 356 Odoo tests and 210 browser tests
-under each profile.
+Each command selects its provider profile explicitly with `-e VOICEML_TEST_PROVIDER`
+(`voiceml` on `test_voiceml`, `twilio` on `test_twilio`), so a shell
+`VOICEML_TEST_PROVIDER` variable cannot override the container's explicit `-e` setting.
+Each profile uses its own database on `vml-db`, dropped and recreated by name with
+`dropdb --if-exists` before the run so profiles never share database state and re-runs
+start clean. Each run prints its own totals, and they grow with almost every change:
+Odoo ends with `0 failed, 0 error(s) of N tests` for the profile, and the browser steps
+print Hoot's `Passed N tests` for the connector and for `voiceml_twilio_phone`. On
+2026-12-22 that was 356 Odoo tests and 210 browser tests under each profile.
+
+The Odoo test containers use `--rm` and remove themselves on exit. Once you no longer
+need the test databases on `vml-db` (including for translation export below), drop the
+two named test databases and remove the temporary database container and network:
+
+```bash
+docker exec vml-db dropdb -U odoo --if-exists test_voiceml
+docker exec vml-db dropdb -U odoo --if-exists test_twilio
+docker rm -f vml-db
+docker network rm vml-test
+```
 
 Continuous integration does the same. The `tests` workflow runs the suite on Odoo and on
 OCB under the VoiceML profile, and a third matrix entry sets
@@ -350,12 +377,13 @@ odoo i18n export -c /tmp/odoo-i18n.conf -d test -o /tmp/voiceml_crm.pot voiceml_
 ```
 
 With the Docker stack from step 2 (`vml-test` network, `vml-db` database host,
-`voiceml-odoo:chrome` image, `test` database with both modules installed), bypass the
-image's `/entrypoint.sh` with `--entrypoint odoo` and pass `-c` on the subcommand.
-(`/entrypoint.sh` otherwise appends `--db_host` and similar flags after the arguments,
-which the `i18n` subcommand rejects.) Write `-o -` to standard output and redirect on
-the host, since a file written inside the container is removed with `--rm`
-(`--user root` lets the process read the `chmod 600` file):
+`voiceml-odoo:chrome` image, `test_voiceml` database with both modules installed, before
+the cleanup commands above), bypass the image's `/entrypoint.sh` with
+`--entrypoint odoo` and pass `-c` on the subcommand. (`/entrypoint.sh` otherwise appends
+`--db_host` and similar flags after the arguments, which the `i18n` subcommand rejects.)
+Write `-o -` to standard output and redirect on the host, since a file written inside
+the container is removed with `--rm` (`--user root` lets the process read the
+`chmod 600` file):
 
 ```bash
 cat > /tmp/odoo-i18n-docker.conf <<'EOF'
@@ -372,12 +400,12 @@ docker run --rm --user root --entrypoint odoo --network vml-test \
   -v "$PWD":/mnt/extra-addons:ro \
   -v /tmp/odoo-i18n-docker.conf:/tmp/odoo-i18n.conf:ro \
   voiceml-odoo:chrome \
-  i18n export -c /tmp/odoo-i18n.conf -d test -o - voiceml_connector > /tmp/voiceml_connector.pot
+  i18n export -c /tmp/odoo-i18n.conf -d test_voiceml -o - voiceml_connector > /tmp/voiceml_connector.pot
 docker run --rm --user root --entrypoint odoo --network vml-test \
   -v "$PWD":/mnt/extra-addons:ro \
   -v /tmp/odoo-i18n-docker.conf:/tmp/odoo-i18n.conf:ro \
   voiceml-odoo:chrome \
-  i18n export -c /tmp/odoo-i18n.conf -d test -o - voiceml_crm > /tmp/voiceml_crm.pot
+  i18n export -c /tmp/odoo-i18n.conf -d test_voiceml -o - voiceml_crm > /tmp/voiceml_crm.pot
 ```
 
 On a push to the `20.0` branch, the OCB entry of the `tests` workflow exports the
