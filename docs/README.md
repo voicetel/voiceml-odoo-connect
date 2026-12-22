@@ -24,5 +24,8 @@ explains how the pieces fit together.
 Interface labels and menu paths are bold and keep Odoo's spelling; the prose is British.
 Every fact has one home, so pages above link rather than repeat it.
 
+VoiceML/TwiML Connector is free and community maintained: there are no licence fees and
+no required continued development or consulting fees. It just works.
+
 Trademark notice: VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio
 is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.

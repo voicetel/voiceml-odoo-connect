@@ -2,7 +2,9 @@
 
 For everyone evaluating, installing or using the connector. Before: none — start here. Next: the [documentation index](docs/README.md) or [Getting started](docs/getting-started.md).
 
-**A free, community-driven telephony connector for Odoo 19: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on [VoiceTel](https://voicetel.com) [VoiceML](https://voicetel.com/voiceml/).**
+**A free, community-maintained telephony connector for Odoo 19: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on [VoiceTel](https://voicetel.com) [VoiceML](https://voicetel.com/voiceml/).**
+
+It is free and community maintained: there are no licence fees and no required continued development or consulting fees. It just works.
 
 It connects Odoo 19.0 Community to VoiceML or Twilio over Twilio's documented TwiML, REST API and ConversationRelay contract; provider differences live in one [provider profile](docs/provider-profiles.md). The browser phone runs the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js).
 
@@ -132,7 +134,7 @@ The [documentation index](docs/README.md) maps every page by reader. Also: [Gett
 
 ## 🤝 Contributing
 
-This connector is **free to use and community driven**: no licence fee, no licence key, no trial period and no licence server. Issues and pull requests are welcome.
+This connector is **free and community maintained**: no licence fee, no licence key, no trial period, no licence server, and no required continued development or consulting fees. Issues and pull requests are welcome.
 
 Keep to Twilio's documented contract (provider differences belong in the provider profile), run the checks under both profiles, and use OCA commit prefixes (`[ADD]`, `[IMP]`, `[FIX]`). Conventions are in [Development](docs/development.md); planned next is a settings button to mint the relay's API key.
 
