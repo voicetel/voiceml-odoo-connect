@@ -1,4 +1,4 @@
-# VoiceML CRM for Odoo 20
+# VoiceML CRM for Odoo 19
 
 Install **VoiceML CRM** alongside **CRM** and **VoiceML Connector**. There is no
 separate provider setup. Users need access to both CRM and VoiceML.

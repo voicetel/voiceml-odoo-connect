@@ -429,10 +429,10 @@ class TestAgents(AgentSetup, VoiceMLCase):
             self.refused("Sync a number")
         self.number.with_context(voiceml_sync=True).ignored = False
         param = self.env["ir.config_parameter"].sudo()
-        param.set_str("web.base.url", "http://odoo.example.com")
+        param.set_param("web.base.url", "http://odoo.example.com")
         with at(12):
             self.refused("https base URL")
-        param.set_str("web.base.url", BASE_URL)
+        param.set_param("web.base.url", BASE_URL)
         self.company.voiceml_relay_url = False
         with at(12):
             self.refused("relay URL")

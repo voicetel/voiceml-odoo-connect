@@ -1,0 +1,27 @@
+name: Browser SDK freshness
+
+on:
+  schedule:
+    - cron: "23 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  freshness:
+    name: Check ${{ matrix.branch }} ${{ matrix.provider }} against npm latest
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: ["19.0", "20.0"]
+        provider: [voiceml, twilio]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.branch }}
+          persist-credentials: false
+      - run: bash scripts/update-voiceml-rtc.sh --check "$PROVIDER"
+        env:
+          PROVIDER: ${{ matrix.provider }}

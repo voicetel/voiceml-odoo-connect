@@ -3,9 +3,7 @@ import {
     onWillStart,
     onWillUnmount,
     onWillUpdateProps,
-    proxy,
-    t,
-    useProps,
+    useState,
 } from "@odoo/owl";
 import {_t} from "@web/core/l10n/translation";
 import {deserializeDateTime} from "@web/core/l10n/dates";
@@ -26,20 +24,20 @@ export const LOGGED_RESULTS = [
  */
 export class NumberCard extends Component {
     static template = "voiceml_connector.NumberCard";
-    props = useProps({
-        number: t.string(),
-        inCall: t.boolean().optional(),
-        onClose: t.function(),
-        onCall: t.function(),
-        onText: t.function(),
-    });
+    static props = {
+        number: String,
+        inCall: {type: Boolean, optional: true},
+        onClose: Function,
+        onCall: Function,
+        onText: Function,
+    };
 
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
         this.results = LOGGED_RESULTS;
-        this.state = proxy({
+        this.state = useState({
             loading: true,
             card: null,
             logOpen: false,

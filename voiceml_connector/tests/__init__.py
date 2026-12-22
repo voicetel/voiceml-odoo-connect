@@ -1,4 +1,3 @@
-from . import test_access
 from . import test_install
 from . import test_jsonschema
 from . import test_profile

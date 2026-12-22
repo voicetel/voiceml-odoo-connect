@@ -1,6 +1,6 @@
 # Screenshots
 
-What the connector looks like in Odoo 20.0 Community. The company, the people and the
+What the connector looks like in Odoo 19.0 Community. The company, the people and the
 calls are fictional, the numbers are from the 555-0100 to 555-0199 range kept for
 fiction, and the calls in the browser phone are simulated. The pictures are taken by
 [a script](../scripts/README.md#taking-the-screenshots-again), so they can be taken

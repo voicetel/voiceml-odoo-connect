@@ -1,3 +1,4 @@
+import base64
 import logging
 from collections import defaultdict
 from datetime import timedelta
@@ -205,7 +206,7 @@ class SmsSms(models.Model):
                         [
                             {
                                 "name": attachment.name,
-                                "raw": attachment.raw,
+                                "datas": base64.b64encode(attachment.raw or b""),
                                 "mimetype": media_tools.resolved_mimetype(
                                     attachment.name, attachment.mimetype
                                 )
@@ -236,7 +237,7 @@ class SmsSms(models.Model):
             for snap in snapshots
         )
 
-    def send(self, unlink_sent=True, raise_exception=False):
+    def send(self, unlink_failed=False, unlink_sent=True, raise_exception=False):
         media_rows = self.filtered("voiceml_attachment_ids")
         if (
             self.env.context.get("voiceml_defer_mms")
@@ -248,6 +249,7 @@ class SmsSms(models.Model):
             # skips synchronous sending via caller-supplied defer context.
             return
         return super().send(
+            unlink_failed=unlink_failed,
             unlink_sent=unlink_sent,
             raise_exception=raise_exception,
         )
@@ -278,7 +280,7 @@ class SmsSms(models.Model):
                 raise UserError(
                     self.env._("This file type cannot be sent as a picture message.")
                 )
-            size = attachment.file_size or attachment.raw.size
+            size = attachment.file_size or len(attachment.raw or b"")
             if size <= 0:
                 raise UserError(self.env._("An attached file is empty."))
             total += size
@@ -325,7 +327,7 @@ class SmsSms(models.Model):
                     [
                         {
                             "name": attachment.name,
-                            "raw": attachment.raw,
+                            "datas": base64.b64encode(attachment.raw or b""),
                             "mimetype": media_tools.resolved_mimetype(
                                 attachment.name, attachment.mimetype
                             ),

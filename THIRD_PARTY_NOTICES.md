@@ -28,13 +28,13 @@ None of these is copied into the repository; they are installed at build time.
 
 | Package                         | Used by                                         | Licence                 | Upstream                                             |
 | ------------------------------- | ----------------------------------------------- | ----------------------- | ---------------------------------------------------- |
-| Odoo 20.0 Community (`odoo`)    | voiceml_connector, voiceml_crm (runtime)        | GNU LGPL-3.0            | https://github.com/odoo/odoo (branch 20.0)           |
+| Odoo 19.0 Community (`odoo`)    | voiceml_connector, voiceml_crm (runtime)        | GNU LGPL-3.0            | https://github.com/odoo/odoo (branch 19.0)           |
 | `voiceml` (VoiceML Python SDK)  | voiceml_connector                               | MIT with Commons Clause | https://github.com/voicetel/voiceml-python-sdk       |
 | `httpx`                         | voiceml_connector, voiceml_relay                | BSD-3-Clause            | https://github.com/encode/httpx                      |
 | `phonenumbers`                  | voiceml_connector (through `phone_validation`)  | Apache-2.0              | https://github.com/daviddrysdale/python-phonenumbers |
 | `websockets`                    | voiceml_relay                                   | BSD-3-Clause            | https://github.com/python-websockets/websockets      |
 | PostgreSQL                      | development and production database             | PostgreSQL Licence      | https://www.postgresql.org/about/licence/            |
-| Docker image `odoo:20.0`        | local development (compose) and the test images | GNU LGPL-3.0            | https://hub.docker.com/_/odoo                        |
+| Docker image `odoo:19.0`        | local development (compose) and the test images | GNU LGPL-3.0            | https://hub.docker.com/_/odoo                        |
 | Docker image `python:3.12-slim` | the voiceml_relay image                         | PSF-2.0                 | https://hub.docker.com/_/python                      |
 
 `httpx` brings in `httpcore`, `h11`, `anyio`, `idna` and `certifi`, each under its own
