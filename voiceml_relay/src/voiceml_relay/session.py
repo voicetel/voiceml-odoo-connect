@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import math
+import os
 import re
 import time
 from typing import Any
@@ -34,6 +35,10 @@ QUEUE = 64  # caller events waiting for their turn; any more are dropped
 QUEUED = ("setup", "prompt", "dtmf")  # the messages that can start something
 NAME = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 CODE = re.compile(r"\b[0-9]{3,6}\b")  # an error code inside a description
+URL_USERINFO = re.compile(r"(://)[^/\s@]+@")
+BEARER = re.compile(r"\bBearer\s+[^\s,;\"']+", re.IGNORECASE)
+ERROR_CHARS = 200
+MIN_SECRET = 6  # shorter values risk cutting ordinary words, not credentials
 MAX_MALFORMED = 10  # as many unidentified messages, and the socket is closed
 TRANSCRIPT_CHARS = 200000  # the most voiceml_relay_finish accepts
 
@@ -108,6 +113,29 @@ class Session:
     def log(self, event: str, level: int = logging.INFO, **fields: Any) -> None:
         log(event, level, call_sid=self.call_sid, company_id=self.company_id, **fields)
 
+    def _error_detail(self, exc: Exception) -> str:
+        """``str(exc)`` with secrets redacted BEFORE the length cut.
+
+        Exception text (notably from ``httpx`` or an API client) can quote an
+        Authorization header, an API key or a URL with userinfo. Literal
+        secrets are replaced on the whole text first so a cut at 200 chars can
+        never leave half a credential in the log. Request headers themselves
+        are never logged; ``error`` keeps only the exception class name.
+        """
+        llm_key = getattr(self.llm, "_key", None) if self.llm else None
+        secrets = [
+            self.config.odoo_key,
+            llm_key if isinstance(llm_key, str) else None,
+            os.environ.get("RELAY_ODOO_API_KEY"),
+        ]
+        text = str(exc)
+        for secret in secrets:
+            if secret and len(secret) >= MIN_SECRET:
+                text = text.replace(secret, "***")
+        text = URL_USERINFO.sub(r"\1***@", text)
+        text = BEARER.sub("Bearer ***", text)
+        return text[:ERROR_CHARS]
+
     async def run(self) -> None:
         reader = asyncio.create_task(self._read())
         try:
@@ -116,7 +144,12 @@ class Session:
             await self._end(end)
         except Exception as exc:  # a defect: still hang up, still report the call
             self.outcome = "error"
-            self.log("session_failed", logging.ERROR, error=type(exc).__name__)
+            self.log(
+                "session_failed",
+                logging.ERROR,
+                error=type(exc).__name__,
+                detail=self._error_detail(exc),
+            )
             await self._end(Ended({"action": "hangup"}, SORRY))
         finally:
             reader.cancel()
@@ -478,7 +511,7 @@ class Session:
         body = self.history[1:]
         starts = [i for i, message in enumerate(body) if message["role"] == "user"]
         cut = next((i for i in starts if len(body) - i <= HISTORY), None)
-        if cut:
+        if cut is not None:
             self.history = [self.history[0], *body[cut:]]
 
     def _record(self, line: str) -> None:
