@@ -463,9 +463,12 @@ A credential of a list in some domain's `register_credential_list_ids` is an ext
 On VoiceML it is callable when that domain also accepts its list for calls. The
 `voiceml_phone_extensions(query)` method returns unassigned extensions for the panel;
 `_voiceml_sip_uri(company)` builds the server-side address and never exposes it to the
-browser. Odoo's own fields on the credential are never sent: `user_id`, and
-`registered`, `device` and `last_registered` as `action_voiceml_extensions()` of the
-company last read them.
+browser. The domain's `action_push` sets its Voice URL and status callback to the signed
+`/voiceml/webhook/sip` and `/voiceml/webhook/call-status` routes. The SIP-origin webhook
+accepts only a registered extension with an assigned user in the same company and logs
+the resulting outbound call with that user and the destination contact. Odoo's own
+fields on the credential are never sent: `user_id`, and `registered`, `device` and
+`last_registered` as `action_voiceml_extensions()` of the company last read them.
 
 ## `voiceml.sip.ip.list` and `voiceml.sip.ip.address`
 

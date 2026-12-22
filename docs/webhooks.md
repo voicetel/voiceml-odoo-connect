@@ -27,6 +27,7 @@ All routes under `/voiceml/webhook/` share these rules (see
 | Route                                                               | Purpose                                                                |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `POST /voiceml/webhook/number`                                      | Voice URL of a number                                                  |
+| `POST /voiceml/webhook/sip`                                         | Voice URL of a SIP domain for calls placed by a registered extension   |
 | `POST /voiceml/webhook/app/<app_id>`                                | A call-flow app, called directly                                       |
 | `POST /voiceml/webhook/screen/<user_id>`                            | Call screening; the second step of a screened click-to-call            |
 | `POST /voiceml/webhook/dial/<user_id>`                              | `<Dial>` action of a call to a user                                    |
@@ -103,6 +104,17 @@ With **Record User Calls** on, the user branch adds `record="record-from-answer"
 branch also logs the call and links a new record of the number's target model to it. The
 ring-group branch stores the group's members on the call.
 
+### `POST /voiceml/webhook/sip`
+
+The Voice URL of a SIP domain. `From` must be the SIP address of a **registered**
+extension with an assigned user in the same company; `To` can be an E.164 phone number,
+another extension's SIP address, or a colleague's browser identity. `CallSid` identifies
+the outbound call. The route checks the caller's domain and validated caller ID, logs
+the call with that user and the destination contact, and answers with the corresponding
+`<Number>`, `<Sip>` or colleague `<Dial>`. Unknown, unregistered or unassigned callers,
+unknown domains and invalid destinations get `<Hangup/>` without a call log. Recording
+and status callbacks use the company's signed URLs.
+
 ### `POST /voiceml/webhook/app/<app_id>`
 
 Renders an app directly. The app must belong to the company; otherwise the answer is
@@ -176,13 +188,16 @@ Answers `204`. A call keeps its first transcription; later ones are ignored.
 | Reads                     | Use                                                                       |
 | ------------------------- | ------------------------------------------------------------------------- |
 | `CallSid`                 | Must match the Call SID pattern                                           |
+| `ParentCallSid`           | When the leg SID is unknown, finds the parent call instead                |
 | `CallStatus`              | Must be one of the nine known statuses                                    |
 | `CallDuration`            | Stored on a final status (digits only, fewer than seven)                  |
 | `Direction`, `To`, `From` | Used to create the record for an unknown inbound call to a company number |
 | `AnsweredBy`              | On an agent call, a value starting with `machine` or `fax` ends the call  |
 
-Answers `204` always. See [Call status](call-routing.md#call-status). A final status
-also clears a browser phone call whose other party this leg was, held or not.
+Answers `204` always. If `CallSid` is unknown, `ParentCallSid` locates the original call
+so a leg's status updates that call. See [Call status](call-routing.md#call-status). A
+final status also clears a browser phone call whose other party this leg was, held or
+not.
 
 It is also the status callback of the browser phone's TwiML App (`POST`), which **Route
 Browser Calls to Odoo** sets: it receives the browser legs' own status. An internal
