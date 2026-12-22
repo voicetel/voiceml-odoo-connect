@@ -79,7 +79,7 @@ Odoo Community, its standard modules, Python SDK packages, a provider account an
 
 ## ⚙️ Configure the connector
 
-Settings are per company under **Settings › VoiceML** (system administrators). Follow [Configuration](docs/configuration.md) in its numbered order, [Who can configure what](docs/configuration.md#who-can-configure-what) and [browser phone setup](docs/configuration.md#setting-it-up-in-order) including **Route Browser Calls to Odoo**. See also [SIP](docs/sip.md) and [Provider profiles](docs/provider-profiles.md).
+Settings are per company under **Settings › VoiceML** (system administrators). Follow [Configuration](docs/configuration.md) in its numbered order, [Who can configure what](docs/configuration.md#who-can-configure-what) and [browser phone setup](docs/configuration.md#setting-it-up-in-order) including **Route Browser Calls to Odoo**. See also [SIP](docs/sip.md) and [Provider profiles](docs/provider-profiles.md). Before going live, work through [Going live](docs/going-live.md).
 
 <a id="deploy-the-relay"></a>
 <a id="deploy-the-relay-for-ai-agents"></a>
