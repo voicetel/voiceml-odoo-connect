@@ -42,6 +42,8 @@ company.
 softphone. An extension is a credential that devices register with: every credential of
 a list that a domain accepts for registration is shown here, also one made elsewhere.
 
+![The list of SIP extensions with their users](images/sip-extensions.png)
+
 **New Extension** asks for the extension, the user, the domain and the **Credential
 List** that keeps the extension, and does the rest. The list is one the domain accepts
 for registration, by default one whose devices may also call. It makes the password and
