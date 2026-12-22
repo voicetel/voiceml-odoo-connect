@@ -436,6 +436,7 @@ class ResUsers(models.Model):
             )
         existing = self.env["ir.attachment"]
         vals = []
+        total = 0
         for item in attachments:
             if isinstance(item, int) and not isinstance(item, bool):
                 existing |= self.env["ir.attachment"].browse(item)
@@ -460,6 +461,11 @@ class ResUsers(models.Model):
                 raise UserError(self.env._("An attached file is invalid.")) from exc
             if not content:
                 raise UserError(self.env._("An attached file is empty."))
+            total += len(content)
+            if total > media_tools.MAX_MEDIA_BYTES:
+                raise UserError(
+                    self.env._("A picture message can carry at most 5 MB of media.")
+                )
             vals.append(
                 {
                     "name": name,
