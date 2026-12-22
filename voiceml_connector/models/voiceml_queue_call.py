@@ -7,7 +7,7 @@ import voiceml
 from voiceml.models import DequeueRequest
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import LockError, UserError
 
 from ..tools import client
 from .voiceml_call import STATUS_RANK
@@ -82,15 +82,16 @@ class VoiceMLQueueCall(models.Model):
         if not entry:
             return self.browse()
         entry = entry.try_lock_for_update()
-        if entry:
-            entry.invalidate_recordset()
+        if not entry:
+            raise LockError("The queue entry is busy; retry the request.")
+        entry.invalidate_recordset()
         return entry
 
     def _notify(self):
         for entry in self:
             for agent in entry.queue_id.agent_ids:
                 entry.env["bus.bus"].sudo()._sendone(
-                    agent.partner_id,
+                    agent,
                     "voiceml_phone/queue",
                     {
                         "queue_id": entry.queue_id.id,

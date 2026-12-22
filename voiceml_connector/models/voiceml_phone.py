@@ -22,7 +22,7 @@ from voiceml.models import (
 )
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import LockError, UserError
 
 from ..tools import client, profile
 from ..tools.markup import E, response
@@ -219,7 +219,7 @@ class VoiceMLPhoneCall(models.Model):
         # with another Call SID skips the locked row instead of redeeming it too.
         self = self.try_lock_for_update()
         if not self:
-            return None
+            raise LockError("The browser call ticket is being redeemed; retry.")
         # Re-read after the lock, not from a cache filled before it.
         self.invalidate_recordset()
         self.ensure_one()
@@ -940,7 +940,9 @@ class VoiceMLPhoneCall(models.Model):
         if not row or not row._parking():
             raise UserError(self.env._("Nobody is parked in this slot."))
         locked = row.try_lock_for_update()
-        if not locked or (locked.ticket and locked._fresh() and locked.user_id != user):
+        if not locked:
+            raise LockError("The parked call is busy; retry the pickup.")
+        if locked.ticket and locked._fresh() and locked.user_id != user:
             raise UserError(self.env._("Someone else is picking up this call."))
         locked.user_id = user
         return {"ticket": locked._reissue(), "remote": locked.remote or ""}
@@ -989,8 +991,10 @@ class VoiceMLPhoneCall(models.Model):
                     ]
                 )
             )
-            for partner in users.partner_id:
-                self.env["bus.bus"].sudo()._sendone(partner, "voiceml_phone/parked", {})
+            for recipient in users:
+                self.env["bus.bus"].sudo()._sendone(
+                    recipient, "voiceml_phone/parked", {}
+                )
 
     def _join(self, sdk, consult):
         """Transfer this call's other party to ``consult``'s; the browser leaves both.
@@ -1270,9 +1274,7 @@ class VoiceMLPhoneCall(models.Model):
     def _notify(self):
         """Tell the user's tabs that the call on hold changed."""
         for item in self:
-            self.env["bus.bus"].sudo()._sendone(
-                item.user_id.partner_id, "voiceml_phone/held", {}
-            )
+            self.env["bus.bus"].sudo()._sendone(item.user_id, "voiceml_phone/held", {})
 
     def _log(self, env, sid, params):
         """The call log entry of the dialed leg ``sid``, made the first time."""
