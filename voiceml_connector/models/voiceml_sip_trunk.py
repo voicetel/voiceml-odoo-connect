@@ -39,17 +39,26 @@ class VoiceMLSipIpRecord(models.Model):
         "voiceml.sip.source.mapping", "ip_record_id", "Sent to Domain"
     )
 
-    @api.constrains("ip_address")
+    @api.constrains("ip_address", "cidr_prefix_length")
     def _check_address(self):
         if self._voiceml_silent():
             return
         for item in self:
             try:
-                ipaddress.ip_address(item.ip_address)
+                bits = ipaddress.ip_address(item.ip_address).max_prefixlen
             except ValueError as exc:
                 raise ValidationError(
                     self.env._("%s is not an IP address.", item.ip_address)
                 ) from exc
+            # 0 would let every address in
+            if not 1 <= item.cidr_prefix_length <= bits:
+                raise ValidationError(
+                    self.env._(
+                        "The prefix length of %(address)s is 1 to %(bits)s.",
+                        address=item.ip_address,
+                        bits=bits,
+                    )
+                )
 
     @api.model
     def _voiceml_resource(self, sdk, parent_sid):
