@@ -9,6 +9,8 @@ import {phoneSDKs} from "@voiceml_connector/webphone/sdk.esm";
 export const SDK_VERSION = "2.19.2";
 export const SDK_URL = `/voiceml_twilio_phone/static/lib/twilio-voice/twilio.min.js?v=${SDK_VERSION}`;
 let loading = null;
+// Scripts that ran on this page without leaving a usable SDK.
+let unusable = 0;
 
 function isTwilio(value) {
     return typeof value?.Device === "function";
@@ -27,10 +29,14 @@ export function loadTwilio() {
         // bundled script can install a usable SDK.
         delete globalThis.Twilio;
     }
-    loading = loadJS(SDK_URL).then(
+    // Odoo runs a script once per URL, and the browser may have kept the
+    // response: a retry needs a URL of its own to be downloaded and run again.
+    const url = unusable ? `${SDK_URL}&retry=${unusable}` : SDK_URL;
+    loading = loadJS(url).then(
         () => {
             if (!isTwilio(globalThis.Twilio)) {
                 loading = null;
+                unusable++;
                 throw new Error("The Twilio Voice SDK did not load correctly.");
             }
             return globalThis.Twilio;

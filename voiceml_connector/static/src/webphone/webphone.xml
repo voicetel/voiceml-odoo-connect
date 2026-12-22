@@ -285,6 +285,7 @@
                         status="state.status"
                         inCall="phoneBusy"
                         onReconnect.bind="reconnect"
+                        testSound="testSound"
                     />
                     <CallCheck
                         t-if="state.audioOpen and canCheckCalls"

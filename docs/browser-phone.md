@@ -292,7 +292,8 @@ Only **Reconnect** talks to Odoo (releases `Device`, re-registers via
   unsupported browser, and report an already-blocked permission on open without opening
   the mic. Speaker test: `device.audio.testOutput()` on VoiceML; on Twilio
   `speakerDevices.test()` where outputs can be chosen, else a browser tone (nothing
-  downloaded).
+  downloaded). Any other SDK without `testOutput()` gets the browser tone, on the chosen
+  speaker where outputs can be chosen.
 - **Audio details (VoiceML).** `runDiagnostics()` reports mic access, input/output
   counts, output selection and hardware-key support; opens no mic, plays nothing, stores
   no device ids.

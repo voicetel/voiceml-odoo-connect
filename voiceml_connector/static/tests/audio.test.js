@@ -1,8 +1,10 @@
 import {MENU, mountPanel, until} from "./rtc_panel.esm";
 import {contains, patchWithCleanup} from "@web/../tests/web_test_helpers";
 import {describe, expect, mockPermission, test, waitFor} from "@odoo/hoot";
+import {AudioSettings} from "@voiceml_connector/webphone/audio.esm";
 import {browser} from "@web/core/browser/browser";
 import {defineMailModels} from "@mail/../tests/mail_test_helpers";
+import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
 import {user} from "@web/core/user";
 
 // Audio Settings on the real SDK's audio helper. The browser's devices are a
@@ -38,6 +40,43 @@ class Devices extends EventTarget {
         this.list = list;
         this.dispatchEvent(new Event("devicechange"));
     }
+}
+
+/** The browser's Web Audio and audio elements, which play nothing here. */
+function mockTone() {
+    const tone = {contexts: 0, closed: 0, sinks: [], played: 0};
+    class Context {
+        constructor() {
+            tone.contexts++;
+            this.destination = {name: "default speaker"};
+        }
+        createOscillator() {
+            return {
+                connect: (node) => node,
+                start: () => (tone.started = true),
+                stop: () => (tone.stopped = true),
+            };
+        }
+        createGain() {
+            return {gain: {}, connect: (node) => (tone.output = node)};
+        }
+        createMediaStreamDestination() {
+            return {name: "element", stream: new MediaStream()};
+        }
+        async close() {
+            tone.closed++;
+        }
+    }
+    patchWithCleanup(browser, {AudioContext: Context});
+    patchWithCleanup(HTMLMediaElement.prototype, {
+        async setSinkId(id) {
+            tone.sinks.push(id);
+        },
+        async play() {
+            tone.played++;
+        },
+    });
+    return tone;
 }
 
 async function openAudio(list = [MIC, SPEAKER]) {
@@ -112,22 +151,95 @@ test("the speaker test says where the sound was played, or that it was not", asy
     }
 });
 
-test("a speaker test without SDK testOutput plays the local sound file", async () => {
-    const {audio} = await openAudio();
-    const played = [];
+test("a speaker test without SDK testOutput plays a tone on the chosen speaker", async () => {
+    browser.localStorage.setItem(
+        `voiceml.phone.audio:${user.userId}`,
+        JSON.stringify({speaker: SPEAKER.deviceId})
+    );
+    const {audio, notices} = await openAudio();
+    const tone = mockTone();
+    const files = [];
     patchWithCleanup(audio, {
         testOutput: undefined,
         isOutputSelectionSupported: true,
     });
     patchWithCleanup(audio.speakerDevices, {
-        test: async (soundUrl) => played.push(soundUrl),
+        test: async (soundUrl) => files.push(soundUrl),
     });
     await contains(button("Play a test sound")).click();
+    await until(() => tone.closed === 1);
+    // No sound file is asked for: the connector has none, and needs none
+    expect(files).toEqual([]);
+    expect(tone.output.name).toBe("element");
+    expect(tone.sinks).toEqual([SPEAKER.deviceId]);
+    expect(tone.played).toBe(1);
+    expect(tone.started && tone.stopped).toBe(true);
+    expect(notices).toEqual([]);
+});
+
+test("the tone is played on the default speaker when none is chosen", async () => {
+    const {audio, notices} = await openAudio();
+    const tone = mockTone();
+    patchWithCleanup(audio, {
+        testOutput: undefined,
+        isOutputSelectionSupported: true,
+    });
+    await contains(button("Play a test sound")).click();
+    await until(() => tone.closed === 1);
+    expect(tone.output.name).toBe("default speaker");
+    expect(tone.sinks).toEqual([]);
+    expect(tone.played).toBe(0);
+    expect(tone.started && tone.stopped).toBe(true);
+    expect(notices).toEqual([]);
+});
+
+test("a speaker the browser cannot play on is reported, and nothing is left open", async () => {
+    browser.localStorage.setItem(
+        `voiceml.phone.audio:${user.userId}`,
+        JSON.stringify({speaker: SPEAKER.deviceId})
+    );
+    const {audio} = await openAudio();
+    const tone = mockTone();
+    patchWithCleanup(audio, {
+        testOutput: undefined,
+        isOutputSelectionSupported: true,
+    });
+    patchWithCleanup(HTMLMediaElement.prototype, {
+        async setSinkId() {
+            throw new DOMException("gone", "NotFoundError");
+        },
+    });
+    await contains(button("Play a test sound")).click();
+    await waitFor(".o_notification:contains(The test sound could not be played.)");
+    expect(tone.closed).toBe(1);
+    expect(tone.started).toBe(undefined);
+});
+
+test("a device with a test sound of its own plays it on its speakers", async () => {
+    const played = [];
+    const tone = mockTone();
+    const device = {
+        audio: {
+            isOutputSelectionSupported: true,
+            speakerDevices: {test: async (soundUrl) => played.push(soundUrl)},
+        },
+    };
+    const sound = "/voiceml_twilio_phone/static/lib/twilio-voice/sounds/outgoing.mp3";
+    await mountWithCleanup(AudioSettings, {
+        props: {
+            device,
+            status: "registered",
+            inCall: false,
+            onReconnect() {
+                // Not used here.
+            },
+            testSound: sound,
+        },
+    });
+    await contains(".o_voiceml_audio button[title='Play a test sound']").click();
     await until(() => played.length === 1);
-    expect(played).toEqual([
-        "/voiceml_twilio_phone/static/lib/twilio-voice/sounds/outgoing.mp3",
-    ]);
-    expect(played[0]).not.toInclude("sdk.twilio.com");
+    expect(played).toEqual([sound]);
+    expect(tone.contexts).toBe(0);
 });
 
 test("a chosen device that is unplugged says so, and is back when plugged in", async () => {
