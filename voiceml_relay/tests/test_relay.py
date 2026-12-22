@@ -791,6 +791,96 @@ async def test_history(rig: Rig) -> None:
     )
 
 
+async def test_session_failed_logs_scrubbed_bounded_error(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    odoo_key = "odoo-live-key-9f8e7d6c5b"
+    llm_key = "sk-llm-live-1234567890abcd"
+    env_key = "env-relay-key-001122334455"
+    bearer = "Bearer tok-live-abcdef1234567890"
+    userinfo = "https://alice:supersecretpw@llm.example.com/v1"
+    monkeypatch.setenv("RELAY_ODOO_API_KEY", env_key)
+    config = dataclasses.replace(rig.config, odoo_key=odoo_key)
+
+    sent: list[dict[str, Any]] = []
+
+    class StubWs:
+        async def send(self, data: str) -> None:
+            sent.append(json.loads(data))
+
+    session = Session(config, rig.client, cast(ServerConnection, StubWs()), 1)
+    session.call_sid = CALL_SID
+    session.llm = LLM(config.timeout, "https://llm.example.com/v1", "m", llm_key)
+    message = (
+        f"upstream failed with key {odoo_key} and {llm_key} and {env_key}; "
+        f"{bearer} to {userinfo} — request rejected by remote host"
+    )
+
+    async def boom() -> None:
+        raise RuntimeError(message)
+
+    async def quiet_reader() -> None:
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(session, "_loop", boom)
+    monkeypatch.setattr(session, "_read", quiet_reader)
+    try:
+        with caplog.at_level(logging.ERROR, logger="voiceml_relay"):
+            await session.run()
+    finally:
+        await session.close_model()
+
+    assert session.outcome == "error" and session.stop is True
+    assert {"type": "end", "handoffData": json.dumps({"action": "hangup"})} in sent
+    (logged,) = fields(caplog, "session_failed")
+    assert logged["error"] == "RuntimeError"
+    detail = logged["detail"]
+    assert isinstance(detail, str) and "upstream failed" in detail
+    assert 0 < len(detail) <= 200
+    assert "Bearer ***" in detail and "https://***@llm.example.com/v1" in detail
+    for secret in (
+        odoo_key,
+        llm_key,
+        env_key,
+        "supersecretpw",
+        "alice:",
+        "tok-live-abcdef1234567890",
+    ):
+        assert secret not in detail and secret not in caplog.text
+
+
+def test_error_detail_scrubs_before_cut_and_skips_short_values(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("RELAY_ODOO_API_KEY", raising=False)
+    short = dataclasses.replace(rig.config, odoo_key="ab")
+    session = Session(short, rig.client, cast(ServerConnection, object()), 1)
+    assert session._error_detail(ValueError("short ab value")) == "short ab value"
+
+    odoo_key = "odoo-boundary-key-abcdef123456"
+    config = dataclasses.replace(rig.config, odoo_key=odoo_key)
+    session = Session(config, rig.client, cast(ServerConnection, object()), 1)
+    # A secret straddling the 200-char cut must not leak its leading characters.
+    detail = session._error_detail(RuntimeError("x" * 170 + " " + odoo_key + " tail"))
+    assert "***" in detail and odoo_key[:8] not in detail
+    assert len(session._error_detail(ValueError("y" * 500))) == 200
+    monkeypatch.setenv("RELAY_ODOO_API_KEY", "")
+    assert session._error_detail(ValueError("plain")) == "plain"
+
+
+def test_history_trim_rebinds_when_cut_is_zero(rig: Rig) -> None:
+    """A cut index of 0 is a valid cut (not falsy); trimming still runs."""
+    session = Session(rig.config, rig.client, cast(ServerConnection, object()), 1)
+    session.history = [{"role": "system", "content": "s"}] + [
+        {"role": "user" if i % 2 == 0 else "assistant", "content": f"m{i}"}
+        for i in range(10)
+    ]
+    before = session.history
+    session._trim()
+    assert session.history == before
+    assert session.history is not before
+
+
 def test_config() -> None:
     with pytest.raises(ConfigError) as caught:
         load({})
@@ -1576,9 +1666,12 @@ async def test_only_whole_events_are_queued(
 
 
 async def test_a_defect_still_ends_the_call(
-    rig: Rig, caplog: pytest.LogCaptureFixture
+    rig: Rig, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rig.odoo.started["tools"][0]["schema"] = 5  # not a schema at all
+    def broken_schema(*args: Any, **kwargs: Any) -> Any:
+        raise TypeError("'int' object is not iterable")
+
+    monkeypatch.setattr("voiceml_relay.session.jsonschema.validate", broken_schema)
     rig.model.script = [tool("find_contact", {})]
     ws = await opened(rig)
     await prompt(ws, "secret words")

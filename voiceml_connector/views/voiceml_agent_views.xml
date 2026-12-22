@@ -84,7 +84,7 @@
                     name="action_voiceml_agent_call"
                     type="object"
                     string="AI Call"
-                    icon="fa-phone"
+                    icon="phone"
                     groups="voiceml_connector.group_voiceml_user"
                 />
             </xpath>

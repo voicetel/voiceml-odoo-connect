@@ -3,14 +3,14 @@ name: relay
 on:
   pull_request:
     branches:
-      - "19.0*"
+      - "20.0*"
     paths:
       - "voiceml_relay/**"
       - "voiceml_connector/tools/jsonschema.py"
       - ".github/workflows/relay.yml"
   push:
     branches:
-      - "19.0"
+      - "20.0"
     paths:
       - "voiceml_relay/**"
       - "voiceml_connector/tools/jsonschema.py"
@@ -29,6 +29,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Python 3.10 is legacy/best-effort (EOL 2026-10-01) kept to cover
+        # websockets 16; production relay runs Python 3.12 (websockets 17).
         python-version: ["3.10", "3.12"]
     defaults:
       run:

@@ -31,6 +31,8 @@ SMS_UUID = re.compile(r"^[0-9a-f]{32}$")
 RECORD_ID = re.compile(r"^[0-9]{1,9}$")  # ASCII digits only, unlike str.isdigit
 MAX_PARAMS = 100
 MAX_VALUE = 1600  # the longest concatenated SMS body
+# reject oversized webhook forms before form parsing and signature work
+MAX_WEBHOOK_BYTES = 64 * 1024
 # the few fields that are longer by nature, each with its own limit
 MAX_VALUES = {"TranscriptionText": 20000}
 # the only shape a relay may hand back when it ends a session
@@ -68,6 +70,9 @@ def webhook(path):
 
         def wrapper(self, **kwargs):
             raw = request.httprequest
+            length = raw.content_length
+            if length is not None and length > MAX_WEBHOOK_BYTES:
+                return request.make_response("", status=413)
             form = raw.form
             company = (
                 request.env["res.company"]
@@ -90,8 +95,8 @@ def webhook(path):
             except (LockError, MediaRetry):
                 # Contention and temporary media failures are retryable; never
                 # commit a partial post before asking the provider to retry.
-                env.clear()
-                request.env.clear()
+                env.transaction.clear()
+                request.env.transaction.clear()
                 return request.make_response("", status=503)
             if isinstance(result, bytes):
                 return request.make_response(result, [("Content-Type", "text/xml")])
@@ -107,6 +112,7 @@ def webhook(path):
             methods=["POST"],
             csrf=False,
             save_session=False,
+            max_content_length=MAX_WEBHOOK_BYTES,
         )(wrapper)
         return wrapper
 

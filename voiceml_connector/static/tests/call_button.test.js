@@ -1,14 +1,29 @@
-import {contains, mountView, onRpc} from "@web/../tests/web_test_helpers";
+import {
+    contains,
+    mountView,
+    onRpc,
+    patchWithCleanup,
+} from "@web/../tests/web_test_helpers";
 import {defineMailModels, startServer} from "@mail/../tests/mail_test_helpers";
 import {describe, expect, test} from "@odoo/hoot";
-import {VoiceMLCallButton} from "@voiceml_connector/phone_field/call_button.esm";
-import {makeMockEnv} from "@web/../tests/_framework/env_test_helpers";
-import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
+import {EventBus} from "@odoo/owl";
+import {browser} from "@web/core/browser/browser";
+import {voicemlCallHandler} from "@voiceml_connector/phone_field/call_button.esm";
 
 describe.current.tags("desktop");
 defineMailModels();
 
+const CALL = ".o_field_phone .o_phone_form_link:contains(Call)";
 const arch = `<form><field name="phone" widget="phone"/></form>`;
+
+/** What the server says of the user's phones. */
+const mockPhones = (phones) =>
+    onRpc("res.users", "voiceml_phone_registration", () => ({
+        sdk: "voiceml",
+        practice: true,
+        own_phone: false,
+        ...phones,
+    }));
 
 async function mountPartner(phone = "+16313530000", readonly = true) {
     const pyEnv = await startServer();
@@ -24,24 +39,35 @@ async function mountPartner(phone = "+16313530000", readonly = true) {
 
 test("VoiceML call button places a click-to-call", async () => {
     onRpc("has_group", () => true);
+    mockPhones({own_phone: true});
     onRpc("voiceml.call", "action_click_to_call", ({args}) => {
         expect.step(args[0]);
         return {type: "ir.actions.act_window_close"};
     });
     await mountPartner();
-    expect(".o_field_phone_voiceml").toHaveCount(1);
-    await contains(".o_field_phone_voiceml").click();
-    expect.verifySteps(["+16313530000"]);
+    // Odoo's own Call button: there is no second one beside it
+    expect(CALL).toHaveCount(1);
+    expect(".o_field_phone_voiceml").toHaveCount(0);
+    await contains(CALL).click();
+    await expect.waitForSteps(["+16313530000"]);
 });
 
-test("VoiceML call button renders once in an editable form", async () => {
+test("Odoo's Call button calls through VoiceML in an editable form", async () => {
     onRpc("has_group", () => true);
+    mockPhones({own_phone: true});
+    onRpc("voiceml.call", "action_click_to_call", ({args}) => {
+        expect.step(args[0]);
+        return {type: "ir.actions.act_window_close"};
+    });
     await mountPartner("+16313530000", false);
-    expect(".o_field_phone_voiceml").toHaveCount(1);
+    // Odoo shows it on hover
+    await contains(CALL, {visible: false}).click();
+    await expect.waitForSteps(["+16313530000"]);
 });
 
 test("VoiceML call button renders once per row in a list", async () => {
     onRpc("has_group", () => true);
+    mockPhones({own_phone: true});
     const pyEnv = await startServer();
     pyEnv["res.partner"].create({name: "Dest", phone: "+16313530000"});
     await mountView({
@@ -52,78 +78,100 @@ test("VoiceML call button renders once per row in a list", async () => {
     });
     expect(".o_data_row").toHaveCount(1);
     expect(".o_data_row .o_field_phone_voiceml").toHaveCount(1);
+    expect(".o_data_row .o_phone_form_link").toHaveCount(0);
+    onRpc("voiceml.call", "action_click_to_call", ({args}) => {
+        expect.step(args[0]);
+        return {type: "ir.actions.act_window_close"};
+    });
+    await contains(".o_data_row .o_field_phone_voiceml").click();
+    await expect.waitForSteps(["+16313530000"]);
 });
 
-test("VoiceML call button is hidden without the VoiceML User group", async () => {
+test("without the VoiceML User group, the device's phone calls", async () => {
     onRpc("has_group", () => false);
+    patchWithCleanup(browser, {open: (url) => expect.step(url)});
     await mountPartner();
-    expect(".o_field_phone a.o_form_uri").toHaveCount(1);
-    expect(".o_field_phone_voiceml").toHaveCount(0);
+    await contains(CALL).click();
+    await expect.waitForSteps(["tel:+16313530000"]);
 });
 
-test("VoiceML call button fallback RPC passes the CRM lead ID", async () => {
+test("a VoiceML user without a phone calls from the device's", async () => {
     onRpc("has_group", () => true);
-    const calls = [];
-    onRpc("voiceml.call", "action_click_to_call", ({args}) => {
-        calls.push(args);
-        return {type: "ir.actions.act_window_close"};
-    });
-    const env = await makeMockEnv();
-    const dialed = [];
-    env.bus.addEventListener("voiceml:dial", (ev) => dialed.push(ev.detail));
-    await mountWithCleanup(VoiceMLCallButton, {
-        env,
-        props: {
-            name: "phone",
-            record: {data: {phone: "+16313530000"}, resModel: "crm.lead", resId: 42},
-        },
-    });
-    await contains(".o_field_phone_voiceml").click();
-    expect(dialed).toHaveLength(1);
-    expect(dialed[0].leadId).toBe(42);
-    expect(calls).toEqual([["+16313530000", 42]]);
+    mockPhones();
+    onRpc("voiceml.call", "action_click_to_call", () => expect.step("click-to-call"));
+    patchWithCleanup(browser, {open: (url) => expect.step(url)});
+    await mountPartner();
+    await contains(CALL).click();
+    await expect.waitForSteps(["tel:+16313530000"]);
 });
 
-test("VoiceML call button fallback RPC passes false for a non-lead record", async () => {
-    onRpc("has_group", () => true);
+function mockHandlerEnv({
+    registration = {token: "tok", own_phone: true},
+    handle = false,
+} = {}) {
     const calls = [];
-    onRpc("voiceml.call", "action_click_to_call", ({args}) => {
-        calls.push(args);
-        return {type: "ir.actions.act_window_close"};
-    });
-    const env = await makeMockEnv();
-    await mountWithCleanup(VoiceMLCallButton, {
-        env,
-        props: {
-            name: "phone",
-            record: {data: {phone: "+16313530000"}, resModel: "res.partner", resId: 7},
+    const bus = new EventBus();
+    if (handle) {
+        bus.addEventListener("voiceml:dial", (ev) => {
+            ev.detail.handled = Promise.resolve(true);
+        });
+    }
+    const env = {
+        bus,
+        services: {
+            voiceml_webphone: {getRegistration: async () => registration},
+            orm: {
+                call: async (model, method, args) => {
+                    calls.push([model, method, args]);
+                    return {type: "ir.actions.act_window_close"};
+                },
+            },
+            action: {doAction: async (action) => action},
         },
-    });
-    await contains(".o_field_phone_voiceml").click();
-    expect(calls).toEqual([["+16313530000", false]]);
+    };
+    return {env, calls};
+}
+
+test("VoiceML handler fallback passes the lead ID from a CRM lead", async () => {
+    await startServer();
+    onRpc("has_group", () => true);
+    const {env, calls} = mockHandlerEnv();
+    const fallback = () => "fallback";
+    const result = await voicemlCallHandler.execute(
+        env,
+        {phoneNumber: "+16313530000", resModel: "crm.lead", resId: 42},
+        {fallback}
+    );
+    expect(result).toBe(true);
+    expect(calls).toEqual([
+        ["voiceml.call", "action_click_to_call", ["+16313530000", 42]],
+    ]);
 });
 
-test("VoiceML call button skips fallback RPC when the browser phone handles", async () => {
+test("VoiceML handler fallback passes false for a non-lead record", async () => {
+    await startServer();
     onRpc("has_group", () => true);
-    const calls = [];
-    onRpc("voiceml.call", "action_click_to_call", ({args}) => {
-        calls.push(args);
-        return {type: "ir.actions.act_window_close"};
-    });
-    const env = await makeMockEnv();
-    const leadIds = [];
-    env.bus.addEventListener("voiceml:dial", (ev) => {
-        leadIds.push(ev.detail.leadId);
-        ev.detail.handled = Promise.resolve(true);
-    });
-    await mountWithCleanup(VoiceMLCallButton, {
+    const {env, calls} = mockHandlerEnv();
+    const result = await voicemlCallHandler.execute(
         env,
-        props: {
-            name: "phone",
-            record: {data: {phone: "+16313530000"}, resModel: "crm.lead", resId: 42},
-        },
-    });
-    await contains(".o_field_phone_voiceml").click();
-    expect(leadIds).toEqual([42]);
+        {phoneNumber: "+16313530000", resModel: "res.partner", resId: 7},
+        {fallback: () => "fallback"}
+    );
+    expect(result).toBe(true);
+    expect(calls).toEqual([
+        ["voiceml.call", "action_click_to_call", ["+16313530000", false]],
+    ]);
+});
+
+test("VoiceML handler skips fallback RPC when the browser phone handles", async () => {
+    await startServer();
+    onRpc("has_group", () => true);
+    const {env, calls} = mockHandlerEnv({handle: true});
+    const result = await voicemlCallHandler.execute(
+        env,
+        {phoneNumber: "+16313530000", resModel: "crm.lead", resId: 42},
+        {fallback: () => "fallback"}
+    );
+    expect(result).toBe(true);
     expect(calls).toEqual([]);
 });
