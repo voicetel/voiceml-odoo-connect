@@ -246,8 +246,9 @@ it.
 Choose a maintenance window. Let ordinary calls finish, stop the relay, stop Odoo's HTTP
 and cron workers, and leave PostgreSQL running for the backup. Make the reverse proxy
 answer `503` while Odoo is down; providers can then retry their callbacks. Stopping the
-relay disconnects its live calls, whose unsent in-memory transcripts cannot be
-recovered.
+relay disconnects its live calls. Stopped before Odoo and with its stop timeout of 120
+seconds, it delivers their transcripts first; a relay that is killed, or stopped after
+Odoo, loses them. See [Operating it](relay.md#operating-it).
 
 Record all of the following in the backup's manifest:
 
@@ -362,7 +363,7 @@ Keep the known-good backup until the old or replacement release has passed valid
 Restoring an older filestore over a newer database (or the reverse) can permanently
 orphan recordings and attachments.
 
-### From Odoo 19
+## From Odoo 19
 
 The connector for Odoo 20 has no steps for databases of earlier connector versions:
 
@@ -385,45 +386,20 @@ What is different on Odoo 20:
 A database that is already on Odoo 20 gets, with the update to 20.0.2.37.0 or later, the
 two repairs described below under 19.0.2.34.0 and 19.0.2.35.0.
 
+## Upgrade notes by release
+
+Odoo runs the migrations of every release between the installed one and the new one, in
+order, so an upgrade can pass several releases at once. Read the notes from the release
+you have upwards, and do what each asks after the upgrade.
+
 ### Upgrading to 19.0.1.1.0
 
 This and the sections below are about updates on Odoo 19.
 
-Upgrading to 19.0.1.1.0 runs a migration that updates the "own calls" record rule on
-existing databases, so that ring-group members can read the calls that rang them. The
-rule is loaded once and never overwritten by a plain module update, which is why a
-migration carries the change. New databases get the rule at installation.
-
-### Upgrading to 19.0.2.35.0
-
-The migration gives automatically created SMS contacts their company. A contact named
-after its number, with no company, whose texts through the connector all belong to one
-company, is moved to that company. Named contacts, and numbers that texted more than one
-company, are left as they are.
-
-### Upgrading to 19.0.2.34.0
-
-The migration leaves one default caller ID per company before the module adds a unique
-index on it. A validated caller ID wins over an unvalidated one; otherwise the oldest
-stays the default. Check the default caller ID of each company after the upgrade.
-
-### Upgrading to 19.0.2.8.0
-
-The migration puts the texts sent and received before 19.0.2.8.0 in the browser phone's
-conversations by naming their number. A text whose number it cannot name stays out of
-them.
-
-### Upgrading to 19.0.2.2.0
-
-`voiceml_connector` 19.0.2.2.0 adds calls between colleagues from the browser phone and
-Do Not Disturb; see [Browser phone](browser-phone.md#calls-to-a-colleague). The
-migration updates the "own calls" record rule of an existing database, so that the
-colleague an internal call rang can read it.
-
-After the upgrade, press **Route Browser Calls to Odoo** again under **Settings ›
-VoiceML › Browser Phone** in each company with a browser phone. It adds the TwiML App's
-status callback, `/voiceml/webhook/call-status`, from which a call to a colleague gets
-its final status. Until then such a call may keep a status short of its final one.
+The migration updates the "own calls" record rule on existing databases, so that
+ring-group members can read the calls that rang them. The rule is loaded once and never
+overwritten by a plain module update, which is why a migration carries the change. New
+databases get the rule at installation.
 
 ### Upgrading to 19.0.2.0.0
 
@@ -464,10 +440,36 @@ Phone favorites that the SIP phone stored in the browser move to the browser pho
 upgrade records where they were, and each browser moves its own the first time it signs
 in.
 
-The relay stops cleanly on `SIGTERM`: it closes its sockets and delivers the transcript
-of every live call before it exits. Give it a stop timeout of 120 seconds
-(`compose.yaml` sets `stop_grace_period: 120s`). Calls in progress are disconnected by a
-restart.
+### Upgrading to 19.0.2.2.0
+
+`voiceml_connector` 19.0.2.2.0 adds calls between colleagues from the browser phone and
+Do Not Disturb; see [Browser phone](browser-phone.md#calls-to-a-colleague). The
+migration updates the "own calls" record rule of an existing database, so that the
+colleague an internal call rang can read it.
+
+After the upgrade, press **Route Browser Calls to Odoo** again under **Settings ›
+VoiceML › Browser Phone** in each company with a browser phone. It adds the TwiML App's
+status callback, `/voiceml/webhook/call-status`, from which a call to a colleague gets
+its final status. Until then such a call may keep a status short of its final one.
+
+### Upgrading to 19.0.2.8.0
+
+The migration puts the texts sent and received before 19.0.2.8.0 in the browser phone's
+conversations by naming their number. A text whose number it cannot name stays out of
+them.
+
+### Upgrading to 19.0.2.34.0
+
+The migration leaves one default caller ID per company before the module adds a unique
+index on it. A validated caller ID wins over an unvalidated one; otherwise the oldest
+stays the default. Check the default caller ID of each company after the upgrade.
+
+### Upgrading to 19.0.2.35.0
+
+The migration gives automatically created SMS contacts their company. A contact named
+after its number, with no company, whose texts through the connector all belong to one
+company, is moved to that company. Named contacts, and numbers that texted more than one
+company, are left as they are.
 
 ## Uninstalling
 
