@@ -72,7 +72,7 @@ class _Calls:
         return call
 
     def _target(self, index: Any, ident: str) -> _Call:
-        if isinstance(index, int):
+        if type(index) is int:
             target = self._indexed.get(index)
             if target is None:
                 target = self._indexed[index] = self._new()
