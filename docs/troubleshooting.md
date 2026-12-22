@@ -160,7 +160,7 @@ but the company's phone cannot sign in. Check, in the company the user is workin
    Account SID.
 2. Odoo's base URL is `https://`.
 3. On a Twilio company, `voiceml_twilio_phone` is installed: the connector has no Twilio
-   SDK of its own. Install **VoiceML Twilio Browser Phone**.
+   SDK of its own. Install **VoiceML/TwiML Phone**.
 
 Until then **Call** places a click-to-call by callback, and the panel's **Practice**
 button starts a simulated phone. The message also appears when the browser phone was

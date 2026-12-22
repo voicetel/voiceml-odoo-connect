@@ -1,489 +1,179 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-<meta name="generator" content="Docutils: https://docutils.sourceforge.io/" />
-<title>VoiceML Connector</title>
-<style type="text/css">
-
-/*
-:Author: David Goodger (goodger@python.org)
-:Id: $Id: html4css1.css 9511 2024-01-13 09:50:07Z milde $
-:Copyright: This stylesheet has been placed in the public domain.
-
-Default cascading style sheet for the HTML output of Docutils.
-Despite the name, some widely supported CSS2 features are used.
-
-See https://docutils.sourceforge.io/docs/howto/html-stylesheets.html for how to
-customize this style sheet.
-*/
-
-/* used to remove borders from tables and images */
-.borderless, table.borderless td, table.borderless th {
-  border: 0 }
-
-table.borderless td, table.borderless th {
-  /* Override padding for "table.docutils td" with "! important".
-     The right padding separates the table cells. */
-  padding: 0 0.5em 0 0 ! important }
-
-.first {
-  /* Override more specific margin styles with "! important". */
-  margin-top: 0 ! important }
-
-.last, .with-subtitle {
-  margin-bottom: 0 ! important }
-
-.hidden {
-  display: none }
-
-.subscript {
-  vertical-align: sub;
-  font-size: smaller }
-
-.superscript {
-  vertical-align: super;
-  font-size: smaller }
-
-a.toc-backref {
-  text-decoration: none ;
-  color: black }
-
-blockquote.epigraph {
-  margin: 2em 5em ; }
-
-dl.docutils dd {
-  margin-bottom: 0.5em }
-
-object[type="image/svg+xml"], object[type="application/x-shockwave-flash"] {
-  overflow: hidden;
-}
-
-/* Uncomment (and remove this text!) to get bold-faced definition list terms
-dl.docutils dt {
-  font-weight: bold }
-*/
-
-div.abstract {
-  margin: 2em 5em }
-
-div.abstract p.topic-title {
-  font-weight: bold ;
-  text-align: center }
-
-div.admonition, div.attention, div.caution, div.danger, div.error,
-div.hint, div.important, div.note, div.tip, div.warning {
-  margin: 2em ;
-  border: medium outset ;
-  padding: 1em }
-
-div.admonition p.admonition-title, div.hint p.admonition-title,
-div.important p.admonition-title, div.note p.admonition-title,
-div.tip p.admonition-title {
-  font-weight: bold ;
-  font-family: sans-serif }
-
-div.attention p.admonition-title, div.caution p.admonition-title,
-div.danger p.admonition-title, div.error p.admonition-title,
-div.warning p.admonition-title, .code .error {
-  color: red ;
-  font-weight: bold ;
-  font-family: sans-serif }
-
-/* Uncomment (and remove this text!) to get reduced vertical space in
-   compound paragraphs.
-div.compound .compound-first, div.compound .compound-middle {
-  margin-bottom: 0.5em }
-
-div.compound .compound-last, div.compound .compound-middle {
-  margin-top: 0.5em }
-*/
-
-div.dedication {
-  margin: 2em 5em ;
-  text-align: center ;
-  font-style: italic }
-
-div.dedication p.topic-title {
-  font-weight: bold ;
-  font-style: normal }
-
-div.figure {
-  margin-left: 2em ;
-  margin-right: 2em }
-
-div.footer, div.header {
-  clear: both;
-  font-size: smaller }
-
-div.line-block {
-  display: block ;
-  margin-top: 1em ;
-  margin-bottom: 1em }
-
-div.line-block div.line-block {
-  margin-top: 0 ;
-  margin-bottom: 0 ;
-  margin-left: 1.5em }
-
-div.sidebar {
-  margin: 0 0 0.5em 1em ;
-  border: medium outset ;
-  padding: 1em ;
-  background-color: #ffffee ;
-  width: 40% ;
-  float: right ;
-  clear: right }
-
-div.sidebar p.rubric {
-  font-family: sans-serif ;
-  font-size: medium }
-
-div.system-messages {
-  margin: 5em }
-
-div.system-messages h1 {
-  color: red }
-
-div.system-message {
-  border: medium outset ;
-  padding: 1em }
-
-div.system-message p.system-message-title {
-  color: red ;
-  font-weight: bold }
-
-div.topic {
-  margin: 2em }
-
-h1.section-subtitle, h2.section-subtitle, h3.section-subtitle,
-h4.section-subtitle, h5.section-subtitle, h6.section-subtitle {
-  margin-top: 0.4em }
-
-h1.title {
-  text-align: center }
-
-h2.subtitle {
-  text-align: center }
-
-hr.docutils {
-  width: 75% }
-
-img.align-left, .figure.align-left, object.align-left, table.align-left {
-  clear: left ;
-  float: left ;
-  margin-right: 1em }
-
-img.align-right, .figure.align-right, object.align-right, table.align-right {
-  clear: right ;
-  float: right ;
-  margin-left: 1em }
-
-img.align-center, .figure.align-center, object.align-center {
-  display: block;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-table.align-center {
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.align-left {
-  text-align: left }
-
-.align-center {
-  clear: both ;
-  text-align: center }
-
-.align-right {
-  text-align: right }
-
-/* reset inner alignment in figures */
-div.align-right {
-  text-align: inherit }
-
-/* div.align-center * { */
-/*   text-align: left } */
-
-.align-top    {
-  vertical-align: top }
-
-.align-middle {
-  vertical-align: middle }
-
-.align-bottom {
-  vertical-align: bottom }
-
-ol.simple, ul.simple {
-  margin-bottom: 1em }
-
-ol.arabic {
-  list-style: decimal }
-
-ol.loweralpha {
-  list-style: lower-alpha }
-
-ol.upperalpha {
-  list-style: upper-alpha }
-
-ol.lowerroman {
-  list-style: lower-roman }
-
-ol.upperroman {
-  list-style: upper-roman }
-
-p.attribution {
-  text-align: right ;
-  margin-left: 50% }
-
-p.caption {
-  font-style: italic }
-
-p.credits {
-  font-style: italic ;
-  font-size: smaller }
-
-p.label {
-  white-space: nowrap }
-
-p.rubric {
-  font-weight: bold ;
-  font-size: larger ;
-  color: maroon ;
-  text-align: center }
-
-p.sidebar-title {
-  font-family: sans-serif ;
-  font-weight: bold ;
-  font-size: larger }
-
-p.sidebar-subtitle {
-  font-family: sans-serif ;
-  font-weight: bold }
-
-p.topic-title {
-  font-weight: bold }
-
-pre.address {
-  margin-bottom: 0 ;
-  margin-top: 0 ;
-  font: inherit }
-
-pre.literal-block, pre.doctest-block, pre.math, pre.code {
-  margin-left: 2em ;
-  margin-right: 2em }
-
-pre.code .ln { color: gray; } /* line numbers */
-pre.code, code { background-color: #eeeeee }
-pre.code .comment, code .comment { color: #5C6576 }
-pre.code .keyword, code .keyword { color: #3B0D06; font-weight: bold }
-pre.code .literal.string, code .literal.string { color: #0C5404 }
-pre.code .name.builtin, code .name.builtin { color: #352B84 }
-pre.code .deleted, code .deleted { background-color: #DEB0A1}
-pre.code .inserted, code .inserted { background-color: #A3D289}
-
-span.classifier {
-  font-family: sans-serif ;
-  font-style: oblique }
-
-span.classifier-delimiter {
-  font-family: sans-serif ;
-  font-weight: bold }
-
-span.interpreted {
-  font-family: sans-serif }
-
-span.option {
-  white-space: nowrap }
-
-span.pre {
-  white-space: pre }
-
-span.problematic, pre.problematic {
-  color: red }
-
-span.section-subtitle {
-  /* font-size relative to parent (h1..h6 element) */
-  font-size: 80% }
-
-table.citation {
-  border-left: solid 1px gray;
-  margin-left: 1px }
-
-table.docinfo {
-  margin: 2em 4em }
-
-table.docutils {
-  margin-top: 0.5em ;
-  margin-bottom: 0.5em }
-
-table.footnote {
-  border-left: solid 1px black;
-  margin-left: 1px }
-
-table.docutils td, table.docutils th,
-table.docinfo td, table.docinfo th {
-  padding-left: 0.5em ;
-  padding-right: 0.5em ;
-  vertical-align: top }
-
-table.docutils th.field-name, table.docinfo th.docinfo-name {
-  font-weight: bold ;
-  text-align: left ;
-  white-space: nowrap ;
-  padding-left: 0 }
-
-/* "booktabs" style (no vertical lines) */
-table.docutils.booktabs {
-  border: 0px;
-  border-top: 2px solid;
-  border-bottom: 2px solid;
-  border-collapse: collapse;
-}
-table.docutils.booktabs * {
-  border: 0px;
-}
-table.docutils.booktabs th {
-  border-bottom: thin solid;
-  text-align: left;
-}
-
-h1 tt.docutils, h2 tt.docutils, h3 tt.docutils,
-h4 tt.docutils, h5 tt.docutils, h6 tt.docutils {
-  font-size: 100% }
-
-ul.auto-toc {
-  list-style-type: none }
-
-</style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Self-hosted Odoo 19 and 20 Community telephony with VoiceTel or Twilio: call routing, a browser phone, call logging, SMS, CRM linking, SIP management and optional AI voice agents.">
+    <title>VoiceML/TwiML connector</title>
+    <link rel="stylesheet" href="listing.css">
+    <style>
+        .hero { background: linear-gradient(135deg, #007c83 0%, #005f66 100%); color: white; padding: 60px 0; }
+        .feature-icon { font-size: 2.5rem; color: #007c83; margin-bottom: 1rem; }
+        .screenshot { border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0; }
+        .section { padding: 40px 0; }
+        .bg-light-custom { background-color: #f2f7f7; }
+        .bg-primary { background-color: #007c83 !important; }
+    </style>
 </head>
 <body>
-<div class="document" id="voiceml-connector">
-<h1 class="title">VoiceML Connector</h1>
 
-<!-- !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!! This file is generated by oca-gen-addon-readme !!
-!! changes will be overwritten.                   !!
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-!! source digest: sha256:2deaf177b960454bd0f7ce94f0c9ef9abb47f11a5df800ad3025c30151d5b7e5
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! -->
-<p><a class="reference external image-reference" href="https://odoo-community.org/page/development-status"><img alt="Beta" src="https://img.shields.io/badge/maturity-Beta-yellow.png" /></a> <a class="reference external image-reference" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector"><img alt="voicetel/voiceml-odoo-connect" src="https://img.shields.io/badge/github-voicetel%2Fvoiceml--odoo--connect-lightgray.png?logo=github" /></a></p>
-<p>Connects Odoo to <a class="reference external" href="https://voicetel.com">VoiceTel</a>
-<a class="reference external" href="https://voicetel.com/voiceml/">VoiceML</a> and Twilio: inbound call
-routing to users, ring groups, queues, spoken menus, apps or AI voice
-agents, with call logging, recordings, voicemail and transcripts. A
-WebRTC browser phone runs the provider’s RTC SDK (the VoiceML RTC SDK is
-bundled on VoiceML; <tt class="docutils literal">voiceml_twilio_phone</tt> brings Twilio’s on a Twilio
-company), with click-to-call, hold, transfer, conferencing and parking.
-SMS and picture messages work in Odoo’s composer and in the panel; AI
-voice agents run through the separate <tt class="docutils literal">voiceml_relay</tt> service, and
-<tt class="docutils literal">voiceml_crm</tt> optionally links calls to leads and opportunities. SIP
-domains, extensions, credential lists, IP access, trunking and BYOC can
-be loaded from the provider account and managed in Odoo. Read the
-<a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/README.md">documentation
-index</a>
-or the <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0">feature
-overview</a>
-in the repository.</p>
-<p><strong>Table of contents</strong></p>
-<div class="contents local topic" id="contents">
-<ul class="simple">
-<li><a class="reference internal" href="#installation" id="toc-entry-1">Installation</a></li>
-<li><a class="reference internal" href="#configuration" id="toc-entry-2">Configuration</a></li>
-<li><a class="reference internal" href="#usage" id="toc-entry-3">Usage</a></li>
-<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-4">Known issues / Roadmap</a></li>
-<li><a class="reference internal" href="#bug-tracker" id="toc-entry-5">Bug Tracker</a></li>
-<li><a class="reference internal" href="#credits" id="toc-entry-6">Credits</a><ul>
-<li><a class="reference internal" href="#authors" id="toc-entry-7">Authors</a></li>
-<li><a class="reference internal" href="#maintainers" id="toc-entry-8">Maintainers</a></li>
-</ul>
-</li>
-</ul>
+<!-- Manual store description; maintained with local resources. -->
+<div class="hero text-center">
+    <div class="container">
+        <h1 class="display-4 font-weight-bold">VoiceML/TwiML connector</h1>
+        <p class="lead">Calls, a browser phone, SMS and AI voice agents via VoiceTel or Twilio</p>
+        <p>Inbound call routing, click-to-call, call logging, recordings, voicemail and transcripts, with optional CRM linking, SIP management and AI voice agents.</p>
+    </div>
 </div>
-<div class="section" id="installation">
-<h1><a class="toc-backref" href="#toc-entry-1">Installation</a></h1>
-<p>Install <strong>VoiceML Connector</strong> (<tt class="docutils literal">voiceml_connector</tt>) on Odoo Community;
-add <strong>VoiceML CRM</strong> (<tt class="docutils literal">voiceml_crm</tt>) for links to leads and
-opportunities. On a Twilio company, add <tt class="docutils literal">voiceml_twilio_phone</tt> for the
-browser phone on Twilio’s Voice JavaScript SDK; on VoiceML the VoiceML
-RTC SDK is already bundled. For AI voice agents, also deploy
-<tt class="docutils literal">voiceml_relay</tt> behind a public <tt class="docutils literal"><span class="pre">wss://</span></tt> reverse proxy; calls, the
-browser phone and SMS work without it. Python packages, Odoo module
-dependencies, the Docker Compose quickstart and relay deployment steps
-are in <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/installation.md">Installation and
-deployment</a>.
-Read
-<a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/upgrading.md">Upgrading</a>
-before every upgrade, or follow <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/getting-started.md">Getting
-started</a>
-for a first call.</p>
+
+<div class="section bg-light-custom">
+    <div class="container">
+        <h2 class="text-center mb-4">Compatibility and requirements</h2>
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <ul class="list-group">
+                    <li class="list-group-item"><strong>Self-hosted Odoo 19 and 20 Community</strong> — this module includes Python code and is not available on Odoo Online SaaS; each Odoo version has its own release</li>
+                    <li class="list-group-item"><strong>VoiceTel or Twilio account</strong> — required for calls and messaging</li>
+                    <li class="list-group-item"><strong>Python packages</strong> — install the packages listed in <code>requirements.txt</code> before installing the module</li>
+                    <li class="list-group-item"><strong>Public HTTPS address</strong> — provider webhooks require a public <code>web.base.url</code> and a TLS-terminating proxy with <code>proxy_mode = True</code></li>
+                    <li class="list-group-item"><strong>Optional components</strong> — add <code>voiceml_crm</code> for CRM links, <code>voiceml_twilio_phone</code> for the Twilio browser phone, or <code>voiceml_relay</code> behind a public secure WebSocket endpoint for AI voice agents</li>
+                </ul>
+                <p class="mt-3 text-muted">Calls, the browser phone and SMS work without the relay. The relay is needed only for AI voice agents.</p>
+            </div>
+        </div>
+    </div>
 </div>
-<div class="section" id="configuration">
-<h1><a class="toc-backref" href="#toc-entry-2">Configuration</a></h1>
-<p>Settings are per company under <strong>Settings › VoiceML</strong> (system
-administrators); <strong>VoiceML › Configuration</strong> holds numbers, caller IDs,
-menus, queues, apps, agents and SIP. <tt class="docutils literal">web.base.url</tt> must be the public
-<tt class="docutils literal"><span class="pre">https://</span></tt> URL the provider calls, set and frozen, and Odoo must run
-behind a TLS-terminating proxy with <tt class="docutils literal">proxy_mode = True</tt>. After
-entering the account, press <strong>Sync Account</strong>, choose a default caller
-ID, set each user’s <strong>VoiceML Phone</strong>, route numbers, then set up
-<strong>Browser Phone</strong> and press <strong>Route Browser Calls to Odoo</strong>. The full
-setup order and browser phone procedure are in
-<a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/configuration.md">Configuration</a>.
-Managing the account’s SIP configuration is in
-<a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sip.md">SIP</a>,
-and known limits and numbers are in <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/limitations.md">Known
-limitations</a>.</p>
+
+<div class="section">
+    <div class="container">
+        <h2 class="text-center mb-5">Features</h2>
+        <div class="row justify-content-center">
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128222;</div>
+                <h4>Inbound call routing</h4>
+                <p>Route numbers to users, ring groups, queues, spoken menus, call-flow apps or AI voice agents.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128187;</div>
+                <h4>Browser phone and click-to-call</h4>
+                <p>Place and answer WebRTC calls with hold, transfer, conferencing and parking, or dial from any phone field.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128196;</div>
+                <h4>Calls, recordings and voicemail</h4>
+                <p>Log calls on contacts with duration and status, plus recordings, voicemail and transcripts when enabled.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128172;</div>
+                <h4>SMS and picture messages</h4>
+                <p>Send and receive text and picture messages in Odoo's composer and in the browser phone's Messages tab.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128101;</div>
+                <h4>CRM and SIP management</h4>
+                <p>Optionally link calls to leads and opportunities, and load and manage provider SIP domains, extensions, IP access, trunking and BYOC.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#129302;</div>
+                <h4>AI voice agents</h4>
+                <p>Run optional AI agents through the separate relay service, with consent-gated calls to contacts.</p>
+            </div>
+        </div>
+    </div>
 </div>
-<div class="section" id="usage">
-<h1><a class="toc-backref" href="#toc-entry-3">Usage</a></h1>
-<p>Everyday work with calls, the panel, colleagues and contacts, transfer,
-conferencing, queues, parking and call activities is in the <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/user-guide.md">User
-guide</a>.
-Sending and receiving text and picture messages from the composer or the
-panel’s <strong>Messages</strong> tab is covered in
-<a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sms.md">SMS</a>.
-AI voice agents, including consent-gated calls to a contact, are covered
-in <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/ai-agents.md">AI voice
-agents</a>.
-Extensions and SIP lines are covered in
-<a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sip.md">SIP</a>;
-with <tt class="docutils literal">voiceml_crm</tt>, open <strong>VoiceML Calls</strong> on a lead or opportunity or
-press <strong>Call via Callback</strong>.</p>
+
+<div class="section bg-light-custom">
+    <div class="container">
+        <h2 class="text-center mb-5">Screenshots</h2>
+        <div class="row mb-5">
+            <div class="col-md-6 mb-4">
+                <h3>Incoming call on a contact</h3>
+                <img src="images/main_screenshot.png" class="img-fluid screenshot" alt="Incoming browser phone call on a contact in Odoo">
+            </div>
+            <div class="col-md-6 mb-4">
+                <h3>Provider and account settings</h3>
+                <img src="images/settings.png" class="img-fluid screenshot" alt="Provider and account settings in Odoo">
+            </div>
+        </div>
+        <div class="row mb-5">
+            <div class="col-md-6 mb-4">
+                <h3>Inbound number routing</h3>
+                <img src="images/number-routing.png" class="img-fluid screenshot" alt="Inbound number routing configuration in Odoo">
+            </div>
+            <div class="col-md-6 mb-4">
+                <h3>Active browser phone call</h3>
+                <img src="images/phone-active-call.png" class="img-fluid screenshot" alt="Active call in the Odoo browser phone">
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-6 mb-4">
+                <h3>AI voice agent configuration</h3>
+                <img src="images/ai-agent.png" class="img-fluid screenshot" alt="AI voice agent configuration in Odoo">
+            </div>
+            <div class="col-md-6 mb-4">
+                <h3>SIP domain configuration</h3>
+                <img src="images/sip-domain.png" class="img-fluid screenshot" alt="SIP domain configuration in Odoo">
+            </div>
+        </div>
+    </div>
 </div>
-<div class="section" id="known-issues-roadmap">
-<h1><a class="toc-backref" href="#toc-entry-4">Known issues / Roadmap</a></h1>
-<ul class="simple">
-<li>A settings button to mint the relay’s API key (today minting uses the
-documented Odoo shell command).</li>
-<li>Known limits and gaps are listed in <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/limitations.md">Known
-limitations</a>.</li>
-</ul>
+
+<div class="section">
+    <div class="container">
+        <h2 class="text-center mb-5">How it works</h2>
+        <div class="row">
+            <div class="col-md-3 text-center mb-4">
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">1</div>
+                <h5 class="mt-3">Install</h5>
+                <p>Install the Python packages and the connector on self-hosted Odoo 19 and 20 Community. Add the optional CRM or Twilio add-on when needed.</p>
+            </div>
+            <div class="col-md-3 text-center mb-4">
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">2</div>
+                <h5 class="mt-3">Connect</h5>
+                <p>Enter the provider account, press <strong>Sync Account</strong>, and choose a default caller ID.</p>
+            </div>
+            <div class="col-md-3 text-center mb-4">
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">3</div>
+                <h5 class="mt-3">Route</h5>
+                <p>Assign each user's phone, route numbers, then set up <strong>Browser Phone</strong> and press <strong>Route Browser Calls to Odoo</strong>.</p>
+            </div>
+            <div class="col-md-3 text-center mb-4">
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">4</div>
+                <h5 class="mt-3">Extend</h5>
+                <p>Add CRM linking, SIP management or the relay for AI voice agents when your deployment needs them.</p>
+            </div>
+        </div>
+    </div>
 </div>
-<div class="section" id="bug-tracker">
-<h1><a class="toc-backref" href="#toc-entry-5">Bug Tracker</a></h1>
-<p>Bugs are tracked on <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/issues">GitHub Issues</a>.
-In case of trouble, please check there if your issue has already been reported.
-If you spotted it first, help us to smash it by providing a detailed and welcomed
-<a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/issues/new?body=module:%20voiceml_connector%0Aversion:%2020.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**">feedback</a>.</p>
-<p>Do not contact contributors directly about support or help with technical issues.</p>
+
+<div class="section bg-light-custom">
+    <div class="container">
+        <h2 class="text-center mb-4">Support</h2>
+        <div class="row justify-content-center">
+            <div class="col-md-8 text-center">
+                <p>For connector or add-on issues, open a ticket through <a href="https://github.com/voicetel/voiceml-odoo-connect/issues">GitHub Issues</a> with the module name and version, steps to reproduce, and the expected and actual behavior. Please use GitHub rather than support email for these issues.</p>
+                <p>For VoiceTel service or account issues, email <a href="mailto:support@voicetel.com">support@voicetel.com</a>.</p>
+                <p>VoiceTel does not support Twilio's products or TwiML itself. For Twilio account, API, TwiML or service issues, contact <a href="https://help.twilio.com">Twilio Support</a>.</p>
+            </div>
+        </div>
+    </div>
 </div>
-<div class="section" id="credits">
-<h1><a class="toc-backref" href="#toc-entry-6">Credits</a></h1>
-<div class="section" id="authors">
-<h2><a class="toc-backref" href="#toc-entry-7">Authors</a></h2>
-<ul class="simple">
-<li>VoiceTel Communications</li>
-</ul>
+
+<div class="section">
+    <div class="container">
+        <h2 class="text-center mb-4">Project and provider</h2>
+        <div class="row justify-content-center">
+            <div class="col-md-8 text-center">
+                <p><strong>Project:</strong> <a href="https://github.com/voicetel/voiceml-odoo-connect">GitHub repository</a><br>
+                <strong>Provider:</strong> <a href="https://voicetel.com">VoiceTel website</a><br>
+                <strong>VoiceML:</strong> <a href="https://voicetel.com/voiceml/">VoiceTel VoiceML</a><br>
+                <strong>Privacy:</strong> <a href="https://voicetel.com/legal/#privacy">VoiceTel privacy policy</a></p>
+                <p>This project is community-driven and source-available. We welcome <a href="https://github.com/voicetel/voiceml-odoo-connect/issues">issues</a> and <a href="https://github.com/voicetel/voiceml-odoo-connect/pulls">pull requests</a>.</p>
+                <p class="text-muted">Part of the VoiceML/TwiML connector suite by VoiceTel Communications.</p>
+            </div>
+        </div>
+    </div>
 </div>
-<div class="section" id="maintainers">
-<h2><a class="toc-backref" href="#toc-entry-8">Maintainers</a></h2>
-<p>This module is part of the <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector">voicetel/voiceml-odoo-connect</a> project on GitHub.</p>
-<p>You are welcome to contribute.</p>
-</div>
-</div>
-</div>
+
 </body>
 </html>

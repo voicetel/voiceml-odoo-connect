@@ -119,14 +119,14 @@ a local stack can only receive calls through a tunnel or a reverse proxy.
    `docker/odoo/odoo-requirements.in`, which pins `typing_extensions>=4.16`,
    `packaging`, `setuptools==68.2.2` and `voiceml==0.9.9`.
 
-3. Create a database if you have none yet, update the Apps list and install **VoiceML
-   Connector**.
+3. Create a database if you have none yet, update the Apps list and install
+   **VoiceML/TwiML connector**.
 4. Optionally install **VoiceML CRM**. It needs Odoo's **CRM** app and installs it if it
    is missing. It has no settings of its own; see
    [VoiceML CRM](../voiceml_crm/README.md).
-5. For the browser phone on a Twilio company, install **VoiceML Twilio Browser Phone**
-   as well. It carries Twilio's Voice JavaScript SDK and nothing else; the browser phone
-   on VoiceML needs no add-on. Set the phone up as described in
+5. For the browser phone on a Twilio company, install **VoiceML/TwiML Phone** as well.
+   It carries Twilio's Voice JavaScript SDK and nothing else; the browser phone on
+   VoiceML needs no add-on. Set the phone up as described in
    [Configuration](configuration.md#7-the-browser-phone).
 
 Installing the connector creates four groups, two technical users
