@@ -321,7 +321,7 @@ class TestSipDomains(SipCase):
             self.assertTrue(Kind._voiceml_prefix and Kind._voiceml_items, name)
             linked = [*Kind._voiceml_map, *filter(None, [Kind._voiceml_parent])]
             for field in linked:
-                target = Kind._fields[field].comodel_name
+                target = getattr(Kind._fields[field], "comodel_name", None)
                 if target:
                     self.assertIn(target, kinds[:number], f"{name}.{field}")
         for provider in profile.PROFILES.values():
@@ -888,6 +888,19 @@ class TestSipTrunks(SipCase):
         self.assertFalse(self.api.sent)
         here = self.env["voiceml.sip.domain"].search([])
         self.assertEqual(here.source_mapping_ids.ip_record_id.ip_address, "192.0.2.1")
+        ip_record = here.source_mapping_ids.ip_record_id
+        for address, bits in (
+            ("192.0.2.1", 0),
+            ("192.0.2.1", -1),
+            ("192.0.2.1", 33),
+            ("2001:db8::1", 129),
+        ):
+            with self.subTest(address=address, bits=bits):
+                with (
+                    self.assertRaisesRegex(ValidationError, "prefix length"),
+                    self.env.cr.savepoint(),
+                ):
+                    ip_record.write({"ip_address": address, "cidr_prefix_length": bits})
         trunk = here.byoc_trunk_id
         self.assertEqual((trunk.friendly_name, trunk.from_domain_id), ("Trunk", here))
         self.assertEqual(

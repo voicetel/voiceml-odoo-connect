@@ -134,13 +134,14 @@ class TestPhoneRegistration(VoiceMLCase):
             {"name": "Other", "voiceml_provider": "twilio"}
         )
         self.phone_user.company_ids += other
-        self.assertEqual(self.registration(other), {"sdk": "twilio", "practice": True})
+        own = {"practice": True, "own_phone": bool(self.phone_user.voiceml_phone)}
+        self.assertEqual(self.registration(other), {"sdk": "twilio", **own})
         self.company.voiceml_phone_enabled = False
-        self.assertEqual(self.registration(), {"sdk": PROVIDER, "practice": True})
+        self.assertEqual(self.registration(), {"sdk": PROVIDER, **own})
         self.company.write(
             {"voiceml_phone_enabled": True, "voiceml_phone_app_sid": False}
         )
-        self.assertEqual(self.registration(), {"sdk": PROVIDER, "practice": True})
+        self.assertEqual(self.registration(), {"sdk": PROVIDER, **own})
 
     def test_sid_validation(self):
         for values in (
@@ -242,6 +243,25 @@ class TestPhoneCalls(VoiceMLHttpCase):
         return self.mock_api(handler), updates
 
     # tickets
+
+    def test_panel_upload_checks_aggregate_while_decoding(self):
+        user = new_test_user(
+            self.env,
+            "vml_panel_upload",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        data = base64.b64encode(b"1234").decode()
+        payload = [
+            {"name": "a.jpg", "mimetype": "image/jpeg", "data": data},
+            {"name": "b.jpg", "mimetype": "image/jpeg", "data": data},
+        ]
+        before = self.env["ir.attachment"].search_count([])
+        with patch("odoo.addons.voiceml_connector.tools.media.MAX_MEDIA_BYTES", 5):
+            with self.assertRaisesRegex(UserError, "5 MB"):
+                self.env["res.users"].with_user(user)._voiceml_panel_media(
+                    payload, user, self.company
+                )
+        self.assertEqual(self.env["ir.attachment"].search_count([]), before)
 
     def test_ticket_authorizes_one_destination(self):
         ticket = self._ticket("+1 631-353-0000")
@@ -981,7 +1001,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
             )
         # every browser phone user of the company is told, the taker too
         told = {call.args[0] for call in sent.call_args_list}
-        self.assertLessEqual({self.user.partner_id, taker.partner_id}, told)
+        self.assertLessEqual({self.user, taker}, told)
         ((leg, body),) = updates
         self.assertEqual(leg, LEG, "the other party is moved, not the browser")
         (enqueue,) = ET.fromstring(body["Twiml"])
@@ -1450,6 +1470,8 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 self.Call.with_user(other).action_browser_conference_accept(
                     conference.id
                 )
+            # the refusal rolls back; the invitation is ended by the clean-up
+            conference._expire_invitations()
         self.assertEqual(expired.state, "done")
         self.assertEqual(
             conference.participant_ids.filtered(
@@ -2947,7 +2969,8 @@ class TestPhoneCalls(VoiceMLHttpCase):
         with api:
             self.Call._cron_fetch_audio()
         self.assertEqual(
-            log.recording_ids.attachment_id.mapped("raw"), [b"audio", b"audio"]
+            [audio.raw.content for audio in log.recording_ids.attachment_id],
+            [b"audio", b"audio"],
         )
         self.assertEqual(
             set(log.recording_ids.attachment_id.mapped("res_id")), {log.id}

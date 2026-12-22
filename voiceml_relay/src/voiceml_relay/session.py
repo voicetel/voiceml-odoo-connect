@@ -431,7 +431,7 @@ class Session:
         body = self.history[1:]
         starts = [i for i, message in enumerate(body) if message["role"] == "user"]
         cut = next((i for i in starts if len(body) - i <= HISTORY), None)
-        if cut is not None:
+        if cut:
             self.history = [self.history[0], *body[cut:]]
 
     def _record(self, line: str) -> None:

@@ -21,7 +21,7 @@ class CrmLead(models.Model):
             ("record_res_id", "in", self.ids),
         ]
 
-    @api.depends_context("uid", "company", "allowed_company_ids")
+    @api.depends_context("uid", "company")
     def _compute_voiceml_call_count(self):
         counts = dict(
             self.env["voiceml.call"]._read_group(
@@ -31,7 +31,7 @@ class CrmLead(models.Model):
         for lead in self:
             lead.voiceml_call_count = counts.get(lead.id, 0)
 
-    @api.depends_context("uid", "company", "allowed_company_ids")
+    @api.depends_context("uid", "company")
     def _compute_voiceml_latest_recorded_summary(self):
         calls = self.env["voiceml.call"]
         for lead in self:

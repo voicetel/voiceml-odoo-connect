@@ -5,8 +5,11 @@ from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
 from odoo import Command
+from odoo.exceptions import LockError
 from odoo.tests import new_test_user, tagged
 
+from ..controllers.main import VoiceMLWebhooks
+from ..tools.media import MediaRetry
 from .common import BASE_URL, PROVIDER, VoiceMLHttpCase, sid
 
 CALLER = "+15005550100"
@@ -106,6 +109,18 @@ class TestWebhooks(VoiceMLHttpCase):
         credential.with_context(voiceml_sync=True).registered = registered
         return credential
 
+    def test_app_retryable_failure_returns_503(self):
+        app = self.env["voiceml.app"].create(
+            {"name": "Retry", "app_type": "markup", "markup": "<Response/>"}
+        )
+        for exc in (MediaRetry("later"), LockError("busy")):
+            with self.subTest(exc=type(exc).__name__):
+                with patch.object(VoiceMLWebhooks, "_run_app", side_effect=exc):
+                    response = self.post(
+                        f"/voiceml/webhook/app/{app.id}", {"From": CALLER}
+                    )
+                self.assertEqual(response.status_code, 503)
+
     def test_signature_required(self):
         params = {"CallSid": sid("CA", 1), "From": CALLER, "To": LINE}
         for signature in ("", "bad", None):
@@ -123,7 +138,7 @@ class TestWebhooks(VoiceMLHttpCase):
         self.assertFalse(self.env["voiceml.call"].search([]))
 
     def test_plain_http_base_url_refused(self):
-        self.env["ir.config_parameter"].set_param(
+        self.env["ir.config_parameter"].set_str(
             "web.base.url", "http://odoo.example.com"
         )
         response = self.post("/voiceml/webhook/number", {"CallSid": sid("CA", 1)})
