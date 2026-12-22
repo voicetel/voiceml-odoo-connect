@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0-20261203\n"
+"Project-Id-Version: Odoo Server 19.0-20261215\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 22:14+0000\n"
-"PO-Revision-Date: 2026-12-22 22:14+0000\n"
+"POT-Creation-Date: 2026-12-22 22:52+0000\n"
+"PO-Revision-Date: 2026-12-22 22:52+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -795,6 +795,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__agent_outcome
 msgid "Agent Outcome"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue_call__agent_duration
+msgid "Agent Talk Time (seconds)"
 msgstr ""
 
 #. module: voiceml_connector
@@ -1887,6 +1892,11 @@ msgstr ""
 #: code:addons/voiceml_connector/static/src/webphone/card.esm.js:0
 #: code:addons/voiceml_connector/static/src/webphone/recent.esm.js:0
 msgid "Answered"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue_call__answered_at
+msgid "Answered At"
 msgstr ""
 
 #. module: voiceml_connector
@@ -3136,6 +3146,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "Choose a target model to create records from calls."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "Choose a timezone."
 msgstr ""
 
@@ -3472,6 +3488,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__call_record
 msgid "Create a Record From Calls"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_queue.py:0
+msgid "Create a new queue to use a different company."
 msgstr ""
 
 #. module: voiceml_connector
@@ -4072,6 +4094,18 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_sync__error
 msgid "Error"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Est. remaining: ~"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Estimate unavailable"
 msgstr ""
 
 #. module: voiceml_connector
@@ -5125,11 +5159,6 @@ msgstr ""
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_call__direction__inbound
 #: model:ir.model.fields.selection,name:voiceml_connector.selection__voiceml_phone_call__direction__inbound
 msgid "Inbound"
-msgstr ""
-
-#. module: voiceml_connector
-#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_number_view_form
-msgid "Inbound SMS"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7156,6 +7185,11 @@ msgid "Recording too large or empty"
 msgstr ""
 
 #. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_number_view_form
+msgid "Records from Calls and SMS"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_extension_view_list
@@ -7631,6 +7665,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_activation_code__server
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_password__server
 msgid "Server"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call_recording__session_id
+msgid "Session"
 msgstr ""
 
 #. module: voiceml_connector
@@ -9448,6 +9487,12 @@ msgid "Unknown agent call."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Unknown caller"
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/res_users.py:0
 #: code:addons/voiceml_connector/models/sms.py:0
@@ -9767,6 +9812,11 @@ msgid "VoiceML Sender"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_sms_sms__voiceml_sender_removed
+msgid "VoiceML Sender Removed"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_sms_tracker__voiceml_checked
 msgid "VoiceML Status Checked"
 msgstr ""
@@ -9908,6 +9958,12 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_queue__wait_timeout
 msgid "Wait Timeout (seconds)"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
+msgid "Waited"
 msgstr ""
 
 #. module: voiceml_connector
@@ -10092,6 +10148,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.xml:0
 msgid "Your colleague's camera is off"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_queue.py:0
+msgid "Your estimated remaining wait is about %s seconds."
 msgstr ""
 
 #. module: voiceml_connector

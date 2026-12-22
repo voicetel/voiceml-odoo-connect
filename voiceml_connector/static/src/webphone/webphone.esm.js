@@ -250,6 +250,7 @@ export class Webphone extends Component {
             parked: [],
             // Inbound queues of which this user is an agent
             queues: [],
+            queueElapsed: 0,
             parkOpen: false,
             // Texts: unread in all conversations, the list, the one open
             unread: 0,
@@ -319,6 +320,26 @@ export class Webphone extends Component {
         this.onHeldChanged = () => this.refreshHeld();
         this.onParkedChanged = () => this.refreshParked();
         this.onQueueChanged = () => this.refreshQueues();
+        useBus(this.bus, "reconnect", this.onQueueChanged);
+        // One clock for the visible list, measured from the server's snapshot.
+        // A background tab can skip ticks, and the client clock may be skewed.
+        useEffect(
+            (visible) => {
+                if (visible) {
+                    const tick = () => {
+                        const elapsed = Date.now() - this.queueFetchedAt;
+                        this.state.queueElapsed = Math.max(
+                            0,
+                            Math.floor(elapsed / 1000)
+                        );
+                    };
+                    tick();
+                    const timer = setInterval(tick, 1000);
+                    return () => clearInterval(timer);
+                }
+            },
+            () => [this.showQueues && this.queueWaitingCount > 0, this.state.queues]
+        );
         this.onText = (payload) => this.onTextReceived(payload);
         this.messagesNeedRefresh = false;
         this.textThreadGeneration = 0;
@@ -748,7 +769,7 @@ export class Webphone extends Component {
         this.state.conferenceInvite = registration.conference_invite || false;
         this.state.parkSlots = registration.park_slots || 0;
         this.state.ownPhone = Boolean(registration.own_phone);
-        this.state.queues = registration.queues || [];
+        this.setQueues(registration.queues);
         // The Parked tab's count, queues, and unread texts show from the start
         this.refreshParked();
         this.refreshQueues();
@@ -1003,9 +1024,11 @@ export class Webphone extends Component {
     }
 
     _isQueuePickupCall(call) {
-        const expected = this.queuePickup;
+        // The same number can appear twice and withheld callers use the
+        // company's caller ID. Match the parameter from the selected Dial.
+        const entryId = call.customParameters?.get?.("QueueEntry");
         return Boolean(
-            expected && expected.remote && call.parameters?.From === expected.remote
+            this.queuePickup && entryId === String(this.queuePickup.entryId)
         );
     }
 
@@ -3386,15 +3409,22 @@ export class Webphone extends Component {
 
     // Inbound queues: waiting callers and agent pickup
 
+    setQueues(queues) {
+        this.queueFetchedAt = Date.now();
+        this.state.queueElapsed = 0;
+        this.state.queues = queues || [];
+    }
+
     async refreshQueues() {
+        const request = (this.queueRequest = {});
         try {
             const queues = await this.orm.silent.call(
                 "res.users",
                 "voiceml_phone_queues",
                 []
             );
-            if (!this.stopped) {
-                this.state.queues = queues || [];
+            if (!this.stopped && this.queueRequest === request) {
+                this.setQueues(queues);
                 if (this.state.tab === "queues" && !this.state.queues.length) {
                     this.state.tab = "keypad";
                 }
@@ -3419,10 +3449,7 @@ export class Webphone extends Component {
         if (!this.canPickUpQueue(entry)) {
             return false;
         }
-        const expected = {
-            entryId: entry.id,
-            remote: entry.remote || "",
-        };
+        const expected = {entryId: entry.id};
         this.queuePickup = expected;
         this.dialing = true;
         try {
