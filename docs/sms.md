@@ -33,8 +33,8 @@ switch and `sms_twilio`'s provider selection are set for a company, this module 
 1. The number chosen in **Send From** in the composer.
 2. With **Send From** empty, the company's Default SMS Number.
 
-**Send From** is shown only to VoiceML users, when the current company sends through
-VoiceML, and it lists only that company's numbers that are not ignored.
+**Send From** is shown only to VoiceML users, when the current company has **Send SMS
+via VoiceML** on, and it lists only that company's numbers that are not ignored.
 
 An explicit choice is never replaced. If the chosen number cannot send for the sending
 company (it belongs to another company, or has been marked ignored since), the message
@@ -206,11 +206,11 @@ message with its number (`voiceml_sms_number` on `mail.message`):
 </p>
 
 A text sent from the panel is an ordinary SMS of the company, sent as described under
-[Sending](#sending) with no **Send From**: through VoiceML, from the Default SMS Number,
-when the company has **Send SMS via VoiceML** on. It is posted on the record of the
-conversation's latest text, otherwise on the one contact with the number, otherwise on a
-new contact named after the number. A reply from the panel to a lead's conversation is
-therefore posted on the lead, and the next inbound text from that number lands there
+[Sending](#sending) with no **Send From**: through the provider, from the Default SMS
+Number, when the company has **Send SMS via VoiceML** on. It is posted on the record of
+the conversation's latest text, otherwise on the one contact with the number, otherwise
+on a new contact named after the number. A reply from the panel to a lead's conversation
+is therefore posted on the lead, and the next inbound text from that number lands there
 too, by rule 1 of the inbound routing.
 
 The upgrade to 19.0.2.8.0 puts the earlier texts in their conversations where it can

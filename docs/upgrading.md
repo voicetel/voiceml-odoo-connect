@@ -194,17 +194,18 @@ connector's `/voiceml/webhook/phone/*` routes do their work.
 
 After the upgrade:
 
-1. **On a VoiceML company** the browser phone is off. Create a signing key on the
+1. **In a company using VoiceTel** the browser phone is off. Create a signing key on the
    account, enter it with a TwiML App under **Settings › VoiceML › Browser Phone**,
    switch on **Browser Phone** and press **Route Browser Calls to Odoo**; see
    [Configuration](configuration.md#7-the-browser-phone). Until then users have
    click-to-call by callback.
-2. **On a Twilio company** the phone keeps working: `voiceml_twilio_phone` still answers
-   the TwiML App's old address, `/voiceml/webhook/twilio/app`. Press **Route Browser
-   Calls to Odoo** to move the app to the new address, `/voiceml/webhook/phone/app`.
+2. **In a company using Twilio** the phone keeps working: `voiceml_twilio_phone` still
+   answers the TwiML App's old address, `/voiceml/webhook/twilio/app`. Press **Route
+   Browser Calls to Odoo** to move the app to the new address,
+   `/voiceml/webhook/phone/app`.
 3. The upgrade changes nothing on the provider, and the SIP credentials stay on the
    account. 19.0.2.0.0 itself dropped the SIP tables and did not answer
-   `/voiceml/webhook/sip`, but current versions answer that route. On VoiceML, a SIP
+   `/voiceml/webhook/sip`, but current versions answer that route. With VoiceTel, a SIP
    domain whose Voice URL points at `/voiceml/webhook/sip` routes calls from a
    registered extension with an assigned **User** through Odoo and logs them (unknown,
    unregistered or unassigned callers are refused). To point a domain at Odoo or set

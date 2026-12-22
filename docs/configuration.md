@@ -51,7 +51,7 @@ relay URL."
 
 | Field               | Meaning                                                                                                                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Voice Provider      | `VoiceML` or `Twilio`. Selects the [provider profile](provider-profiles.md). System administrators only.                                                                              |
+| Voice Provider      | `VoiceML` (VoiceTel's service) or `Twilio`. Selects the [provider profile](provider-profiles.md). System administrators only.                                                         |
 | API Host            | Filled from the profile when the provider changes; editable. A bare hostname such as `voiceml.voicetel.com`. Requests always use `https`. System administrators only.                 |
 | VoiceML Account SID | `AC` followed by 32 letters or digits. One account can be linked to one company only.                                                                                                 |
 | API Key             | The account's API key. It authenticates REST requests and is the key webhooks are signed with. On Twilio this is the Auth Token. Readable and writable by system administrators only. |
@@ -326,15 +326,15 @@ route a public number to it.
 ## 7. The browser phone
 
 The browser phone is a phone panel in the top-right of the web client. The browser runs
-the provider's own RTC SDK: the VoiceML RTC SDK, which the connector ships, on a VoiceML
-company, and Twilio's Voice JavaScript SDK, which the optional `voiceml_twilio_phone`
-add-on ships, on a Twilio company. Both SDKs have the same API and the same access
-token, so everything else (the panel, the token, the call tickets, logging, transfer,
-conferencing and parking) is one implementation for both providers. Conferencing needs
-no additional setting: it uses the same caller ID, tickets and signed webhooks. Hold is
-the exception: the VoiceML RTC SDK holds a call in the call itself, and on Twilio Odoo
-moves the other party to a hold queue. How it works is described in
-[Browser phone](browser-phone.md).
+the provider's own RTC SDK: the VoiceML RTC SDK, which the connector ships, for a
+company using VoiceTel, and Twilio's Voice JavaScript SDK, which the optional
+`voiceml_twilio_phone` add-on ships, for a company using Twilio. Both SDKs have the same
+API and the same access token, so everything else (the panel, the token, the call
+tickets, logging, transfer, conferencing and parking) is one implementation for both
+providers. Conferencing needs no additional setting: it uses the same caller ID, tickets
+and signed webhooks. Hold is the exception: the VoiceML RTC SDK holds a call in the call
+itself, and on Twilio Odoo moves the other party to a hold queue. How it works is
+described in [Browser phone](browser-phone.md).
 
 ### Setting it up, in order
 
@@ -343,10 +343,10 @@ Before you start: the provider credentials are entered under [Account](#1-accoun
 Token on Twilio) and **Sync Account** has been pressed (see
 [Sync the account](#2-sync-the-account)) so the account's numbers and validated caller
 IDs are in Odoo; Odoo answers on public `https://` with `web.base.url` set to it (see
-[Make Odoo reachable](installation.md#make-odoo-reachable)); on a Twilio company
+[Make Odoo reachable](installation.md#make-odoo-reachable)); for a company using Twilio,
 `voiceml_twilio_phone` (**VoiceML/TwiML Phone**) is installed **before** switching on
 the browser phone, because it ships Twilio's Voice JavaScript SDK and enables the Twilio
-SDK profile in the panel — on VoiceML the connector ships the VoiceML RTC SDK itself
+SDK profile in the panel — for VoiceTel the connector ships the VoiceML RTC SDK itself
 (see [Provider profiles](provider-profiles.md#what-each-profile-changes)); and every
 user who will place calls has a caller ID, either their own validated **Outgoing Caller
 ID** or the company's default (see [Caller IDs](#5-caller-ids)). For the network, see
@@ -427,7 +427,7 @@ administrators. Check the law where you and your callers are before you record.
 | Field                      | Meaning                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Record Browser Calls       | **Off** (the default): the browser phone records nothing and shows no record button. **User's Choice**: a **Record** button on an active call starts a recording, and **Stop recording** stops it. **Always**: every call placed or answered in the browser is recorded from the answer, and cannot be stopped |
-| Tone When Recording Starts | On by default. A short tone to both parties when a recording starts, where the provider can play it: on VoiceML, not on Twilio. Shown when **Record Browser Calls** is not **Off**                                                                                                                             |
+| Tone When Recording Starts | On by default. A short tone to both parties when a recording starts, where the provider can play it: with VoiceTel, not with Twilio. Shown when **Record Browser Calls** is not **Off**                                                                                                                        |
 
 The provider records the user's browser leg, both sides. Each start and stop makes a new
 **Browser Recording** on the call, downloaded by the scheduled job like any recording;
@@ -439,13 +439,13 @@ start a second recording or stop it. Users reload the page after a change. See
 ### Video calls
 
 **Settings › VoiceML › Browser Phone › Video Calls Between Colleagues**, per company,
-for system administrators. Off by default, and on VoiceML only. It adds a **Video call**
-button beside a colleague in the browser phone. A video call cannot be recorded, so none
-is offered while **Record Browser Calls** is **Always**.
+for system administrators. Off by default, and with VoiceTel only. It adds a **Video
+call** button beside a colleague in the browser phone. A video call cannot be recorded,
+so none is offered while **Record Browser Calls** is **Always**.
 
-Your VoiceML service must act on the `BypassMedia` parameter Odoo sends with such a
-call. Where it does not, the call is connected with sound only, and the panel says that
-the camera could not be added. Users reload the page after a change. See
+VoiceTel's VoiceML service must act on the `BypassMedia` parameter Odoo sends with such
+a call. Where it does not, the call is connected with sound only, and the panel says
+that the camera could not be added. Users reload the page after a change. See
 [Video calls](browser-phone.md#video-calls).
 
 ### Inbound queues
@@ -519,13 +519,13 @@ it, so the user's phone keeps ringing.
   browser. A field value the phone cannot dial, a phone that is not ready, or a user who
   chose to [place calls from their phone](browser-phone.md#calls-from-your-phone) falls
   back to the callback described in [Click-to-call](call-routing.md#click-to-call).
-- **Hold.** On a VoiceML company the SDK holds the call in the call: the same call stays
-  up, the other party may hear the platform's hold music, and after **Hold** the user
-  places no other call until it is resumed; **Hold and dial** holds the call and frees
-  the keypad for another. On a Twilio company Odoo moves the other party to the user's
-  hold queue through the REST API (one call on hold per user and company; after 15
-  minutes the party leaves the hold), and the user may place another call meanwhile.
-  Nothing needs to be configured for either.
+- **Hold.** In a company using VoiceTel the VoiceML RTC SDK holds the call in the call:
+  the same call stays up, the other party may hear the platform's hold music, and after
+  **Hold** the user places no other call until it is resumed; **Hold and dial** holds
+  the call and frees the keypad for another. In a company using Twilio Odoo moves the
+  other party to the user's hold queue through the REST API (one call on hold per user
+  and company; after 15 minutes the party leaves the hold), and the user may place
+  another call meanwhile. Nothing needs to be configured for either.
 - **Transfer.** The panel transfers a live or held call to a phone number or to a
   colleague. Odoo moves the other party's call through the provider's REST API, and only
   for the user's own calls. The colleagues offered are the active VoiceML users of the
@@ -543,10 +543,10 @@ it, so the user's phone keeps ringing.
   API, on both providers, and a pick-up brings it to the taker's browser with a
   single-use ticket; the first to pick up wins.
 - **Texts.** The **Messages** tab uses the company's SMS settings: a text from the panel
-  is sent as any SMS of the company, through VoiceML from the **Default SMS Number**
-  when **Send SMS via VoiceML** is on (see [SMS](#9-sms)), and a text comes in through a
-  number's SMS URL, set when its routing is saved. Nothing else needs to be configured.
-  Only VoiceML users have conversations.
+  is sent as any SMS of the company, through the provider from the **Default SMS
+  Number** when **Send SMS via VoiceML** is on (see [SMS](#9-sms)), and a text comes in
+  through a number's SMS URL, set when its routing is saved. Nothing else needs to be
+  configured. Only VoiceML users have conversations.
 - **Call log.** The leg to the destination of a call from the browser is logged as an
   outbound call when the provider reports it, on both providers, and its status follows
   the provider's events. On a CRM lead a note that a call was logged is added once.
@@ -555,24 +555,25 @@ it, so the user's phone keeps ringing.
 
 - **Odoo** needs no WebSocket port for the browser phone. It serves only the `https`
   webhooks and the panel's requests.
-- **On VoiceML**, browsers need outbound secure WebSocket to the VoiceML edge on TCP
-  port 8443 (the SDK finds the account's client domain from the token and connects to
-  `wss://<domain>:8443`), and outbound UDP to the platform's media servers. VoiceML
-  hosts no TURN relay: a network that blocks outbound UDP has signalling but no audio.
-- **On Twilio**, Twilio's SDK uses Twilio's own endpoints; see Twilio's network
+- **With VoiceTel**, browsers need outbound secure WebSocket to VoiceTel's VoiceML edge
+  on TCP port 8443 (the SDK finds the account's client domain from the token and
+  connects to `wss://<domain>:8443`), and outbound UDP to the platform's media servers.
+  VoiceTel provides no TURN relay: a network that blocks outbound UDP has signalling but
+  no audio.
+- **With Twilio**, Twilio's SDK uses Twilio's own endpoints; see Twilio's network
   connectivity documentation.
-- **STUN on VoiceML.** Browsers discover their public address through two default STUN
-  servers, `stun.l.google.com` (UDP port `19302`) and `stun.cloudflare.com` (UDP port
-  `3478`), which egress firewalls must allow alongside outbound UDP media. Odoo passes
-  no `iceServers` override, so they are the SDK's own defaults. See
+- **STUN with VoiceTel.** Browsers discover their public address through two default
+  STUN servers, `stun.l.google.com` (UDP port `19302`) and `stun.cloudflare.com` (UDP
+  port `3478`), which egress firewalls must allow alongside outbound UDP media. Odoo
+  passes no `iceServers` override, so they are the SDK's own defaults. See
   [Browser phone network](browser-phone.md#network) for what they reveal and how they
   behave.
 
 ### After an upgrade
 
 The release notes and what to do after each upgrade are in [Upgrading](upgrading.md).
-Two concern the browser phone directly: 19.0.2.0.0, after which a VoiceML company sets
-the phone up again, and 19.0.2.2.0, after which **Route Browser Calls to Odoo** is
+Two concern the browser phone directly: 19.0.2.0.0, after which a company using VoiceTel
+sets the phone up again, and 19.0.2.2.0, after which **Route Browser Calls to Odoo** is
 pressed again in each company with a phone.
 
 ## 8. SIP
@@ -602,13 +603,13 @@ How each resource is set up is described in [SIP](sip.md).
 | Send SMS via VoiceML | Route this company's outgoing SMS through the account             |
 | Default SMS Number   | The number messages are sent from unless the sender picks another |
 
-**Send From** in the SMS composer is shown only when the company sends through VoiceML,
-and lists only the company's numbers that are not ignored. Synced numbers also record
-the provider's SMS and MMS capabilities; outbound picture messages require an
-MMS-capable sending number, accept at most ten supported attachments totalling 5 MB, and
-are queued so Odoo can serve signed media URLs to the provider. The composer shows
-**Attachments** and the browser phone reply box has a paperclip button when **Send SMS
-via VoiceML** is on.
+**Send From** in the SMS composer is shown only when **Send SMS via VoiceML** is on, and
+lists only the company's numbers that are not ignored. Synced numbers also record the
+provider's SMS and MMS capabilities; outbound picture messages require an MMS-capable
+sending number, accept at most ten supported attachments totalling 5 MB, and are queued
+so Odoo can serve signed media URLs to the provider. The composer shows **Attachments**
+and the browser phone reply box has a paperclip button when **Send SMS via VoiceML** is
+on.
 
 Details are in [SMS](sms.md).
 
@@ -736,7 +737,7 @@ does is described in [VoiceML CRM](../voiceml_crm/README.md) and in the
 
 ## Starting on Twilio
 
-For a team deploying on Twilio rather than VoiceML, from first credentials to a test
+For a team deploying with Twilio rather than VoiceTel, from first credentials to a test
 call and text. Only the Twilio settings and differences are covered here; for profile
 keys see [Provider profiles](provider-profiles.md).
 
@@ -794,7 +795,7 @@ per message. See [Sending](sms.md#sending) and
 **What is different on Twilio.**
 
 - **SIP:** domains, credentials, extensions, IP access lists, trunking and BYOC load and
-  save from Odoo on Twilio too (see [SIP](#8-sip) and [SIP](sip.md)). VoiceML only:
+  save from Odoo on Twilio too (see [SIP](#8-sip) and [SIP](sip.md)). VoiceTel only:
   calling an extension from the browser phone, ringing a user's preferred extension
   alongside phone and browser, routing desk-phone calls through Odoo, **Activation
   Code** provisioning and **Registered** device status. Odoo calls do not go out over a
@@ -810,7 +811,7 @@ per message. See [Sending](sms.md#sending) and
   See [Recording](#recording) and [Video calls](#video-calls).
 - **AI agents:** `press_keys` and `switch_language` tools and per-agent **TTS
   Provider**, **Transcription Provider**, **Interruptible** and **Speech Timeout (ms)**
-  are available on Twilio (not on VoiceML); see
+  are available with Twilio (not with VoiceTel); see
   [What each profile changes](provider-profiles.md#what-each-profile-changes).
 
 **Verify the deployment.**
