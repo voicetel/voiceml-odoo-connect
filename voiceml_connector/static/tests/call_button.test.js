@@ -133,6 +133,7 @@ function mockHandlerEnv({
 }
 
 test("VoiceML handler fallback passes the lead ID from a CRM lead", async () => {
+    await startServer();
     onRpc("has_group", () => true);
     const {env, calls} = mockHandlerEnv();
     const fallback = () => "fallback";
@@ -148,6 +149,7 @@ test("VoiceML handler fallback passes the lead ID from a CRM lead", async () => 
 });
 
 test("VoiceML handler fallback passes false for a non-lead record", async () => {
+    await startServer();
     onRpc("has_group", () => true);
     const {env, calls} = mockHandlerEnv();
     const result = await voicemlCallHandler.execute(
@@ -162,6 +164,7 @@ test("VoiceML handler fallback passes false for a non-lead record", async () => 
 });
 
 test("VoiceML handler skips fallback RPC when the browser phone handles", async () => {
+    await startServer();
     onRpc("has_group", () => true);
     const {env, calls} = mockHandlerEnv({handle: true});
     const result = await voicemlCallHandler.execute(
