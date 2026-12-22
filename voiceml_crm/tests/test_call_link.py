@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from odoo.tests import new_test_user, tagged
 
 from odoo.addons.voiceml_connector.tests.common import (
@@ -113,4 +115,85 @@ class TestVoiceMLCallLink(VoiceMLCase):
         )
         self.assertFalse(
             second.message_ids.filtered(lambda msg: "completed, 42" in msg.body)
+        )
+
+    def test_concurrent_terminal_callback_rechecks_status_after_lock(self):
+        lead = self._lead("Race lead")
+        partner = self.env["res.partner"].create(
+            {"name": "Race partner", "phone": CUSTOMER}
+        )
+        call = self._call(
+            10,
+            status="ringing",
+            user_id=self.user.id,
+            partner_id=partner.id,
+        )
+        self.assertEqual(call.status, "ringing")
+
+        real_execute = type(self.env.cr).execute
+        locked = []
+
+        def fake_execute(cursor, query, params=None, **kwargs):
+            sql = query if isinstance(query, str) else ""
+            if not locked and "FOR UPDATE" in sql and "voiceml_call" in sql:
+                locked.append(True)
+                # A competing callback committed its terminal status before
+                # our lock; the database row moved on but our cache did not.
+                real_execute(
+                    cursor,
+                    "UPDATE voiceml_call SET status = %s, duration = %s WHERE id = %s",
+                    ("completed", 17, call.id),
+                )
+                self.assertEqual(call.status, "ringing")
+            return real_execute(cursor, query, params, **kwargs)
+
+        with patch.object(
+            type(self.env.cr),
+            "execute",
+            autospec=True,
+            side_effect=fake_execute,
+        ):
+            self._finish(call, status="completed", duration="99")
+
+        self.assertTrue(locked, "status update never locked the call row")
+        call.invalidate_recordset()
+        self.assertEqual(call.status, "completed")
+        self.assertEqual(call.duration, 17, "losing callback overwrote duration")
+        self.assertFalse(call.date_end, "losing callback wrote date_end")
+        self.assertFalse(
+            lead.message_ids.filtered(lambda m: "call completed," in (m.body or ""))
+        )
+        self.assertFalse(
+            partner.message_ids.filtered(lambda m: "call completed," in (m.body or ""))
+        )
+
+    def test_terminal_summary_not_duplicated_on_repeat_or_other_terminal(self):
+        lead = self._lead("Repeat lead")
+        partner = self.env["res.partner"].create(
+            {"name": "Repeat partner", "phone": CUSTOMER}
+        )
+        call = self._call(
+            11,
+            status="in-progress",
+            user_id=self.user.id,
+            partner_id=partner.id,
+        )
+        self._finish(call, status="completed", duration="42")
+        self._finish(call, status="completed", duration="77")
+        self._finish(call, status="busy", duration="0")
+        call.invalidate_recordset()
+        self.assertEqual((call.status, call.duration), ("completed", 42))
+        self.assertEqual(
+            len(
+                lead.message_ids.filtered(lambda m: "call completed," in (m.body or ""))
+            ),
+            1,
+        )
+        self.assertEqual(
+            len(
+                partner.message_ids.filtered(
+                    lambda m: "call completed," in (m.body or "")
+                )
+            ),
+            1,
         )
