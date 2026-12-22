@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0-20261215\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 00:21+0000\n"
-"PO-Revision-Date: 2026-12-22 00:21+0000\n"
+"POT-Creation-Date: 2026-12-22 01:29+0000\n"
+"PO-Revision-Date: 2026-12-22 01:29+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -2193,6 +2193,18 @@ msgid "An attached file no longer exists."
 msgstr ""
 
 #. module: voiceml_connector
+#. odoo-javascript
+#: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
+msgid "An extension"
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "An extension call is audio only."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/wizards/sip_extension.py:0
 msgid ""
@@ -3533,6 +3545,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_menu.py:0
 msgid "Choose one destination per option."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "Choose one destination."
 msgstr ""
 
 #. module: voiceml_connector
@@ -5001,6 +5019,8 @@ msgid "Extended Relay"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_users__voiceml_extension_id
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_phone_call__extension_id
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_extension_wizard__username
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_extension_view_form
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_extension_view_list
@@ -8691,6 +8711,11 @@ msgid "The domain to register with."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_res_users__voiceml_extension_id
+msgid "The extension to ring in addition to this user's phone and browser."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_menu.py:0
 msgid "The gather timeout is 1 to 30 seconds."
@@ -9320,6 +9345,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/audio.esm.js:0
 msgid "This device could not be used."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "This extension cannot take a call right now."
 msgstr ""
 
 #. module: voiceml_connector
