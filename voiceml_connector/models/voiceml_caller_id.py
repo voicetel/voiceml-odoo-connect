@@ -75,6 +75,15 @@ class VoiceMLCallerId(models.Model):
                     self.env._("Each company has one default caller ID.")
                 )
 
+    def _unique_error(self, exc):
+        if exc.diag.constraint_name == self._default_uniq.full_name(self):
+            message = "Each company has one default caller ID."
+        elif exc.diag.constraint_name == self._phone_uniq.full_name(self):
+            message = "This caller ID already exists."
+        else:
+            message = "The caller ID violates a uniqueness constraint."
+        return self.env._(message)
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
@@ -87,9 +96,7 @@ class VoiceMLCallerId(models.Model):
                 records = super().create(vals_list)
                 records.flush_recordset()
         except UniqueViolation as exc:
-            raise ValidationError(
-                self.env._("Each company has one default caller ID.")
-            ) from exc
+            raise ValidationError(self._unique_error(exc)) from exc
         return records
 
     def write(self, vals):
@@ -102,9 +109,7 @@ class VoiceMLCallerId(models.Model):
                 result = super().write(vals)
                 self.flush_recordset()
         except UniqueViolation as exc:
-            raise ValidationError(
-                self.env._("Each company has one default caller ID.")
-            ) from exc
+            raise ValidationError(self._unique_error(exc)) from exc
         return result
 
     def action_set_default(self):
