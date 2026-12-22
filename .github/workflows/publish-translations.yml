@@ -3,7 +3,7 @@ name: Publish translation templates
 on:
   workflow_run:
     workflows: [tests]
-    branches: ["19.0"]
+    branches: ["20.0"]
     types: [completed]
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
           echo "::add-mask::$auth"
           url="https://github.com/${GITHUB_REPOSITORY}.git"
           auth_config="http.${url}.extraheader=Authorization: Basic $auth"
-          branch=refs/heads/19.0
+          branch=refs/heads/20.0
           tip=$(git -c "$auth_config" ls-remote --exit-code "$url" "$branch")
           if [[ ${tip%%$'\t'*} != "$(git rev-parse HEAD)" ]]; then
             echo "The branch advanced; a newer run will publish its templates."
