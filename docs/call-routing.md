@@ -20,12 +20,17 @@ flowchart TD
     B -- agent --> E[Log the call, then Connect to the relay]
     B -- menu --> G[Log the call, then Gather a key]
     B -- ring group --> J[Log the call with its members, then Dial them all]
+    B -- queue --> Q[Log the call, then Enqueue]
     B -- none or unknown number --> F[Say sorry, Hangup]
 ```
 
 A number has at most one destination. When the number has **Create a Record From Calls**
 on, the call is also linked to a new record of the number's target model, whatever the
 destination; see [Records from calls](#records-from-calls).
+
+A call into a SIP domain or from a BYOC trunk does not reach this route: the provider
+asks the **Voice URL** entered on the domain or the trunk. Calls to a user do not ring
+their SIP extensions. See [SIP](sip.md#domains).
 
 ### To a user
 
@@ -59,18 +64,21 @@ When the number has **Record User Calls** on, the `<Dial>` also carries
   [Browser phone](browser-phone.md#calls-to-a-user).
 - While the user's **Do Not Disturb Until** is in the future, Odoo returns the voicemail
   document at once, after the business-hours check below, and nothing rings.
+- A user who is archived, is not an internal user or no longer belongs to the number's
+  company is not rung: the caller hears "Sorry, this number cannot take calls right
+  now." and `<Hangup/>`, and the call is not logged.
 
 ### Do Not Disturb
 
 A user whose **Do Not Disturb Until** is in the future cannot be rung, on any route:
 
-| Route                                                                               | While Do Not Disturb is in force                                                  |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| A number routed to the user, a menu option that dials them, a call from a colleague | The user's voicemail; a closed number's business hours come first                 |
-| A ring group                                                                        | The user is left out; with no other member who can be rung, the group's voicemail |
-| A transfer to them from the browser phone, or a call to them from a colleague       | Refused with "This colleague cannot take a call right now."                       |
-| An agent's handoff to them                                                          | Refused, as for a target who cannot be rung                                       |
-| Their browser phone                                                                 | Not rung                                                                          |
+| Route                                                                         | While Do Not Disturb is in force                                                  |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A number routed to the user, a menu option that dials them                    | The user's voicemail; a closed number's business hours come first                 |
+| A ring group                                                                  | The user is left out; with no other member who can be rung, the group's voicemail |
+| A transfer to them from the browser phone, or a call to them from a colleague | Refused with "This colleague cannot take a call right now."                       |
+| An agent's handoff to them                                                    | Refused, as for a target who cannot be rung                                       |
+| Their browser phone                                                           | Not rung                                                                          |
 
 A time in the past is no longer in force. The user sets it in their preferences, or for
 an hour from the browser phone; see [Browser phone](browser-phone.md#do-not-disturb).
@@ -92,9 +100,10 @@ else in the user branch, in the number's timezone:
 - Because the schedule comes first, a closed number plays its message even when its user
   has no VoiceML Phone.
 
-The schedule applies only to a number's **Ring User**. It is not checked for apps,
-agents, ring groups, menus, a transfer from an agent, or a transfer or a colleague's
-call from the browser phone.
+The schedule applies only to a number's **Ring User**, and to a queue's **Fallback
+User** when a queue on that number falls back. It is not checked for apps, agents, ring
+groups, menus, a transfer from an agent, or a transfer or a colleague's call from the
+browser phone.
 
 ### To a menu
 
@@ -102,14 +111,15 @@ Odoo logs the call, then answers with `<Gather numDigits="1">`: the welcome mess
 "Press N for ..." per option. The gather waits for the menu's **Gather Timeout** (1 to
 30 seconds, default 5) and posts the key to `/voiceml/webhook/menu/<menu_id>`.
 
-| Key pressed                                        | Odoo answers                                                                                                     |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| An option that dials a user                        | The same document as a call to that user (screening, ring timeout, voicemail). The user becomes the call's user. |
-| An option that dials a number                      | `<Dial><Number>` to that number                                                                                  |
-| An option that opens a menu                        | That menu's `<Gather>`                                                                                           |
-| An option that hangs up                            | `<Hangup/>`                                                                                                      |
-| An option whose submenu belongs to another company | "Sorry, this option is not available." and `<Hangup/>`                                                           |
-| A key with no option                               | The invalid message, then the menu again                                                                         |
+| Key pressed                                                                                   | Odoo answers                                                                                                     |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| An option that dials a user                                                                   | The same document as a call to that user (screening, ring timeout, voicemail). The user becomes the call's user. |
+| An option that dials a number                                                                 | `<Dial><Number>` to that number                                                                                  |
+| An option that opens a menu                                                                   | That menu's `<Gather>`                                                                                           |
+| An option that hangs up                                                                       | `<Hangup/>`                                                                                                      |
+| An option whose submenu belongs to another company                                            | "Sorry, this option is not available." and `<Hangup/>`                                                           |
+| An option whose user is archived, is not an internal user or no longer belongs to the company | "Sorry, this option is not available." and `<Hangup/>`                                                           |
+| A key with no option                                                                          | The invalid message, then the menu again                                                                         |
 
 Each key can be used once in a menu, and an option's user and submenu must belong to the
 menu's company; both are checked when the menu is saved. A user reached through a menu
@@ -249,7 +259,8 @@ flowchart TD
 - `HandoffData` must be a JSON object with `action` (`transfer` or `hangup`) and, for a
   transfer, an integer `user_id`. Unknown keys make it invalid.
 - A transfer is honoured only to a user who is one of that agent's handoff targets,
-  belongs to the company and has a VoiceML Phone. Anything else is treated as a hang-up.
+  belongs to the company, can be rung there (a VoiceML Phone or **Ring Browser Phone**)
+  and is not in Do Not Disturb. Anything else is treated as a hang-up.
 - `SessionStatus=failed` sets the call's outcome to `error`, unless an outcome is
   already recorded.
 - If the agent is archived or unknown, or the call is not a call of that agent, the
@@ -374,7 +385,10 @@ sequenceDiagram
 4. It answers with the same document as a call to the colleague (see
    [To a user](#to-a-user)), with `callerId` the caller's caller ID: the user's own
    validated one or the company's default. The colleague's screening, ring timeout,
-   voicemail and missed-call notice apply; business hours and recording do not.
+   voicemail and missed-call notice apply; business hours and **Record User Calls** do
+   not. Under the company's **Always** recording policy the `<Dial>` records the call,
+   with the callback `/voiceml/webhook/phone/recording/<id>`; see
+   [Recording](browser-phone.md#recording).
 5. The status and duration come from the `<Dial>` action and from the TwiML App's status
    callback to `/voiceml/webhook/call-status`, which **Route Browser Calls to Odoo**
    sets.
@@ -699,7 +713,8 @@ to `machine` and ends the call through the REST API.
 A call can be linked to one business record of its number's **Target Model**.
 
 - **Automatically.** With **Create a Record From Calls** on, every inbound call to the
-  number creates a record, for every destination: user, app, agent, ring group or menu.
+  number creates a record, for every destination: user, app, agent, ring group, menu or
+  queue.
 - **By hand.** **Create Record** on a call creates the record under the user's own
   access rights. The number is the one the call ran on: the called number of an inbound
   call, the presented number of an outbound call.
@@ -719,28 +734,38 @@ price, is given up.
 
 ## Recordings
 
-1. A recording status callback (`/voiceml/webhook/recording` for agent calls and for
-   user calls recorded with **Record User Calls**, `/voiceml/webhook/voicemail` for
-   voicemail) stores the Recording SID and triggers the download job at once.
-2. The job fetches the audio through the SDK and attaches it to the call as
-   `recording-<Call SID>.wav` or `voicemail-<Call SID>.wav`.
+A call has four kinds of audio of its own, and its browser recordings:
+
+| Audio                        | Recording status callback                                                                                                     | File                                       |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Recording                    | `/voiceml/webhook/recording`, for agent calls and for user calls recorded with **Record User Calls**                          | `recording-<Call SID>.wav`                 |
+| Voicemail                    | `/voiceml/webhook/voicemail`                                                                                                  | `voicemail-<Call SID>.wav`                 |
+| **Recording After Transfer** | `/voiceml/webhook/recording?part=transfer` after a blind transfer, `/voiceml/webhook/phone/joined/<id>` after an attended one | `transfer_recording-<Call SID>.wav`        |
+| **Conference Recording**     | `/voiceml/webhook/phone/conference-recording/<id>`, on the host's call                                                        | `conference_recording-<Call SID>.wav`      |
+| **Browser Recordings**       | `/voiceml/webhook/phone/recording/<id>`, one row per recording started from the panel or under **Always**                     | `recording-<Call SID>-<Recording SID>.wav` |
+
+1. The callback stores the Recording SID and triggers the download job at once.
+2. The job fetches the audio through the SDK and attaches it to the call.
 3. A failed download is tried again on the next runs, five times in all. After that, or
    when the provider says the file is gone, or when the file is larger than
-   `voiceml_connector.max_recording_bytes`, that audio is marked as skipped and the form
-   shows **Listen**, which plays it from the provider through
-   `/voiceml/audio/<call id>/<kind>` for users who can read the call.
+   `voiceml_connector.max_recording_bytes`, that audio is marked as skipped. For the
+   call's own four kinds the form then shows **Listen**, which plays it from the
+   provider through `/voiceml/audio/<call id>/<kind>` for users who can read the call.
 
-A call's recording and its voicemail are handled independently: each has its own retry
-count and its own skipped mark, so a voicemail that cannot be fetched does not hold back
-the recording. **Listen** plays whichever of the two is missing.
+Each kind is handled independently: each has its own retry count and its own skipped
+mark, so a voicemail that cannot be fetched does not hold back the recording. **Listen**
+plays the first of the four that is missing.
 
 A `voiceml_connector.max_recording_bytes` that is not a positive number is ignored: the
 default of 50 MB applies and a warning is logged.
 
-Agent calls (when the agent has **Record Calls** on), calls routed to a user (when the
-number has **Record User Calls** on) and voicemail are recorded. The stored recording of
-a user call can then be transcribed and summarised; see
-[Recorded-call analysis](configuration.md#10-recorded-call-analysis).
+Odoo records agent calls (when the agent has **Record Calls** on), calls routed to a
+user (when the number has **Record User Calls** on), voicemail, browser phone calls
+under the company's recording policy, and the part of a recorded call after a transfer.
+A conference room is recorded when the host's call came in on a number with **Record
+User Calls** on, or under **Always**. The stored recording of a user call can then be
+transcribed and summarised; see
+[Recorded-call analysis](configuration.md#11-recorded-call-analysis).
 
 ## Caller ID verification
 

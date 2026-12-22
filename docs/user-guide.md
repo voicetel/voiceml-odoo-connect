@@ -31,6 +31,9 @@ and the first to answer takes the call. If the number answers only within busine
 hours, a caller outside them hears the closed message or reaches your voicemail, as your
 administrator chose.
 
+A desk phone or softphone extension your administrator gave you is not rung by calls to
+you in Odoo, and calls made from it are not in **VoiceML › Calls**.
+
 ### Do Not Disturb
 
 While **Do Not Disturb Until** is in the future, nothing rings you: calls to you go to
@@ -88,6 +91,7 @@ If you see an error instead:
 
 | Message                                                            | What to do                                                |
 | ------------------------------------------------------------------ | --------------------------------------------------------- |
+| Only VoiceML users can place calls.                                | Ask an administrator for the VoiceML / User group         |
 | Set your VoiceML phone in your preferences first.                  | Fill in **VoiceML Phone**                                 |
 | _number_ is not a valid phone number.                              | Write the number in international form, starting with `+` |
 | Sync a number, choose a caller ID and use an https base URL first. | Ask an administrator: the account is not fully set up     |
@@ -370,7 +374,8 @@ them. You can have two calls in the dialer at most: the one you are on and one o
 
 If your company uses video calls, a camera button stands beside each colleague who can
 take one, in the search and in your favourites. Press it instead of the name. Your
-colleague's browser rings, not their phone, and shows **Video call**.
+colleague's browser rings, not their phone, and shows **Video call**. Video calls work
+on VoiceML only, and are not offered when your company records every browser call.
 
 - Your camera starts by itself shortly after your colleague answers. Your colleague
   presses **Turn on your camera** to be seen; you see the same button, and turn your own
@@ -522,10 +527,11 @@ up a real queue call, and the audio and Queues tab stay in the tab with the phon
 Callers wait with "Please hold." and, when available, their position. Hanging up marks
 the call abandoned. At the queue timeout, or when the queue is full, inactive, or has no
 reachable agent, the call takes its fallback: the optional fallback user, with the
-called number's schedule, screening, Do Not Disturb and voicemail, or a goodbye when no
-fallback user is set. A scheduled check also redirects waiting callers whose timeout
-message was lost and removes callers whose provider leg has ended. Initial requests and
-fallback retries replay the same TwiML without duplicating side effects. See
+called number's schedule, screening, Do Not Disturb and voicemail. Without a fallback
+user the caller hears "No agent is available right now. Please try again later." and the
+call ends. A scheduled check also redirects waiting callers whose timeout message was
+lost and removes callers whose provider leg has ended. Initial requests and fallback
+retries replay the same TwiML without duplicating side effects. See
 [Browser phone](browser-phone.md#inbound-queues) for administration and security
 details.
 
@@ -592,8 +598,8 @@ pictures, press the paperclip beside the reply box and choose up to ten supporte
 totaling 5 MB; remove one with its cross before sending. A picture message can be sent
 with no text. It appears in the conversation at once and is delivered when the SMS queue
 sends it, provided the sending number supports picture messages. Practice mode uploads
-nothing. Texts from before your company's update to this version are not in the
-conversations; they stay in the chatter of their records.
+nothing. Texts from before version 19.0.2.8.0 are in the conversations when the update
+could tell their number; the others stay only in the chatter of their records.
 
 ### The number card
 
@@ -748,16 +754,16 @@ company's **Browser Phone** settings (the signing key and the TwiML App), then p
 you belong to, calls an AI agent or a colleague transferred to you, and calls a
 colleague made to you from the browser phone. Administrators see everyone's.
 
-| Column    | Meaning                                                                                 |
-| --------- | --------------------------------------------------------------------------------------- |
-| Date      | When the call was logged                                                                |
-| Direction | Inbound, Outbound, or Internal for a call between colleagues                            |
-| From / To | The numbers                                                                             |
-| Partner   | The contact whose phone number matches                                                  |
-| User      | The person who took or placed the call                                                  |
-| Status    | Queued, Initiated, Ringing, In Progress, Completed, Busy, Failed, No Answer or Canceled |
-| Duration  | Seconds                                                                                 |
-| Price     | Shown when the company fetches call prices                                              |
+| Column    | Meaning                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| Date      | When the call was logged                                                                         |
+| Direction | Inbound, Outbound, or Internal for a call between colleagues                                     |
+| From / To | The numbers                                                                                      |
+| Partner   | The contact whose phone number matches                                                           |
+| User      | The person who took or placed the call                                                           |
+| Status    | Queued, Initiated, Ringing, In Progress, Completed, Busy, Failed, No Answer or Canceled          |
+| Duration  | Seconds                                                                                          |
+| Price     | Hidden by default: add it from the optional columns. Filled when the company fetches call prices |
 
 Open a call to see its recording and voicemail, the recording after a transfer, who
 transferred it and to whom, and the linked business record.
@@ -774,11 +780,12 @@ recording and the download job has run.
   call that is already linked, the button opens the linked record instead of making a
   second one.
 - **Open Record** opens the linked record.
-- **Listen** is shown when a recording, a voicemail or a recording after a transfer
-  could not be stored in Odoo (it failed to download, or it is larger than the limit).
-  It plays the first of them that is missing, directly from the provider, for as long as
-  the provider keeps it. "This recording is gone from the provider." means it no longer
-  exists; "This recording is too large to play here." means it is over the size limit.
+- **Listen** is shown when a recording, a voicemail, a recording after a transfer or a
+  conference recording could not be stored in Odoo (it failed to download, or it is
+  larger than the limit). It plays the first of them that is missing, directly from the
+  provider, for as long as the provider keeps it. "This recording is gone from the
+  provider." means it no longer exists; "This recording is too large to play here."
+  means it is over the size limit.
 
 When a call with a known contact ends, a one-line note is added to that contact's
 chatter, for example "Inbound call completed, 42 s (Jane Doe)."

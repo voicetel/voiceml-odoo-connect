@@ -16,8 +16,10 @@
   slots (Settings › VoiceML › Browser Phone › Call Parking, six by default), and any
   VoiceML user of the company picks it up from the **Parked** tab; a parked call nobody
   picks up within three minutes rings the user who parked it. Colleagues can also be called by name; the call is
-  logged as an **Internal** call that both users see. With **Ring Browser Phone**, calls
-  to the user ring it together with their own phone.
+  logged as an **Internal** call that both users see. On VoiceML, with **Video Calls
+  Between Colleagues** on, the camera button beside a colleague places a video call to
+  their browser; it is not recorded. With **Ring Browser Phone**, calls to the user ring
+  it together with their own phone.
 - **Recording from the browser phone**: under the company's **Record Browser Calls**,
   nothing is recorded (**Off**, the default), a **Record** button starts and stops a
   recording (**User's Choice**; each start is a new recording), or every call placed or
@@ -98,12 +100,18 @@
 - **Apps and menus**: a TwiML template, a Python snippet returning `E(...)` elements, a
   model method named `voiceml_route_*`, or a spoken menu of digit choices.
 - **Caller IDs**: verify external numbers by call, and pick one default.
+- **SIP**: under *VoiceML › Configuration › SIP*, **New Extension** gives a user a desk
+  phone or softphone line in one step and shows its password once; domains, credential
+  lists, IP access lists, trunking and BYOC are loaded from the account with **Load SIP
+  Configuration** and changed at the provider when saved. A call to a user does not ring
+  their extension, and a desk phone's own calls are not logged.
 - **Click-to-call**: Odoo's Call buttons call through VoiceML, and lists show one too. With a registered browser
   phone it dials from the browser; otherwise it rings your own phone first, then dials
   the number. With a **VoiceML Phone** set, the laptop icon in the browser phone's
   header ("Place calls from your phone") makes the panel place your calls to numbers
   that way too; colleagues are still called from the browser.
-- **AI agents**: configure the greeting (it must disclose an AI/assistant), system
+- **AI agents**: configure the greeting (it must say that the caller is speaking with
+  an AI: "AI", or a word such as "virtual", "automated" or "artificial"), system
   prompt, language, voice, calling window and tools; then call a contact from the agent
   list, or route a number to the agent. The agent answers through the relay, running its
   tools (find/update contact, create record, schedule callback, log note, transfer, end

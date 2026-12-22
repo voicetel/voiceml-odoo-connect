@@ -10,7 +10,8 @@ SMS queue and the resend action all work as usual; only the transport changes.
 1. Switch on **Send SMS via VoiceML**.
 2. Choose the **Default SMS Number**, one of the company's synced numbers.
 
-Switching it on also shows **Send From** in the SMS composer.
+Switching it on also shows **Send From** and **Attachments** in the SMS composer, to
+VoiceML users.
 
 The switch is per company. Companies without it keep whatever SMS provider they had,
 including Odoo's own gateway or `sms_twilio` if that module is installed. When both this
@@ -28,8 +29,8 @@ switch and `sms_twilio`'s provider selection are set for a company, this module 
 1. The number chosen in **Send From** in the composer.
 2. With **Send From** empty, the company's Default SMS Number.
 
-**Send From** is shown only when the current company sends through VoiceML, and it lists
-only that company's numbers that are not ignored.
+**Send From** is shown only to VoiceML users, when the current company sends through
+VoiceML, and it lists only that company's numbers that are not ignored.
 
 An explicit choice is never replaced. If the chosen number cannot send for the sending
 company (it belongs to another company, or has been marked ignored since), the message
@@ -53,15 +54,15 @@ Failed messages stay in Odoo's SMS queue with their reason and can be resent.
 
 ### Picture messages (MMS)
 
-- **Composing.** Odoo's SMS composer has an **Attachments** picker when **Send SMS via
-  VoiceML** is on; the browser phone's conversation has a paperclip button for pictures
-  and files. Panel files arrive as validated base64 payloads, never as client file
-  paths. Both paths accept at most ten non-empty passive files (JPEG, PNG, GIF, WebP,
-  PDF, plain text, MP3, Ogg, WAV, MP4 or WebM) totaling 5 MB, must be readable by the
-  user, and must belong to the message's company. Active formats such as HTML and SVG
-  are refused. The browser phone checks the size of the chosen files before it reads
-  them: files that would take the message over 5 MB are not attached, and those already
-  attached stay.
+- **Composing.** Odoo's SMS composer has an **Attachments** picker for VoiceML users
+  when **Send SMS via VoiceML** is on; the browser phone's conversation has a paperclip
+  button for pictures and files. Panel files arrive as validated base64 payloads, never
+  as client file paths. Both paths accept at most ten non-empty passive files (JPEG,
+  PNG, GIF, WebP, PDF, plain text, MP3, Ogg, WAV, MP4 or WebM) totaling 5 MB, must be
+  readable by the user, and must belong to the message's company. Active formats such as
+  HTML and SVG are refused. The browser phone checks the size of the chosen files before
+  it reads them: files that would take the message over 5 MB are not attached, and those
+  already attached stay.
 - **Queued delivery.** An MMS is stored as outgoing `sms.sms` rows with immutable
   snapshots of its attachments and its originating company (the target message's record
   company, or the target record's company for a message-less mass send, otherwise the
@@ -74,14 +75,19 @@ Failed messages stay in Odoo's SMS queue with their reason and can be resent.
   capabilities. If a number has not been synced since the capability field existed, the
   first MMS send asks the provider and caches the answer. A sender without MMS fails
   with "This number cannot send picture messages."; it is never silently sent as
-  text-only.
+  text-only. Attachments for a company without **Send SMS via VoiceML** fail with
+  "Attachments require VoiceML SMS for this company." Media URLs cannot be signed
+  without the company's API key; the message then fails with "Odoo's base URL must use
+  https and the API key must be set."
 - **Provider media URLs.** The provider receives one signed
   `/voiceml/media/<company_id>/<sms_uuid>/<attachment_id>?expires=…&token=…` URL per
   file. The HMAC-SHA256 token is bound to the company, SMS uuid, exact immutable
   snapshot and expiry (one hour). The public route rechecks the snapshot's SMS uuid,
   passive MIME type and 5 MB limit, streams it through Odoo's attachment stream with
   safe headers, and keeps serving it if the SMS row is cleaned up during that hour.
-  Tampered, altered or expired URLs answer `404`.
+  Tampered, altered or expired URLs answer `404`. A scheduled job, **VoiceML: clean up
+  expired detached SMS media**, runs every hour and deletes the snapshots of cleaned-up
+  SMS rows once their URLs have expired.
 - **Text-only SMS** has no attachment context or `MediaUrl` parameter and keeps the
   existing immediate/queued behavior.
 
@@ -93,14 +99,16 @@ bind the provider Message SID before the create response returns. A callback is 
 when the SID belongs to another message, and repeat or backwards status callbacks do not
 duplicate the message or downgrade a delivered notification.
 
-| Provider status                   | Odoo state       |
-| --------------------------------- | ---------------- |
-| `queued`, `accepted`, `scheduled` | Outgoing         |
-| `sending`                         | Processing       |
-| `sent`                            | Pending          |
-| `delivered`, `read`               | Sent             |
-| `canceled`                        | Canceled         |
-| `failed`, `undelivered`           | Error, see below |
+A receipt sets the status of the message's SMS notification:
+
+| Provider status                   | Notification status                                                                      |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `queued`, `accepted`, `scheduled` | Ready to Send                                                                            |
+| `sending`                         | Processing                                                                               |
+| `sent`                            | Sent                                                                                     |
+| `delivered`, `read`               | Delivered                                                                                |
+| `canceled`                        | Cancelled                                                                                |
+| `failed`, `undelivered`           | Bounced for Invalid destination, Not allowed or Rejected; otherwise Exception. See below |
 
 | Error code                | Failure type        |
 | ------------------------- | ------------------- |

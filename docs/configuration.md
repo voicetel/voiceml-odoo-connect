@@ -10,18 +10,19 @@ installation.
 5. [Caller IDs](#5-caller-ids)
 6. [Apps](#6-apps)
 7. [The browser phone](#7-the-browser-phone)
-8. [SMS](#8-sms)
-9. [AI voice agents](#9-ai-voice-agents)
-10. [Recorded-call analysis](#10-recorded-call-analysis)
-11. [CRM](#11-crm)
-12. [System parameters](#12-system-parameters)
+8. [SIP](#8-sip)
+9. [SMS](#9-sms)
+10. [AI voice agents](#10-ai-voice-agents)
+11. [Recorded-call analysis](#11-recorded-call-analysis)
+12. [CRM](#12-crm)
+13. [System parameters](#13-system-parameters)
 
 ## Who can configure what
 
 | Group                   | Can                                                                                                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | VoiceML / User          | Use click-to-call and their browser phone, see their own calls, set their own phone and greeting, place AI calls                                                            |
-| VoiceML / Administrator | Everything above for all users, plus numbers, apps, caller IDs, menus, agents, who rings in the browser phone, and the settings                                             |
+| VoiceML / Administrator | Everything above for all users, plus numbers, apps, caller IDs, menus, queues, agents, the SIP configuration, who rings in the browser phone, and the settings              |
 | Settings (system admin) | Everything, plus read and write the API key and the language model key, change the provider, the API host, the LLM base URL and the relay URL, and set up the browser phone |
 
 Odoo's system administrators are VoiceML administrators automatically.
@@ -37,20 +38,26 @@ URL."
 
 **Settings › VoiceML › Account**
 
-| Field                | Meaning                                                                                                                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Voice Provider       | `VoiceML` or `Twilio`. Selects the [provider profile](provider-profiles.md). System administrators only.                                                                              |
-| API Host             | Filled from the profile when the provider changes; editable. A bare hostname such as `voiceml.voicetel.com`. Requests always use `https`. System administrators only.                 |
-| VoiceML Account SID  | `AC` followed by 32 letters or digits. One account can be linked to one company only.                                                                                                 |
-| API Key              | The account's API key. It authenticates REST requests and is the key webhooks are signed with. On Twilio this is the Auth Token. Readable and writable by system administrators only. |
-| Fetch Call Prices    | Read the price of finished calls every five minutes.                                                                                                                                  |
-| Transcribe Voicemail | Ask the provider to transcribe voicemail recordings. US English only.                                                                                                                 |
-| Balance              | The last balance read with **Get Balance**.                                                                                                                                           |
+| Field               | Meaning                                                                                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Voice Provider      | `VoiceML` or `Twilio`. Selects the [provider profile](provider-profiles.md). System administrators only.                                                                              |
+| API Host            | Filled from the profile when the provider changes; editable. A bare hostname such as `voiceml.voicetel.com`. Requests always use `https`. System administrators only.                 |
+| VoiceML Account SID | `AC` followed by 32 letters or digits. One account can be linked to one company only.                                                                                                 |
+| API Key             | The account's API key. It authenticates REST requests and is the key webhooks are signed with. On Twilio this is the Auth Token. Readable and writable by system administrators only. |
+| Fetch Call Prices   | Read the price of finished calls every five minutes.                                                                                                                                  |
+| Balance             | The last balance read with **Get Balance**.                                                                                                                                           |
+| SIP Configuration   | **Off** (the default), **Every Hour** or **Every Day**: load the account's SIP configuration by itself. **Loaded** shows when it was last loaded. See [SIP](#8-sip).                  |
 
 Buttons:
 
 - **Sync Account**: see the next section.
 - **Get Balance**: reads the account balance and stores it as "amount currency".
+
+**Settings › VoiceML › Voicemail**
+
+| Field                | Meaning                                                               |
+| -------------------- | --------------------------------------------------------------------- |
+| Transcribe Voicemail | Ask the provider to transcribe voicemail recordings. US English only. |
 
 Before anything else works, Odoo's base URL must be public `https://`; see
 [Make Odoo reachable](installation.md#make-odoo-reachable).
@@ -67,12 +74,13 @@ Before anything else works, Odoo's base URL must be public `https://`; see
    A number marked **Ignored** is never touched.
 3. **Caller IDs.** One caller ID per account number, plus the account's verified
    outgoing caller IDs. Validated entries that are no longer on the account are removed.
-4. **SIP.** Domains, extensions and trunks, as [Load SIP Configuration](sip.md) does.
+4. **SIP.** Domains, extensions and trunks, as **Load SIP Configuration** does; see
+   [SIP](#8-sip).
 
 Sync is idempotent: running it twice changes nothing the second time. Apart from
 registering apps, it never pushes anything to the provider; routing is pushed when you
 save a number. It reports one summary notification, which stays on screen if numbers
-were removed.
+were removed or part of the SIP configuration could not be loaded.
 
 Sync does not set up the browser phone: its signing key and TwiML App are entered in the
 settings; see [The browser phone](#7-the-browser-phone).
@@ -104,6 +112,9 @@ they have one; the first to answer takes the call. Clear **VoiceML Phone** for
 browser-only calls. Without either destination, calls go to voicemail. See
 [Calls to a user](#calls-to-a-user).
 
+The same tab shows the user's **Extensions**, the SIP extensions whose **User** is this
+user; see [SIP](sip.md#extensions).
+
 ## 4. Numbers
 
 **VoiceML › Configuration › Numbers**
@@ -111,13 +122,14 @@ browser-only calls. Without either destination, calls go to voicemail. See
 Numbers are created by Sync, never by hand. On each number choose at most one
 destination; a second one is refused with "Route a number to one destination only."
 
-| Field      | Effect                                                              |
-| ---------- | ------------------------------------------------------------------- |
-| Ring User  | Ring that user's phone, with their screening, timeout and voicemail |
-| App        | Run a call-flow app                                                 |
-| Agent      | Connect the caller to an AI voice agent                             |
-| Ring Group | Ring several users at once; the first to answer takes the call      |
-| Menu       | Play a spoken menu of digit choices                                 |
+| Field      | Effect                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Ring User  | Ring that user's phone and, with **Ring Browser Phone**, their browser phone, with their screening, timeout and voicemail |
+| App        | Run a call-flow app                                                                                                       |
+| Agent      | Connect the caller to an AI voice agent                                                                                   |
+| Ring Group | Ring several users at once; the first to answer takes the call                                                            |
+| Menu       | Play a spoken menu of digit choices                                                                                       |
+| Queue      | Put the caller in an inbound queue; see [Inbound queues](#inbound-queues)                                                 |
 
 **Record User Calls** records calls routed to a user from the moment the user answers;
 the recording is stored on the call like voicemail.
@@ -127,7 +139,9 @@ the recording is stored on the call like voicemail.
 **Answer Within Hours** routes calls to the number's **Ring User** only inside a weekly
 schedule: an opening and a closing hour per weekday (0 to 24) and a timezone. The
 default is 9 to 17 from Monday to Friday and closed at the weekend. It has no effect on
-a number routed to an app, an agent, a ring group or a menu.
+a number routed to an app, an agent, a ring group, a menu or a queue, except when a
+queue sends the caller to its **Fallback User**: that call keeps to the number's
+schedule.
 
 - Equal opening and closing hours mean closed all day.
 - A closing hour earlier than the opening hour means the day closes after midnight: the
@@ -176,9 +190,9 @@ dials a user, dials a number, opens another menu or hangs up. Build menus under
 ### Records from calls
 
 **Create a Record From Calls** creates a record of the number's Target Model for each
-call to it, whatever the destination (user, app, agent, ring group or menu): an unknown
-caller becomes a contact, and the record is linked to both the contact and the call. The
-**Create Record** button on a call does the same on demand.
+call to it, whatever the destination (user, app, agent, ring group, menu or queue): an
+unknown caller becomes a contact, and the record is linked to both the contact and the
+call. The **Create Record** button on a call does the same on demand.
 
 A number with no destination answers "Sorry, this number cannot take calls right now."
 and hangs up.
@@ -356,7 +370,7 @@ for it, and it cannot be switched off.
 
 ### Recording
 
-**Settings › VoiceML › Browser Phone › Recording**, per company, for system
+**Settings › VoiceML › Browser Phone › Recording**, per company, for VoiceML
 administrators. Check the law where you and your callers are before you record.
 
 | Field                      | Meaning                                                                                                                                                                                                                                                                                                        |
@@ -374,9 +388,9 @@ start a second recording or stop it. Users reload the page after a change. See
 ### Video calls
 
 **Settings › VoiceML › Browser Phone › Video Calls Between Colleagues**, per company,
-for system administrators. Off by default, and on VoiceML only. It adds a **Video call**
-button beside a colleague in the browser phone. A video call cannot be recorded, so none
-is offered while **Record Browser Calls** is **Always**.
+for VoiceML administrators. Off by default, and on VoiceML only. It adds a **Video
+call** button beside a colleague in the browser phone. A video call cannot be recorded,
+so none is offered while **Record Browser Calls** is **Always**.
 
 Your VoiceML service must act on the `BypassMedia` parameter Odoo sends with such a
 call. Where it does not, the call is connected with sound only, and the panel says that
@@ -393,14 +407,9 @@ menu, app and agent. The provider queue is created on first use, and capacity ed
 applied on the next enqueue. No additional browser-phone setting is needed. See
 [Inbound queues](browser-phone.md#inbound-queues).
 
-### SIP domains and devices
-
-**VoiceML › Configuration › SIP** loads the account's SIP configuration and changes it
-from Odoo. The browser phone does not need it. See [SIP](sip.md).
-
 ### Call parking
 
-**Settings › VoiceML › Browser Phone › Call Parking**, per company, for system
+**Settings › VoiceML › Browser Phone › Call Parking**, per company, for VoiceML
 administrators:
 
 | Field         | Meaning                                                                                                                                                                                        |
@@ -483,7 +492,7 @@ it, so the user's phone keeps ringing.
   single-use ticket; the first to pick up wins.
 - **Texts.** The **Messages** tab uses the company's SMS settings: a text from the panel
   is sent as any SMS of the company, through VoiceML from the **Default SMS Number**
-  when **Send SMS via VoiceML** is on (see [SMS](#8-sms)), and a text comes in through a
+  when **Send SMS via VoiceML** is on (see [SMS](#9-sms)), and a text comes in through a
   number's SMS URL, set when its routing is saved. Nothing else needs to be configured.
   Only VoiceML users have conversations.
 - **Call log.** The leg to the destination of a call from the browser is logged as an
@@ -511,14 +520,34 @@ record rule. See [Upgrading to 19.0.2.2.0](installation.md#upgrading-to-190220).
 ### After upgrading to 19.0.2.0.0
 
 The upgrade removes the SIP browser phone (SIP domains, credential lists and extensions,
-and their passwords). On a VoiceML company the browser phone is off until a system
-administrator creates a signing key on the account, enters it with a TwiML App, switches
-on **Browser Phone** and presses **Route Browser Calls to Odoo**. Until then users have
-click-to-call by callback. A Twilio company keeps its settings and keeps working;
-pressing **Route Browser Calls to Odoo** moves its TwiML App to the new address. Details
-are in [Upgrading to 19.0.2.0.0](installation.md#upgrading-to-19020).
+and their passwords). Only Odoo's copies are removed: the provider keeps them. From
+19.0.2.38.0, **Load SIP Configuration** brings them back into Odoo, without their
+passwords; see [SIP](#8-sip). On a VoiceML company the browser phone is off until a
+system administrator creates a signing key on the account, enters it with a TwiML App,
+switches on **Browser Phone** and presses **Route Browser Calls to Odoo**. Until then
+users have click-to-call by callback. A Twilio company keeps its settings and keeps
+working; pressing **Route Browser Calls to Odoo** moves its TwiML App to the new
+address. Details are in [Upgrading to 19.0.2.0.0](installation.md#upgrading-to-190200).
 
-## 8. SMS
+## 8. SIP
+
+**VoiceML › Configuration › SIP**, per company, for VoiceML administrators
+
+It shows the account's SIP domains, extensions, credential lists, IP access lists, IP
+records, connection policies and BYOC trunks, and changes them from Odoo. A change made
+in Odoo is made at the provider when you save. The browser phone does not need any of
+it.
+
+| Where                                                     | What                                                                                                                                                                             |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SIP › Load SIP Configuration**                          | Reads the whole SIP configuration of the current company's account into Odoo. It sends nothing.                                                                                  |
+| **Sync Account**                                          | Loads it too, after apps, numbers and caller IDs; see [Sync the account](#2-sync-the-account).                                                                                   |
+| **SIP Configuration** in **Settings › VoiceML › Account** | **Off** (the default), **Every Hour** or **Every Day**: the scheduled job "VoiceML: load SIP configurations", which runs every hour, loads the company's configuration by itself |
+| **SIP › Sync Report**                                     | When each kind of resource was last loaded, what that changed, and what went wrong                                                                                               |
+
+How each resource is set up is described in [SIP](sip.md).
+
+## 9. SMS
 
 **Settings › VoiceML › SMS**
 
@@ -537,7 +566,7 @@ via VoiceML** is on.
 
 Details are in [SMS](sms.md).
 
-## 9. AI voice agents
+## 10. AI voice agents
 
 ### Relay and language model
 
@@ -601,7 +630,7 @@ Consent Revoked is empty. Changes to these fields are logged in the contact's ch
 These fields record what you were told; the module does not judge whether a consent is
 sufficient for a given call.
 
-## 10. Recorded-call analysis
+## 11. Recorded-call analysis
 
 **Settings › VoiceML › Recorded Calls**
 
@@ -643,7 +672,7 @@ Switching the analysis on never sends the whole call history: only calls of the 
 seven days qualify. The recordings and transcripts of those calls do leave Odoo for the
 model API; see [Security model](security.md#recorded-call-analysis).
 
-## 11. CRM
+## 12. CRM
 
 The optional **VoiceML CRM** add-on has no settings. Once it is installed, users who
 have both CRM and VoiceML access get **VoiceML Calls**, **Call via Callback** and the
@@ -651,7 +680,7 @@ have both CRM and VoiceML access get **VoiceML Calls**, **Call via Callback** an
 does is described in [VoiceML CRM](../voiceml_crm/README.md) and in the
 [User guide](user-guide.md#calls-on-leads-and-opportunities).
 
-## 12. System parameters
+## 13. System parameters
 
 | Key                                     | Default    | Meaning                                                                                                                                                                               |
 | --------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
