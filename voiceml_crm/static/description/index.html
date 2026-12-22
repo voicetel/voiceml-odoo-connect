@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VoiceML CRM</title>
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        .hero { background: linear-gradient(135deg, #875A7B 0%, #6d4a63 100%); color: white; padding: 60px 0; }
+        .feature-icon { font-size: 2.5rem; color: #875A7B; margin-bottom: 1rem; }
+        .screenshot { border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0; }
+        .section { padding: 40px 0; }
+        .bg-light-custom { background-color: #f8f5f7; }
+    </style>
+</head>
+<body>
+
+<!-- Hero Section -->
+<div class="hero text-center">
+    <div class="container">
+        <h1 class="display-4 font-weight-bold">VoiceML CRM</h1>
+        <p class="lead">Link VoiceML calls to CRM leads and opportunities</p>
+        <p>Automatically connect your phone calls to the right CRM records, track call history, and never lose context of customer conversations.</p>
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="section">
+    <div class="container">
+        <h2 class="text-center mb-5">Key Features</h2>
+        <div class="row">
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128222;</div>
+                <h4>Automatic Call Linking</h4>
+                <p>When a call ends, it automatically links to the matching lead or opportunity based on the phone number. Ambiguous matches stay unlinked for manual review.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128203;</div>
+                <h4>Call History on Leads</h4>
+                <p>See the complete call history directly on any lead or opportunity. The VoiceML Calls button shows all related calls with status and duration.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#9742;</div>
+                <h4>Call via Callback</h4>
+                <p>Ring your configured phone first, then dial the lead. The call links directly to the record, even when multiple leads share the same number.</p>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128172;</div>
+                <h4>Chatter Integration</h4>
+                <p>Linked call status and duration appear in the lead's chatter, keeping your team informed of all customer interactions.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128221;</div>
+                <h4>Call Summaries</h4>
+                <p>When call transcription is enabled, the latest call summary appears on the lead's VoiceML tab for quick context.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#10133;</div>
+                <h4>Create Leads from Calls</h4>
+                <p>Turn an unlinked call into a new CRM lead with a single click, under your normal CRM permissions.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Screenshot Section -->
+<div class="section bg-light-custom">
+    <div class="container">
+        <h2 class="text-center mb-5">See It In Action</h2>
+        
+        <div class="row align-items-center mb-5">
+            <div class="col-md-6">
+                <h3>Call History on Opportunities</h3>
+                <p>The VoiceML Calls button on any lead or opportunity opens its complete call history. See every interaction, duration, and outcome at a glance.</p>
+                <ul>
+                    <li>Call count respects company and ownership rules</li>
+                    <li>Full transcripts available for recorded calls</li>
+                    <li>Latest call summary displayed on the VoiceML tab</li>
+                </ul>
+            </div>
+            <div class="col-md-6">
+                <img src="images/crm-lead.png" class="img-fluid screenshot" alt="CRM lead with VoiceML calls">
+            </div>
+        </div>
+        
+        <div class="row align-items-center mb-5">
+            <div class="col-md-6 order-md-2">
+                <h3>Automatic Link Matching</h3>
+                <p>When an unlinked call ends, VoiceML CRM automatically matches it to exactly one active lead or opportunity with the same number in your company.</p>
+                <ul>
+                    <li>Existing record links take precedence</li>
+                    <li>Won opportunities are excluded from matching</li>
+                    <li>Ambiguous matches stay unlinked for manual review</li>
+                </ul>
+            </div>
+            <div class="col-md-6 order-md-1">
+                <img src="images/call-log.png" class="img-fluid screenshot" alt="Call log with CRM linking">
+            </div>
+        </div>
+        
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h3>Contact-Centric View</h3>
+                <p>All calls are logged on the contact record, giving you a complete history of every interaction with your customers and prospects.</p>
+            </div>
+            <div class="col-md-6">
+                <img src="images/contact.png" class="img-fluid screenshot" alt="Contact with call history">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- How It Works Section -->
+<div class="section">
+    <div class="container">
+        <h2 class="text-center mb-5">How It Works</h2>
+        <div class="row">
+            <div class="col-md-3 text-center mb-4">
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">1</div>
+                <h5 class="mt-3">Receive or Make a Call</h5>
+                <p>Calls come in through VoiceML Connector or are placed from the browser phone or click-to-call.</p>
+            </div>
+            <div class="col-md-3 text-center mb-4">
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">2</div>
+                <h5 class="mt-3">Automatic Matching</h5>
+                <p>The system matches the caller's number to active leads and opportunities in your company.</p>
+            </div>
+            <div class="col-md-3 text-center mb-4">
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">3</div>
+                <h5 class="mt-3">Link & Log</h5>
+                <p>The call links to the matching record and appears in its history and chatter.</p>
+            </div>
+            <div class="col-md-3 text-center mb-4">
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">4</div>
+                <h5 class="mt-3">Full Context</h5>
+                <p>Your team sees the complete call history whenever they open the lead or opportunity.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Requirements Section -->
+<div class="section bg-light-custom">
+    <div class="container">
+        <h2 class="text-center mb-4">Requirements</h2>
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <ul class="list-group">
+                    <li class="list-group-item"><strong>VoiceML Connector</strong> — The base module must be installed and configured</li>
+                    <li class="list-group-item"><strong>CRM</strong> — Odoo's standard CRM module</li>
+                    <li class="list-group-item"><strong>Odoo 20.0 Community</strong> — Or Odoo 19.0 (separate branch)</li>
+                    <li class="list-group-item"><strong>VoiceML or Twilio account</strong> — Configured in VoiceML Connector settings</li>
+                </ul>
+                <p class="mt-3 text-muted">Users need access to both CRM and VoiceML to see linked calls.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CTA Section -->
+<div class="section text-center">
+    <div class="container">
+        <h2>Ready to Connect Your Calls to Your CRM?</h2>
+        <p class="lead">Install VoiceML CRM alongside VoiceML Connector and never lose track of customer conversations.</p>
+        <p class="text-muted">Part of the VoiceML Connector suite by VoiceTel Communications</p>
+    </div>
+</div>
+
+</body>
+</html>
