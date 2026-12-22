@@ -8,7 +8,7 @@
 ├── voiceml_crm/            optional Odoo add-on: calls on leads and opportunities
 ├── voiceml_twilio_phone/   optional Odoo add-on: Twilio's Voice JavaScript SDK for the browser phone
 ├── voiceml_relay/          the relay service (a separate Python package)
-├── docker/odoo/            Odoo 19.0 image with the voiceml package
+├── docker/odoo/            Odoo 20.0 image with the voiceml package
 ├── docker/odoo-test/       the same, plus Chrome for browser tests
 ├── compose.yaml            PostgreSQL + Odoo + relay for local development
 ├── requirements.txt        Python dependencies, generated from the manifests
@@ -23,7 +23,7 @@ and one test file. It depends on `crm` and `voiceml_connector` and extends
 `voiceml.call` through the hooks the connector leaves for it (`_voiceml_browser_origin`,
 `_voiceml_post_summary`, `_voiceml_click_to_call(number, record=…)`).
 
-The tooling comes from the OCA addons repository template (Odoo 19.0, ruff). The relay
+The tooling comes from the OCA addons repository template (Odoo 20.0, ruff). The relay
 shares the ruff configuration and is excluded from the Odoo-only pylint hooks.
 
 ### The browser phone's SDKs
@@ -60,7 +60,7 @@ The script verifies the tarball against npm's SHA-512 integrity value, copies th
 browser bundle and license byte for byte, and records the version in `VERSION`. The
 **VoiceML RTC SDK** workflow runs the updater's offline tests and verifies the pinned
 files of both SDKs (`--verify voiceml`, `--verify twilio`) against npm on pull requests
-and pushes to `19.0`. The **Browser SDK freshness** workflow compares both with npm
+and pushes to `20.0`. The **Browser SDK freshness** workflow compares both with npm
 `latest` daily (`--check`), without changing the files. Review the upstream release
 notes and run the browser tests before releasing: one of them checks that the bundle
 provides the `Device` and methods the phone uses.
@@ -94,7 +94,7 @@ is enough), or they are silently skipped.
 
 ### 2. Running the Odoo tests
 
-The suite needs Odoo 19.0 with the `crm` module, PostgreSQL, the `voiceml` package and,
+The suite needs Odoo 20.0 with the `crm` module, PostgreSQL, the `voiceml` package and,
 for the browser tests, Chrome and `websocket-client`. The two Dockerfiles provide all of
 it:
 
@@ -137,8 +137,7 @@ Each profile uses its own database on `vml-db`, dropped and recreated by name wi
 start clean. Each run prints its own totals, and they grow with almost every change:
 Odoo ends with `0 failed, 0 error(s) of N tests` for the profile, and the browser steps
 print Hoot's `Passed N tests` for the connector and for `voiceml_twilio_phone`. On
-2026-12-22 that was 362 Odoo tests and 209 browser tests (198 in the connector, 11 in
-the add-on) under each profile.
+2026-12-22 that was 356 Odoo tests and 210 browser tests under each profile.
 
 The Odoo test containers use `--rm` and remove themselves on exit. Once you no longer
 need the test databases on `vml-db` (including for translation export below), drop the
@@ -159,19 +158,10 @@ the manifest); the others take the latest. Raise the minimum in the manifest whe
 code needs a newer one.
 
 Use Python 3.12 for local development. Odoo runs on its base image's Python:
-`docker/odoo/Dockerfile` builds on `odoo:19.0`, which runs Python 3.12 (3.12.3 on the
-pinned image). Odoo CI uses the Python of OCA's pinned images: on `19.0` that is Python
-3.10 (`py3.10-odoo19.0` and `py3.10-ocb19.0`). Python 3.10 is end-of-life (2026-10-01)
-and treated as legacy / best-effort; it stays in Odoo CI only because those are OCA's
-Odoo 19 images, not because we target 3.10 for new deployments.
-
-The `production images` workflow also builds the actual Odoo production image and its
-derived browser-test image, then runs both provider profiles from that artifact. It
-checks production dependency imports, the declared VoiceML Python SDK and non-root
-execution. A second job builds the relay image and checks its imports, runtime user,
-HTTP health endpoint and Docker healthcheck, and validates `docker compose config`.
-These gates catch image-only dependency, entrypoint and health-check regressions that
-the OCA and hosted-Python jobs cannot see.
+`docker/odoo/Dockerfile` builds on `odoo:20.0`, which runs Python 3.12 (3.12.3 on the
+pinned image), and Odoo CI on `20.0` also runs Python 3.12 from OCA's pinned
+`py3.12-odoo20.0` and `py3.12-ocb20.0` images. Python 3.10 (end-of-life 2026-10-01) is
+legacy / best-effort: it is not used by Odoo CI or the Odoo image on this branch.
 
 To check coexistence with Odoo's Twilio SMS module, install both:
 `-i voiceml_connector,sms_twilio`.
@@ -418,7 +408,7 @@ docker run --rm --user root --entrypoint odoo --network vml-test \
   i18n export -c /tmp/odoo-i18n.conf -d test_voiceml -o - voiceml_crm > /tmp/voiceml_crm.pot
 ```
 
-On a push to the `19.0` branch, the OCB entry of the `tests` workflow exports the
+On a push to the `20.0` branch, the OCB entry of the `tests` workflow exports the
 templates of every module and uploads the tracked ones. The **Publish translation
 templates** workflow then commits them, when it has a push token (`GIT_PUSH_TOKEN`) and
 the tested commit is still the tip of the branch.
