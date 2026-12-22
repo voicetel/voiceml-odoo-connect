@@ -87,3 +87,22 @@ class TestClient(VoiceMLCase):
             "client error",
             client.error_message(self.env, voiceml.ConfigurationError("bad")),
         )
+
+    def test_raw_sdk_details_are_logged_not_shown(self):
+        detail = f"https://api.example.com/?secret={API_KEY}"
+        cases = (
+            (
+                voiceml.ApiError(detail, status_code=400),
+                "The provider refused the request.",
+            ),
+            (voiceml.ConfigurationError(detail), "VoiceML client error."),
+        )
+        for exc, expected in cases:
+            with self.subTest(exc=type(exc).__name__):
+                with self.assertLogs(
+                    "odoo.addons.voiceml_connector.tools.client", "DEBUG"
+                ) as logs:
+                    message = client.error_message(self.env, exc)
+                self.assertEqual(message, expected)
+                self.assertNotIn(API_KEY, message)
+                self.assertIn(API_KEY, "\n".join(logs.output))
