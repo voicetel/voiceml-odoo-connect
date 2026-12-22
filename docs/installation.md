@@ -12,7 +12,7 @@
 | For the browser phone on Twilio  | The optional `voiceml_twilio_phone` add-on, a signing key (API key) and a TwiML App on the account; browser microphone permission                                    |
 | For AI agents                    | `voiceml_relay` on a public `wss://` URL, and an OpenAI-compatible chat completions endpoint with its key                                                            |
 | For recorded-call analysis       | A model API with `/audio/transcriptions` and `/chat/completions`                                                                                                     |
-| Standard Odoo modules            | `base`, `mail`, `phone_validation`, `rpc`, `sms`, `web`; `crm` for the optional `voiceml_crm` add-on                                                                 |
+| Standard Odoo modules            | `base`, `bus`, `mail`, `phone_validation`, `rpc`, `sms`, `web`; `crm` for the optional `voiceml_crm` add-on                                                          |
 
 Calls, click-to-call, the browser phone, voicemail, SMS and recorded-call analysis work
 without the relay. Only AI agents need it.
@@ -27,7 +27,8 @@ docker compose up --build
 ```
 
 - Odoo listens on `http://localhost:8069`; the repository is mounted as an addons path,
-  so `voiceml_connector` and `voiceml_crm` appear in the Apps list.
+  so `voiceml_connector`, `voiceml_crm` and `voiceml_twilio_phone` appear in the Apps
+  list.
 - The relay listens on port 8765. It exits at start until `RELAY_ODOO_API_KEY` is set
   (see [Mint the relay's API key](#mint-the-relays-api-key)); set `RELAY_ODOO_DB` to
   your database name as well.
@@ -53,13 +54,18 @@ stack can only receive calls through a tunnel or a reverse proxy.
    removed by pip; `docker/odoo/Dockerfile` shows the working install:
 
    ```dockerfile
-   FROM odoo:20.0
+   FROM odoo:20.0@sha256:6db78f0b6876775dca62bd693b847e589b0c6b9c49ff5dea3a805c0f614d0655
    USER root
+   # typing_extensions comes from a Debian package pip cannot uninstall
+   COPY odoo-requirements.txt /tmp/odoo-requirements.txt
    RUN pip install --no-cache-dir --break-system-packages --ignore-installed \
-           "typing_extensions>=4.16" \
-       && pip install --no-cache-dir --break-system-packages voiceml==0.9.9 packaging
+           --require-hashes -r /tmp/odoo-requirements.txt
    USER odoo
    ```
+
+   `docker/odoo/odoo-requirements.txt` is compiled with hashes from
+   `docker/odoo/odoo-requirements.in`, which pins `typing_extensions>=4.16`,
+   `packaging`, `setuptools==68.2.2` and `voiceml==0.9.9`.
 
 3. Update the Apps list and install **VoiceML Connector**.
 4. Optionally install **VoiceML CRM**. It needs Odoo's **CRM** app and installs it if it
@@ -71,9 +77,12 @@ stack can only receive calls through a tunnel or a reverse proxy.
    [Configuration](configuration.md#7-the-browser-phone).
 
 Installing the connector creates four groups, two technical users
-(`__voiceml_webhook__`, inactive; `__voiceml_relay__`, active with no password), four
-scheduled jobs (listed in [Architecture](architecture.md#scheduled-jobs)) and the list
-of agent tools.
+(`__voiceml_webhook__`, inactive; `__voiceml_relay__`, active with no password), eight
+scheduled jobs and the list of agent tools. The jobs download recordings and voicemail,
+read call prices, ask for missing SMS delivery receipts, transcribe and summarize
+recorded calls, end browser conferences whose host did not join, redirect queue callers
+whose wait timed out, clean up expired detached SMS media, and load SIP configurations;
+see [Architecture](architecture.md#scheduled-jobs).
 
 If you also use Odoo's `sms_twilio` module, both can be installed together. Companies
 with **Send SMS via VoiceML** switched on use this module; every other company keeps its
@@ -202,7 +211,8 @@ curl -i https://relay.example.com/anything      # 404
 
 The `403` comes from the relay itself: a request without exactly one well-formed
 `X-Twilio-Signature` header is refused before Odoo is asked. A `503` on `/ws/<id>` means
-the relay could not reach Odoo, or its session cap is reached.
+the relay could not reach Odoo, its session cap is reached, or too many signature checks
+are waiting. A `429` means signature checks came too fast, from one source or in total.
 
 ## After installing
 
@@ -358,6 +368,9 @@ What is different on Odoo 20:
 - The access rights and the rules on which records a user sees are one list,
   `security/ir.access.csv`. It is updated with the module.
 
+A database that is already on Odoo 20 gets, with the update to 20.0.2.37.0 or later, the
+two repairs described below under 19.0.2.34.0 and 19.0.2.35.0.
+
 ### Upgrading to 19.0.1.1.0
 
 This and the sections below are about updates on Odoo 19.
@@ -366,6 +379,25 @@ Upgrading to 19.0.1.1.0 runs a migration that updates the "own calls" record rul
 existing databases, so that ring-group members can read the calls that rang them. The
 rule is loaded once and never overwritten by a plain module update, which is why a
 migration carries the change. New databases get the rule at installation.
+
+### Upgrading to 19.0.2.35.0
+
+The migration gives automatically created SMS contacts their company. A contact named
+after its number, with no company, whose texts through the connector all belong to one
+company, is moved to that company. Named contacts, and numbers that texted more than one
+company, are left as they are.
+
+### Upgrading to 19.0.2.34.0
+
+The migration leaves one default caller ID per company before the module adds a unique
+index on it. A validated caller ID wins over an unvalidated one; otherwise the oldest
+stays the default. Check the default caller ID of each company after the upgrade.
+
+### Upgrading to 19.0.2.8.0
+
+The migration puts the texts sent and received before 19.0.2.8.0 in the browser phone's
+conversations by naming their number. A text whose number it cannot name stays out of
+them.
 
 ### Upgrading to 19.0.2.2.0
 
@@ -408,8 +440,11 @@ After the upgrade:
    Calls to Odoo** to move the app to the new address, `/voiceml/webhook/phone/app`.
 3. The upgrade changes nothing on the provider. A SIP domain that **Route Calls**
    pointed at `/voiceml/webhook/sip` keeps that voice URL, which Odoo no longer answers,
-   and the SIP credentials stay on the account. Change or remove them in the provider's
-   console.
+   and the SIP credentials stay on the account. From 19.0.2.38.0, load them with **Load
+   SIP Configuration** and change or delete them under **VoiceML › Configuration › SIP ›
+   Domains** and **Credential Lists** (see [SIP](sip.md)), or do so in the provider's
+   console. Their passwords cannot be read back: give a phone a new one with **New
+   Password**.
 
 Phone favorites that the SIP phone stored in the browser move to the browser phone: the
 upgrade records where they were, and each browser moves its own the first time it signs

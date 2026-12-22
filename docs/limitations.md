@@ -1,7 +1,10 @@
 # Known limitations
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.17.0.
+page describes the current version, 20.0.2.38.0 on the
+[20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch (19.0.2.38.0
+on the [19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch, for
+Odoo 19).
 
 ## Status
 
@@ -16,11 +19,16 @@ providers, under both provider profiles. Live provider verification is complete.
   calls do not go out over a BYOC trunk.
 - **No desk-phone provisioning.** Enter the extension, the domain and the password in
   the phone. VoiceML's activation codes are made in its portal.
+- **The provider is the source of truth for SIP.** A change made at the provider reaches
+  Odoo only with **Load SIP Configuration**, **Sync Account** or the schedule, which
+  loads at most every hour and is off at first. An extension of digits has at most six.
+  Whether a device is registered is shown on VoiceML only; Twilio does not say it. See
+  [SIP](sip.md).
 - **No calls to extensions.** The browser phone dials phone numbers, formatted to E.164
-  from the company's country, and colleagues by name; there are no internal extensions
-  or feature codes. A user is reached through a number routed to them, a menu option, a
-  ring group, an agent's transfer, or a colleague's call or transfer from the browser
-  phone.
+  from the company's country, and colleagues by name; it cannot dial a SIP extension,
+  and there are no feature codes. A user is reached through a number routed to them, a
+  menu option, a ring group, an agent's transfer, or a colleague's call or transfer from
+  the browser phone.
 - **Conferences are bounded and host-controlled.** There are at most ten participants.
   The host's departure ends the room; a guest's does not. A host who never confirms a
   join is cleaned up after five minutes, and an ignored browser invitation expires after
@@ -198,6 +206,10 @@ providers, under both provider profiles. Live provider verification is complete.
 - **Internal calls need the TwiML App's status callback.** After the upgrade to
   19.0.2.2.0, press **Route Browser Calls to Odoo** again; until then an internal call
   may keep a status short of its final one.
+- **Video calls are between colleagues, on VoiceML only.** They need the company's
+  **Video Calls Between Colleagues** switch. The two browsers exchange picture and sound
+  directly, so a video call is not recorded, and a company whose **Record Browser
+  Calls** is **Always** is not offered video calls.
 - **Older calls are not marked Missed.** A call logged before the **Missed** field
   existed, that nobody answered, whose caller left no voicemail and whose leg completed,
   shows as Answered in the panel's recent calls.
@@ -298,8 +310,9 @@ providers, under both provider profiles. Live provider verification is complete.
 - **No path prefix.** The relay answers only `/ws/<company id>` and `/health`, and Odoo
   accepts only a Relay URL that leads straight to `/ws/<company id>`. Serve the relay at
   the root of its own host name.
-- **No local spool.** If Odoo stays unreachable for about a minute and a half after a
-  call, that call's transcript is lost.
+- **No local spool.** If Odoo stays unreachable for about a minute and a quarter after a
+  call (15 seconds for the summary, then 60 seconds to deliver it), that call's
+  transcript is lost.
 - **Summaries can be empty** when the language model endpoint rejects the `max_tokens`
   parameter. A call in which the caller never spoke has no summary.
 - **At most 64 caller events wait** for their turn in one session; further ones are
@@ -314,10 +327,11 @@ providers, under both provider profiles. Live provider verification is complete.
 Under the VoiceML profile, `press_keys`, `switch_language`, per-agent speech providers,
 `interruptible` and `speechTimeout` are not available, and under the Twilio profile the
 tone when a browser recording starts is not sent. The browser phone works the same on
-both providers except for hold: on Twilio it is a hold queue, which is also the second
-line during a call, with no switching and no **Hold and dial**. A Twilio company needs
-the optional `voiceml_twilio_phone` add-on, which ships Twilio's SDK; without it a
-Twilio company has no browser phone and **Call** places a click-to-call by callback. See
+both providers except for hold and video: on Twilio hold is a hold queue, which is also
+the second line during a call, with no switching and no **Hold and dial**, and video
+calls between colleagues are VoiceML only. A Twilio company needs the optional
+`voiceml_twilio_phone` add-on, which ships Twilio's SDK; without it a Twilio company has
+no browser phone and **Call** places a click-to-call by callback. See
 [Provider profiles](provider-profiles.md) and [Browser phone](browser-phone.md).
 
 ## Administration

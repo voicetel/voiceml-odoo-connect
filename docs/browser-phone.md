@@ -49,12 +49,17 @@ providers):
    readable by system administrators only.
 3. Enter the **TwiML App SID** (`AP` and 32 hexadecimal digits) and press **Route
    Browser Calls to Odoo**. It sets the application's Voice URL to this Odoo's
-   `/voiceml/webhook/phone/app`, requested with `POST`. With the field empty, the button
-   creates an application on the account, named "Odoo browser phone: _company_", and
-   fills the field in. Odoo's base URL must be `https://`.
+   `/voiceml/webhook/phone/app`, and its status callback to
+   `/voiceml/webhook/call-status`, both requested with `POST`. With the field empty, the
+   button creates an application on the account, named "Odoo browser phone: _company_",
+   and fills the field in. Odoo's base URL must be `https://`.
 4. Give each user a caller ID the destination recognises: their own **Outgoing Caller
    ID**, validated and belonging to the company, or the company's default caller ID.
    Odoo checks it again on every call.
+
+The same block holds **Record Browser Calls** and **Tone When Recording Starts** (see
+[Recording](#recording)), **Video Calls Between Colleagues** (see
+[Video calls](#video-calls)) and **Call Parking** (see [Call parking](#call-parking)).
 
 On a Twilio company, install `voiceml_twilio_phone` as well; see
 [On a Twilio company](#on-a-twilio-company).
@@ -74,11 +79,11 @@ turn it on." and offers [practice](#practice-mode), which needs no setup.
 
 `res.users.voiceml_phone_registration()` answers the browser:
 
-| Situation                                            | Answer                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The user is not an internal user with VoiceML access | `{}`                                                                                                                                                                                                                                                                                                                                                                      |
-| The company's browser phone is not set up            | `{"sdk": <provider>, "practice": true}`: the phone icon, with "not set up" and [practice](#practice-mode)                                                                                                                                                                                                                                                                 |
-| Otherwise                                            | `{"sdk", "token", "held", "recording", "park_slots", "own_phone", "practice"}`: the SDK to load, a token, the call in the hold queue, the company's recording policy (`off`, `choice` or `always`), its number of [parking slots](#call-parking), whether the user has a **VoiceML Phone** (see [Calls from your phone](#calls-from-your-phone)), and `true` for practice |
+| Situation                                            | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The user is not an internal user with VoiceML access | `{}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| The company's browser phone is not set up            | `{"sdk": <provider>, "practice": true}`: the phone icon, with "not set up" and [practice](#practice-mode)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Otherwise                                            | `{"sdk", "token", "held", "recording", "video", "park_slots", "own_phone", "conference_invite", "queues", "practice"}`: the SDK to load, a token, the call in the hold queue, the company's recording policy (`off`, `choice` or `always`), whether [video calls](#video-calls) are offered, its number of [parking slots](#call-parking), whether the user has a **VoiceML Phone** (see [Calls from your phone](#calls-from-your-phone)), a pending [conference invitation](#participants-and-invitations), the user's [queues](#agent-pickup), and `true` for practice. With `favorites_from` the browser keys of favourites to move (see [Upgrading to 19.0.2.0.0](#upgrading-to-190200)), and with `dnd_until` the user's [Do Not Disturb](#do-not-disturb) while it is in force |
 
 The systray shows the phone icon for an answer with a `token` or with `practice`, so a
 VoiceML user always has it.
@@ -154,11 +159,11 @@ their browser phone is not rung. See [Call routing](call-routing.md#to-a-user).
 
 ### Tabs
 
-While the phone is ready and no call is on screen, the panel has five tabs, and a sixth,
-**Parked**, when the company has parking slots. During a call, and while the phone is
-not ready, it shows the keypad alone; during a call the **Messages** button shows the
-conversations beside it. After [Hold and dial](#hold-and-dial-voiceml) it shows the
-keypad tab.
+While the phone is ready and no call is on screen, the panel has five tabs, **Queues**
+for an agent of an active queue of the company, and **Parked** when the company has
+parking slots. During a call, and while the phone is not ready, it shows the keypad
+alone; during a call the **Messages** button shows the conversations beside it. After
+[Hold and dial](#hold-and-dial-voiceml) it shows the keypad tab.
 
 | Tab        | Content                                                                                                                         |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -167,6 +172,7 @@ keypad tab.
 | Favorites  | The starred numbers and colleagues. Click one to call it, or its star to remove it                                              |
 | Messages   | The user's conversations by text, with a badge counting the unread texts; see [Messages](#messages)                             |
 | Activities | The user's own call activities, by due date; see [Call activities](#call-activities)                                            |
+| Queues     | The waiting callers of the user's queues, with a badge counting them; see [Agent pickup](#agent-pickup)                         |
 | Parked     | The company's parking slots, with a badge counting the occupied ones; see [Picking up a parked call](#picking-up-a-parked-call) |
 
 Favourites are kept in this browser's local storage, up to 50, under a key per provider
@@ -176,7 +182,8 @@ recent calls. A colleague is kept as the person, `user:<id>`, not as a number. W
 tab opens, the panel asks `res.users.voiceml_phone_colleagues("", ids)` for the starred
 colleagues' names and statuses, and lists each with its [status](#colleagues); one who
 cannot be rung, or who is no longer listed (for example after leaving the company), is
-shown but cannot be called.
+shown but cannot be called. The method answers at most 15 colleagues, by name: with more
+than 15 starred colleagues, those after the 15th are shown but cannot be called.
 
 ### The dial field
 
@@ -214,7 +221,8 @@ no colleague, and the contacts are still shown.
 `res.users.voiceml_phone_colleagues(query, ids=None)` answers the colleagues of the
 current user: active internal users of the current company with the VoiceML User group,
 other than the user, by name (`query`), or the users `ids` (the starred colleagues), at
-most 15, ordered by name. Each is `{id, name, status, presence}`. The panel shows the
+most 15, ordered by name. Each is `{id, name, status, presence, video}`, `video` saying
+whether a [video call](#video-calls) would ring their browser. The panel shows the
 status beside the name:
 
 | Status        | Label          | Meaning                                                                                                            | Can be called |
@@ -321,10 +329,11 @@ the last 24.
 While a call is on screen and the panel is closed, the systray shows the call's duration
 once it is connected, and a red **Hang up** button beside the phone icon. On a call that
 is still ringing in, the button rejects it. The phone icon also shows a bell for a
-ringing call and a pause sign for a call in the [hold queue](#hold-queue-twilio), and a
-red badge with the number of unread texts in all the user's [conversations](#messages),
-read as soon as the panel has its registration. In [practice](#practice-mode) it shows a
-**Practice** badge.
+ringing or [waiting](#a-call-waiting) call, a pause sign for a call in the
+[hold queue](#hold-queue-twilio), the users icon for a pending
+[conference invitation](#participants-and-invitations), and a red badge with the number
+of unread texts in all the user's [conversations](#messages), read as soon as the panel
+has its registration. In [practice](#practice-mode) it shows a **Practice** badge.
 
 ### Desktop alerts
 
@@ -565,7 +574,7 @@ conversation and a call activity) is placed as Odoo's click-to-call by callback,
 [Click-to-call](call-routing.md#click-to-call):
 
 1. The panel calls the method with the number, clears the dial field, and shows the
-   method's notice, "Calling you on _phone_".
+   method's notice, "Calling you on _phone_."
 2. The provider calls the user's **VoiceML Phone** first, from a company number, with
    the user's screening ("Press 1 to place your call.") when **Screen Calls** is on.
 3. Then the number is dialled, with the user's caller ID as for any click-to-call. The
@@ -603,8 +612,9 @@ calls. The colleague is rung like any [call to them](#calls-to-a-user).
    active internal user of the current company with the VoiceML User group, not the
    user, who can be rung there and has no **Do Not Disturb** in force. Anyone else is
    refused with "This colleague cannot take a call right now." It answers
-   `{ticket, to, colleague_id}`, `to` being the colleague's name; the ticket's
-   `voiceml.phone.call` row is **Internal** and names the colleague.
+   `{ticket, to, colleague_id, video}`, `to` being the colleague's name and `video`
+   whether it is a [video call](#video-calls); the ticket's `voiceml.phone.call` row is
+   **Internal** and names the colleague.
 2. The browser calls `device.connect({params: {To: "colleague", Ticket}})`. The platform
    routes a browser call by the token's application, so `To` only names the call; Odoo
    reads the ticket alone, with the same checks as for a number.
@@ -1236,11 +1246,12 @@ bubble to send one."
 Clicking a conversation opens it. `res.users.voiceml_phone_thread(number)` puts the
 number in E.164 form from the company's country ("… is not a valid phone number."
 otherwise) and answers `{number, name, partner_id, messages}`: the latest 50 texts,
-oldest first, each `{id, body, date, inbound, author, record}` with the body as plain
-text. The panel shows received texts on the left and sent ones on the right, each with
-its date and time. The back arrow ("All conversations") returns to the list. While no
-call is on screen, **Call this number** (the phone button) dials the number. **Number
-card** (the address-card icon) opens the conversation's [number card](#number-card).
+oldest first, each `{id, body, date, inbound, author, record, attachments}` with the
+body as plain text and the attachments the user may read. The panel shows received texts
+on the left and sent ones on the right, each with its date and time. The back arrow
+("All conversations") returns to the list. While no call is on screen, **Call this
+number** (the phone button) dials the number. **Number card** (the address-card icon)
+opens the conversation's [number card](#number-card).
 
 Opening a conversation marks it read up to its latest text, for that user and company
 only: other users keep their own unread counts. The marks are kept in `voiceml.sms.read`
@@ -1257,9 +1268,11 @@ A conversation is opened from:
 ### Sending a text
 
 The text box takes at most 1,600 characters; **Send the text** (the paper plane) sends
-it. `res.users.voiceml_phone_text(number, body)` trims the text, refuses an empty one
-("Write the text first.") and a longer one ("A text has at most 1600 characters."), and
-posts it as an SMS to the number on the conversation's record:
+it. `res.users.voiceml_phone_text(number, body, attachments=None)` trims the text,
+refuses an empty one without attachments ("Write the text first."), a longer one ("A
+text has at most 1600 characters."), and attachments in a company without **Send SMS via
+VoiceML** ("Attachments require VoiceML SMS for this company."), and posts it as an SMS
+to the number on the conversation's record:
 
 1. **The record of the conversation's latest text** the user may read, when it still
    exists and can take an SMS. A conversation with a lead therefore stays on the lead.
@@ -1276,15 +1289,17 @@ the conversation read, and the answer is the conversation again, which the panel
 ### A new text
 
 When the SMS webhook posts a received text, Odoo sends the bus notification
-`voiceml_phone/sms` with `{number}`, the sender's number, to every internal VoiceML user
-of the company. Each panel then:
+`voiceml_phone/sms`, with no payload, to every internal VoiceML user of the company.
+Each panel then:
 
-- **with that conversation open** and the panel open, reads the conversation again; the
-  text appears there and is read;
-- **otherwise** reads the unread count again (`res.users.voiceml_phone_unread()`, the
-  sum over the conversations), reads the list again when it is on screen, and, when the
-  count went up, shows "New text." The notification carries no number: a text the user
-  may not read changes no count and shows nothing.
+- **with messages on screen** (the **Messages** tab, or the conversations beside a call,
+  in an open panel), reads the open conversation again, or the list when no conversation
+  is open; a text in the open conversation appears there and is read;
+- **in every case** reads the unread count again (`res.users.voiceml_phone_unread()`,
+  the sum over the conversations), and, when the count went up, shows "New text."
+
+The notification carries no number: a text the user may not read changes no count and
+shows nothing.
 
 The unread counts show on the **Messages** tab and on the [systray](#the-systray) icon.
 
@@ -1312,7 +1327,7 @@ conversation open beside it stays open, on the **Messages** tab.
   - A message has at most 1,000 characters and is shown as plain text.
   - A colleague who answered on their phone has no messages: "Your colleague is on their
     phone: it shows no messages." Calls with numbers, conferences and practice have no
-    such button. It needs version 0.9.9 or later of the `voiceml` Python package.
+    such button.
 - **Pictures and attachments.** Received images and supported media are native
   attachments on the conversation's record (see
   [What is posted](sms.md#what-is-posted)). Images show inline; other allowed formats
@@ -1366,7 +1381,7 @@ card."
   | Email          | When the contact has an email address                     | Odoo's mail composer, in a dialog, on the contact, with the contact as recipient                                  |
   | Open contact   | When the card names a contact                             | The contact's form in a dialog                                                                                    |
   | Create contact | When no contact has the number; not when several share it | A new contact's form in a dialog, with the number as its phone                                                    |
-  | Log a call     | Always                                                    | The form for a call made elsewhere; see [Logging a call by hand](#logging-a-call-by-hand)                         |
+  | Log a call     | Unless several contacts share the number                  | The form for a call made elsewhere; see [Logging a call by hand](#logging-a-call-by-hand)                         |
 
 - **History.** The latest twelve calls and texts with the number that the user may read,
   newest first. A call is one of the calls of the current company from or to the number
@@ -1533,6 +1548,7 @@ registration answers `practice: true` to every VoiceML user.
 | Transfer, to a number or a colleague                                                                                                               | Says "Practice: the call would be transferred now." and ends the practice call                                                                                                       |
 | The attended transfer's join                                                                                                                       | Says "Practice: the two calls would be joined now." and ends both practice calls                                                                                                     |
 | Parking, recording, calls from the user's phone                                                                                                    | Off: no **Parked** tab, no **Park** or **Record** button, no **Place calls from your phone**                                                                                         |
+| A conference                                                                                                                                       | Not available: **Start a conference** is disabled                                                                                                                                    |
 | The call log                                                                                                                                       | Nothing is logged: no `voiceml.call`, no `voiceml.phone.call`, no chatter note. Practice calls are not in **Recent** or **VoiceML › Calls**                                          |
 
 The rest of the panel works on real records. The caller card, the messages, the number
@@ -1670,9 +1686,9 @@ The panel of a following tab says "The phone is in another tab.", with a green d
 that tab's phone is ready. Between calls it says "Calls ring and are answered there; a
 Call button here dials through it." and offers **Use this tab**. It has neither the
 [header](#the-header)'s buttons nor the panel's [tabs](#tabs): the keypad, the recent
-calls, the favourites, the messages, the parked calls and the activities, the ringer,
-practice, Do Not Disturb, desktop alerts and the audio view are in the tab with the
-phone.
+calls, the favourites, the messages, the queues, the parked calls and the activities,
+the ringer, practice, Do Not Disturb, desktop alerts and the audio view are in the tab
+with the phone.
 
 The tab with the phone tells the others what its call is doing: its state, the caller as
 the [caller card](#the-caller-card) names them, the duration, mute and hold, the other
@@ -1774,10 +1790,7 @@ participant list read-only; their ordinary **Hang up** leaves only their own leg
 
 ### Events, recording and tabs
 
-Signed `/voiceml/webhook/queue/answered/<id>` and `/queue/agent-left/<id>` callbacks
-link the answered agent and handle `DialCallStatus`/`DialBridged`, including no-answer
-fallback and preservation of hold, park and conference redirects. Signed
-`/voiceml/webhook/phone/conference/<id>` callbacks carry `ConferenceSid`,
+Signed `/voiceml/webhook/phone/conference/<id>` callbacks carry `ConferenceSid`,
 `FriendlyName`, `CallSid` and `ParticipantLabel`. Conference start/end and participant
 join/leave/mute/hold events update the room and its participants; call-status events
 update the corresponding call log. A host leave or conference end marks the room and all
@@ -1785,7 +1798,8 @@ its browser rows done. A guest leave closes that guest's row without ending the 
 Terminal provider statuses release capacity, and ignored invitations expire even when
 the invitee never opens the panel.
 
-When the company's recording policy requires it, the room is recorded from the start.
+When the host's call is recorded (by its number's **Record User Calls**, or under
+**Always**), the room is recorded from the start.
 `/voiceml/webhook/phone/conference-recording/<id>` stores the completed recording as the
 host call's **Conference Recording**, separate from its **Recording After Transfer**,
 and schedules its download. A following tab shows that the other tab is in a conference
@@ -1852,6 +1866,11 @@ Intentional hold, park and conference redirects preserve those control sessions;
 redirect alone is not treated as the end of the call. Lock contention is retried rather
 than decided from stale state. Ending the agent row finishes the queue entry.
 
+Signed `/voiceml/webhook/queue/answered/<id>` and
+`/voiceml/webhook/queue/agent-left/<id>` callbacks link the answered agent and handle
+`DialCallStatus`/`DialBridged`, including no-answer fallback and preservation of hold,
+park and conference redirects.
+
 Queue changes notify the agents' panels through `voiceml_phone/queue`. Practice mode
 cannot pick up a real queue call, and a following tab leaves the Queues tab and audio in
 the tab with the phone. Initial number webhooks and fallback callbacks replay their
@@ -1896,7 +1915,7 @@ is recorded by the company: it cannot be stopped." A user stops only the recordi
 started. Under **Off**, a request to record is refused: "This company does not record
 browser calls."
 
-**Several recordings per call.** Every start makes a **Browser Recording**
+**Several recordings per call.** Every start makes a **Call Recording**
 (`voiceml.call.recording`) on the call log entry: its SID, the recorded leg, who started
 it, whether the company's policy started it, its status (Recording, Stopped, Completed,
 Absent, Failed) and duration from the provider's callback, and the downloaded audio. The
@@ -1908,29 +1927,29 @@ User Calls), **Recording After Transfer** and **Conference Recording**.
 
 ## Webhooks
 
-| Route                                                   | Provider's request                                                     | Odoo's answer                                                                                                                                                              |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /voiceml/webhook/phone/app`                       | The TwiML App's Voice URL, when a browser leg calls                    | `<Dial …><Number …>` for a dial ticket, the colleague's `<Dial>` (as any call to them) for an internal one, `<Dial><Queue>` for a resume or pick-up ticket, or `<Hangup/>` |
-| `POST /voiceml/webhook/phone/status`                    | Call progress events of the leg a browser call dialed                  | `204`, after the call is logged and updated                                                                                                                                |
-| `POST /voiceml/webhook/phone/dial`                      | The `<Dial>` action of a browser leg                                   | An empty `<Response/>`: the browser leg ends                                                                                                                               |
-| `POST /voiceml/webhook/phone/message/<id>`              | What a browser leg's SDK sends (`UserDefinedMessageSubscriptions`)     | Nothing; the message is passed to the colleague's browser leg                                                                                                              |
-| `POST /voiceml/webhook/phone/hold/<id>`                 | The hold queue's wait URL (hold on Twilio)                             | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` once the hold is over                                                                                         |
-| `POST /voiceml/webhook/phone/held/<id>`                 | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                            |
-| `POST /voiceml/webhook/phone/park/<id>`                 | A parking slot's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` after three minutes, for another leg, or for a call that has ended                                            |
-| `POST /voiceml/webhook/phone/unparked/<id>`             | A parking slot's action, when the party leaves it                      | After the timeout, the `<Dial>` of a call to the user who parked it (as any call to them); otherwise `<Hangup/>`                                                           |
-| `POST /voiceml/webhook/phone/transfer/<id>`             | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                                                            |
-| `POST /voiceml/webhook/phone/transferred/<id>`          | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                              |
-| `POST /voiceml/webhook/phone/joined/<id>`               | The recording status callback of an attended transfer's room           | `204`. When the recording is completed, stores it as the caller's call's **Recording After Transfer** and schedules the download                                           |
-| `POST /voiceml/webhook/phone/conference/<id>`           | Signed conference and participant events                               | `204` after reconciling the room, participant state and call log; a host leave or conference end finishes the room                                                         |
-| `POST /voiceml/webhook/phone/conference-recording/<id>` | The recording status callback of a conference room                     | `204`. On completion, stores the recording as the host call's **Conference Recording** and schedules the download                                                          |
-| `POST /voiceml/webhook/queue/wait/<id>`                 | A queue caller's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, with position when available; `<Leave/>` at timeout; ringing/active polls hold rather than tear down the agent call         |
-| `POST /voiceml/webhook/queue/left/<id>`                 | The Enqueue action when a caller leaves the queue                      | Handles QueueResult: bridged, hangup, leave, error, queue-full, system-error and redirects; fallback retries replay stored TwiML                                           |
-| `POST /voiceml/webhook/queue/agent/<id>`                | The signed URL fetched after call-specific dequeue                     | `<Dial><Client>` for the selected agent and exact caller, with answered status callback and remaining wait as timeout                                                      |
-| `POST /voiceml/webhook/queue/answered/<id>`             | The selected agent's answered status callback                          | `204`. Links the agent row and assigns the call log through the normal inbound-control check, even with recording off                                                      |
-| `POST /voiceml/webhook/queue/agent-left/<id>`           | The agent Client leg's Dial action                                     | Handles `DialCallStatus`/`DialBridged`: answer and final status, no-answer fallback, and preservation of hold, park and conference redirects                               |
-| `POST /voiceml/webhook/queue/fallback/<id>`             | The signed fallback destination used by the timeout cron               | Returns the stored fallback document, or creates it once; retries replay the exact TwiML without new side effects                                                          |
-| `POST /voiceml/webhook/phone/recording/<id>`            | The recording status callback of a browser call's recording            | `204`. Only for a browser leg of this call: notes the recording and its status and duration, and schedules the download when it is completed                               |
-| `POST /voiceml/webhook/twilio/app`                      | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                                   |
+| Route                                                   | Provider's request                                                     | Odoo's answer                                                                                                                                                                                                        |
+| ------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /voiceml/webhook/phone/app`                       | The TwiML App's Voice URL, when a browser leg calls                    | `<Dial …><Number …>` for a dial ticket, the colleague's `<Dial>` (as any call to them) for an internal one, `<Dial><Queue>` for a resume or pick-up ticket, or `<Hangup/>`                                           |
+| `POST /voiceml/webhook/phone/status`                    | Call progress events of the leg a browser call dialed                  | `204`, after the call is logged and updated                                                                                                                                                                          |
+| `POST /voiceml/webhook/phone/dial`                      | The `<Dial>` action of a browser leg                                   | An empty `<Response/>`: the browser leg ends                                                                                                                                                                         |
+| `POST /voiceml/webhook/phone/message/<id>`              | What a browser leg's SDK sends (`UserDefinedMessageSubscriptions`)     | Nothing; the message is passed to the colleague's browser leg                                                                                                                                                        |
+| `POST /voiceml/webhook/phone/hold/<id>`                 | The hold queue's wait URL (hold on Twilio)                             | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` once the hold is over                                                                                                                                   |
+| `POST /voiceml/webhook/phone/held/<id>`                 | The hold queue's action, when the party leaves it (hold on Twilio)     | The user's voicemail, a goodbye, or `<Hangup/>`                                                                                                                                                                      |
+| `POST /voiceml/webhook/phone/park/<id>`                 | A parking slot's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, or `<Leave/>` after three minutes, for another leg, or for a call that has ended                                                                                      |
+| `POST /voiceml/webhook/phone/unparked/<id>`             | A parking slot's action, when the party leaves it                      | After the timeout, the `<Dial>` of a call to the user who parked it (as any call to them); otherwise `<Hangup/>`                                                                                                     |
+| `POST /voiceml/webhook/phone/transfer/<id>`             | The transferred party's leg, redirected there by Odoo's call update    | The colleague's `<Dial>` (as any call to them), `<Dial><Number>` for a number, or `<Hangup/>` for any other leg                                                                                                      |
+| `POST /voiceml/webhook/phone/transferred/<id>`          | The `<Dial>` action of a transfer to a number                          | When nobody took it, the unavailable message, then the transferring user's voicemail (inbound) or a goodbye (outbound); otherwise `<Hangup/>`                                                                        |
+| `POST /voiceml/webhook/phone/joined/<id>`               | The recording status callback of an attended transfer's room           | `204`. When the recording is completed, stores it as the caller's call's **Recording After Transfer** and schedules the download                                                                                     |
+| `POST /voiceml/webhook/phone/conference/<id>`           | Signed conference and participant events                               | An empty `<Response/>` after reconciling the room, participant state and call log; a host leave or conference end finishes the room. `204` for a room the company does not have, or whose name or SID does not match |
+| `POST /voiceml/webhook/phone/conference-recording/<id>` | The recording status callback of a conference room                     | `204`. On completion, stores the recording as the host call's **Conference Recording** and schedules the download                                                                                                    |
+| `POST /voiceml/webhook/queue/wait/<id>`                 | A queue caller's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, with position when available; `<Leave/>` at timeout; ringing/active polls hold rather than tear down the agent call                                                   |
+| `POST /voiceml/webhook/queue/left/<id>`                 | The Enqueue action when a caller leaves the queue                      | Handles QueueResult: bridged, hangup, leave, error, queue-full, system-error and redirects; fallback retries replay stored TwiML                                                                                     |
+| `POST /voiceml/webhook/queue/agent/<id>`                | The signed URL fetched after call-specific dequeue                     | `<Dial><Client>` for the selected agent and exact caller, with answered status callback and remaining wait as timeout                                                                                                |
+| `POST /voiceml/webhook/queue/answered/<id>`             | The selected agent's answered status callback                          | `204`. Links the agent row and assigns the call log through the normal inbound-control check, even with recording off                                                                                                |
+| `POST /voiceml/webhook/queue/agent-left/<id>`           | The agent Client leg's Dial action                                     | Handles `DialCallStatus`/`DialBridged`: answer and final status, no-answer fallback, and preservation of hold, park and conference redirects                                                                         |
+| `POST /voiceml/webhook/queue/fallback/<id>`             | The signed fallback destination used by the timeout cron               | Returns the stored fallback document, or creates it once; retries replay the exact TwiML without new side effects                                                                                                    |
+| `POST /voiceml/webhook/phone/recording/<id>`            | The recording status callback of a browser call's recording            | `204`. Only for a browser leg of this call: notes the recording and its status and duration, and schedules the download when it is completed                                                                         |
+| `POST /voiceml/webhook/twilio/app`                      | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 | The same as `/voiceml/webhook/phone/app`                                                                                                                                                                             |
 
 They follow [the common webhook rules](webhooks.md#common-behaviour): `POST` only, the
 signature checked first, an empty `403` on any doubt. Each request carries the company's
@@ -1959,8 +1978,8 @@ call.
   transfer actions answer only VoiceML users. `action_browser_call` refuses a caller ID
   that is not validated and of the current company, and falls back to the company
   default. `voiceml_phone_colleagues` answers only VoiceML users, with the name, id,
-  status and presence of colleagues only. `action_browser_transfer` and
-  `action_browser_call` check the colleague they are given (active, internal, of the
+  status, presence and video availability of colleagues only. `action_browser_transfer`
+  and `action_browser_call` check the colleague they are given (active, internal, of the
   current company, a VoiceML user, reachable there and not in Do Not Disturb, not the
   user) whatever the list showed. `voiceml_phone_identify` answers only VoiceML users,
   and names an active internal VoiceML user only from an identity of the same database
@@ -2012,9 +2031,9 @@ call.
   and host name, never the participant list.
 - **Parking notifications** (`voiceml_phone/parked`) carry nothing: the panel reads the
   slots again.
-- **Text notifications** (`voiceml_phone/sms`) carry the sender's number only, and go to
-  every internal VoiceML user of the company; the panel then asks Odoo, which answers
-  with the texts that user may read.
+- **Text notifications** (`voiceml_phone/sms`) carry nothing, and go to every internal
+  VoiceML user of the company; the panel then asks Odoo, which answers with the texts
+  that user may read.
 - **Read marks** (`voiceml.sms.read`) are readable and writable by system administrators
   only; the panel's methods write the current user's own marks, in the current company.
 - **Browser recordings** (`voiceml.call.recording`) are readable by the VoiceML users
@@ -2199,7 +2218,9 @@ upgrade:
 - merges **Ring VoiceML Browser** and **Ring Twilio Browser** into **Ring Browser
   Phone**;
 - drops the SIP domain, credential list and credential tables, so no SIP password stays
-  in the database, and the old ticket and call-queue tables;
+  in the database, and the old ticket and call-queue tables (SIP domains, credentials
+  and extensions are managed again from 19.0.2.38.0, see [SIP](sip.md); the browser
+  phone does not use them);
 - retires `voiceml_twilio_inbound`, whose work the connector now does. Odoo logs two
   warnings once, that its manifest is missing.
 
@@ -2334,7 +2355,7 @@ bundled SDK. Review this list when the bundle is updated.
 ## Sources
 
 - [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk), README and CHANGELOG
-  of version 0.4.1: the `Device` and `Call` API, `call.hold()`, the access token, the
+  up to version 0.6.0: the `Device` and `Call` API, `call.hold()`, the access token, the
   signalling domain and `wss://<domain>:8443`, network and TURN, error codes.
 - Twilio: [The `<Conference>` noun](https://www.twilio.com/docs/voice/twiml/conference),
   its status callback events and participant labels, and the
