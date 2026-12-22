@@ -9,7 +9,7 @@ from psycopg2.errors import UniqueViolation
 from voiceml.models import CreateQueueRequest, DequeueRequest, UpdateQueueRequest
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import LockError, UserError, ValidationError
 
 from ..tools import client
 from ..tools.markup import E, response
@@ -117,7 +117,7 @@ class VoiceMLQueue(models.Model):
 
         entry = entry.try_lock_for_update()
         if not entry:
-            return response()
+            raise LockError("The queue entry is busy; retry the fallback.")
         entry.invalidate_recordset()
         if entry.fallback_document:
             return entry.fallback_document.encode()
@@ -161,7 +161,7 @@ class VoiceMLQueue(models.Model):
 
         entry = entry.try_lock_for_update()
         if not entry:
-            return response()
+            raise LockError("The queue entry is busy; retry the webhook.")
         entry.invalidate_recordset()
         if entry.enqueue_document:
             return entry.enqueue_document.encode()
@@ -341,7 +341,7 @@ class VoiceMLQueue(models.Model):
 
         entry = entry.try_lock_for_update()
         if not entry:
-            return response()
+            raise LockError("The queue entry is busy; retry the dial.")
         entry.invalidate_recordset()
         if entry.state in TERMINAL_QUEUE_STATES:
             return hangup(env)
