@@ -9,6 +9,7 @@ import math
 import os
 import re
 import time
+import uuid
 from typing import Any
 
 import httpx
@@ -42,6 +43,12 @@ ERROR_CHARS = 200
 MIN_SECRET = 6  # shorter values risk cutting ordinary words, not credentials
 MAX_MALFORMED = 10  # as many unidentified messages, and the socket is closed
 TRANSCRIPT_CHARS = 200000  # the most voiceml_relay_finish accepts
+# Where a request to Odoo names its session. A context key is skipped by a
+# connector that does not know it, which a new argument of the method is not.
+SESSION_KEY = "voiceml_relay_session"
+NORMAL_CLOSURE = 1000  # the provider's close after a hangup or an ``end``
+# this relay's own closes that refuse nothing: it is stopping, or the peer is silent
+UNREFUSING = (1001, 1011)
 
 
 def _positive_int(value: Any, default: int) -> int | None:
@@ -134,6 +141,9 @@ class Session:
         self.llm: LLM | None = None
         self.llm_transport = llm_transport
         self.call_sid = ""
+        # one id per socket: Odoo gives the call to it, and to no other session
+        self.session_id = uuid.uuid4().hex
+        self.leased = False  # Odoo confirmed it: a connector that knows sessions
         self.events: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(QUEUE)
         self.history: list[dict[str, Any]] = []
         self.transcript: list[str] = []
@@ -146,7 +156,7 @@ class Session:
         self.stop = False  # the socket is to be closed
         self.setup: asyncio.Task[None] | None = None
         self.turn: asyncio.Task[None] | None = None  # the reply being made
-        self.streaming = False  # and whether it is still speaking
+        self.streaming = False  # and whether its words have begun to arrive
         self.sent = ""  # what went out of a message that is still open
         self.interrupted: str | None = None
         self.last: dict[str, Any] | None = None  # the reply the caller may cut
@@ -218,10 +228,15 @@ class Session:
         self.outcome = reason
         raise Ended({"action": "hangup"}) from None
 
+    def _named(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """``payload`` for Odoo, with the id of the session that sends it."""
+        return {**payload, "context": {SESSION_KEY: self.session_id}}
+
     async def _read(self) -> None:
         malformed = 0
         try:
-            async for frame in self.ws:
+            while True:
+                frame = await self.ws.recv()
                 try:
                     event = json.loads(frame)
                 except ValueError:
@@ -237,10 +252,7 @@ class Session:
                 malformed = 0
                 self._received(event)
         except ConnectionClosed as exc:
-            code = exc.rcvd.code if exc.rcvd else None
-            if code not in (1000, 1001):
-                self.outcome = "error"
-                self.log("socket_closed", logging.WARNING, code=code)
+            self._closed(exc)
         finally:
             self.stop = True
             if self.setup:
@@ -248,6 +260,26 @@ class Session:
             self._cancel_turn()
             if not self.events.full():  # a full queue is being read: no wake-up
                 self.events.put_nowait(None)
+
+    def _closed(self, exc: ConnectionClosed) -> None:
+        """Tell a call that ended from a socket that was lost.
+
+        Both providers close with 1000 after a hangup and after ``end``. Any
+        other close of theirs, no close frame at all, or this relay stopping
+        says nothing about the call, which may go on: the session was
+        disconnected, unless it had already ended in its own way.
+        """
+        code = exc.rcvd.code if exc.rcvd else None
+        sent = exc.sent.code if exc.sent else None
+        ours = sent is not None and exc.rcvd_then_sent is not True  # closed first
+        if code == NORMAL_CLOSURE and not ours:
+            return
+        if self.outcome == "completed":
+            # any other close of this relay's own refuses what the provider
+            # sent, such as a frame over the size limit
+            refused = ours and sent not in UNREFUSING
+            self.outcome = "error" if refused else "disconnected"
+        self.log("socket_closed", logging.WARNING, code=code)
 
     def _received(self, event: dict[str, Any]) -> None:
         """Act on a message at once, or queue it for its turn; never wait."""
@@ -275,7 +307,9 @@ class Session:
     def _interrupt(self, event: dict[str, Any]) -> None:
         said = event.get("utteranceUntilInterrupt")
         said = said[:CHARS] if isinstance(said, str) else ""
-        if self.streaming and self.sent:
+        if self.streaming:
+            # the reply whose words are arriving is the one that is cut, even
+            # while its first piece is still held back here
             self.interrupted = said
             self._cancel_turn()
         elif self.last and 0 < len(said) < len(self.last["content"]):
@@ -310,7 +344,7 @@ class Session:
             start = await asyncio.wait_for(
                 self.odoo.call(
                     "voiceml_relay_start",
-                    {"call_sid": call_sid, "company_id": self.company_id},
+                    self._named({"call_sid": call_sid, "company_id": self.company_id}),
                 ),
                 SETUP_SECONDS,
             )
@@ -348,6 +382,7 @@ class Session:
             self.stop = True
             return
         self.call_sid = call_sid
+        self.leased = start.get("session") == self.session_id
         self.max_turns = max_turns
         self.deadline = time.monotonic() + max_duration
         self.profile = start.get("profile") or {}
@@ -448,11 +483,12 @@ class Session:
             words_only = number == ROUNDS  # the tool rounds are used up
             spoken = ""
             reply: dict[str, Any] = {"content": "", "tool_calls": []}
-            self.sent, self.streaming = "", True
+            self.sent, self.streaming = "", False
             async for kind, data in self.llm.stream(
                 self.history, self.tools, words_only
             ):
                 if kind == "delta":
+                    self.streaming = True
                     if spoken:
                         await self._text(spoken, last=False)
                         self.sent += spoken
@@ -516,7 +552,7 @@ class Session:
         try:
             result = await self.odoo.call(
                 "voiceml_relay_tool",
-                {"call_sid": self.call_sid, "name": name, "args": args},
+                self._named({"call_sid": self.call_sid, "name": name, "args": args}),
             )
         except OdooError as exc:
             self.log("tool_refused", logging.WARNING, tool=name, status=exc.status)
@@ -550,8 +586,9 @@ class Session:
         """Close a reply cut short, keeping what the caller heard of it."""
         said, self.interrupted = self.interrupted, None
         sent, self.sent = self.sent, ""
-        if sent:  # tokens already went out with last=false: end that message
-            await self._text(" ", last=True)
+        if not sent:  # none of it reached the caller, whatever an interrupt says
+            return
+        await self._text(" ", last=True)  # end the message left open
         kept = said or sent  # no word of how much was heard: all that was sent
         if kept.strip():
             self._record(f"Agent: {kept}")
@@ -598,16 +635,23 @@ class Session:
                 )
             except asyncio.TimeoutError:
                 self.log("summary_timeout", logging.WARNING)
+        outcome = self.outcome
+        if outcome == "disconnected" and not self.leased:
+            outcome = "error"  # the nearest a connector without that outcome has
         try:
             await asyncio.wait_for(
                 self.odoo.call(
                     "voiceml_relay_finish",
-                    {
-                        "call_sid": self.call_sid,
-                        "transcript": "\n".join(self.transcript)[-TRANSCRIPT_CHARS:],
-                        "summary": summary[:10000],
-                        "outcome": self.outcome,
-                    },
+                    self._named(
+                        {
+                            "call_sid": self.call_sid,
+                            "transcript": "\n".join(self.transcript)[
+                                -TRANSCRIPT_CHARS:
+                            ],
+                            "summary": summary[:10000],
+                            "outcome": outcome,
+                        }
+                    ),
                     retry=True,
                 ),
                 FINISH_SECONDS,

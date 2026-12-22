@@ -931,16 +931,17 @@ section shows the outcome, a transcript and a short summary.
 
 ### What the outcome means
 
-| Outcome      | Meaning                                               |
-| ------------ | ----------------------------------------------------- |
-| completed    | The caller hung up                                    |
-| hangup       | The agent ended the call                              |
-| transfer     | The agent transferred the caller to a person          |
-| machine      | An answering machine or fax answered an outbound call |
-| max_duration | The call reached the agent's maximum duration         |
-| max_turns    | The call reached the agent's maximum number of turns  |
-| idle         | Nobody spoke for the idle timeout                     |
-| error        | The language model, the relay or the session failed   |
+| Outcome      | Meaning                                                                            |
+| ------------ | ---------------------------------------------------------------------------------- |
+| completed    | The call ended in the ordinary way, as when the caller hung up                     |
+| disconnected | The relay lost the connection before the call ended; the transcript may be partial |
+| hangup       | The agent ended the call                                                           |
+| transfer     | The agent transferred the caller to a person                                       |
+| machine      | An answering machine or fax answered an outbound call                              |
+| max_duration | The call reached the agent's maximum duration                                      |
+| max_turns    | The call reached the agent's maximum number of turns                               |
+| idle         | Nobody spoke for the idle timeout                                                  |
+| error        | The language model, the relay or the session failed                                |
 
 ## When an agent transfers a caller to you
 
