@@ -158,6 +158,12 @@ async def test_tool_boundaries() -> None:
     assert await failure(over) == "model reply has too many tool calls"
 
 
+async def test_boolean_tool_index_is_rejected() -> None:
+    for index in (True, False):
+        bad = part(index=index, name="find_contact", arguments="{}", ident="c")
+        assert await failure(call_events(bad)) == "unreadable model stream"
+
+
 async def test_tool_argument_fragments_and_total() -> None:
     chunks = [part(index=0, name="find_contact", ident="c")]
     chunks[0]["function"]["arguments"] = ""
