@@ -147,6 +147,11 @@ class SmsSms(models.Model):
                 if env_company_id in user_company_ids
                 else user.company_id.id
             )
+        if ids and (
+            not isinstance(ids, (list, tuple))
+            or any(isinstance(i, bool) or not isinstance(i, int) or i <= 0 for i in ids)
+        ):
+            raise UserError(self.env._("You may not attach this file."))
         sender_id = self.env.context.get("voiceml_number_id")
         has_sender = isinstance(sender_id, int) and not isinstance(sender_id, bool)
         prepared = []
@@ -169,44 +174,65 @@ class SmsSms(models.Model):
             prepared.append(vals)
         sms = super().create(prepared)
         if ids:
-            originals = self.env["ir.attachment"].sudo().browse(ids).exists()
-            if originals:
-                for row in sms:
-                    row_company = row._get_sms_company()
-                    snapshots = (
-                        self.env["ir.attachment"]
-                        .sudo()
-                        .create(
-                            [
-                                {
-                                    "name": attachment.name,
-                                    "datas": base64.b64encode(attachment.raw or b""),
-                                    "mimetype": media_tools.resolved_mimetype(
-                                        attachment.name, attachment.mimetype
-                                    )
-                                    or attachment.mimetype
-                                    or "application/octet-stream",
-                                    "type": "binary",
-                                    "description": f"Outbound MMS {attachment.id}",
-                                    "res_model": "sms.sms",
-                                    "res_id": row.id,
-                                    "company_id": attachment.company_id.id
-                                    or row_company.id,
-                                    "voiceml_sms_uuid": row.uuid,
-                                }
-                                for attachment in originals
-                            ]
-                        )
+            # sudo() on sms.sms keeps the originating user id; validate media
+            # with their rights (never sudo) before reading content or
+            # snapshotting into attachments the provider can fetch.
+            originals = self.env["ir.attachment"].with_user(user).browse(ids)
+            checked_by_company = {}
+            for row in sms:
+                row_company = row._get_sms_company()
+                if row_company.id not in checked_by_company:
+                    checked_by_company[row_company.id] = self._voiceml_checked_media(
+                        originals, user, row_company
                     )
-                    row.write({"voiceml_attachment_ids": [Command.set(snapshots.ids)]})
+                snapshots = (
+                    self.env["ir.attachment"]
+                    .sudo()
+                    .create(
+                        [
+                            {
+                                "name": attachment.name,
+                                "datas": base64.b64encode(attachment.raw or b""),
+                                "mimetype": media_tools.resolved_mimetype(
+                                    attachment.name, attachment.mimetype
+                                )
+                                or attachment.mimetype
+                                or "application/octet-stream",
+                                "type": "binary",
+                                "description": f"Outbound MMS {attachment.id}",
+                                "res_model": "sms.sms",
+                                "res_id": row.id,
+                                "company_id": attachment.company_id.id
+                                or row_company.id,
+                                "voiceml_sms_uuid": row.uuid,
+                            }
+                            for attachment in checked_by_company[row_company.id]
+                        ]
+                    )
+                )
+                row.write({"voiceml_attachment_ids": [Command.set(snapshots.ids)]})
         return sms
 
+    def _voiceml_snapshots_ready(self):
+        self.ensure_one()
+        snapshots = self.voiceml_attachment_ids
+        return bool(snapshots) and all(
+            snap.voiceml_sms_uuid == self.uuid
+            and snap.res_model == "sms.sms"
+            and snap.res_id == self.id
+            for snap in snapshots
+        )
+
     def send(self, unlink_failed=False, unlink_sent=True, raise_exception=False):
-        if self.env.context.get("voiceml_defer_mms") and self.filtered(
-            "voiceml_attachment_ids"
+        media_rows = self.filtered("voiceml_attachment_ids")
+        if (
+            self.env.context.get("voiceml_defer_mms")
+            and media_rows
+            and all(row._voiceml_snapshots_ready() for row in media_rows)
         ):
-            # Let the composer transaction commit attachments and signed URLs
-            # before the provider is asked to fetch them.
+            # Snapshots were checked at creation; let the transaction commit
+            # before the provider is asked to fetch them. Other media never
+            # skips synchronous sending via caller-supplied defer context.
             return
         return super().send(
             unlink_failed=unlink_failed,
