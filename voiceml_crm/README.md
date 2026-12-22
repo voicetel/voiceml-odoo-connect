@@ -1,6 +1,6 @@
-# VoiceML CRM for Odoo 19
+# VoiceML CRM for Odoo 19 and 20
 
-Install **VoiceML CRM** alongside **CRM** and **VoiceML/TwiML Connector**. There is no
+Install **VoiceML CRM** alongside **CRM** and **VoiceML/TwiML connector**. There is no
 separate provider setup. Users need access to both CRM and VoiceML.
 
 ![An opportunity with the VoiceML Calls button and the summary of the latest recorded call](../docs/images/crm-lead.png)
@@ -28,7 +28,7 @@ base URL, language model, and API key if required. The API must support
 `/audio/transcriptions` and `/chat/completions`. Odoo uses a completed transcript from
 the phone provider when available. Otherwise it sends the saved WAV recording (up to 25
 MB) to the model API. It sends the transcript for summarization and stores both results
-on the call. This feature belongs to VoiceML/TwiML Connector and works without this
+on the call. This feature belongs to VoiceML/TwiML connector and works without this
 add-on; its settings and limits are described in
 [Recorded-call analysis](../docs/configuration.md#11-recorded-call-analysis).
 
@@ -40,8 +40,16 @@ Installation, upgrading and the rest of the documentation are in
 [docs/](../docs/README.md); day-to-day use is in the
 [User guide](../docs/user-guide.md#calls-on-leads-and-opportunities).
 
-VoiceML/TwiML Connector is free and community maintained: there are no licence fees and
-no required continued development or consulting fees. It just works.
+VoiceML/TwiML connector is free and community maintained: there are no licence fees and
+no required continued development or consulting fees.
 
-Trademark notice: VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio
+Trademark notice: VoiceML/TwiML connector is an independent product by VoiceTel. Twilio
 is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.
+
+**Project, provider, privacy and support:**
+[project, privacy and support boundaries](../README.md#support-and-project-links). The
+project is community-driven and source-available. Connector/add-on issues go to
+[GitHub Issues](https://github.com/voicetel/voiceml-odoo-connect/issues), and
+[pull requests](https://github.com/voicetel/voiceml-odoo-connect/pulls) are welcome.
+VoiceTel service and account issues go to VoiceTel; Twilio account, API and TwiML issues
+go to Twilio.
