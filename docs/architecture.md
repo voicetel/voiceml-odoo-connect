@@ -49,7 +49,9 @@ These rules explain most of the code's shape.
    environment. The browser phone's signing key never leaves Odoo either: it signs
    one-hour access tokens for one user, and a single-use dial ticket names a call
    without carrying anything the browser could reuse. The browser never receives a
-   password or call data.
+   password; its access token carries no call data, and the panel's authenticated
+   requests return only the signed-in user's own call, held-call, queue, message and
+   recent-call data.
 5. **Least privilege.** Webhooks run as a technical user that holds one group and is
    scoped to one company. The relay authenticates as a second technical user that has no
    model access at all and can only call four guarded methods.
