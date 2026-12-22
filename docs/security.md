@@ -95,8 +95,9 @@ A user therefore sees the calls where they are the **User**, calls an agent or a
 colleague on the browser phone transferred to them (**Transferred To**), internal calls
 a colleague placed to them from the browser phone (**Colleague**), and calls that rang a
 ring group they were a member of at the time. An internal call is thus seen by its two
-users and by administrators. Other calls answered by an agent are visible to
-administrators. A user sees the browser recordings of exactly the calls they see.
+users and by VoiceML administrators. Other calls answered by an agent are visible to
+VoiceML administrators. A user sees the browser recordings of exactly the calls they
+see.
 
 The rules are loaded once and are not overwritten by a module update. Databases
 installed before 19.0.1.1.0 get the ring-group clause of the own-calls rule from the
@@ -144,7 +145,7 @@ token, and for each call a ticket.
   five minutes, and its ticket is single-use, names no number and only ever answers
   Odoo's own message. Its identity is the user's with `_check` added: it cannot redeem
   the ticket of a real call, and the user's own token cannot redeem its ticket.
-- **Call tickets.** Odoo authorizes each call from the browser with a ticket of 32
+- **Call tickets.** Odoo authorises each call from the browser with a ticket of 32
   random characters, stored on `voiceml.phone.call`, used once and valid for two
   minutes. It names the user, the destination and the caller ID, which Odoo checks when
   it issues it. The TwiML App's request is answered from the ticket alone, and only when
@@ -193,13 +194,13 @@ token, and for each call a ticket.
   signed like every webhook and answer only the parked party's leg; a parked call nobody
   picks up rings the user who parked it, read from the row.
 - **Inbound queues.** `voiceml.queue` administration is for VoiceML administrators;
-  `voiceml.queue.call` is writable only by administrators and the signed webhook user.
-  `voiceml_phone_queues` and `action_browser_queue_pick_up` check the VoiceML group,
-  current company and agent. Pickup claims the entry, then uses call-specific REST
-  dequeue in a separate RPC to a signed agent-document URL; there is no pickup ticket.
-  No entry row lock is held across provider HTTP. A member 404 is accepted as a retry
-  only when the stored agent document proves an earlier dequeue; an unexplained 404
-  remains an error and preserves any fallback. The answered webhook uses the normal
+  `voiceml.queue.call` is writable only by VoiceML administrators and the signed webhook
+  user. `voiceml_phone_queues` and `action_browser_queue_pick_up` check the VoiceML
+  group, current company and agent. Pickup claims the entry, then uses call-specific
+  REST dequeue in a separate RPC to a signed agent-document URL; there is no pickup
+  ticket. No entry row lock is held across provider HTTP. A member 404 is accepted as a
+  retry only when the stored agent document proves an earlier dequeue; an unexplained
+  404 remains an error and preserves any fallback. The answered webhook uses the normal
   incoming-client check to link a live entry and assign the call log even with recording
   off; terminal entries cannot be resurrected. The Dial action owns ringing results,
   including no-answer fallback. A configured fallback user keeps ordinary controls on
@@ -212,7 +213,7 @@ token, and for each call a ticket.
   state, invite, remove and leave check the VoiceML group, current company and host.
   Browser invitations check the invitee, company, active room and fresh single-use
   ticket; pending invitees receive only the room id and host name. Joined guests receive
-  the authorized snapshot. Ordinary call-control methods refuse a conference leg. Signed
+  the authorised snapshot. Ordinary call-control methods refuse a conference leg. Signed
   conference callbacks match the company, room name and known provider SID. A host leave
   ends the room; a guest leave closes only that guest's row. Expired invitations and
   terminal participants release capacity, and a cron ends a room whose host never
@@ -305,23 +306,23 @@ the LLM base URL decides where recordings go, only a system administrator can ch
 
 ## Input handling
 
-| Input                          | Treatment                                                                                                                                                                                     |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Form parameters                | At most 100, names by pattern, values cut at 1,600 characters (`TranscriptionText` at 20,000)                                                                                                 |
-| SIDs, phone numbers, statuses  | Strict patterns and allow-lists; anything else is ignored                                                                                                                                     |
-| `HandoffData`                  | Parsed as JSON and checked against a closed schema                                                                                                                                            |
-| SMS body                       | Converted to escaped HTML; never interpreted as markup                                                                                                                                        |
-| Media URLs                     | At most ten totaling 5 MB; fetched only from the configured provider host and exact current account/message/media path; same-resource redirects only; bounded streaming; passive formats only |
-| Outbound MMS attachments       | At most ten supported passive files totaling 5 MB, readable by the sender in the same company; queued; provider fetches HMAC-signed one-hour URLs bound to the exact file                     |
-| Numbers from the browser phone | Formatted and checked by the server; the number dialled is the ticket's, and a call is logged only when the provider reports it                                                               |
-| Browser call ticket            | 32 random characters, single-use, two minutes. The TwiML App request is answered from the ticket and must come from the client identity of its user                                           |
-| Model API answers              | A transcript or summary must be non-empty text; cut at 100,000 and 8,000 characters                                                                                                           |
-| Markup templates               | Rendered in `jinja2.sandbox.SandboxedEnvironment` with autoescaping                                                                                                                           |
-| Python apps                    | Run through Odoo's `safe_eval` with only `E` and `params`, and `response` for the result                                                                                                      |
-| Method apps                    | The method name must match `voiceml_route_*`; it runs as the webhook user                                                                                                                     |
-| Default values                 | Parsed with `ast.literal_eval`; only stored scalar fields of the target model                                                                                                                 |
-| Tool arguments                 | JSON-Schema checked in the relay and again in Odoo                                                                                                                                            |
-| TwiML output                   | Built with `xml.etree`; characters XML 1.0 cannot carry are removed                                                                                                                           |
+| Input                          | Treatment                                                                                                                                                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Form parameters                | At most 100, names by pattern, values cut at 1,600 characters (`TranscriptionText` at 20,000)                                                                                                  |
+| SIDs, phone numbers, statuses  | Strict patterns and allow-lists; anything else is ignored                                                                                                                                      |
+| `HandoffData`                  | Parsed as JSON and checked against a closed schema                                                                                                                                             |
+| SMS body                       | Converted to escaped HTML; never interpreted as markup                                                                                                                                         |
+| Media URLs                     | At most ten totalling 5 MB; fetched only from the configured provider host and exact current account/message/media path; same-resource redirects only; bounded streaming; passive formats only |
+| Outbound MMS attachments       | At most ten supported passive files totalling 5 MB, readable by the sender in the same company; queued; provider fetches HMAC-signed one-hour URLs bound to the exact file                     |
+| Numbers from the browser phone | Formatted and checked by the server; the number dialled is the ticket's, and a call is logged only when the provider reports it                                                                |
+| Browser call ticket            | 32 random characters, single-use, two minutes. The TwiML App request is answered from the ticket and must come from the client identity of its user                                            |
+| Model API answers              | A transcript or summary must be non-empty text; cut at 100,000 and 8,000 characters                                                                                                            |
+| Markup templates               | Rendered in `jinja2.sandbox.SandboxedEnvironment` with autoescaping                                                                                                                            |
+| Python apps                    | Run through Odoo's `safe_eval` with only `E` and `params`, and `response` for the result                                                                                                       |
+| Method apps                    | The method name must match `voiceml_route_*`; it runs as the webhook user                                                                                                                      |
+| Default values                 | Parsed with `ast.literal_eval`; only stored scalar fields of the target model                                                                                                                  |
+| Tool arguments                 | JSON-Schema checked in the relay and again in Odoo                                                                                                                                             |
+| TwiML output                   | Built with `xml.etree`; characters XML 1.0 cannot carry are removed                                                                                                                            |
 
 ### Message media and attachments
 
