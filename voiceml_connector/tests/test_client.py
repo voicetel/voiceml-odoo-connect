@@ -4,7 +4,7 @@ import httpx
 import voiceml
 
 from odoo.exceptions import UserError
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 
 from ..tools import client, profile
 from .common import ACCOUNT_SID, API_KEY, PROVIDER, VoiceMLCase, json_response
@@ -86,4 +86,35 @@ class TestClient(VoiceMLCase):
         self.assertIn(
             "client error",
             client.error_message(self.env, voiceml.ConfigurationError("bad")),
+        )
+
+    def test_raw_sdk_details_are_logged_not_shown_to_regular_users(self):
+        user = new_test_user(self.env, "vml_client_user", groups="base.group_user")
+        env = self.env(user=user)
+        detail = f"https://api.example.com/?secret={API_KEY}"
+        cases = (
+            (
+                voiceml.ApiError(detail, status_code=400),
+                "The provider refused the request.",
+            ),
+            (voiceml.ConfigurationError(detail), "VoiceML client error."),
+        )
+        for exc, expected in cases:
+            with self.subTest(exc=type(exc).__name__):
+                with self.assertLogs(
+                    "odoo.addons.voiceml_connector.tools.client", "DEBUG"
+                ) as logs:
+                    message = client.error_message(env, exc)
+                self.assertEqual(message, expected)
+                self.assertNotIn(API_KEY, message)
+                self.assertIn(API_KEY, "\n".join(logs.output))
+
+    def test_system_administrators_see_the_sanitised_provider_message(self):
+        message = client.error_message(
+            self.env,
+            voiceml.ApiError("Domain example.com already exists.", status_code=400),
+        )
+        self.assertEqual(
+            message,
+            "The provider refused the request: Domain example.com already exists.",
         )
