@@ -28,9 +28,11 @@ A number has at most one destination. When the number has **Create a Record From
 on, the call is also linked to a new record of the number's target model, whatever the
 destination; see [Records from calls](#records-from-calls).
 
-A call into a SIP domain or from a BYOC trunk does not reach this route: the provider
-asks the **Voice URL** entered on the domain or the trunk. Calls to a user do not ring
-their SIP extensions. See [SIP](sip.md#domains).
+A call into a SIP domain or from a BYOC trunk reaches Odoo only when the domain's
+**Voice URL** points at `/voiceml/webhook/sip` (set by **Route Calls to Odoo**);
+otherwise the provider asks the URL entered on the domain or trunk directly. On
+VoiceML, calls to a user ring their preferred SIP extension alongside their phone and
+browser; on Twilio, extensions are managed but not rung. See [SIP](sip.md#domains).
 
 ### To a user
 

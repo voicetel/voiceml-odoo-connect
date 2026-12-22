@@ -936,11 +936,15 @@ check read access to both the attachment and its target record.
 
 **VoiceML › Configuration › SIP** is described in [SIP](sip.md).
 
-- **A desk phone or softphone does not ring for calls to its user.** By design: calls
-  routed to a user in Odoo ring their **VoiceML Phone** and browser phone, not their
-  extensions.
-- **Calls made from an extension are not in VoiceML › Calls.** By design: they do not
-  pass through Odoo.
+- **A desk phone or softphone does not ring for calls to its user.** Check that the
+  extension is set as the user's preferred one (**VoiceML › Configuration › SIP ›
+  Extensions**), that it is registered at the provider, and that the user is reachable.
+  On VoiceML a preferred extension rings alongside the user's **VoiceML Phone** and
+  browser phone; on Twilio, extensions are managed but not rung.
+- **Calls made from an extension are not in VoiceML › Calls.** On VoiceML, set the
+  domain's **Route Calls to Odoo** so the provider sends the call to
+  `/voiceml/webhook/sip`; only then does Odoo log it. On Twilio, extension calls are
+  not routed through Odoo.
 - **Something changed at the provider does not show in Odoo.** Open **SIP › Load SIP
   Configuration**, or set **SIP Configuration** in **Settings › VoiceML** to every hour
   or every day; the job "VoiceML: load SIP configurations" then loads it. Then open
