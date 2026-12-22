@@ -1666,9 +1666,12 @@ async def test_only_whole_events_are_queued(
 
 
 async def test_a_defect_still_ends_the_call(
-    rig: Rig, caplog: pytest.LogCaptureFixture
+    rig: Rig, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rig.odoo.started["tools"][0]["schema"] = 5  # not a schema at all
+    def broken_schema(*args: Any, **kwargs: Any) -> Any:
+        raise TypeError("'int' object is not iterable")
+
+    monkeypatch.setattr("voiceml_relay.session.jsonschema.validate", broken_schema)
     rig.model.script = [tool("find_contact", {})]
     ws = await opened(rig)
     await prompt(ws, "secret words")
