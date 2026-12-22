@@ -51,23 +51,26 @@ caller's own contact summary.
   below).
 - If calls are recorded, say so in the welcome greeting.
 
+The welcome greeting itself must say the caller is speaking with an AI; see
+[Configuration](configuration.md#agents).
+
 ## Tools
 
 Tools are a fixed list. An administrator enables them per agent. The model sees only the
 enabled ones, with the schemas below. Arguments are validated twice: in the relay before
 the request, and in Odoo before the tool runs.
 
-| Tool                | Arguments                                                                   | What it does                                                                                                                                       | Needs                                                           |
-| ------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `find_contact`      | none                                                                        | Returns the caller's contact: name, company, number of open activities                                                                             |                                                                 |
-| `update_contact`    | `name` (1–200), `email` (valid address); at least one                       | Writes the name and/or email on the caller's contact. Refused when that contact has an Odoo login, or is the contact of one of your own companies. | A matching contact                                              |
-| `create_record`     | `name` (1–200), `description` (up to 5,000); both required                  | Creates one record in the agent's Target Model, linked to the caller's contact, with the caller's number added to the description                  | A Target Model on the agent                                     |
-| `schedule_callback` | `user_id`, `due_date` (`YYYY-MM-DD`, not in the past), `note` (up to 1,000) | Creates a to-do activity on the caller's contact for a handoff target                                                                              | A matching contact; a handoff target                            |
-| `log_note`          | `note` (1–5,000)                                                            | Logs a note on the caller's contact                                                                                                                | A matching contact                                              |
-| `transfer`          | `user_id`                                                                   | Ends the session and transfers the caller to that handoff target                                                                                   | A handoff target with a VoiceML Phone or **Ring Browser Phone** |
-| `end_call`          | none                                                                        | Ends the session; the caller then hears the goodbye                                                                                                |                                                                 |
-| `press_keys`        | `digits` (1–32 of `0-9`, `w`, `#`, `*`)                                     | Sends DTMF tones, for example to get through a phone menu on an outbound call                                                                      | Profile `send_digits`                                           |
-| `switch_language`   | `language` (BCP-47)                                                         | Switches speech recognition and speech output to another language                                                                                  | Profile `language_switch`                                       |
+| Tool                | Arguments                                                                   | What it does                                                                                                                                       | Needs                                                                                  |
+| ------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `find_contact`      | none                                                                        | Returns the caller's contact: name, company, number of open activities                                                                             |                                                                                        |
+| `update_contact`    | `name` (1–200), `email` (valid address); at least one                       | Writes the name and/or email on the caller's contact. Refused when that contact has an Odoo login, or is the contact of one of your own companies. | A matching contact                                                                     |
+| `create_record`     | `name` (1–200), `description` (up to 5,000); both required                  | Creates one record in the agent's Target Model, linked to the caller's contact, with the other party's number added to the description             | A Target Model on the agent                                                            |
+| `schedule_callback` | `user_id`, `due_date` (`YYYY-MM-DD`, not in the past), `note` (up to 1,000) | Creates a to-do activity on the caller's contact for a handoff target                                                                              | A matching contact; a handoff target                                                   |
+| `log_note`          | `note` (1–5,000)                                                            | Logs a note on the caller's contact                                                                                                                | A matching contact                                                                     |
+| `transfer`          | `user_id`                                                                   | Ends the session and transfers the caller to that handoff target                                                                                   | A handoff target with a VoiceML Phone or **Ring Browser Phone**, not on Do Not Disturb |
+| `end_call`          | none                                                                        | Ends the session; the caller then hears the goodbye                                                                                                |                                                                                        |
+| `press_keys`        | `digits` (1–32 of `0-9`, `w`, `#`, `*`)                                     | Sends DTMF tones, for example to get through a phone menu on an outbound call                                                                      | Profile `send_digits`                                                                  |
+| `switch_language`   | `language` (BCP-47)                                                         | Switches speech recognition and speech output to another language                                                                                  | Profile `language_switch`                                                              |
 
 Rules that hold for every tool:
 
@@ -109,20 +112,22 @@ Such contacts are changed by a person.
 CRM leads, helpdesk tickets and project tasks fit. **Default Values** is a Python
 dictionary literal applied to every record the agent creates, for example
 `{'priority': '2'}`. Only stored fields of the model may be set, with plain values
-(text, numbers, booleans, `None`); many2one fields take an id, and read-only computed
-fields are refused. The record's company is set to the call's company when the model has
-a company field.
+(text, numbers, booleans, `None`); many2one fields take an id. Read-only computed
+fields, relational fields that hold several records, binary fields and technical fields
+are refused. The record's company is set to the call's company when the model has a
+company field.
 
 ## Transfers
 
 When the model calls `transfer`, the relay ends the session with `handoffData`
 `{"action": "transfer", "user_id": N}`. The provider then asks Odoo what to do next, and
 Odoo checks the target again before it dials: the user must be a handoff target of that
-agent, belong to the company, and be reachable: a VoiceML Phone, or **Ring Browser
-Phone** in a company whose browser phone is set up. The transferred call rings like any
-call to that user, with screening and voicemail, on the phone and the browser phone
-together. Odoo answers with the goodbye instead when the agent has been archived in the
-meantime, or when the call is not a call of that agent.
+agent, belong to the company, and be reachable: an active internal user, not on Do Not
+Disturb, with a VoiceML Phone, or **Ring Browser Phone** in a company whose browser
+phone is set up. The transferred call rings like any call to that user, with screening
+and voicemail, on the phone and the browser phone together. Odoo answers with the
+goodbye instead when the agent has been archived in the meantime, or when the call is
+not a call of that agent.
 
 ## Limits
 
@@ -157,9 +162,13 @@ call ends with the outcome `error` when:
 
 - the language model request fails, or its stream reports an error;
 - the model returns an empty reply;
-- the model still asks for tools after the last tool round;
+- the model's reply after the last tool round has tool calls but no words;
 - one turn takes longer than 120 seconds;
 - the relay itself hits an internal fault.
+
+A session the provider reports as failed (`SessionStatus=failed` on the `<Connect>`
+action) gets the outcome `error` too, unless it already has an outcome; the caller hears
+the goodbye.
 
 ## Outbound agent calls
 

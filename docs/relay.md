@@ -64,8 +64,8 @@ Before it accepts an upgrade, the relay:
 
 1. answers `503` if live calls plus verified upgrades have reached the session cap;
 2. answers `403` at once, without asking Odoo, if `X-Twilio-Signature` is missing,
-   repeated, or cannot be a signature (it must be 28 Base64 characters), or if the
-   `Host` header is missing or repeated;
+   repeated, or cannot be a signature (it must be 27 Base64 characters and a closing
+   `=`), or if the `Host` header is missing or repeated;
 3. admits the request to a separate verification pool. A full pool or a busy source gets
    `503`; a request over the rate limit gets `429`;
 4. rebuilds the URL as `wss://<Host header><path>`;
@@ -189,7 +189,7 @@ when:
 
 - the language model request fails, or its stream carries an error event;
 - the model's reply is empty: no words and no tool calls;
-- the model asks for tools again after the last tool round;
+- the model's reply after the last tool round has tool calls but no words;
 - a turn takes longer than 120 seconds;
 - the session hits an internal fault (logged as `session_failed`).
 
@@ -232,16 +232,20 @@ An `interrupt` message says how much of the agent's speech the caller heard.
 
 ### Finishing
 
-When the session ends for any reason, the relay:
+When a session that was set up ends, for any reason, the relay:
 
 1. asks the model for a summary of at most two sentences (one non-streaming request, 120
    tokens). A failure gives an empty summary. The request is skipped, and the summary is
    empty, when the caller never took a turn.
 2. calls `voiceml_relay_finish` with the transcript (the last 200,000 characters), the
    summary and the outcome. This call is made up to four times, waiting 0.5, 1 and 2
-   seconds between attempts, on connection errors and on HTTP 408, 429 and 5xx.
+   seconds between attempts, on transport errors, timeouts included, and on HTTP 408,
+   429 and 5xx.
 3. logs `finish_failed` at error level if Odoo still refuses. The transcript is then
    lost.
+
+A session that was never set up sends Odoo nothing: no setup arrived, the Call SID was
+malformed, or `voiceml_relay_start` was refused or timed out.
 
 These are wall-clock limits independent of `RELAY_TIMEOUT`: the summary has 15 seconds,
 transcript delivery has a separate 60 seconds including retries and their delays, and
@@ -261,6 +265,14 @@ Any endpoint that implements OpenAI's chat completions API works.
 - Text deltas and tool-call deltas are both supported; tool-call arguments may arrive in
   pieces.
 - The summary request sends `max_tokens`.
+
+Model responses are bounded while they are read, before they are put together: one SSE
+event may hold at most 256 lines and 65,536 raw bytes (including line breaks), reply
+text at most 32,768 characters and 65,536 UTF-8 bytes, and a reply at most 16 tool
+calls, 512 bytes of tool name, 256 bytes of tool call id, 16,384 UTF-8 bytes of
+arguments per call and 65,536 UTF-8 bytes of arguments across calls. Past any of these
+limits the turn fails as a model error and the call ends with the apology. The summary
+response is read up to 262,144 bytes; a larger or unreadable one gives an empty summary.
 
 ## Logging
 
@@ -302,6 +314,8 @@ only.
 | `summary_timeout`     | warning | Summary deadline expired; transcript delivery will continue without a summary                                              |
 | `finish_failed`       | error   | The transcript could not be delivered; `reason: deadline` means the total delivery budget expired                          |
 | `shutdown_timeout`    | error   | The relay ran out of time to drain outstanding connections and sessions                                                    |
+| `odoo_close_timeout`  | warning | The shared Odoo client did not close within 5 seconds at shutdown                                                          |
+| `model_close_timeout` | warning | A session's language model client did not close within 5 seconds                                                           |
 
 A handshake refused by the relay itself for a missing or repeated header, malformed
 signature, wrong path or full call capacity is not logged. Monitor HTTP `429` and `503`
