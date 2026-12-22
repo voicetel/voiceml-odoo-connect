@@ -44,3 +44,8 @@ tested with.
 Tooling used by the repository (pre-commit, ruff, prettier, eslint, pytest, mypy,
 copier) is not distributed with the software and needs no notice beyond the tools' own
 licences.
+
+## Trademarks
+
+Odoo is a trademark of Odoo S.A. Twilio is a trademark of Twilio Inc. VoiceTel is not
+affiliated with or endorsed by Twilio.
