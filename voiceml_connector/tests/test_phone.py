@@ -244,6 +244,25 @@ class TestPhoneCalls(VoiceMLHttpCase):
 
     # tickets
 
+    def test_panel_upload_checks_aggregate_while_decoding(self):
+        user = new_test_user(
+            self.env,
+            "vml_panel_upload",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        data = base64.b64encode(b"1234").decode()
+        payload = [
+            {"name": "a.jpg", "mimetype": "image/jpeg", "data": data},
+            {"name": "b.jpg", "mimetype": "image/jpeg", "data": data},
+        ]
+        before = self.env["ir.attachment"].search_count([])
+        with patch("odoo.addons.voiceml_connector.tools.media.MAX_MEDIA_BYTES", 5):
+            with self.assertRaisesRegex(UserError, "5 MB"):
+                self.env["res.users"].with_user(user)._voiceml_panel_media(
+                    payload, user, self.company
+                )
+        self.assertEqual(self.env["ir.attachment"].search_count([]), before)
+
     def test_ticket_authorizes_one_destination(self):
         ticket = self._ticket("+1 631-353-0000")
         self.assertEqual(ticket["to"], DESTINATION)
