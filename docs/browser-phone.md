@@ -263,145 +263,116 @@ caller** and **Number card** appear only for an E.164 number and open the
 
 ### Tones
 
-During a connected call, the keypad and the computer keyboard's digits, `*` and `#` send
-tones (`call.sendDigits`), one per key press: a held key does not repeat. Keyboard keys
-are ignored while a field, a text area, a list or an editor has the focus, and while
-Ctrl, Alt or Cmd is held. The tones sent are shown under the caller card ("Tones: …"),
-the last 24.
+During a connected call the keypad and keyboard digits, `*` and `#` call
+`call.sendDigits(digit)`, one tone per press with no key repeat. Keyboard events are
+ignored while a field, text area, list or editor has focus or Ctrl, Alt or Cmd is held.
+Sent tones are kept in `state.tones` truncated to the last 24 characters (`.slice(-24)`)
+and displayed as "Tones: …" under the caller card. How they are used is in
+[During a call](user-guide.md#during-a-call).
 
 ### The systray
 
-While a call is on screen and the panel is closed, the systray shows the call's duration
-once it is connected, and a red **Hang up** button beside the phone icon. On a call that
-is still ringing in, the button rejects it. The phone icon also shows a bell for a
-ringing or [waiting](#a-call-waiting) call, a pause sign for a call in the
-[hold queue](#hold-queue-twilio), the users icon for a pending
-[conference invitation](#participants-and-invitations), and a red badge with the number
-of unread texts in all the user's [conversations](#messages), read as soon as the panel
-has its registration. In [practice](#practice-mode) it shows a **Practice** badge.
+The systray reflects call and panel state while the panel is closed or open:
+
+- With a call on screen and the panel closed it shows the connected duration and a red
+  **Hang up** (which rejects the call instead when it is still ringing in).
+- The phone icon carries a bell while a call rings or [waits](#a-call-waiting), a pause
+  sign for a call in the [hold queue](#hold-queue-twilio), the users icon for a pending
+  [conference invitation](#participants-and-invitations), and a red badge with the total
+  unread [conversations](#messages) count, fetched as soon as registration arrives.
+- In [practice](#practice-mode) it carries a **Practice** badge.
+
+User-facing systray behaviour is also in [During a call](user-guide.md#during-a-call).
 
 ### Desktop alerts
 
-The desktop button turns on alerts for incoming calls. It asks the browser's permission
-to show notifications; a browser without notifications says "This browser cannot show
-desktop alerts.", and a refused permission says "The browser does not allow desktop
-alerts for this site. Allow them in the site settings."
-
-With alerts on, a call that starts ringing while the Odoo page is hidden (another tab in
-front, or the window minimised) shows a desktop alert, "Incoming call" with "Open Odoo
-to answer." It names nobody, so whoever sees the screen does not learn who calls.
-Clicking it focuses the Odoo window and opens the panel, where the call is answered. The
-alert closes when the call is answered or ends. A call that rings while the page is
-visible gets no alert.
+Enabling alerts calls the browser's Notification permission request; afterwards only
+calls that start ringing while the Odoo page is hidden show a notification, with title
+`"Incoming call"` and body `"Open Odoo to answer."` and no caller identity (see
+[Security model](security.md#the-browser-phone)). Clicking it focuses the Odoo window
+and opens the panel. The notification is closed when the call is answered or ends, and a
+call ringing on a visible page never raises one. Failures say why: an unsupported
+browser gets "This browser cannot show desktop alerts." and a refused permission "The
+browser does not allow desktop alerts for this site. Allow them in the site settings."
+How to turn them on and off is in [Desktop alerts](user-guide.md#desktop-alerts).
 
 ### Audio and phone checks
 
-The sliders button opens the audio view at the top of the panel, and closes it again. It
-can be opened at any time, also during a call. Only **Reconnect** asks the server
-anything; the devices and the tests stay in the browser.
+The sliders icon toggles the audio view. Only **Reconnect** calls Odoo — releasing the
+`Device` and signing in again with a fresh `voiceml_phone_registration()` token — and is
+disabled during a call. Device selection and tests run in the browser against the SDK;
+how to use them is in
+[Audio devices and phone checks](user-guide.md#audio-devices-and-phone-checks), and
+their privacy rules in [Security model](security.md#the-browser-phone).
 
-- **The phone's state.** "The phone is ready." while the phone is registered, otherwise
-  "The phone is not connected." **Reconnect** ("Sign the phone in again") releases the
-  `Device` and signs the phone in again with a new token from
-  `voiceml_phone_registration()`. It is disabled while a call is on screen.
-- **Microphone**, with **Browser default** and the browser's audio inputs. A chosen
-  microphone is set as a preferred capture constraint of the SDK
-  (`device.audio.setAudioConstraints({deviceId: {ideal: <id>}})`): the SDK opens it for
-  a call and closes it after, it is not kept open between calls, and when it is not
-  connected the call uses the browser's default microphone instead of failing. **Browser
-  default** removes the constraint (`unsetAudioConstraints()`).
-- **Speaker** and **Ringtone**, each with **Browser default** and the browser's audio
-  outputs, where the browser can choose an audio output
-  (`device.audio.isOutputSelectionSupported`). They set the SDK's `speakerDevices` and
-  `ringtoneDevices`. A browser that cannot choose an output shows "This browser plays
-  calls on its default speaker." instead.
-- **Test** (the microphone): three seconds of the microphone a call would use. Nothing
-  is recorded or sent. On VoiceML the SDK measures it (`device.audio.testMicrophone()`),
-  and the panel says whether it heard a sound; on Twilio the panel measures it with the
-  Web Audio API and shows the level as a bar.
-- **Test the speaker**: a short tone on the chosen speaker. On VoiceML it is the SDK's
-  (`device.audio.testOutput()`), and the panel says whether the chosen or the default
-  speaker played it; on Twilio it is `speakerDevices.test()` where outputs can be
-  chosen, else a tone made in the browser. Nothing is downloaded.
-- **Audio details** (VoiceML): microphone access, how many microphones and speakers the
-  browser reports, whether it lets a speaker be chosen, and whether it offers mute and
-  hang-up keys. It comes from the SDK's `runDiagnostics()`, opens no microphone, plays
-  nothing, and holds no device identifier.
+- **Microphone constraint.** A chosen input is passed as
+  `device.audio.setAudioConstraints({deviceId: {ideal: <id>}})`. The SDK opens that
+  microphone only for a call and closes it afterwards; when it is not connected the call
+  falls back to the browser default instead of failing. **Browser default** calls
+  `unsetAudioConstraints()`.
+- **Outputs.** Speaker and ringtone selectors are offered only where
+  `device.audio.isOutputSelectionSupported` is true, and set the SDK's `speakerDevices`
+  and `ringtoneDevices`.
+- **Microphone and speaker tests.** Three seconds of microphone measurement, nothing
+  recorded or sent: on VoiceML via `device.audio.testMicrophone()`, on Twilio via Web
+  Audio level metering in the panel. Outcomes distinguish heard sound, open but silent
+  input, permission refused, no usable device (in use or missing), and a browser lacking
+  the test API. A speaker test uses `device.audio.testOutput()` on VoiceML, and on
+  Twilio `speakerDevices.test()` where output selection is supported, else a
+  browser-generated tone (nothing downloaded). A microphone the browser already blocks
+  is reported on opening where the browser exposes permission state, without opening it.
+- **Audio details (VoiceML).** `runDiagnostics()` reports microphone access, reported
+  input/output counts, output-selection support and hardware-controls support; it opens
+  no microphone, plays nothing and keeps no device identifiers.
+- **Device names and permission.** Until the page may use the microphone the browser
+  withholds device labels, so lists show numbered placeholders. **Allow the microphone**
+  requests capture once, closes it immediately and re-reads the labels.
+- **Persistence and hot-plug.** Choices are stored in local storage under
+  `voiceml.phone.audio:<user id>` and applied to every `Device` the panel creates. Lists
+  follow `devicechange` events. A chosen device that is currently absent stays selected
+  while the browser default is used; a device that cannot be used when chosen shows
+  "This device could not be used." and is not stored.
 
-The result of a test shows in the view:
+**Call check.** **Check calls** runs a real test call through `Device.runPreflight()` on
+a separate `Device` instance to measure sign-in, network and audio in both directions,
+without ringing anybody or using the microphone:
 
-| Result                                                                                                          | When                                  |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| The microphone works: it heard a sound.                                                                         | VoiceML                               |
-| The microphone is open but heard nothing. Speak during the test, and check that it is not muted or turned down. | VoiceML                               |
-| The browser blocks the microphone for this site. Allow it in the browser's site settings, then try again.       | Permission refused                    |
-| No microphone could be used. Check that one is connected and not used by another application.                   | Any other failure                     |
-| This browser cannot test a microphone. / This browser cannot play a sound on that speaker.                      | The browser lacks what the test needs |
-| The test sound was played on the chosen (default) speaker. / The test sound could not be played.                | The speaker test                      |
-
-A microphone the browser already blocks is said so when the view opens, where the
-browser reports it, without asking for it.
-
-A browser names its devices only once the page may use the microphone. Until then the
-lists show "Microphone 1", "Speaker 1" and so on, with "The browser names its devices
-once the microphone is allowed." and an **Allow the microphone** link. The link asks for
-the microphone once, closes it at once, and lists the devices again with their names. A
-refused permission says that the browser blocks the microphone, as above; on Twilio,
-"The browser refused the microphone. Allow it for this site, then try again."
-
-**Call check.** **Check calls** places a real test call from this browser and measures
-it: the sign-in, the network, and the sound in both directions. It rings nobody, uses a
-tone instead of the microphone, and takes about 20 seconds. The user hears a short
-message from Odoo.
-
-- It runs the SDK's `Device.runPreflight()` with a device of its own. Odoo issues the
-  token (`res.users.voiceml_phone_check`), which lives five minutes, carries a
-  single-use ticket as a parameter of the TwiML App, and has the user's identity with
-  `_check` added. That identity is never rung: the SDK's check declines what rings its
-  device.
-- Odoo answers the ticket with a `<Say>` and hangs up. The call is in no call log; the
-  provider bills it as any browser call.
-- It does not start during a call, and a call that rings or is placed stops it. **Stop**
-  and closing the audio view end it.
-- The result says whether calls work, with the delay, jitter, lost packets and quality,
-  or what failed: the sign-in, the TwiML App, or the network. On Twilio, this optional
-  check downloads the SDK's default sounds and `cowbell.mp3` from
-  `https://sdk.twilio.com/js/client/sounds/releases/1.0.0/`; normal phone registration
-  and call sounds are local. A strict `connect-src` or `media-src` policy, or an offline
-  environment, must allow `https://sdk.twilio.com` for the check.
-
-The choices are kept per user in this browser's local storage
-(`voiceml.phone.audio:<user id>`), and applied to every `Device` the phone signs in
-with. A speaker or ringtone device the browser no longer has is left at the default. The
-lists follow devices being plugged in and out, and a chosen device that is not connected
-says so ("The chosen microphone is not connected: the browser's default is used.") until
-it is back. A device that cannot be used when it is chosen says "This device could not
-be used." and the choice is not kept.
+- `res.users.voiceml_phone_check()` mints a token that lives five minutes and carries a
+  single-use ticket as a TwiML App parameter; its identity is the user's with `_check`
+  appended. That identity is never rung (the SDK's preflight declines what rings its own
+  device), and it cannot redeem a real call's ticket nor vice versa.
+- Odoo answers the ticket's Voice URL request with a `<Say>` message and hangs up. No
+  `voiceml.call` is created; the provider bills the test as a browser call.
+- The check does not start during a call, and an incoming or placed call stops it.
+  **Stop** or closing the audio view also ends it.
+- The panel reports overall success with delay, jitter, packet loss and quality, or
+  which stage failed: sign-in, TwiML App or network.
+- On Twilio `runPreflight()` downloads the SDK's default sounds and `cowbell.mp3` from
+  `https://sdk.twilio.com/js/client/sounds/releases/1.0.0/` (normal registration and
+  call sounds are served locally by Odoo). A strict `connect-src` or `media-src` CSP or
+  an offline network must therefore allow `https://sdk.twilio.com` for the check to run.
 
 ### Mute and hang-up keys
 
-On VoiceML, the mute and hang-up keys that the browser hands to a page act on the call
-on screen: the keys of some headsets, and the controls a system or a browser shows for a
-page in a call. The panel uses the SDK's `device.audio.hardwareControls`, which sits on
-the browser's Media Session (`togglemicrophone` and `hangup`).
+On VoiceML the panel binds browser hardware mute and hang-up keys through
+`device.audio.hardwareControls`, which sits on the Media Session (`togglemicrophone` and
+`hangup`):
 
-- The keys are taken when a call is answered, only in the tab that has the audio, and
-  let go when no answered call is on screen. A call that rings is not answered or
-  declined by a key.
-- The key and the panel's **Mute** button share one state. After **Switch** or **Hold
-  and answer** the keys act on the line on screen.
-- Which keys exist depends on the browser, the system and the headset. Where one is
-  missing nothing is shown, and the panel's buttons work as always. **Audio details**
-  says what the browser offers.
-- On Twilio the keys are not used: its SDK has no such interface.
+- Taken when a call is answered, only in the tab holding the audio, and released when no
+  answered call is on screen. Ringing calls are never answered or declined by a key.
+- They share the **Mute** state and follow the active line after **Switch** or **Hold
+  and answer**. Absent browser/OS support simply means no key events; **Audio details**
+  reports support. Twilio's SDK has no equivalent, so the keys are unused on Twilio.
 
-When a microphone or speaker in use is unplugged during a call (the SDK's `deviceChange`
-event with the lost devices), the panel says "A microphone or speaker in use was
-disconnected. The phone uses the browser's default device."
+When an in-use microphone or speaker is unplugged (SDK `deviceChange` listing lost
+devices), the panel shows "A microphone or speaker in use was disconnected. The phone
+uses the browser's default device." (also in
+[Audio devices and phone checks](user-guide.md#audio-devices-and-phone-checks)).
 
 ### Call errors
 
-A call that fails is cleared from the panel with a notice that says what to do:
+A failed call is cleared with a notice chosen by its SDK error code. What the user
+should do for each notice is in [If a call fails](user-guide.md#if-a-call-fails).
 
 | SDK error | Notice                                                                                        |
 | --------- | --------------------------------------------------------------------------------------------- |
@@ -412,54 +383,49 @@ A call that fails is cleared from the panel with a notice that says what to do:
 | 53405     | The call's audio could not be connected. The network may block it: check the firewall.        |
 | Any other | The phone could not complete the call.                                                        |
 
-A call that the SDK cannot start at all shows "The phone could not complete the call."
-as well.
-
-Not every error ends a call: a tone that could not be sent leaves it up. The panel asks
-the SDK's `call.status()` once it has reported the error. A call that goes on stays on
-screen, with "The phone reported a problem with the call." A call whose audio failed for
-good (53405) ends first and is explained after; the notice is shown all the same.
+A `device.connect()` that never yields a call also gets "The phone could not complete
+the call.". Not every SDK `error` ends a call (for example a failed tone send): the
+panel queries `call.status()`. If the call is still up it stays on screen with "The
+phone reported a problem with the call."; a fatal audio failure (53405) ends the call
+first and the notice is still shown.
 
 ### A lost connection during a call
 
-When the network drops during a call, both SDKs restore the call by themselves and say
-so (`reconnecting`, `reconnected`). The panel keeps the call meanwhile:
+Both SDKs attempt to recover a dropped network path by themselves and emit
+`reconnecting` and `reconnected`; what the user sees is in
+[If the connection drops during a call](user-guide.md#if-the-connection-drops-during-a-call).
+While reconnecting, the panel, the [mini phone](#mini-phone) and
+[following tabs](#several-tabs) show "Connection lost. Reconnecting…" (the
+[other line](#the-other-line-voiceml) shows it in its own banner):
 
-- The panel, the [mini phone](#mini-phone) and the [other tabs](#several-tabs) show
-  "Connection lost. Reconnecting…". [The other line](#the-other-line-voiceml) shows it
-  in its own banner, and the call on screen goes on.
-- **Mute**, the keypad and **Hang up** stay available. Hold, transfer, consult, park,
-  record, conference and the second line wait until the call is back.
-- Once it is back, the notice goes, and mute and hold show what the SDK's call has.
-- When it cannot be restored, the SDK ends the call, and the panel says why, as for any
-  [call error](#call-errors).
-
-The phone's own state in the header is separate: it can show **Offline** while the SDK
-signs in again.
+- **Mute**, keypad tones and **Hang up** remain enabled. Hold, transfer, consult, park,
+  record, conference and the second line are disabled until the call reconnects.
+- On `reconnected` the banner clears and mute and hold states re-sync from the SDK call.
+- If recovery fails the SDK ends the call and the panel reports the error under
+  [Call errors](#call-errors). The header's **Offline** state is independent of this
+  in-call reconnection.
 
 ### Call quality
 
-The provider's SDK measures a call and raises quality warnings (`warning` and
-`warning-cleared`). While one is in force for the call on screen, the panel and the mini
-phone say so:
+The SDK's `warning` and `warning-cleared` events drive two in-call banners in both the
+panel and the mini phone; user guidance is in
+[If the sound is bad](user-guide.md#if-the-sound-is-bad):
 
-| Notice                                                      | When                                                                                       |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| The network is poor: the sound may break up.                | Any warning about the network, such as `high-jitter`, `high-rtt`, `low-mos` or packet loss |
-| Your microphone sends no sound. Check that it is not muted. | `constant-audio-input-level` alone, and the user has not muted the call                    |
+| Notice                                                      | Trigger                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The network is poor: the sound may break up.                | Any active network warning (`high-jitter`, `high-rtt`, `low-mos`, packet loss, etc.) |
+| Your microphone sends no sound. Check that it is not muted. | `constant-audio-input-level` alone, while the user has not muted the call            |
 
-- The notice goes when the last warning clears. It is not shown while the call is on
-  hold or reconnecting. Each of two lines keeps its own warnings.
-- `constant-audio-output-level` is ignored: the other party may simply be silent.
-- Only a warning's name is used. The measures and network addresses that come with it
-  are not shown, logged or sent to Odoo.
+`constant-audio-output-level` is ignored (the remote party may be silent). Banners clear
+when the last matching warning clears, are suppressed during hold or reconnect, and are
+tracked separately for each line. Only the warning name is read: metrics and network
+addresses from the event are never displayed, logged or sent to Odoo.
 
-**Rating a call.** After an answered call the panel asks "How was the sound of the last
-call?". A thumb up sends a score of 5; a thumb down asks what was wrong (choppy sound,
-one side heard nothing, long delay, noise, echo, the call dropped) and sends a score of
-1 with that issue. The SDK sends it to the provider (`call.postFeedback()`); Odoo keeps
-nothing. Nothing is sent unless the user presses a button, and the question goes with
-the next call. It is not asked after a conference or a practice call.
+**Feedback (`call.postFeedback()`).** After an answered call the panel offers a rating
+unless the call was a conference or practice call: thumb up posts score 5; thumb down
+collects a reason (choppy sound, one side heard nothing, long delay, noise, echo, call
+dropped) and posts score 1 with that issue. The SDK sends it to the provider; Odoo
+receives and stores nothing, and nothing is sent unless the user clicks.
 
 ## Calls from the browser
 
