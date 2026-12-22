@@ -1,7 +1,8 @@
 # The relay service
 
 For the administrator deploying and operating the relay, and for the developer changing
-it. Before: [Installation](installation.md).
+it. Before: [Installation](installation.md). Next:
+[Configuration](configuration.md#10-ai-voice-agents) or [Development](development.md).
 
 `voiceml_relay` is the WebSocket endpoint that `<Connect><ConversationRelay>` connects
 to. It is a single asyncio process built on `websockets` and `httpx`. It keeps no state
@@ -18,7 +19,7 @@ one line naming every problem and exits with status 2.
 | `RELAY_BIND`            | `127.0.0.1:8765` | `host:port` to listen on. An IPv6 address is written in brackets: `[::1]:8765`. The port is 1 to 65535. |
 | `RELAY_ODOO_URL`        | required         | Origin of the Odoo instance: scheme and host, no path, query string or fragment. `http` or `https`.     |
 | `RELAY_ODOO_DB`         | empty            | Odoo database name, sent as `X-Odoo-Database`. Needed when Odoo serves more than one database.          |
-| `RELAY_ODOO_API_KEY`    | required         | API key of the relay technical user                                                                     |
+| `RELAY_ODOO_API_KEY`    | required         | [API key of the relay technical user](installation.md#mint-the-relays-api-key)                          |
 | `RELAY_TRUSTED_PROXY`   | empty            | IP address of the TLS proxy whose single `X-Real-IP` header gives the client address for limits.        |
 | `RELAY_MAX_SESSIONS`    | `100`            | 1 to 100,000. Counts live sessions plus verified handshakes completing the upgrade.                     |
 | `RELAY_IDLE_TIMEOUT`    | `60`             | 1 to 3,600. Seconds without input before the agent ends the call.                                       |
@@ -92,45 +93,14 @@ The relay does not accept a handshake if Odoo cannot validate it.
 
 ### Edge limits for WebSocket upgrades
 
-Apply rate limits to `/ws/` at the TLS proxy as well as in the relay. This example,
-placed inside nginx's `http` block, preserves the signed host and path and leaves health
-checks outside the handshake limit. Adjust the limits for the deployment's expected call
-rate and the provider's use of shared addresses.
-
-```nginx
-limit_req_zone $binary_remote_addr zone=relay_client:10m rate=8r/s;
-limit_req_zone $server_name zone=relay_host:1m rate=40r/s;
-limit_conn_zone $server_name zone=relay_connections:1m;
-
-server {
-    listen 443 ssl;
-    server_name relay.example.com;
-    ssl_certificate /etc/ssl/relay/fullchain.pem;
-    ssl_certificate_key /etc/ssl/relay/privkey.pem;
-
-    location /ws/ {
-        limit_req zone=relay_client burst=12 nodelay;
-        limit_req zone=relay_host burst=64 nodelay;
-        limit_req_status 429;
-        limit_conn relay_connections 200;
-        proxy_pass http://127.0.0.1:8765;
-        proxy_http_version 1.1;
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_read_timeout 3600s;
-    }
-
-    location = /health {
-        proxy_pass http://127.0.0.1:8765;
-    }
-
-    location / {
-        return 404;
-    }
-}
-```
+Apply rate limits to `/ws/` at the TLS proxy as well as in the relay: per-client and
+per-host `limit_req` limits answering `429` (`limit_req_status 429`), a `limit_conn`
+limit, health checks (`location = /health`) outside the handshake limits, and `404` for
+every other path. The one complete nginx configuration for this, with the WebSocket
+upgrade headers, `Host` preservation and timeouts, is in
+[TLS and the reverse proxy](installation.md#tls-and-the-reverse-proxy). Adjust the
+limits for the deployment's expected call rate and the provider's use of shared
+addresses.
 
 Keep the plain relay listener on loopback or on a private network reached only by the
 TLS proxy. Set `RELAY_TRUSTED_PROXY` to the proxy's transport address (for example
@@ -346,8 +316,11 @@ at the edge along with `handshake_throttled` and `verify_unavailable` in the rel
   process that is killed outright loses the transcripts of the calls it was serving.
 - **Odoo outages.** New handshakes are refused with `503` while Odoo is down. Live calls
   continue to talk; tools fail and the model is told so.
-- **Key rotation.** Mint a new key, restart the relay with it, then delete the old key
-  on the relay user.
+- **Key rotation.** Mint a new key, put it in the relay's environment or env file and
+  restart the relay so it loads the new environment; verify the relay runs on the new
+  key, then delete the old key last. The numbered steps and the recreate/restart
+  commands per deployment method are in
+  [Mint the relay's API key](installation.md#mint-the-relays-api-key).
 
 ## Running the tests
 

@@ -1,6 +1,7 @@
 # Data model
 
-For the developer and the integrator. Before: [Architecture](architecture.md).
+For the developer and the integrator. Before: [Architecture](architecture.md). Next:
+[Webhook reference](webhooks.md) and [Development](development.md).
 
 The models the module adds, and the fields it adds to standard models. Technical names
 are given so they can be used in domains, automation rules and code.

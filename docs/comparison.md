@@ -1,5 +1,9 @@
 # VoiceML Connector and Oduist Connect, side by side
 
+For anyone choosing between this connector and Oduist Connect. Before: the repository
+[README](../README.md). Next: [Installation](installation.md) and
+[Known limitations](limitations.md).
+
 Two ways to connect Odoo to a telephony platform. This page sets them next to each other
 so you can pick the one that fits.
 

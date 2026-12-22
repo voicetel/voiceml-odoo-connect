@@ -1,11 +1,11 @@
 # Getting started
 
-Before: [Installation](installation.md). After: [Configuration](configuration.md), or
+For a new administrator with a fresh Odoo and a VoiceML or Twilio account. Before:
+[Installation](installation.md). Next: [Configuration](configuration.md), or
 [Upgrading](upgrading.md) for an existing installation.
 
-For a new administrator with a fresh Odoo and a VoiceML or Twilio account. By the end
-you have one number that rings a real phone, and one call placed from the browser. Every
-step ends with what you should see; when you do not see it, stop and look at
+By the end you have one inbound call ringing a real phone, and one call placed from the
+browser, with a check after each step. When a check fails, stop and look at
 [Troubleshooting](troubleshooting.md).
 
 ## What you need
@@ -46,9 +46,9 @@ it.
 
 ## 3. Enter the account
 
-Under **Settings › VoiceML › Account**, choose the provider, enter the **Account SID**
-and the **API Key** (on Twilio, the Auth Token), and save. Only a system administrator
-can open that page.
+Under **Settings › VoiceML › Account**, choose the provider, then enter the account's
+**VoiceML Account SID** and **API Key** (the Auth Token on Twilio) and save. Only a
+system administrator can open that page.
 
 **Check:** press **Get Balance**, and the account's balance appears.
 
@@ -65,13 +65,16 @@ Under **VoiceML › Configuration › Caller IDs**, open the number calls should
 and press **Make Default**. Without a default, or a user's own validated **Outgoing
 Caller ID**, an outgoing call has nothing to present.
 
-**Check:** one entry is marked as the default.
+**Check:** the row for that number in the list has **Default** ticked.
 
 ## 6. Give yourself a phone
 
 On your own user's **VoiceML** tab, set **VoiceML Phone** in international form, such as
 `+15551234567`. Leave **Screen Calls** on for now. You can set your own under **My
 Preferences › VoiceML**; setting another user's takes the right to edit users.
+
+**Check:** the number saves without an error. A number not in international form is
+refused with "Use an E.164 number, such as +15005550006."
 
 ## 7. Route the number
 
@@ -95,10 +98,12 @@ and a duration, against the contact when the number matches one.
 Follow [Setting up the browser phone](configuration.md#setting-it-up-in-order): create a
 signing key on the account, enter it, switch on **Browser Phone**, press **Route Browser
 Calls to Odoo**, and tick **Ring Browser Phone** on your user. Then reload, allow the
-microphone, and call your own phone from the panel.
+microphone, and call your **VoiceML Phone** number from the panel.
 
-**Check:** the icon shows **Ready**, **Check calls** in the audio view passes, and the
-call appears in **VoiceML › Calls**.
+**Check:** the panel's status line shows **Ready** and **VoiceML › Calls** lists the
+call. Open the audio view with the sliders button (tooltip "Audio devices and phone
+checks"). Under **Call check**, **Check calls** is shown on both providers once signed
+in and not in Practice, and it passes.
 
 ## Next
 
