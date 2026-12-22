@@ -1,10 +1,12 @@
-# 📞 VoiceML Connector for Odoo
+# 📞 VoiceML/TwiML Connector for Odoo
 
 For everyone evaluating, installing or using the connector. Before: none — start here. Next: the [documentation index](docs/README.md) or [Getting started](docs/getting-started.md).
 
 **A free, community-driven telephony connector for Odoo 19: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on [VoiceTel](https://voicetel.com) [VoiceML](https://voicetel.com/voiceml/).**
 
 It connects Odoo 19.0 Community to VoiceML or Twilio over Twilio's documented TwiML, REST API and ConversationRelay contract; provider differences live in one [provider profile](docs/provider-profiles.md). The browser phone runs the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js).
+
+> **Trademark notice:** VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.
 
 Branches: [`19.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) for Odoo 19 and [`20.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) for Odoo 20.
 
@@ -138,7 +140,7 @@ Keep to Twilio's documented contract (provider differences belong in the provide
 
 ## 📜 Third-party notices
 
-The [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) browser bundle (MIT with Commons Clause, including [sip.js](https://github.com/onsip/SIP.js) under MIT) is shipped unmodified, and [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) (Apache-2.0, with BSD and MIT parts) is shipped in `voiceml_twilio_phone`. Other packages keep their own licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Odoo is a trademark of Odoo S.A. and Twilio is a trademark of Twilio Inc.; neither endorses VoiceML or VoiceTel.
+The [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) browser bundle (MIT with Commons Clause, including [sip.js](https://github.com/onsip/SIP.js) under MIT) is shipped unmodified, and [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) (Apache-2.0, with BSD and MIT parts) is shipped in `voiceml_twilio_phone`. Other packages keep their own licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Odoo is a trademark of Odoo S.A. Twilio is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.
 
 <a id="license"></a>
 

@@ -5,3 +5,6 @@ connector's browser phone. Install it beside `voiceml_connector`; see
 [Browser phone setup](../docs/configuration.md#setting-it-up-in-order). Calls and limits
 are in the [user guide](../docs/user-guide.md) and
 [Known limitations](../docs/limitations.md).
+
+Trademark notice: VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio
+is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.

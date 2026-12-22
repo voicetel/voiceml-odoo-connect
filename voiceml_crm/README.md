@@ -1,6 +1,6 @@
 # VoiceML CRM for Odoo 19
 
-Install **VoiceML CRM** alongside **CRM** and **VoiceML Connector**. There is no
+Install **VoiceML CRM** alongside **CRM** and **VoiceML/TwiML Connector**. There is no
 separate provider setup. Users need access to both CRM and VoiceML.
 
 ![An opportunity with the VoiceML Calls button and the summary of the latest recorded call](../docs/images/crm-lead.png)
@@ -28,8 +28,8 @@ base URL, language model, and API key if required. The API must support
 `/audio/transcriptions` and `/chat/completions`. Odoo uses a completed transcript from
 the phone provider when available. Otherwise it sends the saved WAV recording (up to 25
 MB) to the model API. It sends the transcript for summarization and stores both results
-on the call. This feature belongs to VoiceML Connector and works without this add-on;
-its settings and limits are described in
+on the call. This feature belongs to VoiceML/TwiML Connector and works without this
+add-on; its settings and limits are described in
 [Recorded-call analysis](../docs/configuration.md#11-recorded-call-analysis).
 
 The **VoiceML** tab on a lead shows the latest processed call summary that the current
@@ -39,3 +39,6 @@ transcripts.
 Installation, upgrading and the rest of the documentation are in
 [docs/](../docs/README.md); day-to-day use is in the
 [User guide](../docs/user-guide.md#calls-on-leads-and-opportunities).
+
+Trademark notice: VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio
+is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.
