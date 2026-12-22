@@ -1850,11 +1850,14 @@ wait time, and a waiting-count badge. **Pick up** claims the entry, then uses th
 provider's call-specific `dequeue_member` operation in a separate RPC, with a signed
 `/voiceml/webhook/queue/agent/<id>` URL. No row lock is held while the provider fetches
 that document. The URL returns `<Dial><Client>` for the selected agent's browser
-identity, not a shared queue noun: callers A and B cannot be swapped when B is picked
-before A. The entry becomes `ringing`, and the agent answers through the normal
-incoming-call SDK event and an authoritative answered webhook, which links the agent row
-and call log even when recording is off. There is no pickup ticket to redeem late or
-reuse.
+identity and, when the agent has a preferred extension, a `<Sip>` leg beside it; an
+extension-only agent gets the `<Sip>` leg alone. These are call-specific destinations,
+not a shared queue noun: callers A and B cannot be swapped when B is picked before A.
+The entry becomes `ringing`, and the agent answers through the normal incoming-call SDK
+event or SIP answer and an authoritative answered webhook, which links the agent row and
+call log even when recording is off. There is no pickup ticket to redeem late or reuse.
+An agent needs a browser or a callable preferred extension; a phone alone does not
+qualify.
 
 The claim locks the entry row. The first agent wins; another agent is refused while the
 selected agent is ringing. The same agent can retry the dequeue RPC. A member 404 is
@@ -1866,14 +1869,15 @@ exists, the provider Dial timeout owns the ringing answer or no-answer result. L
 polls hold rather than tear down the call being established.
 
 When the agent answers, the answered webhook and the existing inbound-control check link
-the queue entry to the agent's browser row and assign the call log to that agent, so
-recent calls and recording access follow the handler even with recording off. Hold,
-transfer, recording and the other ordinary controls then use the existing call-control
-paths. Ordinary controls link the queue row only after their provider operation;
-transfer, attended join and hangup likewise finish a linked entry after the redirect.
-Intentional hold, park and conference redirects preserve those control sessions; a
-redirect alone is not treated as the end of the call. Lock contention is retried rather
-than decided from stale state. Ending the agent row finishes the queue entry.
+the queue entry to the agent's browser or extension row and assign the call log to that
+agent, so recent calls and recording access follow the handler even with recording off.
+Hold, transfer, recording and the other ordinary controls then use the existing
+call-control paths. Ordinary controls link the queue row only after their provider
+operation; transfer, attended join and hangup likewise finish a linked entry after the
+redirect. Intentional hold, park and conference redirects preserve those control
+sessions; a redirect alone is not treated as the end of the call. Lock contention is
+retried rather than decided from stale state. Ending the agent row finishes the queue
+entry.
 
 Signed `/voiceml/webhook/queue/answered/<id>` and
 `/voiceml/webhook/queue/agent-left/<id>` callbacks link the answered agent and handle
@@ -1953,7 +1957,7 @@ User Calls), **Recording After Transfer** and **Conference Recording**.
 | `POST /voiceml/webhook/phone/conference-recording/<id>` | The recording status callback of a conference room                     | `204`. On completion, stores the recording as the host call's **Conference Recording** and schedules the download                                                                                                    |
 | `POST /voiceml/webhook/queue/wait/<id>`                 | A queue caller's wait URL                                              | `<Say>Please hold.</Say><Pause length="20"/>`, with position when available; `<Leave/>` at timeout; ringing/active polls hold rather than tear down the agent call                                                   |
 | `POST /voiceml/webhook/queue/left/<id>`                 | The Enqueue action when a caller leaves the queue                      | Handles QueueResult: bridged, hangup, leave, error, queue-full, system-error and redirects; fallback retries replay stored TwiML                                                                                     |
-| `POST /voiceml/webhook/queue/agent/<id>`                | The signed URL fetched after call-specific dequeue                     | `<Dial><Client>` for the selected agent and exact caller, with answered status callback and remaining wait as timeout                                                                                                |
+| `POST /voiceml/webhook/queue/agent/<id>`                | The signed URL fetched after call-specific dequeue                     | `<Dial><Client>` and, when preferred, `<Sip>` for the selected agent and exact caller, with answered status callback and remaining wait as timeout                                                                   |
 | `POST /voiceml/webhook/queue/answered/<id>`             | The selected agent's answered status callback                          | `204`. Links the agent row and assigns the call log through the normal inbound-control check, even with recording off                                                                                                |
 | `POST /voiceml/webhook/queue/agent-left/<id>`           | The agent Client leg's Dial action                                     | Handles `DialCallStatus`/`DialBridged`: answer and final status, no-answer fallback, and preservation of hold, park and conference redirects                                                                         |
 | `POST /voiceml/webhook/queue/fallback/<id>`             | The signed fallback destination used by the timeout cron               | Returns the stored fallback document, or creates it once; retries replay the exact TwiML without new side effects                                                                                                    |
