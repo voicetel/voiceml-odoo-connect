@@ -943,8 +943,8 @@ check read access to both the attachment and its target record.
   browser phone; on Twilio, extensions are managed but not rung.
 - **Calls made from an extension are not in VoiceML › Calls.** On VoiceML, set the
   domain's **Route Calls to Odoo** so the provider sends the call to
-  `/voiceml/webhook/sip`; only then does Odoo log it. On Twilio, extension calls are
-  not routed through Odoo.
+  `/voiceml/webhook/sip`; only then does Odoo log it. On Twilio, extension calls are not
+  routed through Odoo.
 - **Something changed at the provider does not show in Odoo.** Open **SIP › Load SIP
   Configuration**, or set **SIP Configuration** in **Settings › VoiceML** to every hour
   or every day; the job "VoiceML: load SIP configurations" then loads it. Then open
