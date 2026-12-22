@@ -105,7 +105,7 @@ class VoiceMLNumber(models.Model):
     @api.constrains("phone", "sid")
     def _check_identity(self):
         for number in self:
-            if not E164.match(number.phone) or not PHONE_SID.match(number.sid):
+            if not E164.fullmatch(number.phone) or not PHONE_SID.fullmatch(number.sid):
                 raise ValidationError(self.env._("Invalid phone number or SID."))
 
     @api.constrains(*DESTINATIONS, "ring_user_ids", "ring_timeout")
@@ -273,7 +273,7 @@ class VoiceMLNumber(models.Model):
     @api.model
     def _voiceml_receive_sms(self, company, params):
         sid, sender = params.get("MessageSid", ""), params.get("From", "")
-        if not MESSAGE_SID.match(sid) or not E164.match(sender):
+        if not MESSAGE_SID.fullmatch(sid) or not E164.fullmatch(sender):
             return
         # the webhook user may not read or post on the target records; the
         # target is chosen below from data this method validates itself
