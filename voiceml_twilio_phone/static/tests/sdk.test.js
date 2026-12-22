@@ -1,11 +1,13 @@
 import {SDK_URL, SDK_VERSION, loadTwilio} from "@voiceml_twilio_phone/sdk.esm";
 import {afterEach, beforeEach, describe, expect, globals, test} from "@odoo/hoot";
-import {assets} from "@web/core/assets";
+import {assets, loadJS} from "@web/core/assets";
 import {patchWithCleanup} from "@web/../tests/web_test_helpers";
 import {phoneSDKs} from "@voiceml_connector/webphone/sdk.esm";
 
 describe.current.tags("desktop");
 
+// A retry after a script that left no usable SDK has a URL of its own.
+const RETRY_URL = `${SDK_URL}&retry=1`;
 let twilioDescriptor = null;
 
 beforeEach(() => {
@@ -139,7 +141,7 @@ test("a script that leaves Twilio undefined is rejected and not cached", async (
     expect(urls).toEqual([SDK_URL]);
     // The undefined result was not cached, so the retry can recover.
     expect(await load()).toBe(sdk);
-    expect(urls).toEqual([SDK_URL, SDK_URL]);
+    expect(urls).toEqual([SDK_URL, RETRY_URL]);
 });
 
 test("a script leaving an invalid Twilio.Device is rejected and recovers", async () => {
@@ -152,7 +154,7 @@ test("a script leaving an invalid Twilio.Device is rejected and recovers", async
     await expect(load()).rejects.toThrow(/Twilio/);
     expect(urls).toEqual([SDK_URL]);
     expect(await load()).toBe(sdk);
-    expect(urls).toEqual([SDK_URL, SDK_URL]);
+    expect(urls).toEqual([SDK_URL, RETRY_URL]);
 });
 
 test("an incomplete pre-existing Twilio is replaced by loading the SDK", async () => {
@@ -228,4 +230,20 @@ test("concurrent callers of a failed download all reject and a retry recovers", 
     expect(await errors).toEqual([failure, failure]);
     expect(await load()).toBe(sdk);
     expect(urls).toEqual([SDK_URL, SDK_URL]);
+});
+
+// Last: Odoo keeps the URL of the bundle as run for the rest of the page.
+test("a script Odoo has already run is downloaded again for a retry", async () => {
+    // Now or earlier on this page, the bundle has run: Odoo remembers the URL
+    // of a script and does not run it twice.
+    await loadJS(SDK_URL);
+    // As if that script had run without leaving a usable SDK
+    delete globalThis.Twilio;
+    const load = newLoader();
+    await expect(load()).rejects.toThrow(/Twilio/);
+    expect(globalThis.Twilio).toBe(undefined);
+    const Twilio = await load();
+    expect(globalThis.Twilio).toBe(Twilio);
+    expect(typeof Twilio.Device).toBe("function");
+    expect(Twilio.Device.version).toBe(SDK_VERSION);
 });
