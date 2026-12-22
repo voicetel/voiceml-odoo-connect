@@ -10,16 +10,36 @@ export const SDK_VERSION = "2.19.1";
 export const SDK_URL = `/voiceml_twilio_phone/static/lib/twilio-voice/twilio.min.js?v=${SDK_VERSION}`;
 let loading = null;
 
+function isTwilio(value) {
+    return typeof value?.Device === "function";
+}
+
 export function loadTwilio() {
-    loading ??= globalThis.Twilio
-        ? Promise.resolve(globalThis.Twilio)
-        : loadJS(SDK_URL).then(
-              () => globalThis.Twilio,
-              (error) => {
-                  loading = null;
-                  throw error;
-              }
-          );
+    if (loading) {
+        return loading;
+    }
+    if (isTwilio(globalThis.Twilio)) {
+        loading = Promise.resolve(globalThis.Twilio);
+        return loading;
+    }
+    if ("Twilio" in globalThis) {
+        // Discard an unrelated or incomplete pre-existing namespace so the
+        // bundled script can install a usable SDK.
+        delete globalThis.Twilio;
+    }
+    loading = loadJS(SDK_URL).then(
+        () => {
+            if (!isTwilio(globalThis.Twilio)) {
+                loading = null;
+                throw new Error("The Twilio Voice SDK did not load correctly.");
+            }
+            return globalThis.Twilio;
+        },
+        (error) => {
+            loading = null;
+            throw error;
+        }
+    );
     return loading;
 }
 
