@@ -12,31 +12,38 @@ _logger = logging.getLogger(__name__)
 MOVED_ON = ("redirected", "redirected-from-bridged")
 
 
+def browser_app_response(env, company, params):
+    """The TwiML answer for a browser call's Voice URL.
+
+    Shared by this controller and the optional Twilio add-on's legacy route,
+    so neither has to invoke the other controller with a foreign ``self``.
+
+    Only the ticket is trusted. It names the user, the caller ID and the
+    number, or the call on hold to bring back; the browser's own parameters,
+    destination included, are not.
+    """
+    sid = params.get("CallSid", "")
+    item = (
+        env["voiceml.phone.call"].sudo()._for_ticket(company, params.get("Ticket", ""))
+    )
+    document = item and item._use(env, sid, params.get("From"))
+    if not document:
+        _logger.warning("Browser call %s refused", sid)
+        return hangup(env)
+    return document
+
+
 class VoiceMLPhone(http.Controller):
     """The requests of browser calls: dialing, progress, and the hold queue."""
 
     @webhook("/voiceml/webhook/phone/app")
     def app(self, env, company, params):
-        """The TwiML App's Voice URL: a browser leg asks what to do.
-
-        Only the ticket is trusted. It names the user, the caller ID and the
-        number, or the call on hold to bring back; the browser's own
-        parameters, destination included, are not.
-        """
-        return self._app(env, company, params)
+        """The TwiML App's Voice URL: a browser leg asks what to do."""
+        return browser_app_response(env, company, params)
 
     def _app(self, env, company, params):
-        sid = params.get("CallSid", "")
-        item = (
-            env["voiceml.phone.call"]
-            .sudo()
-            ._for_ticket(company, params.get("Ticket", ""))
-        )
-        document = item and item._use(env, sid, params.get("From"))
-        if not document:
-            _logger.warning("Browser call %s refused", sid)
-            return hangup(env)
-        return document
+        """Compatibility alias for callers of the former private method."""
+        return browser_app_response(env, company, params)
 
     @webhook("/voiceml/webhook/phone/status")
     def status(self, env, company, params):
