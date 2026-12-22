@@ -54,8 +54,8 @@ the SDK file differs; see [Browser phone](browser-phone.md).
 
 - **Inbound calls.** Each number routes to one destination: a user (rung on their own
   phone, the browser phone or both, with optional call screening and voicemail), a ring
-  group, a spoken menu, an app (a markup template, a Python snippet or a model method),
-  or an AI agent.
+  group, a queue, a spoken menu, an app (a markup template, a Python snippet or a model
+  method), or an AI agent.
 - **Inbound queues.** A number can route to a company queue. Callers hear their
   position, and agents pick up waiting calls from the browser phone's **Queues** tab; a
   full queue, a timeout or an abandoned call takes the fallback.
@@ -110,7 +110,9 @@ the SDK file differs; see [Browser phone](browser-phone.md).
   conversations.
 - **SIP.** The account's SIP domains, extensions, credential lists, IP access lists,
   trunking and BYOC are loaded into Odoo and changed from it; **New Extension** gives a
-  user a desk phone or softphone line. See [SIP](sip.md).
+  user a desk phone or softphone line. On VoiceML an extension can be called from the
+  panel, a user's preferred extension rings with their phone and browser, and a desk
+  phone's calls go through Odoo. See [SIP](sip.md).
 - **AI voice agents.** An agent answers a number or calls a contact, talks through a
   language model, and can use a fixed list of tools (look up or update the caller's
   contact, create a record, schedule a callback, log a note, transfer to a person, end
@@ -121,11 +123,12 @@ the SDK file differs; see [Browser phone](browser-phone.md).
 
 ## What it deliberately leaves out
 
-- **No calls to or from SIP extensions.** SIP domains, extensions, trunking and BYOC are
-  managed from Odoo (see [SIP](sip.md)), but a call to a user does not ring their
-  extension, and a desk phone's own calls are not logged. Phones are not provisioned.
-- **No WhatsApp, RCS or fax.** Inbound queues are bounded: 1 to 5000 callers, and a wait
-  of 5 to 600 seconds.
+- **SIP calling is VoiceML only, and phones are not provisioned.** SIP domains,
+  extensions, trunking and BYOC are managed from Odoo on both providers (see
+  [SIP](sip.md)); on VoiceML a user's preferred extension rings with their phone and
+  browser, and a desk phone's calls go through Odoo. You enter the extension and its
+  password in the phone yourself.
+- **No WhatsApp, RCS or fax.**
 
 See [Known limitations](limitations.md) for the full list.
 
