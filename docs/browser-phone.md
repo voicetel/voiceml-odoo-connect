@@ -2119,15 +2119,153 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 
 ## Limits
 
-Every limit, and every number, is in [Known limitations](limitations.md), which opens
-with a table of them. What follows here is how the phone works, not what it cannot do.
+- **Only phone numbers and colleagues can be dialled.** Extensions and feature codes are
+  refused as not a valid phone number; a colleague is called by name. The keypad's `*`
+  and `#` send tones during a call.
+- **One tab of a browser holds the phone.** The audio, the keypad's tones, transfer,
+  consult, park, recording, the mini phone and the panel's tabs are in that tab; another
+  tab shows the call, answers, rejects, mutes, holds, switches lines and hangs up there,
+  and resumes or ends a call in the hold queue. **Use this tab** moves the phone between
+  calls, and **Take the call here** a single connected call. Closing the tab with the
+  phone ends its call, and the next tab takes the phone. A browser without
+  BroadcastChannel or Web Locks registers the phone in every tab, which all ring. Other
+  browsers of the user register their own phone and ring as well. See
+  [Several tabs](#several-tabs).
+- **Hold on Twilio:** one call on hold per user and company, for at most 15 minutes.
+  **Consult** is therefore not offered while a call is in the hold queue.
+- **Two calls at most in the panel:** the call on screen and one other, waiting or on
+  hold. A third call is ignored by the panel and rings the user's phone and their
+  browser phone in another browser. See [Two lines](#two-lines).
+- **No switching on Twilio.** Twilio's SDK has no hold, so the second line is the hold
+  queue: the held call is resumed once the line is free, not switched to.
+- **Favourites and preferences are per browser.** The favourites, the muted ringer,
+  where calls are placed from, desktop alerts and the chosen audio devices are kept in
+  the browser's local storage: another browser, or a cleared storage, starts without
+  them.
+- **A call from the user's phone is a click-to-call.** It is not on the panel's screen,
+  so hold, transfer, consult, park, recording and tones do not apply. Colleagues, and a
+  second line beside a call on hold (a consultation, or a number dialled after Hold and
+  dial), are still called from the browser.
+- **Speaker and ringtone choice depends on the browser.** Where the browser cannot
+  choose an audio output, calls and the ringtone play on its default speaker, and only
+  the microphone can be chosen.
+- **The microphone test tests the microphone only**: its level in the browser, not the
+  network or the call's audio path. The **Call check** tests those.
+- **Desktop alerts** need the browser's permission, and appear only for a call that
+  rings while the Odoo page is hidden.
+- **On a call is best effort.** It is read from the call log, and a call whose last
+  event went missing counts for four hours after it was logged.
+- **The panel's Do Not Disturb lasts an hour.** A longer or shorter time is set in the
+  **Do Not Disturb Until** field of the user's preferences.
+- **Internal calls are not recorded by Record User Calls**; only the company's
+  [browser recording](#recording) records them.
+- **Recording has no pause.** Stopping and starting again makes a new recording.
+- **The tone is the only notice** of a recording to the other party, and it is not
+  offered on Twilio. Nothing is spoken.
+- **A recording ends with the browser leg** it records: at hang-up, at a transfer, and
+  on Twilio when the call goes to the hold queue, and when the call is parked.
+- **Always, on a call answered in the browser,** records from the moment the panel
+  reports the answer, not from the provider's answer.
+- **An attended transfer stays in one tab.** The call on hold and the consultation must
+  be in the same tab.
+- **The room of an attended transfer is recorded** only when the caller's number records
+  its calls (**Record User Calls**).
+- **Parking is per company,** with at most 20 slots, and a parked call waits three
+  minutes before it rings the user who parked it. Only the call on screen can be parked;
+  a pick-up needs a free screen.
+- **A parked call is not recorded** while it waits. Under **Always** the taker's call is
+  recorded again from the pick-up.
+- **Conversations are bounded.** The panel builds them from the latest 500 texts the
+  user may read in the company: at most 30 conversations, each showing its latest 50
+  texts. An older conversation, and the unread texts in it, are not shown.
+- **Texts before 19.0.2.8.0** are in the conversations when the upgrade could name their
+  number (a text received through the webhook from an author with a phone, or a text
+  sent with an SMS notification); others stay in the chatter of their records only.
+- **A text sent to several numbers at once** joins the conversation of one of them.
+- **A reply is posted on the conversation's record** with the user's own rights: a user
+  who may read that record but not post on it, or who may not create contacts when a new
+  number needs one, is refused by Odoo.
+- **Pictures are bounded.** Inbound and outbound media use the same ten-file, 5 MB,
+  passive-format rules; outbound pictures also require an MMS-capable sending number
+  (see [Picture messages](sms.md#picture-messages-mms)). Text-only SMS is unchanged.
+- **The number card is bounded.** Its history is the latest twelve calls and texts, and
+  its texts come from the latest 500 texts the user may read, as the conversations do.
+  Related records are counted for six models only (leads, sales orders, purchase orders,
+  helpdesk tickets, tasks and repair orders), by their `partner_id`.
+- **A shared number has no contact on the card.** When several contacts have the number,
+  the card names nobody, counts only leads with the number, and offers no **Log a
+  call**: log it on the contact itself.
+- **The card's counts are read again when a dialog opened from it closes.** A record
+  opened in the main view from **Related records** does not refresh the card; closing
+  and opening the card does.
+- **A call logged by hand is a note.** It makes no call log entry, so it is not in the
+  recent calls, the card's history or **VoiceML › Calls**.
+- **The Activities tab lists 50 activities at most**, the user's own and of a
+  **Phonecall** type only, and is not shown during a call. A follow-up is always a to-do
+  for the next day, for the user.
+- **Practice is per page and simulates the phone only.** It is not remembered, runs in
+  the tab with the phone, and while it is on, calls to the user do not ring this
+  browser. Transfer and the attended transfer's join are only described, parking,
+  recording and calls from the user's phone are off, and practice calls are never
+  logged; no text is sent. Activities and the other records the panel shows stay real.
+  See [Practice mode](#practice-mode).
+- **The mini phone's own window needs Document Picture-in-Picture**, which
+  Chromium-based browsers offer in a secure context. Other browsers, and a browser that
+  refuses the window, show the mini phone in the bottom right corner of the page. See
+  [Mini phone](#mini-phone).
+- **The mini phone's window takes no keyboard tones.** Keys pressed in it do not reach
+  the Odoo page; its keypad sends tones. The mini phone shows the call on screen only,
+  with mute, hold, tones and hang-up; everything else is in the panel.
+- **Video is for colleagues, on VoiceML, and chosen at the start.** It needs a VoiceML
+  service that acts on `BypassMedia`; there is no screen sharing, and no choice of
+  camera in the panel: the browser's own setting decides. See
+  [Video calls](#video-calls).
+- **Conferences hold ten participants at most**, including the host. A host who never
+  confirms a join is cleaned up after five minutes; an ignored browser invitation
+  expires after two minutes. A guest leaves with **Hang up**, while **Leave conference**
+  is the host's end-for-everyone action. See [Conferencing](#conferencing).
+- **Inbound queues are bounded.** A queue holds 1 to 5000 callers and waits 5 to 600
+  seconds. Full queues, inactive queues and queues with no reachable agent take the
+  fallback. Agent pickup needs a free screen and is not available in practice. See
+  [Inbound queues](#inbound-queues).
 
-<a id="upgrading-to-190220"></a> <a id="upgrading-to-190200"></a>
+## Upgrading to 19.0.2.2.0
 
-## Upgrading
+Update with `-u voiceml_connector`. The upgrade adds **Do Not Disturb Until** to users
+and **Colleague** to calls, and brings the "own calls" record rule of an existing
+database to the current domain, so that the colleague an internal call rang may read it.
 
-The upgrade notes for the browser phone, including 19.0.2.0.0 and 19.0.2.2.0, are in
-[Upgrading](upgrading.md).
+Then press **Route Browser Calls to Odoo** again in each company with a browser phone.
+It sets the TwiML App's status callback. Without it, an internal call whose `<Dial>`
+action does not report the end keeps the status it had, short of its final one.
+
+## Upgrading to 19.0.2.0.0
+
+`voiceml_connector` and `voiceml_twilio_phone` are both 19.0.2.0.0. Update with
+`-u voiceml_connector,voiceml_twilio_phone` (and `voiceml_crm` when installed). The
+upgrade:
+
+- moves the Twilio add-on's settings to the connector's **Browser Phone** fields;
+- merges **Ring VoiceML Browser** and **Ring Twilio Browser** into **Ring Browser
+  Phone**;
+- drops the SIP domain, credential list and credential tables, so no SIP password stays
+  in the database, and the old ticket and call-queue tables (SIP domains, credentials
+  and extensions are managed again from 19.0.2.38.0, see [SIP](sip.md); the browser
+  phone does not use them);
+- retires `voiceml_twilio_inbound`, whose work the connector now does. Odoo logs two
+  warnings once, that its manifest is missing.
+
+After the upgrade a **VoiceML** company creates a signing key on its account, enters it
+with a TwiML App, switches on **Browser Phone** and presses **Route Browser Calls to
+Odoo**. Until then its users have click-to-call by callback.
+
+A **Twilio** company keeps working: its TwiML App's old address,
+`/voiceml/webhook/twilio/app`, is still answered by `voiceml_twilio_phone`. Pressing
+**Route Browser Calls to Odoo** moves the app to the new address.
+
+Favourites move with the user: the upgrade records the browser key the SIP phone kept
+them under, and each browser that kept some moves them to the browser phone's own key
+the first time it signs in, then deletes the old one. Twilio favourites keep their key.
 
 ## Verification
 

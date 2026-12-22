@@ -2,10 +2,9 @@ import {
     Component,
     onMounted,
     onWillUnmount,
-    useEffect,
-    useExternalListener,
-    useRef,
-    useState,
+    proxy,
+    signal,
+    useListener,
 } from "@odoo/owl";
 import {useBus, useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
@@ -23,6 +22,7 @@ import {PhoneTabs} from "./tabs.esm";
 import {CallVideo, isVideoCall} from "./video.esm";
 import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
+import {useLayoutEffect} from "@web/owl2/utils";
 import {user} from "@web/core/user";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "*", "#"];
@@ -158,7 +158,8 @@ export class Webphone extends Component {
         NumberCard,
         RecentCalls,
     };
-    static props = ["*"];
+
+    miniRef = signal.ref();
 
     setup() {
         this.orm = useService("orm");
@@ -166,7 +167,7 @@ export class Webphone extends Component {
         this.phone = useService("voiceml_webphone");
         this.bus = useService("bus_service");
         this.action = useService("action");
-        this.state = useState({
+        this.state = proxy({
             status: "loading",
             error: "",
             phase: null,
@@ -308,11 +309,10 @@ export class Webphone extends Component {
                 detail.handled = this.dialFromField(detail.number, detail.leadId);
             }
         });
-        this.miniRef = useRef("mini");
         // The mini phone moves into its own window once it is rendered
-        useEffect(
+        useLayoutEffect(
             (el) => el && this.pipWindow && this.floatInWindow(el),
-            () => [this.miniRef.el]
+            () => [this.miniRef()]
         );
         this.onHeldChanged = () => this.refreshHeld();
         this.onParkedChanged = () => this.refreshParked();
@@ -320,7 +320,7 @@ export class Webphone extends Component {
         this.onText = (payload) => this.onTextReceived(payload);
         this.messagesNeedRefresh = false;
         this.textThreadGeneration = 0;
-        useEffect(
+        useLayoutEffect(
             (visible) => {
                 if (visible && this.messagesNeedRefresh) {
                     this.refreshVisibleMessages().then(() => this.refreshUnread());
@@ -329,7 +329,7 @@ export class Webphone extends Component {
             () => [this.showMessages]
         );
         this.onConferenceChanged = (payload) => this.onConferenceEvent(payload);
-        useExternalListener(browser, "keydown", (ev) => this.onKeydown(ev));
+        useListener(browser, "keydown", (ev) => this.onKeydown(ev));
         // One tab holds the phone; the others show its call and control it
         this.tabs = new PhoneTabs(`voiceml.phone:${user.userId}`, {
             onLeader: () => this.becomePhone(),
@@ -338,7 +338,7 @@ export class Webphone extends Component {
             onAsk: (name, args) => name === "dial" && this.dialForTab(args),
         });
         // The tab with the phone tells the others what its call is doing
-        useEffect(
+        useLayoutEffect(
             () => this.tellTabs(),
             () => [
                 this.state.elsewhere,
@@ -363,11 +363,11 @@ export class Webphone extends Component {
         );
         // A headset's, or the system's, own mute and hang-up keys act on the
         // call on screen, in the tab that has its audio
-        useEffect(
+        useLayoutEffect(
             (active) => active && this.useHardwareKeys(),
             () => [this.hardwareCall]
         );
-        useEffect(
+        useLayoutEffect(
             (active, muted) => active && this.hardware?.setMuted?.(muted),
             () => [this.hardwareCall, this.state.muted]
         );
