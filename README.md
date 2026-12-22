@@ -136,7 +136,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 ### SIP
 
 - **Domains, extensions, IP access, trunking and BYOC** of the account are loaded into Odoo, on demand or by schedule, and changed from it.
-- **New Extension** creates, in one step, the extension a user's desk phone or softphone registers with at the provider. Its password is shown once and never stored. On VoiceML a user's preferred extension rings with their phone and browser, the panel can call an extension, and **Route Calls to Odoo** on a domain routes a desk phone's own calls through Odoo and logs them; see [SIP](docs/sip.md).
+- **New Extension** creates, in one step, the extension a user's desk phone or softphone registers with at the provider. Its password is shown once and never stored. On VoiceML an extension can also get an **Activation Code** for a phone or app to configure itself, shown once with its expiry; a user's preferred extension rings with their phone and browser, the panel can call an extension, and **Route Calls to Odoo** on a domain routes a desk phone's own calls through Odoo and logs them; see [SIP](docs/sip.md).
 - See [SIP](docs/sip.md).
 
 ### Call log, recordings and transcripts
@@ -185,7 +185,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 
 Read these before deploying. The full list is in [`docs/limitations.md`](docs/limitations.md).
 
-- **SIP calling is VoiceML only, and phones are not provisioned.** Domains, credentials, extensions, IP access, trunking and BYOC are loaded from the account and changed from Odoo on both providers ([SIP](docs/sip.md)). On VoiceML a user's preferred extension rings with their phone and browser, and a desk phone's calls go through Odoo once its domain has **Route Calls to Odoo**. You enter the extension and its password in the phone yourself, and Odoo's calls do not go out over a BYOC trunk. The browser phone needs no SIP settings.
+- **SIP calling and desk-phone provisioning are VoiceML only.** Domains, credentials, extensions, IP access, trunking and BYOC are loaded from the account and changed from Odoo on both providers ([SIP](docs/sip.md)). On VoiceML a user's preferred extension rings with their phone and browser, a desk phone's calls go through Odoo once its domain has **Route Calls to Odoo**, and **Activation Code** on an extension makes a single-use code valid for 30 days for a phone or app to configure itself; Odoo keeps no code. On Twilio, enter the extension, domain and password in the phone. Odoo's calls do not go out over a BYOC trunk. The browser phone needs no SIP settings.
 - **Browser recording has no pause**, and the only notice to the other party is the optional tone, which is not sent on Twilio. Check the law where you and your callers are before recording.
 - **Conferencing is bounded and host-controlled.** Up to ten participants; the host's departure ends the room, a guest's does not. A host who never joins is cleaned up after five minutes, and an ignored browser invitation expires after two minutes. Participant controls and audio stay in the tab with the phone.
 - **Inbound queues are bounded.** Queues hold 1 to 5000 callers and wait 5 to 600 seconds; full or agentless queues take the fallback. An agent picks up the caller they chose, and the first agent to pick up gets the call.
