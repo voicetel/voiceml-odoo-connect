@@ -799,6 +799,8 @@ export class Webphone extends Component {
             }
             const device = new Device(registration.token, options);
             this.device = device;
+            // The speaker test of a Twilio device plays one of these sounds
+            this.testSound = options.sounds?.outgoing;
             this.applyRinger();
             applyAudioChoices(device);
             const live = () => current() && this.device === device;

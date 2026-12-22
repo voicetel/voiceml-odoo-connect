@@ -123,7 +123,7 @@ class FakeAudio extends Endpoint {
         this.availableOutputDevices = new Map([["spk-2", {deviceId: "spk-2"}]]);
         const collection = (name) => ({
             set: async (id) => expect.step(`${name}:${id}`),
-            test: async () => expect.step(`${name} test`),
+            test: async (sound) => expect.step(`${name} test:${sound}`),
         });
         this.speakerDevices = collection("speaker");
         this.ringtoneDevices = collection("ringtone");
@@ -328,6 +328,7 @@ test("Twilio devices load every default sound locally, never from Twilio's CDN",
         get: (key) =>
             key === "twilio" ? async () => ({Device: FakeDevice}) : getSDK(key),
     });
+    patchWithCleanup(audioBehavior, {outputs: true});
     mockPhone({token: "twilio-token", sdk: "twilio", practice: true});
     const phone = await mountRegistered();
     const device = created[0];
@@ -362,6 +363,11 @@ test("Twilio devices load every default sound locally, never from Twilio's CDN",
         expect(url.startsWith(`${base}/`)).toBe(true);
         expect(url).not.toInclude("sdk.twilio.com");
     }
+    // The speaker test plays the outgoing sound, from the same place
+    await contains(`${MENU} button[title='Audio devices and phone checks']`).click();
+    await contains(`${MENU} button[title='Play a test sound']`).click();
+    await expect.waitForSteps([`speaker test:${base}/outgoing.mp3`]);
+    await contains(`${MENU} button[title='Audio devices and phone checks']`).click();
 
     // Practice on a Twilio account uses the simulated Device, with no SDK sounds
     phone.togglePractice();
@@ -372,6 +378,7 @@ test("Twilio devices load every default sound locally, never from Twilio's CDN",
             phone.device?.token === "practice"
     );
     expect(phone.device.options.sounds).toBe(undefined);
+    expect(phone.testSound).toBe(undefined);
     expect(device.destroyed).toBe(true);
     expect.verifySteps([]);
 });
@@ -1342,7 +1349,6 @@ test("the microphone, speaker and ringtone are chosen and kept for the next devi
     await contains(`${MENU} select#o_voiceml_input`).select("mic-2");
     await contains(`${MENU} select#o_voiceml_speaker`).select("spk-2");
     await contains(`${MENU} select#o_voiceml_ringtone`).select("spk-2");
-    await contains(`${MENU} button[title='Play a test sound']`).click();
     // A device made later, after a reconnect, starts with the same choices
     await contains(`${MENU} button[title='Sign the phone in again']`).click();
     await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
@@ -1353,7 +1359,6 @@ test("the microphone, speaker and ringtone are chosen and kept for the next devi
         "microphone:mic-2",
         "speaker:spk-2",
         "ringtone:spk-2",
-        "speaker test",
         "registration",
         "microphone:mic-2",
         "speaker:spk-2",

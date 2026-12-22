@@ -12,20 +12,46 @@ export const phoneSDKs = registry.category("voiceml_phone_sdk");
 
 // The bundled VoiceML RTC SDK (static/lib/voiceml-rtc/voiceml-rtc.min.js,
 // sip.js included) assigns to `globalThis.VoiceML`.
-const VOICEML_URL = "/voiceml_connector/static/lib/voiceml-rtc/voiceml-rtc.min.js";
+// Kept in sync with static/lib/voiceml-rtc/VERSION by the updater script and
+// the module tests; the query string defeats Odoo's seven-day static-file
+// cache after an upgrade.
+export const SDK_VERSION = "0.6.0";
+export const SDK_URL = `/voiceml_connector/static/lib/voiceml-rtc/voiceml-rtc.min.js?v=${SDK_VERSION}`;
 let loading = null;
+// Scripts that ran on this page without leaving a usable SDK.
+let unusable = 0;
+
+function isVoiceML(value) {
+    return typeof value?.Device === "function";
+}
 
 export function loadVoiceML() {
-    loading ??= globalThis.VoiceML
-        ? Promise.resolve(globalThis.VoiceML)
-        : loadJS(VOICEML_URL).then(
-              () => globalThis.VoiceML,
-              (error) => {
-                  // A failed download is tried again on the next registration.
-                  loading = null;
-                  throw error;
-              }
-          );
+    if (loading) {
+        return loading;
+    }
+    if (isVoiceML(globalThis.VoiceML)) {
+        loading = Promise.resolve(globalThis.VoiceML);
+        return loading;
+    }
+    // Odoo runs a script once per URL, and the browser may have kept the
+    // response: a retry needs a URL of its own to be downloaded and run again.
+    // An unrelated or incomplete namespace is overwritten by the script.
+    const url = unusable ? `${SDK_URL}&retry=${unusable}` : SDK_URL;
+    loading = loadJS(url).then(
+        () => {
+            if (!isVoiceML(globalThis.VoiceML)) {
+                // Tried again on the next registration, as a failed download is.
+                loading = null;
+                unusable++;
+                throw new Error("The VoiceML RTC SDK did not load correctly.");
+            }
+            return globalThis.VoiceML;
+        },
+        (error) => {
+            loading = null;
+            throw error;
+        }
+    );
     return loading;
 }
 
