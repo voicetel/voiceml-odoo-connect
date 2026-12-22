@@ -1,20 +1,28 @@
 """Scope-checked, authenticated downloads of inbound message media."""
 
+import logging
 import mimetypes
 import re
 from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
 from urllib.parse import urljoin, urlsplit
 
 import httpx
 import voiceml
+from packaging.version import InvalidVersion, Version
 
 from odoo.exceptions import UserError
 
 from . import client, profile
 
+_logger = logging.getLogger(__name__)
 # Twilio documents at most ten media files totaling 5 MB per message.
 MAX_MEDIA_BYTES = 5_000_000
 MAX_MEDIA_COUNT = 10
+MIN_SDK = Version("0.9.9")
+# newest voiceml SDK whose transport layout was verified with the wrapper below
+VERIFIED_SDK = Version("0.9.9")
 
 
 class MediaRetry(Exception):
@@ -119,14 +127,62 @@ def _media_sid(company, url, message_sid):
     return sid if MEDIA_SID.fullmatch(sid) else None
 
 
+def _sdk_version():
+    try:
+        return Version(package_version("voiceml"))
+    except (PackageNotFoundError, InvalidVersion):
+        return None
+
+
+def _transport(sdk):
+    """Return the SDK transport for streaming downloads after checking its shape.
+
+    The public SDK (0.9.9) has no streaming download API: ``fetch_bytes`` reads
+    the whole body and follows redirects itself. The bounded, scope-checked
+    download therefore uses the transport's HTTP client and auth helpers. All
+    private-attribute access is isolated here so an SDK upgrade that changes
+    them fails with a clear error instead of an AttributeError deep in a webhook.
+    """
+    installed = _sdk_version()
+    transport = getattr(sdk, "_transport", None)
+    http = getattr(transport, "_http", None)
+    usable = (
+        transport is not None
+        and http is not None
+        and callable(getattr(http, "build_request", None))
+        and callable(getattr(http, "send", None))
+        and callable(getattr(transport, "_headers", None))
+        and callable(getattr(transport, "_auth", None))
+    )
+    if (installed is not None and installed < MIN_SDK) or not usable:
+        _logger.error(
+            "Unsupported VoiceML SDK %s: media downloads need >= %s with the "
+            "verified transport layout",
+            installed or "unknown",
+            MIN_SDK,
+        )
+        raise MediaRetry(
+            "The installed VoiceML SDK does not support authenticated media downloads"
+        )
+    if installed is not None and installed > VERIFIED_SDK:
+        _logger.warning(
+            "VoiceML SDK %s is newer than the verified %s; checking its "
+            "transport layout",
+            installed,
+            VERIFIED_SDK,
+        )
+    return transport
+
+
 def _open(sdk, url):
     """Open a streaming GET with the SDK's authentication and headers."""
-    transport = sdk._transport
-    request = transport._http.build_request(
+    transport = _transport(sdk)
+    http = transport._http
+    request = http.build_request(
         "GET", url, headers=transport._headers("*/*", json_body=False)
     )
     try:
-        return transport._http.send(
+        return http.send(
             request,
             stream=True,
             auth=transport._auth(True),
