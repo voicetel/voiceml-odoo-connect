@@ -94,215 +94,171 @@ before a tab with a call is closed.
 
 ## The panel
 
-The phone icon in the systray opens the panel. It is the same on both providers.
+The phone icon in the systray opens the panel. It is the same on both providers. How to
+use it is in the [User guide](user-guide.md#the-browser-phone); what follows is its
+mechanism and RPC contracts.
 
 ### The header
 
-The header shows the phone's state (**Ready**, **Connecting…**, **Offline** or **Sign-in
-refused**) and five buttons, six for a user with a **VoiceML Phone**:
-
-- **Mute the ringer** (the bell). The SDK plays no ringtone for incoming calls
-  (`device.audio.incoming(false)`); the panel still opens for the call, and the systray
-  icon still shows the bell.
-- **Practice with a simulated phone** (the graduation cap, highlighted while it is on);
-  see [Practice mode](#practice-mode).
-- **Place calls from your phone** (the laptop icon, the mobile icon while it is on),
-  shown only when the user has a **VoiceML Phone** in their preferences; see
-  [Calls from your phone](#calls-from-your-phone).
-- **Desktop alerts for incoming calls** (the screen icon); see
-  [Desktop alerts](#desktop-alerts).
-- **Do not disturb for an hour** (the minus-circle icon); see
-  [Do Not Disturb](#do-not-disturb).
-- **Audio devices and phone checks** (the sliders icon); see
-  [Audio and phone checks](#audio-and-phone-checks).
-
-The ringer, where calls are placed from and the desktop alerts are kept per user in this
-browser's local storage (`voiceml.phone.preferences:<user id>`, with `ringerMuted`,
-`callFrom` and `alerts`). By default the ringer is on, calls are placed from the browser
-and there are no desktop alerts. Do Not Disturb is kept in Odoo, on the user.
+The header's states (**Ready**, **Connecting…**, **Offline**, **Sign-in refused**) and
+buttons are described in [The browser phone](user-guide.md#the-browser-phone). Mute the
+ringer sets `device.audio.incoming(false)` on the SDK: no ringtone plays, while the
+panel still opens and the systray icon still shows the bell. The phone-source button is
+offered only when the registration's `own_phone` is true. The ringer, call source and
+desktop alerts are kept per user in local storage
+(`voiceml.phone.preferences:<user id>`: `ringerMuted`, `callFrom` and `alerts`), on,
+`browser` and off by default. Do Not Disturb is kept in Odoo, on the user.
 
 ### Do Not Disturb
 
-The minus-circle button calls `res.users.voiceml_phone_dnd(60)`, which sets the user's
-**Do Not Disturb Until** to an hour from now, or, while it is in force,
-`voiceml_phone_dnd(False)`, which clears it. The method takes 1 to 1440 minutes; any
-other value clears the field. While it is in force the button is red and pressed, and
-the panel shows "Do not disturb: nothing rings you." The registration answer carries
-`dnd_until` while it is in force, so the panel shows it again after a page reload.
-
-The field is also on the user's form (**VoiceML** tab, for whoever may edit users) and
-in the user's own preferences, where any date and time can be set. A time in the past is
-not in force. While it is in force, nothing rings the user: calls to them go to their
-voicemail (a closed number's business hours still come first), ring groups pass them by,
-and a transfer to them, an agent's handoff to them and a colleague's call to them are
-refused; their browser phone is not rung. See [Call routing](call-routing.md#to-a-user).
+`res.users.voiceml_phone_dnd(60)` sets the user's **Do Not Disturb Until** an hour ahead
+and `voiceml_phone_dnd(False)` clears it; the method takes 1 to 1440 minutes and clears
+the field for any other value. The registration's `dnd_until` restores it after a page
+reload. It is also editable as a date and time on the user form (**VoiceML** tab, for
+those who may edit users) and in the user's preferences; a past time is not in force.
+Its effect on calls and what the user sees are in
+[Do Not Disturb](user-guide.md#do-not-disturb) and
+[Call routing](call-routing.md#to-a-user).
 
 ### Tabs
 
-While the phone is ready and no call is on screen, the panel has five tabs, **Queues**
-for an agent of an active queue of the company, and **Parked** when the company has
-parking slots. During a call, and while the phone is not ready, it shows the keypad
-alone; during a call the **Messages** button shows the conversations beside it. After
-[Hold and dial](#hold-and-dial-voiceml) it shows the keypad tab.
+The base tabs are **Keypad**, **Recent**, **Favorites**, **Messages** and
+**Activities**, shown while the phone is ready and no call is on screen, plus **Queues**
+for an agent of an active queue of the company and **Parked** when the company has
+parking slots. During a call and while not ready the keypad is shown alone (during a
+call **Messages** opens the conversations beside it);
+[Hold and dial](#hold-and-dial-voiceml) selects the keypad tab. What the tabs show and
+how they are used are in [The browser phone](user-guide.md#the-browser-phone); their
+data comes from [Recent calls](#recent-calls), [Messages](#messages),
+[Call activities](#call-activities), [Agent pickup](#agent-pickup) and
+[Picking up a parked call](#picking-up-a-parked-call).
 
-| Tab        | Content                                                                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Keypad     | The dial field and its contact and colleague search, the keypad, **Dial**                                                       |
-| Recent     | The user's latest calls; see [Recent calls](#recent-calls)                                                                      |
-| Favorites  | The starred numbers and colleagues. Click one to call it, or its star to remove it                                              |
-| Messages   | The user's conversations by text, with a badge counting the unread texts; see [Messages](#messages)                             |
-| Activities | The user's own call activities, by due date; see [Call activities](#call-activities)                                            |
-| Queues     | The waiting callers of the user's queues, with a badge counting them; see [Agent pickup](#agent-pickup)                         |
-| Parked     | The company's parking slots, with a badge counting the occupied ones; see [Picking up a parked call](#picking-up-a-parked-call) |
-
-Favourites are kept in this browser's local storage, up to 50, under a key per provider
-and user (`voiceml.phone.favorites:<provider>:<user id>`). A number is starred in the
-contact search or in the recent calls; a colleague in the dial field's search or in the
-recent calls. A colleague is kept as the person, `user:<id>`, not as a number. When the
-tab opens, the panel asks `res.users.voiceml_phone_colleagues("", ids)` for the starred
-colleagues' names and statuses, and lists each with its [status](#colleagues); one who
-cannot be rung, or who is no longer listed (for example after leaving the company), is
-shown but cannot be called. The method answers at most 15 colleagues, by name: with more
-than 15 starred colleagues, those after the 15th are shown but cannot be called.
+Favourites are kept in local storage, up to 50, under
+`voiceml.phone.favorites:<provider>:<user id>`, as keys only: a number itself, or
+`user:<id>` for a colleague (the person, not a number). Opening the tab calls
+`res.users.voiceml_phone_colleagues("", ids)` for names and [statuses](#colleagues). An
+id the method does not return — including starred colleagues beyond its 15-colleague
+answer, or one who left the company — is listed as "A colleague" and cannot be called
+(`callable` false, as for `dnd` and `unreachable`). A failed lookup leaves favourite
+colleagues unnamed until a later load.
 
 ### The dial field
 
-The dial field ("Name or number") takes a number to dial, and searches colleagues,
-unassigned extensions and contacts:
+The dial field (`state.entry`, "Name or number") searches three sources `SEARCH_DELAY`
+(250 ms) after the last key, discarding a result if the field has since changed:
 
-- **Letters** search colleagues by name, unassigned extensions by user name and contacts
-  by name. **Digits** search colleagues and extensions the same way (a colleague's name
-  or an extension's user name containing the digits); with three digits or more and no
-  letter they also search contacts' phone numbers (`phone_sanitized`). 250 ms after the
-  last key (`SEARCH_DELAY`) the panel lists the [colleagues](#colleagues) first (up to
-  15, by name), then matching unassigned extensions (up to 20, by user name, asked only
-  while no call is on screen), all of them in one list (`state.colleagueMatches`), then
-  up to eight contacts (`state.matches`, `MATCHES = 8`) that have a phone number and
-  that the user may read, ordered by name. Every returned suggestion is rendered. A
-  field with no letter and fewer than three digits lists no contacts, and one with
-  neither letter nor digit lists nothing.
-- **Clicking a colleague** [calls them](#calls-to-a-colleague). During a call it
-  [transfers the call](#blind-transfer) to them. The button is disabled for a colleague
-  who cannot be rung. An unassigned extension is called directly on VoiceML; it is not
-  offered as a transfer target or a favourite.
-- **Clicking a contact** dials its number. During a call it puts the number in the field
-  instead, for **Transfer**.
-- **The star** next to a colleague keeps the colleague in the favourites, and next to a
-  contact its number; pressed again, it removes them.
-- **Number card** (the address-card icon) next to a contact opens the
-  [number card](#number-card) of its number.
-- **Enter**, when the field holds a name or an extension number, calls the first
-  colleague or extension listed who can be rung, or else dials the first contact listed;
-  otherwise it dials what was typed, as **Dial** does. During a call Enter does nothing.
-- **Text this number** (the speech bubble beside the field, while no call is on screen)
-  puts what was typed in E.164 form from the company's country and opens the
-  [conversation](#messages) with that number on the **Messages** tab. An empty field
-  says "Enter the number to text."
+- Colleagues (`state.colleagueMatches`, listed first) from
+  `voiceml_phone_colleagues(query)`: up to 15, ordered by name, matched by `name`.
+- Unassigned extensions after them in `state.colleagueMatches` from
+  `voiceml_phone_extensions(query)`: up to 20, ordered by user name, matched by
+  `username`, queried only when no call is on screen (`!this.state.phase`). Every entry
+  of this combined colleague/extension list is rendered.
+- Contacts (`state.matches`) by `searchRead` on `res.partner`, `limit: MATCHES` (eight
+  contacts), ordered by name, `phone_sanitized` required and access rights applied:
+  `name` `ilike` when the field has a letter (`\p{L}`), `phone_sanitized` `ilike` with
+  three or more digits and no letter. With no letter and fewer than three digits no
+  contacts are listed; with neither letter nor digit nothing is searched.
 
-A failed contact search shows "Could not load contacts." A failed colleague or extension
-search lists no colleague or extension, and the contacts are still shown.
+Outside a call, clicking a suggestion, the stars and the number-card icon work as in
+[Calling](user-guide.md#calling). The remaining behaviour:
+
+- **Colleague and extension rows.** An extension calls `callExtension(extensionId)` (a
+  direct extension call, which `dial()` refuses during a call), never has a star and is
+  never a transfer or consult target. A colleague [calls](#calls-to-a-colleague) when
+  idle and [blind-transfers](#blind-transfer) during a call, disabled unless
+  `canRing(colleague)` and, during a call, `canTransfer`.
+- **Clicking a contact during a call** copies its number into `state.entry` for
+  **Transfer** instead of dialling.
+- **Enter (`onEntryKeydown`)** does nothing during a call. Otherwise it takes the first
+  `canRing` colleague or extension only when it is an extension or the field has a
+  letter, else the first contact only when the field has a letter, else dials the typed
+  text as **Dial** does.
+- **Text this number (`textEntry`)** renders only when
+  `!state.phase and state.status === 'registered'`, formats the typed value to E.164
+  from the company's country and opens its [conversation](#messages) on the **Messages**
+  tab; an empty field says "Enter the number to text."
+- **Search failures.** A failed contact `searchRead` shows "Could not load contacts." A
+  failed `voiceml_phone_colleagues` leaves `colleagueMatches` empty while contacts still
+  list; a failed extension lookup alone catches to `[]` so colleagues still list.
 
 ### Colleagues
 
-`res.users.voiceml_phone_colleagues(query, ids=None)` answers the colleagues of the
-current user: active internal users of the current company with the VoiceML User group,
-other than the user, by name (`query`), or the users `ids` (the starred colleagues), at
-most 15, ordered by name. Each is `{id, name, status, presence, extension, video}`;
-`extension` names the preferred extension, and `video` says whether a
-[video call](#video-calls) would ring their browser. Unassigned extensions are returned
-separately by `voiceml.sip.credential.voiceml_phone_extensions(query)` with
-`extensionId`, `key`, `username`, `domain` and `status`. The panel shows the status
-beside the name:
+`res.users.voiceml_phone_colleagues(query, ids=None)` answers colleagues of the current
+user: active internal users of the company with the VoiceML User group, other than the
+user, by `name` matching `query` or in `ids` (the starred favourites), at most 15 by
+name (`[]` for non-VoiceML users). Each is
+`{id, name, status, presence, extension, video}` (`extension` the preferred extension,
+`video` whether a [video call](#video-calls) would ring their browser). Unassigned
+extensions come from `voiceml.sip.credential.voiceml_phone_extensions(query)` (VoiceML
+users only, `[]` otherwise) with `id`, `extensionId`, `key` (`"extension:<id>"`),
+`name`, `username`, `domain` and `status` (`available` or `unreachable`). How the labels
+look to a user is in [Calling](user-guide.md#calling); the status contract is:
 
-| Status        | Label          | Meaning                                                                                           | Can be called |
-| ------------- | -------------- | ------------------------------------------------------------------------------------------------- | ------------- |
-| `available`   | None           | Can be rung in the company: a **VoiceML Phone**, **Ring Browser Phone**, or a preferred extension | Yes           |
-| `busy`        | On a call      | Can be rung, and has a call in progress; see below                                                | Yes           |
-| `dnd`         | Do not disturb | **Do Not Disturb Until** is in force; see [Do Not Disturb](#do-not-disturb)                       | No            |
-| `unreachable` | No phone       | No VoiceML Phone, browser phone or callable preferred extension in this company                   | No            |
+| `status`      | Label shown    | `status` meaning                                                                   | `canRing` |
+| ------------- | -------------- | ---------------------------------------------------------------------------------- | --------- |
+| `available`   | `presence`     | Can be rung in the company: **VoiceML Phone**, **Ring Browser Phone** or extension | True      |
+| `busy`        | On a call      | Can be rung, and has a call in progress (below)                                    | True      |
+| `dnd`         | Do not disturb | **Do Not Disturb Until** in force                                                  | False     |
+| `unreachable` | No phone       | No VoiceML Phone, browser phone or callable preferred extension in the company     | False     |
 
-A colleague who can be rung and is not on a call shows Odoo's presence (`im_status`)
-instead: **Online** or **Away**, and nothing when offline. It is a label only and does
-not decide whether the colleague can be called.
-
-**On a call** is read from the call log, so it is best effort: a call of the company
-with the status **In Progress**, logged within the last four hours, whose user or
-**Colleague** is that user. A call whose last event went missing stops counting after
-four hours.
+For `available`, `presence` is `Online` (`im_status` `online`), `Away` (`away`) or
+empty; it never decides `canRing` (`status` in `available`, `busy`). `busy` is best
+effort from the call log: an `in-progress` `voiceml.call` of the company created within
+four hours (`CALL_WINDOW`) with `user_id` or `peer_user_id` (**Colleague**) equal to the
+user, so a call whose last event went missing stops counting after four hours.
 
 ### Recent calls
 
-The **Recent** tab asks `res.users.voiceml_phone_recent(limit=40)` each time it opens.
-The method answers the current user's latest calls in the current company, newest first,
-at most 100: the calls a VoiceML user may read as their own, which are those of the user
-(`user_id`), those transferred or handed to them (`handoff_target_id`), the internal
-calls that rang them (`peer_user_id`) and those their ring group rang (`ring_user_ids`).
-An administrator sees only these here as well. A user without the VoiceML User group
-gets `[]`. Each line is
+`res.users.voiceml_phone_recent(limit=40)` answers the current user's latest calls in
+the current company, newest first, using normal `search` rights on the own-calls domain
+(`user_id`, `handoff_target_id`, `peer_user_id` or `ring_user_ids` naming them): those
+of the user, transferred or handed to them, internal calls that rang them and calls
+their ring group rang. `limit` must be an int in 1 to 100 (`MAX_RECENT`) or falls back
+to 40. An administrator gets this own-calls list too; a non-VoiceML user gets `[]`. Each
+line is
 `{id, direction, number, name, partner_id, colleague_id, outcome, duration, date}`:
-`number` is the other party's (**From** on an inbound call, **To** on an outbound one),
-and `name` the contact of the call log entry.
+`number` is `from_number` on inbound and `to_number` on outbound, `name` the call's
+contact. An [internal call](#calls-to-a-colleague) has `direction` `outbound` for its
+`user_id` and `inbound` for `peer_user_id`, `name` the other user's name and
+`colleague_id` their id, with `number` `""` and `partner_id` `False`.
 
-An [internal call](#calls-to-a-colleague) is shown from the viewer's side: placed
-(`outbound`) for its user, received (`inbound`) for the colleague it rang. Its line has
-no number and no contact: `name` is the other user's name and `colleague_id` their id.
+`outcome` is computed from the viewer's side:
 
-The panel groups the lines under **Today**, **Yesterday** or the date, and shows for
-each the direction (an arrow down for a call to the user, up for one they placed), the
-contact or the number, the outcome and the time. The outcome is named from the user's
-side:
+| Returned `direction` | `outcome`                                                                  | Condition                                                                        |
+| -------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `inbound`            | `voicemail`                                                                | `voicemail_sid` set                                                              |
+| `inbound`            | `missed`                                                                   | Otherwise `missed` set, or `status` in `busy`, `failed`, `no-answer`, `canceled` |
+| `inbound`            | `answered` / `in_progress`                                                 | Otherwise `status` `completed` / anything else                                   |
+| `outbound`           | `answered`, `no_answer`, `busy`, `cancelled`, `failed`, else `in_progress` | `status` `completed`, `no-answer`, `busy`, `canceled`, `failed`, else other      |
 
-| Call           | Outcome                            | When                                                                                           |
-| -------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
-| To the user    | Voicemail                          | The caller left a voicemail                                                                    |
-| To the user    | Missed                             | Otherwise, the call is marked **Missed**, or its status is busy, failed, no answer or canceled |
-| To the user    | Answered                           | Otherwise, the status is completed                                                             |
-| Placed by them | Answered                           | Completed                                                                                      |
-| Placed by them | No answer, Busy, Cancelled, Failed | The status of the same name                                                                    |
-| Either         | In progress                        | Any other status                                                                               |
+Labels, grouping, arrows and the per-line buttons (call back, text, number card, open
+record, favourite) are in [Calling](user-guide.md#calling).
 
-The arrow is red for Missed, Voicemail, No answer, Busy and Failed. Clicking a line
-calls the number back, or, on an internal call, calls the colleague; the speech bubble,
-on a line with a number, opens the [conversation](#messages) with that number; the
-address-card icon, on a line with a number, opens its [number card](#number-card); the
-link icon opens the call record; the star adds the number, or the colleague, to the
-favourites or removes it.
-
-A call to a user is marked **Missed** (`missed` on `voiceml.call`) when nobody took it
-where it rang: the `<Dial>` action of a call to a user (`/voiceml/webhook/dial/<user>`,
-also for a colleague's transfer) and that of a ring group
-(`/voiceml/webhook/ring/dial/<number>`) set it when the dial status is no answer, busy
-or failed. A declined screening is not a miss. The flag is needed because the caller's
-own leg usually ends as completed: the caller heard the voicemail greeting. Calls logged
-before this field existed are not marked.
+The `missed` flag on `voiceml.call` is set by the `<Dial>` action of a call to a user
+(`/voiceml/webhook/dial/<user>`, including colleague transfers) and of a ring group
+(`/voiceml/webhook/ring/dial/<number>`) on dial status no answer, busy or failed; a
+declined screening is not a miss. It is needed because the caller's own leg usually ends
+`completed` after hearing voicemail. Calls logged before the field existed are not
+marked ([Known limitations](limitations.md#calls)).
 
 ### The caller card
 
-Every call on screen, incoming and outgoing, has a caller card:
-
-- **The contact's photo and name** when exactly one contact the user may read has the
-  other party's number (`phone_sanitized`). A number several contacts share names
-  nobody. The lookup is made only for an E.164 number.
-- **The number**, and once the call is connected, its duration.
-- **Open contact** (the person icon) for a named contact. **Create contact** (the person
-  icon with a plus) when no contact the user can read has the number (a number several
-  contacts share offers neither): a contact form opens in a dialog, with the number
-  filled in. When the dialog closes the card looks the number up again, so a contact
-  created during the call names the caller at once.
-- **A colleague** on a [call to a colleague](#calls-to-a-colleague), or calling from
-  their own browser phone: their name and the photo of their user, with "Colleague"
-  under it, and neither **Open contact** nor **Create contact**. An incoming call from a
-  browser comes from `client:<identity>`; the panel asks
-  `res.users.voiceml_phone_identify(identity)`, which names the user only for an
-  identity of the same database and the current company, of an active internal VoiceML
-  user of that company. Otherwise the card shows "A colleague".
-- **Text the caller** (the speech bubble) for a phone number in E.164 form: it opens the
-  [conversation](#messages) with that number beside the call.
-- **Number card** (the address-card icon) for a phone number in E.164 form: it opens the
-  [number card](#number-card) of the other party's number, without **Call** while the
-  call is on screen.
-
-The call log matches its own contact by its own rule; see
+Every call on screen has a caller card, described in
+[During a call](user-guide.md#during-a-call) and
+[Incoming calls](user-guide.md#incoming-calls). Its contact lookup (`identifyCaller`)
+runs only for an E.164 `state.remote` (`/^\+\d+$/`), by `searchRead` on `res.partner`
+(`phone_sanitized` equal, `limit: 2`, the user's rights): one match sets `callerName`
+and `callerId`, several set `callerShared` (naming nobody and offering neither **Open
+contact** nor **Create contact**), and none offers **Create contact**, whose dialog
+pre-fills the number and re-runs the lookup on close. A failed lookup leaves the number
+shown. For a `client:<identity>` caller the card names a colleague instead via
+`res.users.voiceml_phone_identify(identity)` (VoiceML users only: matches only an
+identity of the same `database.uuid` hash and the current company belonging to an active
+internal VoiceML user there, else `False`, shown as "A colleague"), with no contact
+buttons. Lookups apply their result only while `this.session === call`. **Text the
+caller** and **Number card** appear only for an E.164 number and open the
+[conversation](#messages) beside the call and the [number card](#number-card) (without
+**Call** during the call). The call log's own contact match is separate; see
 [Known limitations](limitations.md#calls).
 
 ### Tones
