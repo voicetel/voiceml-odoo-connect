@@ -1,6 +1,8 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from ..tools.sms_api import VOICEML_SMS_CONTEXT_KEYS
+
 
 class SmsComposer(models.TransientModel):
     _inherit = "sms.composer"
@@ -40,8 +42,20 @@ class SmsComposer(models.TransientModel):
             values[record.id]["voiceml_company_id"] = record_company.id
         return values
 
+    def _voiceml_clean_context(self):
+        """Caller context without VoiceML routing and media flags."""
+        return {
+            key: value
+            for key, value in self.env.context.items()
+            if key not in VOICEML_SMS_CONTEXT_KEYS
+            and key != "default_voiceml_number_id"
+        }
+
     def _action_send_sms(self):
         company = self.env.company
+        user = self.env.user
+        if company.id not in user._get_company_ids():
+            raise UserError(self.env._("Unknown company."))
         attachments = self.voiceml_attachment_ids
         if attachments and not self.voiceml_sms:
             raise UserError(
@@ -58,19 +72,20 @@ class SmsComposer(models.TransientModel):
                     companies = companies or company
             for target_company in companies:
                 self.env["sms.sms"]._voiceml_checked_media(
-                    attachments, self.env.user, target_company
+                    attachments, user, target_company
                 )
-        # the SMS records are created deep inside mail; Odoo's default_* context
-        # keys reach them, and no other model has a field of this name
-        context = {}
+        # the SMS records are created deep inside mail through sudo(); pass only
+        # context derived from this validated composer, never incoming flags
+        context = self._voiceml_clean_context()
         if self.voiceml_number_id:
+            # default_* keys are stripped when sudo() elevates a non-superuser.
             context["default_voiceml_number_id"] = self.voiceml_number_id.id
-        if self.voiceml_sms:
-            context["voiceml_company_id"] = company.id
+            context["voiceml_number_id"] = self.voiceml_number_id.id
+        context["voiceml_company_id"] = company.id
         if attachments:
             context["voiceml_attachment_ids"] = attachments.ids
             context["voiceml_defer_mms"] = True
-        composer = self.with_context(**context) if context else self
+        composer = self.with_env(self.env(context=context))
         result = super(SmsComposer, composer)._action_send_sms()
         if attachments:
             messages = self.env["mail.message"]
