@@ -165,7 +165,7 @@ class TestWebhooks(VoiceMLHttpCase):
         self.assertFalse(self.env["voiceml.call"].search([]))
 
     def test_plain_http_base_url_refused(self):
-        self.env["ir.config_parameter"].set_param(
+        self.env["ir.config_parameter"].set_str(
             "web.base.url", "http://odoo.example.com"
         )
         response = self.post("/voiceml/webhook/number", {"CallSid": sid("CA", 1)})
