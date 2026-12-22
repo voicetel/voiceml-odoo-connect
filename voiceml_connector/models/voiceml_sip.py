@@ -328,7 +328,7 @@ class VoiceMLSipDomain(models.Model):
         if self._voiceml_silent():
             return  # what the provider has is shown as it is
         for domain in self:
-            if not HOSTNAME.match(domain.domain_name):
+            if not HOSTNAME.fullmatch(domain.domain_name):
                 raise ValidationError(
                     self.env._(
                         "A domain is a host name in small letters, such as %s.",

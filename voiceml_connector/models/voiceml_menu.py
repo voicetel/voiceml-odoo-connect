@@ -92,14 +92,14 @@ class VoiceMLMenuOption(models.Model):
     @api.constrains("menu_id", "digit", "user_id", "phone", "submenu_id", "action")
     def _check_option(self):
         for option in self:
-            if not DIGIT.match(option.digit or ""):
+            if not DIGIT.fullmatch(option.digit or ""):
                 raise ValidationError(self.env._("The key is one of 0-9, * or #."))
             destinations = sum(
                 bool(option[name]) for name in ("user_id", "phone", "submenu_id")
             ) + bool(option.action)
             if destinations != 1:
                 raise ValidationError(self.env._("Choose one destination per option."))
-            if option.phone and not E164.match(option.phone):
+            if option.phone and not E164.fullmatch(option.phone):
                 raise ValidationError(
                     self.env._("Use an E.164 number, such as +15005550006.")
                 )
