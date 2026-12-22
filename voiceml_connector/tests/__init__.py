@@ -14,6 +14,7 @@ from . import test_card
 from . import test_agents
 from . import test_benchmarks
 from . import test_sms
+from . import test_sms_security
 from . import test_sms_status
 from . import test_js
 from . import test_menus
