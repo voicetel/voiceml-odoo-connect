@@ -37,6 +37,7 @@ export class VoiceMLCallButton extends Component {
             }
             const result = await this.orm.call("voiceml.call", "action_click_to_call", [
                 number,
+                request.leadId || false,
             ]);
             this.action.doAction(result);
         } finally {
