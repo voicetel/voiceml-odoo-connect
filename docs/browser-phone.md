@@ -573,7 +573,7 @@ The VoiceML RTC SDK (0.4.1+) adds `call.hold(onHold)` and `call.isOnHold()`: `tr
 sends a re-INVITE with media `sendonly` (browser stops sending audio, platform hold
 music may play) on the same call; `false` sends `sendrecv`. The promise resolves on
 platform acceptance and rejects on refusal, leaving the call unchanged and showing "The
-other party did not accept the hold change.".
+other party did not accept the hold change."
 
 Holding alone keeps the call on screen; **Hold and answer**, **Hold and dial** and
 **Consult** hold the same way and set it aside as
@@ -642,95 +642,78 @@ Sources: VoiceML RTC SDK README and CHANGELOG 0.4.1 (`call.hold()`); TwiML
 
 A panel holds at most two calls: the call on screen and one other (a waiting call, or on
 VoiceML a call held beside it; [Known limitations](limitations.md#the-numbers)).
-`Device` is created with `allowIncomingWhileBusy: true` so the SDK reports calls
-arriving during another. Button labels, switching steps and what the user sees are in
+`Device` gets `allowIncomingWhileBusy: true` so the SDK reports calls arriving during
+another. Buttons and switching steps are in
 [A second call](user-guide.md#a-second-call).
 
-Beside a held call the single-call methods fail (`device.connect()` is refused and
-`call.accept()` would end the held call), so where `device.capabilities` reports them
-the panel uses the VoiceML RTC SDK's multi-call controls:
-
-| Action                              | SDK method                   | Capability    |
-| ----------------------------------- | ---------------------------- | ------------- |
-| Place or consult beside a held call | `device.connectAdditional()` | `multiCall`   |
-| Answer beside a held call           | `device.answerWaiting(call)` | `callWaiting` |
-| **Switch**                          | `device.swapCall(call)`      | `swap`        |
-
-Each added leg still redeems its own dial ticket. Without multi-call capabilities
-(Twilio's SDK) single-call methods are used and the second line is the hold queue, so
-the browser never carries two SDK calls.
+Beside a held call `device.connect()` is refused and `call.accept()` would end it, so
+where `device.capabilities` reports them the panel uses the VoiceML RTC SDK's multi-call
+controls: `device.connectAdditional()` (`multiCall`) to place/consult,
+`device.answerWaiting(call)` (`callWaiting`) to answer, and `device.swapCall(call)`
+(`swap`) to switch. Each leg needs its own dial ticket. Without them (Twilio)
+single-call methods apply and the second line is the hold queue, so the browser never
+carries two SDK calls.
 
 ### A call waiting
 
-Offered only while the screen call is connected and no other line or waiting call
-exists; otherwise the panel ignores the new leg so other devices keep ringing.
-**Decline** calls `call.reject()` and leaves the screen call up. The banner label uses
-the [caller card](#the-caller-card) lookup. Auto-opening of the panel and other tabs,
-the mini phone view, systray bell and desktop alerts follow
-[A second call](user-guide.md#a-second-call). A waiting call that ends before answer
-clears; if the screen call ends while one waits, the waiting call becomes an ordinary
-incoming call on screen.
+Offered only with a connected screen call and no other line or waiting call; else the
+panel ignores the leg so other devices ring. **Decline** calls `call.reject()` (leaving
+the screen call up); banner naming uses the [caller card](#the-caller-card). Panel/tab
+opening, mini phone, bell and alerts follow
+[A second call](user-guide.md#a-second-call). An ended waiting call clears; if the
+screen call ends first, the waiting call rings on screen normally.
 
 ### Hold and answer
 
-Holds the screen call by that provider's normal **Hold** and answers the waiting call:
+Holds the screen call by its provider's **Hold** and answers the waiting call:
 
-| Provider | The first call                                                                           |
-| -------- | ---------------------------------------------------------------------------------------- |
-| VoiceML  | `call.hold(true)` in the call, kept as [the other line](#the-other-line-voiceml)         |
-| Twilio   | `action_browser_hold` to the [hold queue](#hold-queue-twilio); browser leg ended at once |
+- VoiceML: `call.hold(true)`, kept as [the other line](#the-other-line-voiceml).
+- Twilio: `action_browser_hold` to the [hold queue](#hold-queue-twilio), ending the
+  browser leg at once.
 
-If the waiting caller hangs up during the hold, the first call comes back off hold. If
-the hold is refused nothing is answered and both calls stay as they were, with the hold
-refusal notice ([A second call](user-guide.md#a-second-call)).
+If the waiting caller hangs up mid-hold the first call is unheld; if the hold is refused
+nothing is answered and both stay as they were ([guide](user-guide.md#a-second-call)).
 
 ### Hold and dial (VoiceML)
 
-Shown only for an SDK with `call.hold()` during a connected call with no other line: it
-holds in-call as [the other line](#the-other-line-voiceml) and selects the keypad tab
-for a normal dial. A refused hold keeps the call on screen. On Twilio, **Hold** already
-frees the browser line, so the user holds and dials.
+Shown only for an SDK with `call.hold()` on a connected call with no other line: holds
+in-call as [the other line](#the-other-line-voiceml) and selects the keypad tab; a
+refused hold keeps the call on screen. On Twilio, **Hold** already frees the line.
 
 ### The other line (VoiceML)
 
-Each line keeps its own SDK `Call` and its caller card, duration, tones, mute, hold and
-recording state, restored when it returns to screen. **Switch** uses `swapCall`: when
-the platform refuses one side's change, the SDK takes the screen call back off hold so
-both stay as they were.
+Each line keeps its own SDK `Call` and caller card, duration, tones, mute, hold and
+recording state on return to screen. `swapCall` (**Switch**) rolls back by resuming the
+screen call if the platform refuses either side's change.
 
-A new incoming call can ring on screen while the other line is held and the screen is
-free. When the screen call ends, the other line comes back on screen still on hold
-unless **Consult** put it there ([Coming back](#coming-back)). Twilio cannot switch
-between two live calls and has one hold queue
+A new call can ring on screen while the other line is held and the screen is free. When
+the screen call ends, the other line returns on screen on hold unless **Consult** held
+it ([Coming back](#coming-back)). Twilio has no live-call switching
 ([Known limitations](limitations.md#calls)).
 
 ## Attended transfer
 
-The consultation is a second browser call as in [Two lines](#two-lines) and Odoo bridges
-the two remote parties through the REST API on both providers. Steps, buttons and spoken
-or panel notices are in
-[Consulting before a transfer](user-guide.md#consulting-before-a-transfer); limits are
-in [Known limitations](limitations.md#the-numbers).
+The consultation is a second browser call ([Two lines](#two-lines)) and Odoo bridges the
+two remote parties via REST on both providers. Buttons, steps and notices are in
+[Consulting before a transfer](user-guide.md#consulting-before-a-transfer).
 
 ### Consult
 
-Allowed only on a connected screen call with no other line, hold-queue call or waiting
-call. The panel offers consultation beside **Transfer** for the typed number (non-number
-input says "Enter the number to consult.") and per runnable colleague in the transfer
-list. It puts the screen call on hold by that provider's second-line mechanism — in the
-call as [the other line](#the-other-line-voiceml) on VoiceML, or in the
-[hold queue](#hold-queue-twilio) on Twilio — and then dials the number or
-[colleague](#calls-to-a-colleague) as **Dial** does. A refused hold dials nothing.
+Allowed on a connected screen call with no other line, hold-queue call or waiting call,
+for a typed number (non-number input says "Enter the number to consult.") or a runnable
+colleague in the transfer list. Holds the screen call by the provider's second-line
+mechanism ([other line](#the-other-line-voiceml) on VoiceML,
+[hold queue](#hold-queue-twilio) on Twilio) and dials the number or
+[colleague](#calls-to-a-colleague) as **Dial**. A refused hold dials nothing.
 
 ### Transfer to the call on screen
 
-**Transfer** in the hold banner works for any held call (not only one from **Consult**)
-once the screen call is connected. The panel calls
-`voiceml.call.action_browser_join(call_sid, other_sid=False, session_id=False)` with
-`call_sid` the browser leg on screen and `other_sid` (VoiceML other line) or
-`session_id` (Twilio hold queue) for the held call. Odoo checks both legs as for hold
-and transfer, refuses joining a call to itself ("Choose the call to transfer to.") and
-moves both remote parties by REST `Twiml` update into a two-party room:
+Works for any held call (not only **Consult**) with a connected screen call via
+`voiceml.call.action_browser_join(call_sid, other_sid=False, session_id=False)`:
+`call_sid` is the screen browser leg, `other_sid` the VoiceML other line or `session_id`
+the Twilio hold-queue row. Odoo checks both legs as for hold/transfer, refuses self-join
+("Choose the call to transfer to.") and moves both remote parties by REST `Twiml` update
+into a two-party room:
 
 ```xml
 <Response>
@@ -746,77 +729,69 @@ moves both remote parties by REST `Twiml` update into a two-party room:
 </Response>
 ```
 
-The room name is random (`odoo-` plus 32 hex digits), `maxParticipants` is 2,
-`endConferenceOnExit="true"` on both legs so either hang-up ends the room for both, and
-`waitUrl=""` keeps the first party in silence. Both browser legs leave.
+The random name (`odoo-` plus 32 hex digits) and `endConferenceOnExit="true"` on both
+legs mean either hang-up releases the other, with `waitUrl=""` silence while waiting;
+both browser legs leave.
 
-The held party is moved first. If that REST move fails nothing changes and Odoo raises
-"The provider refused the request: …". If the caller then cannot follow, Odoo logs "The
-caller of browser call _id_ was not transferred", `action_browser_join` returns `False`
-(leaving the caller on hold), Odoo speaks a failure notice to and hangs up the consulted
-party, and the panel returns the caller off hold when the consultation ends. After a
-successful transfer to a colleague's browser phone, that colleague's panel controls the
-transferred caller's hold and transfer.
+The held party moves first. Refused first move: nothing changes, "The provider refused
+the request: …". Caller failing to follow: Odoo logs "The caller of browser call _id_
+was not transferred", `action_browser_join` returns `False` (caller left on hold), Odoo
+speaks a failure notice and hangs up the consulted party, and the caller returns off
+hold after the consultation ends. After transfer to a colleague's browser phone, that
+colleague's panel controls the transferred caller's hold and transfer.
 
 ### Coming back
 
-A hold placed by **Consult** is released automatically when the consultation ends
-without transfer (either hang-up, no answer or failed dial); any other hold is not,
-unless a transfer to it failed:
+Only a hold placed by **Consult** releases automatically when the consultation ends
+without transfer (also for failed transfer targets); others follow
+[The other line](#the-other-line-voiceml):
 
-| Provider | The caller                                                                                                      |
-| -------- | --------------------------------------------------------------------------------------------------------------- |
-| VoiceML  | The other line returns on screen and is resumed in the call                                                     |
-| Twilio   | New browser call via `action_browser_resume(session_id)`; on failure shows the guide's manual-**Resume** notice |
+- VoiceML: other line returns on screen and resumes in the call.
+- Twilio: new browser call via `action_browser_resume(session_id)` (failure notice in
+  [the guide](user-guide.md#consulting-before-a-transfer)).
 
 ### The call log and recording
 
-Transfer fields and the chatter note on the original caller's call log entry are the
-same as for a [blind transfer](#blind-transfer). The consultation itself is logged as an
-ordinary outbound or internal browser call.
+Transfer fields and chatter note match a [blind transfer](#blind-transfer); the
+consultation logs as a normal outbound or internal browser call.
 
-When the held call's number has **Record User Calls** on, the room is recorded from the
-start (`record="record-from-start"`) with recording callback
-`/voiceml/webhook/phone/joined/<id>`, saved as **Recording After Transfer**. Otherwise
-the room is unrecorded and a [browser recording](#recording) ends with its browser leg
+With **Record User Calls** on the held call's number, the room records from start
+(`record="record-from-start"`) to `/voiceml/webhook/phone/joined/<id>` into **Recording
+After Transfer**; otherwise unrecorded, and browser recordings end with their leg
 ([Known limitations](limitations.md#calls)).
 
-On Twilio, moving a caller out of the hold queue makes the provider request the
-`<Enqueue>` action URL with `QueueResult` `redirected` or `redirected-from-bridged`
-(also on a blind transfer of a held call). Odoo answers an empty `<Response/>` and
-leaves the row's state alone, since it may be on hold or parked again by then; Twilio
-documents the request, not its handling of the answer for a redirected call.
+On Twilio, moving a caller out of the hold queue requests `<Enqueue>`'s action URL with
+`QueueResult` `redirected` or `redirected-from-bridged` (same on a blind transfer of a
+held call). Odoo answers empty `<Response/>` leaving row state alone (it may be held or
+parked again); Twilio documents the request, not its handling of the answer.
 
 ## Call parking
 
-Odoo moves the other party's leg into a company queue slot through the REST API on both
-providers, and a pick-up bridges it to the taker's browser like a hold-queue
-[resume](#hold-queue-twilio). How to park and pick up, and the notices and chatter
-texts, are in [Parking a call](user-guide.md#parking-a-call); numeric limits are in
+Odoo moves the other party into a company queue slot by REST on both providers and
+pick-up bridges it to the taker's browser like a hold-queue
+[resume](#hold-queue-twilio). How to park/pick up and the notices are in
+[Parking a call](user-guide.md#parking-a-call); limits in
 [Known limitations](limitations.md#the-numbers).
 
 ### The slots
 
-**Call Parking** sets 0 to 20 slots (six by default;
-[Configuration](configuration.md#call-parking)); 0 disables parking (no **Park** button
-or **Parked** tab). Slots are numbered from 1, each a provider queue named
-`odoo_<first 16 hex of sha256(database.uuid)>_<company id>_park_<slot>` (unique per
-database and company), with a unique index on company and slot holding one call.
+**Call Parking** sets 0 to 20 slots, six default
+([Configuration](configuration.md#call-parking)); 0 disables parking. Slots number from
+1 as queues `odoo_<first 16 hex of sha256(database.uuid)>_<company id>_park_<slot>` with
+a unique index on (company, slot) holding one call.
 
-`res.users.voiceml_phone_parked()` answers the current company's slots to VoiceML users
-only (`[]` otherwise): `{slot, remote: false}` when free, or
-`{slot, remote, name, since, parked_by, mine}` when occupied (`name` only when the user
-may read that contact). Panels read slots when **Parked** opens, on **Park**, after a
-refused park or pick-up and on `voiceml_phone/parked`, a payload-free bus notification
-sent to all internal VoiceML users of the company on every park, pick-up or slot exit.
+`res.users.voiceml_phone_parked()` answers VoiceML users only (`[]` else): free
+`{slot, remote: false}`, occupied `{slot, remote, name, since, parked_by, mine}` with
+`name` only if the contact is readable. Read on **Parked** open, **Park**, refused
+park/pick-up, and payload-free `voiceml_phone/parked` bus notices to all internal
+VoiceML users on every park, pick-up or slot exit.
 
 ### Parking a call
 
-Only the call on screen can be parked, not the other line or hold-queue call.
-`voiceml.call.action_browser_park(call_sid, slot)` checks the user's own live browser
-leg as for hold and transfer and refuses a slot outside 1 to the company's count ("There
-is no such parking slot.") or an occupied one. Odoo writes the parking note (slot,
-parking user, time) before moving the remote party by REST `Twiml` update:
+Only the screen call is parked (`voiceml.call.action_browser_park(call_sid, slot)`),
+checked like hold/transfer and refusing slots outside range ("There is no such parking
+slot.") or taken ones. Odoo writes the parking note (slot, user, time) before the REST
+`Twiml` move:
 
 ```xml
 <Response>
@@ -827,305 +802,268 @@ parking user, time) before moving the remote party by REST `Twiml` update:
 </Response>
 ```
 
-The wait URL serves the hold prompt with 20-second pauses. The browser leg ends (hung up
-by the panel after five seconds if needed) and the contact's chatter records the park.
-Two simultaneous parks of one slot are decided by the unique index: the loser is refused
-as slot-taken and its leg is never moved.
+The wait URL plays the hold prompt with 20-second pauses. Browser leg ends (panel
+hang-up fallback after five seconds) and chatter records the park. Concurrent parks of
+one slot are decided by the unique index: the loser is refused without moving.
 
 ### Picking up a parked call
 
-With no call on screen, **Pick up** calls `voiceml.call.action_browser_pick_up(slot)`
-and dials a browser call with its `{ticket, remote}`'s single-use ticket, as a resume
-does. The TwiML App answers
+With no screen call, `voiceml.call.action_browser_pick_up(slot)` returns
+`{ticket, remote}` and the panel dials a browser call with its single-use ticket; the
+TwiML App answers
 `<Dial action="/voiceml/webhook/phone/dial"><Queue>odoo_…_park_<slot></Queue></Dial>`.
 
-- **Race.** `action_browser_pick_up` locks the parked row and gives the ticket to that
-  user; for the ticket's life (two minutes) anyone else is refused. The parker gets no
-  priority. A free or expired slot refuses with nobody-parked (strings in the guide).
-- **Ownership.** The call log's `user_id` becomes the taker, so their controls and call
-  visibility apply; chatter notes the pick-up except when the parker took it back. Under
-  **Always** the pick-up `<Dial>` records from the answer.
+- **Race.** `action_browser_pick_up` locks the row and reserves its ticket to one user
+  for the ticket's life (two minutes) against all others (parker included); a
+  free/expired slot refuses (strings in the guide).
+- **Ownership.** Call log `user_id` becomes the taker (their controls and visibility);
+  chatter notes pick-up except by the parker. **Always** records from the answer.
 
 ### A parked call nobody picks up
 
 After three minutes the wait URL answers `<Leave/>` and
-`/voiceml/webhook/phone/unparked/<id>` rings the user who parked the call as any
-[call to a user](#calls-to-a-user) (screening, ring timeout, Do Not Disturb and
-voicemail included), freeing the slot.
+`/voiceml/webhook/phone/unparked/<id>` rings the parker as a
+[call to a user](#calls-to-a-user) (screening, timeout, Do Not Disturb, voicemail),
+freeing the slot.
 
-- **Hang-up while parked** frees the slot (leg status or queue action).
-- **Missing callbacks.** When the provider requests neither the wait URL nor the action
-  after the timeout, the next slot read frees the slot two minutes after the timeout.
-- **The wait URL** answers `<Leave/>` for any leg but the parked party's and for an
-  ended call; because Odoo writes the parking row just before the REST move, a party
-  queued for under 30 seconds is still told to hold.
-- **The queue action** answers `<Hangup/>` for a bridged (picked-up) party and for any
-  other leg.
+- Hang-up while parked frees it (leg status or queue action).
+- Missing callbacks: if neither wait URL nor action is requested again, the next slot
+  read frees it two minutes after timeout.
+- Wait URL answers `<Leave/>` for any other leg or ended call, but tells a party queued
+  under 30 seconds to hold while Odoo's pre-move parking write commits.
+- Queue action answers `<Hangup/>` for bridged or non-parked legs.
 
 Sources: TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) (wait URL,
-`QueueTime`, action and `QueueResult`) and
+`QueueTime`, action, `QueueResult`) and
 [`<Queue>`](https://www.twilio.com/docs/voice/twiml/queue).
 
 ## Messages
 
-Texts go through the provider's messaging REST API and the connector's SMS webhook like
-every company SMS (see [SMS](sms.md)); the panel adds no messaging transport. Using
-conversations, replies, pictures and in-call chat is in
+Texts use the provider's messaging REST API and the SMS webhook like all company SMS
+([SMS](sms.md)). How to use conversations, replies, pictures and in-call chat is in
 [Texting from the browser phone](user-guide.md#texting-from-the-browser-phone) and
 [Messages during a call with a colleague](user-guide.md#messages-during-a-call-with-a-colleague);
-limits are in [Known limitations](limitations.md#sms).
+limits in [Known limitations](limitations.md#sms).
 
 ### Which texts are shown
 
-Conversations are SMS-type `mail.message` records tagged with `voiceml_sms_number`
-(tagging rules, composer/Send SMS sharing and the 19.0.2.8.0 backfill are in
-[SMS](sms.md#conversations-on-the-browser-phone)). The panel scans the latest
-`THREAD_SCAN` (500) such messages, newest first, visible to the user under Odoo's access
-rights on messages and records of the current company or no company. All thread and text
-methods answer only VoiceML users.
+SMS-type `mail.message` records tagged with `voiceml_sms_number` (tagging, composer
+sharing and 19.0.2.8.0 backfill in [SMS](sms.md#conversations-on-the-browser-phone)).
+The panel scans the latest `THREAD_SCAN` (500) newest first visible to the user under
+message/record rights in the current company or none. Thread and text methods answer
+only VoiceML users.
 
 ### Conversations
 
-`res.users.voiceml_phone_threads()` answers at most `MAX_THREADS` (30) conversations,
-newest first, each `{number, name, partner_id, last, date, inbound, unread}`. `name` and
-`partner_id` come from the single readable contact (current company or none) whose
-`phone_sanitized` equals `number`, else `name` is the number and `partner_id` false.
-`last` is the latest text as plain text cut to 120 characters; `unread` counts received
-texts newer than the user's last read mark. Read on each tab open (failure shows "Could
-not load the texts.").
+`res.users.voiceml_phone_threads()` returns up to `MAX_THREADS` (30) newest first,
+`{number, name, partner_id, last, date, inbound, unread}`: `name`/`partner_id` from a
+single readable contact with `phone_sanitized` (`number`) in company or none, else
+number/false; `last` plain text to 120 chars; `unread` received texts after the user's
+read mark. Read on tab open (failure "Could not load the texts.").
 
 ### A conversation
 
-`res.users.voiceml_phone_thread(number)` normalises `number` to E.164 from the company's
-country ("… is not a valid phone number." otherwise) and answers
-`{number, name, partner_id, messages}`: the latest `MAX_THREAD_MESSAGES` (50) texts,
-oldest first, each `{id, body, date, inbound, author, record, attachments}` with
-plain-text `body` and only attachments the user may read. Opening marks the thread read
-up to its latest text for this user and company only in `voiceml.sms.read` (see
-[Data model](data-model.md#voicemlsmsread-read-marks-of-conversations)), leaving
-colleagues' unread counts unchanged. Entry points and header buttons are in the guide.
+`res.users.voiceml_phone_thread(number)` normalises E.164 (company country, else
+number-invalid error) and returns `{number, name, partner_id, messages}`: latest
+`MAX_THREAD_MESSAGES` (50) oldest first as
+`{id, body, date, inbound, author, record, attachments}` (plain `body`, readable
+attachments). Opening marks read up to latest for this user and company in
+`voiceml.sms.read`
+([Data model](data-model.md#voicemlsmsread-read-marks-of-conversations)); colleagues'
+counts are unchanged.
 
 ### Sending a text
 
-`res.users.voiceml_phone_text(number, body, attachments=None)` trims `body` to at most
-`MAX_SMS_BODY` (1,600) characters and raises `UserError` on empty text without
-attachments ("Write the text first."), longer text ("A text has at most 1600
-characters.") or attachments without **Send SMS via VoiceML** ("Attachments require
-VoiceML SMS for this company."). It posts an SMS **with the user's own rights** on the
-target record chosen by the guide/SMS chain — latest readable SMS-capable record of the
-thread, else the one matching contact, else a new contact named after the number
-([SMS](sms.md#conversations-on-the-browser-phone)) — so users lacking post or create
-rights are refused. It leaves as a normal company SMS (Default SMS Number via REST with
-delivery receipts when **Send SMS via VoiceML** is on, no **Send From**;
-[Sending](sms.md#sending)), marks the thread read and returns the updated thread.
+`res.users.voiceml_phone_text(number, body, attachments=None)` trims `body` to
+`MAX_SMS_BODY` (1,600) and raises `UserError` on empty text without attachments ("Write
+the text first."), over-limit length or attachments without **Send SMS via VoiceML**
+("Attachments require VoiceML SMS for this company."). It posts an SMS with the user's
+own rights on the target record chain in
+[SMS](sms.md#conversations-on-the-browser-phone) (latest SMS-capable thread record, one
+matching contact, else a new contact named after the number — so lacking post or create
+rights refuses), sends via the company's normal SMS path (Default SMS Number REST with
+receipts, no **Send From**; [Sending](sms.md#sending)), marks read and returns the
+updated thread.
 
 ### A new text
 
-On a received text the SMS webhook sends bus notification `voiceml_phone/sms` with **no
-payload** to every internal VoiceML user of the company. Each panel re-reads the open
-thread (marking it read) or list when Messages is on screen in an open panel, and in
-every case re-reads `res.users.voiceml_phone_unread()` (sum of `unread`) and shows "New
-text." only when that sum rose. A text the user may not read changes no count and shows
-nothing ([Security model](security.md#the-browser-phone)).
+On receipt the webhook broadcasts `voiceml_phone/sms` with no payload to internal
+VoiceML users of the company. A panel with Messages visible re-reads the open thread
+(marking read) or list; every panel re-reads `res.users.voiceml_phone_unread()` (sum of
+`unread`) and shows "New text." only if it rose. Unreadable texts change neither count
+nor notice ([Security model](security.md#the-browser-phone)).
 
 ### During a call
 
-Beside a running call an open thread has no **Call this number** button. Toggling
-**Messages**, **Text the caller** and keeping an open thread after hang-up are in
+An open thread beside a call has no **Call this number** button. Toggle, **Text the
+caller** and post-call placement are in
 [the guide](user-guide.md#texting-from-the-browser-phone).
 
 ### In-call messages and pictures
 
-**Colleague call messages.** Sent via the SDK's `call.sendMessage()`, posted by the
-provider to `/voiceml/webhook/phone/message/<id>` and delivered by Odoo to the other
-browser leg as `UserDefinedMessages`; they belong to that call only and are never stored
-by Odoo. On a leg's first send the panel calls
-`voiceml.call.action_browser_messages(call_sid)` so the provider reports its messages.
-**Sent** means the provider accepted it, not that the colleague read it; **Not sent**
-marks an SDK, Odoo or provider failure. At most 1,000 characters as plain text. Absent
-when the colleague answered on a phone ("Your colleague is on their phone: it shows no
-messages.") and on calls with numbers, conferences and practice.
+**Colleague call messages.** `call.sendMessage()` -> provider posts to
+`/voiceml/webhook/phone/message/<id>` -> Odoo delivers to the other browser leg as
+`UserDefinedMessages`; never stored by Odoo. First send calls
+`voiceml.call.action_browser_messages(call_sid)` to enable provider reporting. **Sent**
+means provider-accepted (not read); **Not sent** on SDK/Odoo/provider failure. Plain
+text, 1,000 characters max. Absent for phone-answered colleagues ("Your colleague is on
+their phone: it shows no messages."), numbers, conferences and practice
+([user steps](user-guide.md#messages-during-a-call-with-a-colleague)).
 
-**Pictures and attachments.** Received files are native attachments
-([What is posted](sms.md#what-is-posted)): images inline and other allowed formats as
-download links, included in `attachments` only when both the attachment and its target
-record are readable by the user, otherwise links. Outgoing `attachments` on
-`voiceml_phone_text` use base64 payloads, a passive MIME allowlist, count/size
-pre-checks and immutable snapshots queued for delivery after commit, all in
-[Picture messages (MMS)](sms.md#picture-messages-mms). The panel renders an optimistic
-bubble before queue delivery, requires an MMS-capable sending number (never falling back
-to text-only) and uploads nothing in practice.
+**Pictures and attachments.** Native attachments
+([What is posted](sms.md#what-is-posted)) render inline (images) or as download links
+only when attachment and target record are both user-readable, else links. Outgoing
+`attachments` on `voiceml_phone_text` follow base64 validation, passive MIME allowlist,
+size/count pre-checks and immutable snapshots queued after commit in
+[Picture messages (MMS)](sms.md#picture-messages-mms); the panel shows an optimistic
+bubble, requires an MMS-capable sender (no text-only fallback) and uploads nothing in
+practice.
 
 ## Number card
 
-The number card reads and writes Odoo records only, identically on both providers.
-Buttons, layout, opening points and the logging form are in
-[The number card](user-guide.md#the-number-card); bounds are in
+Reads and writes Odoo records only, same on both providers. Buttons, layout and form are
+in [The number card](user-guide.md#the-number-card); bounds in
 [Known limitations](limitations.md#the-numbers).
 
 ### Opening it
 
-The card overlays the panel's pages whenever the phone is ready, including during a
-call; opening another number replaces it and the cross closes it. It re-reads when a
-dialog it opened closes, not when a record is saved in Odoo's main view.
+Overlays panel pages while the phone is ready (during calls too); opening another
+replaces it, the cross closes it. Re-reads when its own dialogs close, not on saves in
+Odoo's main view.
 
 ### What it shows
 
-`res.users.voiceml_phone_card(number)` normalises `number` to E.164 (invalid numbers
-raise a number-invalid error) and answers `False` to non-VoiceML users or
-`{number, partner_id, name, email, shared, history, related}` (a failed read shows
-"Could not load the number card."). It searches `res.partner` for `phone_sanitized`
-equal to `number` with `company_id` in `(False, company.id)` (`limit: 2`, user rights):
-one match sets `partner_id`, `name` and `email`; several set `shared` true and leave
-them empty, so the card names nobody and hides **Create contact** and **Log a call**.
-**Call** is omitted while a call is on screen; **Text** opens the thread on Messages or
-beside the call.
+`res.users.voiceml_phone_card(number)` normalises E.164 (invalid raises number-invalid
+error), answers `False` for non-VoiceML users or
+`{number, partner_id, name, email, shared, history, related}` (failed read "Could not
+load the number card."). Contact search `phone_sanitized` equal and `company_id` in
+`(False, company.id)` (`limit: 2`, user rights): one match fills `partner_id`, `name`,
+`email`; several set `shared` (true, leaving them empty and hiding **Create
+contact**/**Log a call**). **Call** hides during a call; **Text** opens the thread on
+Messages or beside the call.
 
-`history` runs ordinary `search` on `voiceml.call` under record rules for the current
-company and `from_number` or `to_number` equal to `number` (so an administrator reads
-all company calls with it here, unlike Recent's own-calls scope), limited to
-`CARD_HISTORY` (12), each `_voiceml_recent_line(user)` plus `"kind": "call"`. It merges
-those with up to 12 texts `{kind: "text", id, date, direction, text}`
-(`html2plaintext(body)[:120]`), sorts by `date` descending and keeps the first 12.
+`history` queries `voiceml.call` under record rules for company and `from_number` or
+`to_number` = `number` (administrators thus read all company calls here, unlike Recent),
+`CARD_HISTORY` (12) mapped via `_voiceml_recent_line(user)` plus `"kind": "call"`,
+merged with up to 12 texts `{kind: "text", id, date, direction, text}`
+(`html2plaintext(body)[:120]`), sorted by `date` desc and sliced to 12.
 
 ### Related records
 
-`related` covers the six `CARD_MODELS` in order: `crm.lead`, `sale.order`,
-`purchase.order`, `helpdesk.ticket`, `project.task` and `repair.order`, all keyed by
-`partner_id`. A model is included only if installed and readable (`has_access("read")`
-and field present). Each item is
-`{model, label, count, ids, domain, field, can_create}`:
-
-- `domain` is `(field, "child_of", partner.commercial_partner_id.id)` for a unique
-  contact (so a company's card counts its people's records too); `crm.lead` ORs
-  `phone_sanitized` equal to the number. Without a unique contact only `crm.lead` with
-  that `phone_sanitized` is counted and other models are omitted.
-- `count` uses `search_count` with the user's record rules; `ids` is
-  `search(domain, limit=2).ids` (`[]` at zero), driving form-vs-list opening;
-  `can_create` is `bool(partner) and Model.has_access("create")`, opening a create
-  dialog defaulting `partner_id` to the contact.
+`related` covers the six `CARD_MODELS` (`crm.lead`, `sale.order`, `purchase.order`,
+`helpdesk.ticket`, `project.task`, `repair.order`, all on `partner_id`), filtered to
+installed models with `has_access("read")` and the field present. Items are
+`{model, label, count, ids, domain, field, can_create}`: `domain` is
+`(field, "child_of", partner.commercial_partner_id.id)` for a unique contact (`crm.lead`
+ORs `phone_sanitized` = number); without a unique contact only `crm.lead` by
+`phone_sanitized` is included. `count` is `search_count` under user record rules, `ids`
+`search(domain, limit=2).ids` (`[]` at zero, driving form-vs-list), and `can_create` =
+`bool(partner) and has_access("create")` (dialog defaults `partner_id`).
 
 ### Logging a call by hand
 
-`res.users.voiceml_phone_log_call(number, direction, result, minutes=0, note="")`
-validates and posts with the user's own rights:
+`res.users.voiceml_phone_log_call(number, direction, result, minutes=0, note="")` posts
+with the user's own rights:
 
-- Non-VoiceML users: "Only VoiceML users can log calls." `number` is normalised with
-  `_voiceml_destination`.
-- `direction` in `("inbound", "outbound")` and `result` in `LOGGED_RESULTS`
-  (`"answered"`, `"no_answer"`, `"busy"`, `"voicemail"`), else "Choose the direction and
-  the result." `minutes` an `int` (not `bool`) from 0 to `MAX_LOGGED_MINUTES` (600),
-  else "A call lasts 0 to 600 minutes.". `note` stripped and cut to `MAX_NOTE` (2,000).
-- More than one matching contact (`phone_sanitized`, company or none): "Several contacts
-  have this number: log the call on the contact." None creates a `res.partner` with
-  `name` and `phone` set to the number.
+- Non-VoiceML: "Only VoiceML users can log calls." `number` via `_voiceml_destination`.
+- `direction` in `("inbound", "outbound")`, `result` in `LOGGED_RESULTS` (`"answered"`,
+  `"no_answer"`, `"busy"`, `"voicemail"`), else "Choose the direction and the result."
+  `minutes` an `int` (not `bool`) in 0–`MAX_LOGGED_MINUTES` (600), else "A call lasts 0
+  to 600 minutes." `note` trimmed to `MAX_NOTE` (2,000).
+- Multiple contacts with the number (company or none): "Several contacts have this
+  number: log the call on the contact." None creates `res.partner` with number name and
+  phone.
 
-It posts an escaped internal note (`mail.mt_note` subtype, `Markup` escaping):
-"_Incoming/Outgoing_ call with _number_ logged by _user_: _result_, _minutes_ min." plus
-`note` in a second `<p>`, and returns `partner.id`. It makes **no** `voiceml.call`
-entry, so it never appears in Recent, card `history` or **VoiceML › Calls**.
+It posts an escaped `mail.mt_note` internal note ("_Incoming/Outgoing_ call with
+_number_ logged by _user_: _result_, _minutes_ min." plus note) and returns
+`partner.id`. It creates **no** `voiceml.call`, so never enters Recent, `history` or
+**VoiceML › Calls**.
 
 ## Call activities
 
-The **Activities** tab works on Odoo activities on both providers. How to filter, call,
-reschedule and complete them is in [Call activities](user-guide.md#call-activities);
-limits in [Known limitations](limitations.md#the-numbers).
+The **Activities** tab uses Odoo activities on both providers; filtering, calling and
+completing are in [Call activities](user-guide.md#call-activities) and
+[Known limitations](limitations.md#the-numbers).
 
 ### Which activities are listed
 
-`res.users.voiceml_phone_activities()` searches `mail.activity` for `user_id` equal to
-the user and `activity_type_id.category` equal to `"phonecall"`, ordered by
-`date_deadline, id` and limited to `MAX_ACTIVITIES` (50); non-VoiceML users get `[]`.
-Each item is `{id, summary, note, date, state, res_model, res_id, res_name, number}`:
-`summary` defaults to the activity type's name, `note` is plain text cut to 200
-characters, `date` is `date_deadline` as an ISO date string and `state` is Odoo's
-`overdue`/`today`/`planned`. `number` is `_voiceml_activity_number(record)` of the
-target record, set to `""` if the record is missing or its read raises `AccessError`
-(which disables **Call**). The list is re-read on tab open and after a reschedule or
-done, and the tab is hidden during a call.
+`res.users.voiceml_phone_activities()` searches `mail.activity` with `user_id` = user
+and `activity_type_id.category` = `"phonecall"` ordered by `date_deadline, id` up to
+`MAX_ACTIVITIES` (50) (`[]` for non-VoiceML users). Items are
+`{id, summary, note, date, state, res_model, res_id, res_name, number}`: `summary`
+defaults to type name, `note` plain text to 200 chars, `date` ISO deadline string,
+`state` Odoo's `overdue`/`today`/`planned`. `number` is
+`_voiceml_activity_number(record)` or `""` on missing/unreadable record (`AccessError`
+caught), which disables **Call**. Re-read on tab open and after reschedule/done.
 
 ### Calling from an activity
 
-`_voiceml_activity_number` takes the first non-empty of the record's `phone_sanitized`,
-`mobile` or `phone` that formats (via `_phone_format` where the model has it) to an
-E.164 number, else `partner_id.phone_sanitized`. An activity on a `crm.lead` passes
-`lead_id`, so the call logs on the lead like its own **Call** button.
+`_voiceml_activity_number` tries record `phone_sanitized`, `mobile`, `phone` (via
+`_phone_format` where present) for an E.164 match, else `partner_id.phone_sanitized`. A
+`crm.lead` activity passes `lead_id` so the call logs on the lead.
 
 ### Rescheduling
 
-`voiceml_phone_activity_reschedule(activity_id, date)` sets `date_deadline` to
-`fields.Date.to_date(date)` and returns `True`; an unreadable date raises
+`voiceml_phone_activity_reschedule(activity_id, date)` sets `date_deadline` via
+`fields.Date.to_date(date)` and returns `True`; invalid date raises
 `UserError("Choose the new date.")`.
 
 ### Marking it done
 
 `voiceml_phone_activity_done(activity_id, result="", add_summary=False, follow_up=False)`
-returns `True` and finishes via `activity.action_feedback` (as chatter **Mark Done**,
-archiving the activity and posting the feedback):
+calls `action_feedback` (archives activity, posts feedback) and returns `True`:
 
-- `feedback` is `result.strip()[:MAX_NOTE]` (2,000 characters). With `add_summary`, if a
-  readable `voiceml.call` in the current company has `summary` set and `from_number` or
-  `to_number` equal to `_voiceml_activity_number(record)` (newest first, `limit=1`), its
-  `summary` is appended after a blank line.
-- With `follow_up` it schedules a `"mail.mail_activity_data_todo"` on the same record
-  for the current user due `context_today` + one day, summarised "Follow up on the
-  call".
+- `feedback` = `result.strip()[:MAX_NOTE]` (2,000); with `add_summary` appends (after a
+  blank line) `summary` of the newest readable company `voiceml.call` with `summary` set
+  and `from_number`/`to_number` matching `_voiceml_activity_number(record)` (`limit=1`).
+- `follow_up` schedules `"mail.mail_activity_data_todo"` on the same record for the user
+  due `context_today` + 1 day, "Follow up on the call".
 
-Both methods call `_voiceml_call_activity(activity_id)` first, which raises
-`AccessError` for non-VoiceML users ("Only VoiceML users have call activities.") and for
-an id that does not exist, is assigned to another user or is not of category
-`"phonecall"` ("This is not one of your call activities.").
+Both write methods check `_voiceml_call_activity(activity_id)` first (`AccessError`):
+group VoiceML User ("Only VoiceML users have call activities.") and activity exists,
+assigned to this user and category `"phonecall"` ("This is not one of your call
+activities.").
 
 ## Practice mode
 
-Practice replaces the panel's `Device` with a simulated one, on both providers and with
-no provider account, token or setup. Every VoiceML user gets `practice: true` in
-registration, even in a company without a browser phone. How to practise and what the
-user sees are in [Practising](user-guide.md#practising).
+Practice swaps `Device` for a simulated one on both providers with no account, token or
+setup; every VoiceML user gets `practice: true` in registration, even in an unset-up
+company. Usage is in [Practising](user-guide.md#practising).
 
 ### Starting and leaving
 
-Starting releases the real `Device` (so calls to the user stop ringing this browser) and
-registers the `practice` entry of the SDK registry
-(`static/src/webphone/practice.esm.js`): it loads no provider SDK bundle, uses no
-Odoo-signed token and opens no microphone. Leaving releases the simulated device and
-re-registers the real phone with a fresh registration, as **Reconnect** does (or shows
-not-set-up again).
+Starting releases the real `Device` (calls to the user stop ringing this browser) and
+registers the `practice` SDK registry entry (`static/src/webphone/practice.esm.js`): no
+provider SDK bundle, Odoo token or microphone. Leaving releases it and re-registers the
+real phone with a fresh registration (like **Reconnect**).
 
-- Switching either way is refused while a call is on screen, waiting or on hold ("Finish
-  the current call before switching."). State is kept in page memory only; a reload
-  starts with the real phone.
-- Practice runs only in the [tab holding the phone](#several-tabs): no other tab has a
-  practice button, while sharing is active no tab of this browser rings for calls to the
-  user, and **Use this tab** takeover ends practice (refused during a practice call).
-  How other tabs display practice is in [Several tabs](#a-following-tab).
+Switching is refused during any on-screen, waiting or held call ("Finish the current
+call before switching."). State is page-memory only (reload starts real phone). Practice
+runs only in [the tab holding the phone](#several-tabs); **Use this tab** takeover or
+losing leadership ends it (takeover refused mid-call), and no tab rings for the user
+meanwhile.
 
 ### Calls in practice
 
-Simulated calls run entirely in the page; no provider or ticket RPC is involved:
+Simulated calls stay in the page; no provider or ticket RPC runs:
 
-- **Outgoing calls** never call `action_browser_call`, so they create no
-  `voiceml.phone.call` row, no `voiceml.call` and no chatter note and never enter
-  **Recent** or **VoiceML › Calls**. Numbers are still formatted to E.164 first; a
-  simulated call rings after a moment and auto-answers about two seconds in. A practice
-  call to a colleague shows "A colleague" on the caller card. A **Call** button on a
-  phone field in _another_ tab places a real click-to-call callback.
-- **Simulated incoming call** rings `+15005550006` (the platform's test number), to
-  answer or reject, or as a [call waiting](#a-call-waiting) during a call.
-- **Controls that work:** mute, tones and in-call hold (VoiceML-style `call.hold()`
-  behaviour on both providers), plus [Hold and answer](#hold-and-answer),
-  [Hold and dial](#hold-and-dial-voiceml), switching, [Consult](#consult) and
-  [coming back](#coming-back). Tones display under the caller card without sound
-  reaching anyone.
-- **Simulated hand-offs:** transfer reports "Practice: the call would be transferred
-  now." and ends the practice call; the attended join reports "Practice: the two calls
-  would be joined now." and ends both practice calls. Parking, recording and calls from
-  the user's phone are off (no **Parked** tab, **Park** or **Record**), and **Start a
+- **Outgoing:** `action_browser_call` is never called — no `voiceml.phone.call` row, no
+  `voiceml.call`, no chatter note, absent from **Recent** and **VoiceML › Calls**.
+  Numbers are still formatted to E.164 first; auto-answered about two seconds in. A
+  practice colleague call shows "A colleague" on the caller card. A phone-field **Call**
+  button in another tab places a real callback (as in the guide).
+- **Incoming call button:** rings `+15005550006` (platform test number), or as a
+  [call waiting](#a-call-waiting) during a call.
+- **Controls:** mute, tones (shown, reaching nobody) and VoiceML-style in-call
+  `call.hold()` hold on both providers, plus [Hold and answer](#hold-and-answer),
+  [Hold and dial](#hold-and-dial-voiceml), switch, [Consult](#consult) and
+  [return](#coming-back).
+- **Hand-offs and disabled features:** transfer prints the guide's message and ends the
+  practice call; attended join prints "Practice: the two calls would be joined now." and
+  ends both. Parking, recording and calls from the user's phone are off and **Start a
   conference** is disabled.
-- **Real data, except texts.** The caller card, conversations, number card and
-  activities still read and write real records under the user's rights (activity
-  completion, rescheduling, manual call logging and Do Not Disturb all persist), and
-  favourites are real. Only sending a text is held back ("Practice: the text would be
+- **Real records:** activities, manual logs, Do Not Disturb and favourites behave
+  normally (guide), but replies in threads are not sent ("Practice: the text would be
   sent now.").
 
 ## Mini phone
