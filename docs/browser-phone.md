@@ -1951,101 +1951,10 @@ call.
 
 ## Security
 
-- **The signing key** is readable and writable by system administrators only. It is
-  separate from the account API key (on Twilio, the Auth Token) that verifies webhooks.
-- **The token** lives one hour, is signed with the key, and reaches only the browser of
-  the user it names. The secret is never sent to a browser and never logged.
-- **The ticket** is 32 random characters, single-use, and refused after two minutes, on
-  replay, or when the calling leg is not the client identity of its user. Only the
-  ticket is trusted: the parameters a browser sends with a call are not, so neither the
-  destination nor the caller ID is read from them.
-- **Browser calls** (`voiceml.phone.call`) hold who is about to call whom and with which
-  caller ID. System administrators can read and remove them, in their own companies;
-  nobody else reaches the model, and the webhooks work as the superuser. Rows older than
-  a day are removed when the next ticket is issued.
-- **RPCs.** `voiceml_phone_registration`, `action_browser_call` and the hold and
-  transfer actions answer only VoiceML users. `action_browser_call` refuses a caller ID
-  that is not validated and of the current company, and falls back to the company
-  default. `voiceml_phone_colleagues` answers only VoiceML users, with the name, id,
-  status, presence and video availability of colleagues only. `action_browser_transfer`
-  and `action_browser_call` check the colleague they are given (active, internal, of the
-  current company, a VoiceML user, reachable there and not in Do Not Disturb, not the
-  user) whatever the list showed. `voiceml_phone_identify` answers only VoiceML users,
-  and names an active internal VoiceML user only from an identity of the same database
-  and the current company, with their name and id. `voiceml_phone_dnd` answers only
-  VoiceML users and sets only the user's own field. `voiceml_phone_recent` answers only
-  VoiceML users, with the calls the user may read as a VoiceML user in the current
-  company. The contact search and the caller card read contacts with the user's own
-  access rights. `action_browser_recording` and `action_browser_record` answer only
-  VoiceML users, for their own live call, with the same checks as hold.
-  `action_browser_join` answers only VoiceML users, and checks both calls as hold and
-  transfer do: the user's own live browser leg, and their own other line or call in the
-  hold queue. `action_browser_park` answers only VoiceML users, for their own live call,
-  with the same checks as hold, and only for a slot of the current company.
-  `action_browser_pick_up` and `voiceml_phone_parked` answer only VoiceML users, for the
-  slots of the current company; any of them may pick up any parked call there. The slot
-  list names a contact only to a user who may read it, and otherwise shows the number.
-  `action_browser_conference`, `action_browser_conference_state`,
-  `action_browser_conference_invite`, `action_browser_conference_remove` and
-  `action_browser_conference_leave` answer only the host in the current company.
-  `action_browser_conference_accept` and `action_browser_conference_decline` answer only
-  the invited user with a fresh, unused invitation. `action_browser_queue_pick_up`
-  claims only an agent's waiting entry in the current company;
-  `action_browser_queue_dequeue` performs that agent's separate provider request.
-  `voiceml_phone_queues` answers only that agent's queues and waiting callers.
-  `voiceml_phone_threads`, `voiceml_phone_unread` and `voiceml_phone_thread` answer only
-  VoiceML users (`[]`, 0 and `False` otherwise), with the texts the user may read under
-  Odoo's access rules on messages, of the current company or of none.
-  `voiceml_phone_text` refuses anyone else ("Only VoiceML users can send texts."), and
-  posts the text, and creates a contact when it needs one, with the user's own rights.
-  `voiceml_phone_card` answers only VoiceML users (`False` otherwise), and reads the
-  contact, the calls, the texts and the related records with the user's own access
-  rights and record rules: it counts only records the user may read, and offers
-  **Create** only on a model the user may create. `voiceml_phone_log_call` refuses
-  anyone else ("Only VoiceML users can log calls."), and posts the note, and creates a
-  contact when it needs one, with the user's own rights. `voiceml_phone_activities`
-  answers only VoiceML users (`[]` otherwise), with their own call activities.
-  `voiceml_phone_activity_reschedule` and `voiceml_phone_activity_done` act only on an
-  activity assigned to the current user with a type of the **Phonecall** category, with
-  the user's own rights; the follow-up to-do is assigned to the user.
-- **Conferences** (`voiceml.phone.conference` and
-  `voiceml.phone.conference.participant`) are readable and writable by system
-  administrators only. The conference RPCs check the VoiceML group, company and host;
-  invitation acceptance checks the invitee, company, active room and fresh ticket.
-  Ordinary call-control RPCs refuse a leg already in a conference. Ticket redemption
-  locks its row before checking and consuming it. Conference callbacks require the
-  company signature and match the room name and, once known, provider SID.
-- **Conference notifications** (`voiceml_phone/conference`) go to the host and joined
-  guests with the authorised snapshot. A pending invitee receives only the conference id
-  and host name, never the participant list.
-- **Parking notifications** (`voiceml_phone/parked`) carry nothing: the panel reads the
-  slots again.
-- **Text notifications** (`voiceml_phone/sms`) carry nothing, and go to every internal
-  VoiceML user of the company; the panel then asks Odoo, which answers with the texts
-  that user may read.
-- **Read marks** (`voiceml.sms.read`) are readable and writable by system administrators
-  only; the panel's methods write the current user's own marks, in the current company.
-- **Browser recordings** (`voiceml.call.recording`) are readable by the VoiceML users
-  who may read their call (the record rules go through the call), and by VoiceML
-  administrators all of them; the webhook user creates and updates them. A user stops
-  only a recording they started; the company's cannot be stopped from the panel.
-- **Desktop alerts** name nobody: "Incoming call" and "Open Odoo to answer." only.
-- **Practice** sends nothing to the provider and asks Odoo for no token and no ticket:
-  its device and calls exist in the page only. Odoo offers it to VoiceML users only.
-- **The mini phone** asks Odoo for nothing. Its window is opened by the Odoo tab, holds
-  copies of the page's style sheets and the mini phone only, and closes with the call.
-- **Several tabs** share the call's state (its status, the caller's name or number, the
-  duration, mute and hold, the other line and a call waiting) and the commands of the
-  following tabs through a BroadcastChannel, which reaches the tabs of the same browser
-  and Odoo address only. Nothing of it goes to Odoo or to the provider, and a following
-  tab holds no token.
-- **The audio view** sends nothing to Odoo but the **Reconnect** request. The microphone
-  test measures the level in the browser and records nothing. The chosen devices' ids
-  are kept in the browser's local storage only, and handed to the SDK.
-- **A transferred call** is readable by the colleague it was transferred to (the record
-  rule on **Transferred To**), as well as by its user.
-- **An internal call** is readable by the colleague it rang (the record rule on
-  **Colleague**), as well as by its user who placed it.
+The signing key, the token and its claims, the tickets, and the rights checked by every
+RPC and callback are in [Security model](security.md#the-browser-phone), with the
+conference, notification, practice, mini-phone and multi-tab rules. The browser is never
+sent the signing secret or a SIP password.
 
 ## Network
 
