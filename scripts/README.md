@@ -10,6 +10,9 @@ bash scripts/update-voiceml-rtc.sh --update twilio
 bash scripts/update-voiceml-rtc.sh --verify twilio
 ```
 
+`--update` also rewrites `SDK_VERSION` in the provider's loader; `--check` and
+`--verify` fail when it differs from the bundled `VERSION`.
+
 ### Integrity trust boundary
 
 The script compares the downloaded npm tarball with the `dist.integrity` value that the
