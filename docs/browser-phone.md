@@ -989,249 +989,162 @@ Sources: TwiML [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) (w
 
 ## Messages
 
-The **Messages** tab shows the user's texts as conversations, one per number, and sends
-texts from the panel. It works the same on both providers: a text goes out through the
-provider's messaging REST API and comes in through the connector's SMS webhook, as every
-SMS of the company does (see [SMS](sms.md)). The panel adds no messaging channel of its
-own.
+Texts go through the provider's messaging REST API and the connector's SMS webhook like
+every company SMS (see [SMS](sms.md)); the panel adds no messaging transport. Using
+conversations, replies, pictures and in-call chat is in
+[Texting from the browser phone](user-guide.md#texting-from-the-browser-phone) and
+[Messages during a call with a colleague](user-guide.md#messages-during-a-call-with-a-colleague);
+limits are in [Known limitations](limitations.md#sms).
 
 ### Which texts are shown
 
-A conversation is made of the chatter messages of type SMS that carry its number
-(`voiceml_sms_number` on `mail.message`):
-
-- **A received text** is tagged by the SMS webhook with the sender's number, and marked
-  received (`voiceml_sms_inbound`), on whichever record it is posted to (see
-  [Inbound routing](sms.md#inbound-routing)).
-- **A sent text** is tagged with the number it was sent to when its SMS notification is
-  made. Texts sent elsewhere in Odoo (the SMS composer, a record's **Send SMS**) join
-  the conversation with that number as well as those sent from the panel.
-
-A user sees the texts on records they may read (Odoo's access rules on messages), of the
-current company or of no company. The panel reads the latest 500 such texts, newest
-first, to build the conversations. Only VoiceML users have conversations or may text
-from the panel; the methods answer nobody else.
+Conversations are SMS-type `mail.message` records tagged with `voiceml_sms_number`
+(tagging rules, composer/Send SMS sharing and the 19.0.2.8.0 backfill are in
+[SMS](sms.md#conversations-on-the-browser-phone)). The panel scans the latest
+`THREAD_SCAN` (500) such messages, newest first, visible to the user under Odoo's access
+rights on messages and records of the current company or no company. All thread and text
+methods answer only VoiceML users.
 
 ### Conversations
 
-`res.users.voiceml_phone_threads()` answers the conversations, newest first, at most 30:
-`{number, name, partner_id, last, date, inbound, unread}`. `name` and `partner_id` name
-the contact when exactly one contact the user may read, of the current company or of
-none, has the number (`phone_sanitized`), as the caller card does; otherwise the list
-shows the number. `last` is the latest text as plain text, its first 120 characters, and
-`inbound` says whether it was received. `unread` counts the received texts newer than
-the last one the user has read in that conversation.
-
-The tab reads the list each time it opens. A failed read says "Could not load the
-texts." With no conversation it says "No texts yet. Type a number and press the speech
-bubble to send one."
+`res.users.voiceml_phone_threads()` answers at most `MAX_THREADS` (30) conversations,
+newest first, each `{number, name, partner_id, last, date, inbound, unread}`. `name` and
+`partner_id` come from the single readable contact (current company or none) whose
+`phone_sanitized` equals `number`, else `name` is the number and `partner_id` false.
+`last` is the latest text as plain text cut to 120 characters; `unread` counts received
+texts newer than the user's last read mark. Read on each tab open (failure shows "Could
+not load the texts.").
 
 ### A conversation
 
-Clicking a conversation opens it. `res.users.voiceml_phone_thread(number)` puts the
-number in E.164 form from the company's country ("… is not a valid phone number."
-otherwise) and answers `{number, name, partner_id, messages}`: the latest 50 texts,
-oldest first, each `{id, body, date, inbound, author, record, attachments}` with the
-body as plain text and the attachments the user may read. The panel shows received texts
-on the left and sent ones on the right, each with its date and time. The back arrow
-("All conversations") returns to the list. While no call is on screen, **Call this
-number** (the phone button) dials the number. **Number card** (the address-card icon)
-opens the conversation's [number card](#number-card).
-
-Opening a conversation marks it read up to its latest text, for that user and company
-only: other users keep their own unread counts. The marks are kept in `voiceml.sms.read`
-(see [Data model](data-model.md#voicemlsmsread-read-marks-of-conversations)).
-
-A conversation is opened from:
-
-- the **Messages** tab;
-- **Text this number** beside the [dial field](#the-dial-field);
-- the speech bubble on a line of the [recent calls](#recent-calls) with a number;
-- **Text the caller** on the [caller card](#the-caller-card), during a call with a phone
-  number.
+`res.users.voiceml_phone_thread(number)` normalises `number` to E.164 from the company's
+country ("… is not a valid phone number." otherwise) and answers
+`{number, name, partner_id, messages}`: the latest `MAX_THREAD_MESSAGES` (50) texts,
+oldest first, each `{id, body, date, inbound, author, record, attachments}` with
+plain-text `body` and only attachments the user may read. Opening marks the thread read
+up to its latest text for this user and company only in `voiceml.sms.read` (see
+[Data model](data-model.md#voicemlsmsread-read-marks-of-conversations)), leaving
+colleagues' unread counts unchanged. Entry points and header buttons are in the guide.
 
 ### Sending a text
 
-The text box takes at most 1,600 characters; **Send the text** (the paper plane) sends
-it. `res.users.voiceml_phone_text(number, body, attachments=None)` trims the text,
-refuses an empty one without attachments ("Write the text first."), a longer one ("A
-text has at most 1600 characters."), and attachments in a company without **Send SMS via
-VoiceML** ("Attachments require VoiceML SMS for this company."), and posts it as an SMS
-to the number on the conversation's record:
-
-1. **The record of the conversation's latest text** the user may read, when it still
-   exists and can take an SMS. A conversation with a lead therefore stays on the lead.
-2. Otherwise **the one contact with the number** (`phone_sanitized`, of the current
-   company or of none).
-3. Otherwise **a new contact named after the number**, with the number as its phone, as
-   an inbound text from an unknown number makes one.
-
-The text is sent as any SMS of the company: with **Send SMS via VoiceML** on, from the
-company's Default SMS Number through the provider's REST API, with delivery receipts
-(see [Sending](sms.md#sending)). It is posted with the user's own rights. Sending marks
-the conversation read, and the answer is the conversation again, which the panel shows.
+`res.users.voiceml_phone_text(number, body, attachments=None)` trims `body` to at most
+`MAX_SMS_BODY` (1,600) characters and raises `UserError` on empty text without
+attachments ("Write the text first."), longer text ("A text has at most 1600
+characters.") or attachments without **Send SMS via VoiceML** ("Attachments require
+VoiceML SMS for this company."). It posts an SMS **with the user's own rights** on the
+target record chosen by the guide/SMS chain — latest readable SMS-capable record of the
+thread, else the one matching contact, else a new contact named after the number
+([SMS](sms.md#conversations-on-the-browser-phone)) — so users lacking post or create
+rights are refused. It leaves as a normal company SMS (Default SMS Number via REST with
+delivery receipts when **Send SMS via VoiceML** is on, no **Send From**;
+[Sending](sms.md#sending)), marks the thread read and returns the updated thread.
 
 ### A new text
 
-When the SMS webhook posts a received text, Odoo sends the bus notification
-`voiceml_phone/sms`, with no payload, to every internal VoiceML user of the company.
-Each panel then:
-
-- **with messages on screen** (the **Messages** tab, or the conversations beside a call,
-  in an open panel), reads the open conversation again, or the list when no conversation
-  is open; a text in the open conversation appears there and is read;
-- **in every case** reads the unread count again (`res.users.voiceml_phone_unread()`,
-  the sum over the conversations), and, when the count went up, shows "New text."
-
-The notification carries no number: a text the user may not read changes no count and
-shows nothing.
-
-The unread counts show on the **Messages** tab and on the [systray](#the-systray) icon.
+On a received text the SMS webhook sends bus notification `voiceml_phone/sms` with **no
+payload** to every internal VoiceML user of the company. Each panel re-reads the open
+thread (marking it read) or list when Messages is on screen in an open panel, and in
+every case re-reads `res.users.voiceml_phone_unread()` (sum of `unread`) and shows "New
+text." only when that sum rose. A text the user may not read changes no count and shows
+nothing ([Security model](security.md#the-browser-phone)).
 
 ### During a call
 
-During a call, **Messages** (the two speech bubbles, among the call's buttons) shows the
-conversations beside the call, and pressed again hides them. **Text the caller** opens
-the caller's conversation there. A text can be read and sent without leaving the call;
-the conversation has no **Call** button while a call is on screen. When the call ends, a
-conversation open beside it stays open, on the **Messages** tab.
+Beside a running call an open thread has no **Call this number** button. Toggling
+**Messages**, **Text the caller** and keeping an open thread after hang-up are in
+[the guide](user-guide.md#texting-from-the-browser-phone).
 
 ### In-call messages and pictures
 
-- **Messages on a call with a colleague.** While two colleagues are on a call in their
-  browsers, the speech-bubble button on the caller card opens messages between them.
-  They are not texts: they belong to the call, reach only the two browsers, and are gone
-  when it ends. Odoo does not store them.
-  - The browser hands a message to the provider with the SDK's `call.sendMessage()`. The
-    provider reports it to `/voiceml/webhook/phone/message/<id>`, and Odoo has it
-    delivered to the other browser's leg (`UserDefinedMessages`). Odoo asks the provider
-    to report a leg's messages when its user first sends one
-    (`action_browser_messages`).
-  - **Sent** means that the provider has the message, not that the colleague read it.
-    **Not sent** shows when the SDK, Odoo or the provider could not pass it on.
-  - A message has at most 1,000 characters and is shown as plain text.
-  - A colleague who answered on their phone has no messages: "Your colleague is on their
-    phone: it shows no messages." Calls with numbers, conferences and practice have no
-    such button.
-- **Pictures and attachments.** Received images and supported media are native
-  attachments on the conversation's record (see
-  [What is posted](sms.md#what-is-posted)). Images show inline; other allowed formats
-  have a paperclip download link. The panel includes an attachment only when both it and
-  its target record are readable by the current user. Unsupported or out-of-scope items
-  remain links.
-- **Sending pictures.** The paperclip button beside the reply box attaches up to ten
-  supported pictures or files totalling 5 MB, with previews and remove buttons; a
-  picture message can have no text. The message appears immediately on the conversation;
-  its provider delivery is queued after the attachments are committed. The sending
-  number must report MMS capability, and practice mode uploads nothing.
+**Colleague call messages.** Sent via the SDK's `call.sendMessage()`, posted by the
+provider to `/voiceml/webhook/phone/message/<id>` and delivered by Odoo to the other
+browser leg as `UserDefinedMessages`; they belong to that call only and are never stored
+by Odoo. On a leg's first send the panel calls
+`voiceml.call.action_browser_messages(call_sid)` so the provider reports its messages.
+**Sent** means the provider accepted it, not that the colleague read it; **Not sent**
+marks an SDK, Odoo or provider failure. At most 1,000 characters as plain text. Absent
+when the colleague answered on a phone ("Your colleague is on their phone: it shows no
+messages.") and on calls with numbers, conferences and practice.
+
+**Pictures and attachments.** Received files are native attachments
+([What is posted](sms.md#what-is-posted)): images inline and other allowed formats as
+download links, included in `attachments` only when both the attachment and its target
+record are readable by the user, otherwise links. Outgoing `attachments` on
+`voiceml_phone_text` use base64 payloads, a passive MIME allowlist, count/size
+pre-checks and immutable snapshots queued for delivery after commit, all in
+[Picture messages (MMS)](sms.md#picture-messages-mms). The panel renders an optimistic
+bubble before queue delivery, requires an MMS-capable sending number (never falling back
+to text-only) and uploads nothing in practice.
 
 ## Number card
 
-The number card shows what Odoo knows of a number, for the user: its contact, the latest
-calls and texts with it, and the contact's business records. It works the same on both
-providers; it reads and writes Odoo records only.
+The number card reads and writes Odoo records only, identically on both providers.
+Buttons, layout, opening points and the logging form are in
+[The number card](user-guide.md#the-number-card); bounds are in
+[Known limitations](limitations.md#the-numbers).
 
 ### Opening it
 
-**Number card** (the address-card icon) opens it from:
-
-- the [caller card](#the-caller-card), during a call with a phone number;
-- a line of the [recent calls](#recent-calls) with a number;
-- a contact the [dial field](#the-dial-field) finds;
-- the header of an open [conversation](#a-conversation).
-
-The card shows above the panel's pages while the phone is ready, also during a call, and
-the cross ("Close the number card") closes it. Opening another number's card replaces
-it.
+The card overlays the panel's pages whenever the phone is ready, including during a
+call; opening another number replaces it and the cross closes it. It re-reads when a
+dialog it opened closes, not when a record is saved in Odoo's main view.
 
 ### What it shows
 
-The panel calls `res.users.voiceml_phone_card(number)`. The method puts the number in
-E.164 form from the company's country ("… is not a valid phone number." otherwise) and
-answers `{number, partner_id, name, email, shared, history, related}`; a user without
-the VoiceML User group gets `False`. A failed read says "Could not load the number
-card."
+`res.users.voiceml_phone_card(number)` normalises `number` to E.164 (invalid numbers
+raise a number-invalid error) and answers `False` to non-VoiceML users or
+`{number, partner_id, name, email, shared, history, related}` (a failed read shows
+"Could not load the number card."). It searches `res.partner` for `phone_sanitized`
+equal to `number` with `company_id` in `(False, company.id)` (`limit: 2`, user rights):
+one match sets `partner_id`, `name` and `email`; several set `shared` true and leave
+them empty, so the card names nobody and hides **Create contact** and **Log a call**.
+**Call** is omitted while a call is on screen; **Text** opens the thread on Messages or
+beside the call.
 
-- **The contact.** `name`, `partner_id` and `email` are those of the contact when
-  exactly one contact the user may read, of the current company or of none, has the
-  number (`phone_sanitized`), as the caller card names it. The card shows the name with
-  the number under it, or the number alone. A number several contacts share names nobody
-  (`shared`), and the card says "Several contacts have this number."
-- **The buttons.**
-
-  | Button         | Shown                                                     | What it does                                                                                                      |
-  | -------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-  | Call           | While no call is on screen                                | Closes the card and dials the number, as the dial field does                                                      |
-  | Text           | Always                                                    | Opens the [conversation](#a-conversation) with the number: on the **Messages** tab, or beside the call during one |
-  | Email          | When the contact has an email address                     | Odoo's mail composer, in a dialog, on the contact, with the contact as recipient                                  |
-  | Open contact   | When the card names a contact                             | The contact's form in a dialog                                                                                    |
-  | Create contact | When no contact has the number; not when several share it | A new contact's form in a dialog, with the number as its phone                                                    |
-  | Log a call     | Unless several contacts share the number                  | The form for a call made elsewhere; see [Logging a call by hand](#logging-a-call-by-hand)                         |
-
-- **History.** The latest twelve calls and texts with the number that the user may read,
-  newest first. A call is one of the calls of the current company from or to the number
-  that the user may read as their own (a VoiceML administrator reads all of them), shown
-  by what became of it, named as on the [recent calls](#recent-calls). A text is one of
-  the texts of the number's [conversation](#which-texts-are-shown), shown by its first
-  120 characters. Each line shows its direction and its date and time. With none, the
-  card says "No calls or texts with this number yet."
-- **Related records**; see below.
-
-When a dialog opened from the card closes (the contact's form, the new contact's form,
-the mail composer, a new related record), the card is read again, so its counts and
-history follow what was done there.
+`history` runs ordinary `search` on `voiceml.call` under record rules for the current
+company and `from_number` or `to_number` equal to `number` (so an administrator reads
+all company calls with it here, unlike Recent's own-calls scope), limited to
+`CARD_HISTORY` (12), each `_voiceml_recent_line(user)` plus `"kind": "call"`. It merges
+those with up to 12 texts `{kind: "text", id, date, direction, text}`
+(`html2plaintext(body)[:120]`), sorts by `date` descending and keeps the first 12.
 
 ### Related records
 
-For each of these models whose app is installed and which the user may read (Odoo's
-access rights), the card shows the model's name and a count:
+`related` covers the six `CARD_MODELS` in order: `crm.lead`, `sale.order`,
+`purchase.order`, `helpdesk.ticket`, `project.task` and `repair.order`, all keyed by
+`partner_id`. A model is included only if installed and readable (`has_access("read")`
+and field present). Each item is
+`{model, label, count, ids, domain, field, can_create}`:
 
-| Model             | App                   | Counted                                                          |
-| ----------------- | --------------------- | ---------------------------------------------------------------- |
-| `crm.lead`        | CRM                   | The contact's leads and opportunities, and those with the number |
-| `sale.order`      | Sales                 | The contact's quotations and orders                              |
-| `purchase.order`  | Purchase              | The contact's requests for quotation and purchase orders         |
-| `helpdesk.ticket` | Helpdesk (Enterprise) | The contact's tickets                                            |
-| `project.task`    | Project               | The contact's tasks                                              |
-| `repair.order`    | Repairs               | The contact's repair orders                                      |
-
-The contact's records are those whose `partner_id` is the contact's commercial partner
-or one of its children (`child_of`), so a company's card counts the records of its
-people as well. A lead counts as well when its `phone_sanitized` is the number, with no
-contact or another one. Without a contact (none, or several sharing the number) only
-leads with the number are counted, and the other models are not shown. Each count is
-read with the user's own access rights and record rules: only records the user may read
-count.
-
-- **The name** opens the records: one record opens its form directly, several open a
-  list of them, and a count of 0 is disabled.
-- **The plus** ("Create …") opens a new record's form in a dialog with the contact as
-  its `partner_id`. It is shown only when the card names a contact and the user may
-  create records of that model.
+- `domain` is `(field, "child_of", partner.commercial_partner_id.id)` for a unique
+  contact (so a company's card counts its people's records too); `crm.lead` ORs
+  `phone_sanitized` equal to the number. Without a unique contact only `crm.lead` with
+  that `phone_sanitized` is counted and other models are omitted.
+- `count` uses `search_count` with the user's record rules; `ids` is
+  `search(domain, limit=2).ids` (`[]` at zero), driving form-vs-list opening;
+  `can_create` is `bool(partner) and Model.has_access("create")`, opening a create
+  dialog defaulting `partner_id` to the contact.
 
 ### Logging a call by hand
 
-**Log a call** opens a form for a call made outside Odoo (a mobile phone, a desk phone):
-the direction (**Outgoing** or **Incoming**), the result (**Answered**, **No answer**,
-**Busy** or **Voicemail**), the minutes (0 to 600) and a note (2,000 characters at
-most). **Save** calls
-`res.users.voiceml_phone_log_call(number, direction, result, minutes, note)`, which:
+`res.users.voiceml_phone_log_call(number, direction, result, minutes=0, note="")`
+validates and posts with the user's own rights:
 
-- refuses a user without the VoiceML User group ("Only VoiceML users can log calls."), a
-  direction or result outside the lists ("Choose the direction and the result."), and
-  minutes that are not a whole number from 0 to 600 ("A call lasts 0 to 600 minutes.");
-- trims the note and keeps its first 2,000 characters;
-- refuses a number several contacts share ("Several contacts have this number: log the
-  call on the contact."); the card offers no **Log a call** for it;
-- posts an internal note on the one contact with the number (`phone_sanitized`, of the
-  current company or of none), or, when there is none, on a new contact named after the
-  number with the number as its phone: "_Outgoing_ call with _number_ logged by _user_:
-  _answered_, _5_ min.", followed by the note.
+- Non-VoiceML users: "Only VoiceML users can log calls." `number` is normalised with
+  `_voiceml_destination`.
+- `direction` in `("inbound", "outbound")` and `result` in `LOGGED_RESULTS`
+  (`"answered"`, `"no_answer"`, `"busy"`, `"voicemail"`), else "Choose the direction and
+  the result." `minutes` an `int` (not `bool`) from 0 to `MAX_LOGGED_MINUTES` (600),
+  else "A call lasts 0 to 600 minutes.". `note` stripped and cut to `MAX_NOTE` (2,000).
+- More than one matching contact (`phone_sanitized`, company or none): "Several contacts
+  have this number: log the call on the contact." None creates a `res.partner` with
+  `name` and `phone` set to the number.
 
-The note is posted, and the contact created, with the user's own rights. The panel says
-"The call is logged on the contact." and reads the card again. A call logged by hand is
-a note only: it makes no call log entry (`voiceml.call`), so it is not in the recent
-calls or in the card's history.
+It posts an escaped internal note (`mail.mt_note` subtype, `Markup` escaping):
+"_Incoming/Outgoing_ call with _number_ logged by _user_: _result_, _minutes_ min." plus
+`note` in a second `<p>`, and returns `partner.id`. It makes **no** `voiceml.call`
+entry, so it never appears in Recent, card `history` or **VoiceML › Calls**.
 
 ## Call activities
 
