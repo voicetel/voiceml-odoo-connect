@@ -1,4 +1,3 @@
-import base64
 import logging
 import re
 from datetime import timedelta
@@ -166,9 +165,6 @@ class VoiceMLCall(models.Model):
     voicemail_transcript = fields.Text(readonly=True)
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "A call is logged once.")
-    _record_analysis_idx = models.Index(
-        "(record_model_id, record_res_id, analysis_state, date_end)"
-    )
 
     @api.model
     def _voiceml_partner(self, number):
@@ -436,7 +432,7 @@ class VoiceMLCall(models.Model):
         raw = (
             self.env["ir.config_parameter"]
             .sudo()
-            .get_param("voiceml_connector.max_recording_bytes")
+            .get_str("voiceml_connector.max_recording_bytes")
         )
         if not raw:
             return MAX_RECORDING_BYTES
@@ -540,7 +536,7 @@ class VoiceMLCall(models.Model):
             self[f"{kind}_id"] = self.env["ir.attachment"].create(
                 {
                     "name": f"{kind}-{self.sid}.wav",
-                    "datas": base64.b64encode(audio.content),
+                    "raw": audio.content,
                     "mimetype": "audio/wav",
                     "res_model": self._name,
                     "res_id": self.id,

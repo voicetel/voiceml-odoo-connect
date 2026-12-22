@@ -10,7 +10,7 @@
                     name="action_voiceml_create_lead"
                     type="object"
                     string="Create CRM Lead"
-                    invisible="record_res_id != 0 or direction == 'internal' or (direction == 'inbound' and not from_number) or (direction == 'outbound' and not to_number)"
+                    invisible="record_res_id != 0"
                     groups="sales_team.group_sale_salesman"
                 />
             </xpath>

@@ -218,9 +218,9 @@ def _download(sdk, company, url, message_sid, sid, remaining):
             # Iterate the raw stream directly: Response.iter_bytes() may
             # prefetch a later chunk to fill its decoder buffer.
             for chunk in response.stream:
-                if len(content) + len(chunk) > remaining:
-                    return None
                 content.extend(chunk)
+                if len(content) > remaining:
+                    return None
             return bytes(content), response.headers
         finally:
             response.close()

@@ -369,7 +369,7 @@ ul.auto-toc {
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !! source digest: sha256:2deaf177b960454bd0f7ce94f0c9ef9abb47f11a5df800ad3025c30151d5b7e5
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! -->
-<p><a class="reference external image-reference" href="https://odoo-community.org/page/development-status"><img alt="Beta" src="https://img.shields.io/badge/maturity-Beta-yellow.png" /></a> <a class="reference external image-reference" href="https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/voiceml_connector"><img alt="voicetel/voiceml-odoo-connect" src="https://img.shields.io/badge/github-voicetel%2Fvoiceml--odoo--connect-lightgray.png?logo=github" /></a></p>
+<p><a class="reference external image-reference" href="https://odoo-community.org/page/development-status"><img alt="Beta" src="https://img.shields.io/badge/maturity-Beta-yellow.png" /></a> <a class="reference external image-reference" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector"><img alt="voicetel/voiceml-odoo-connect" src="https://img.shields.io/badge/github-voicetel%2Fvoiceml--odoo--connect-lightgray.png?logo=github" /></a></p>
 <p>Connects Odoo to <a class="reference external" href="https://voicetel.com">VoiceTel</a>
 <a class="reference external" href="https://voicetel.com/voiceml/">VoiceML</a>, a voice and messaging
 platform that follows Twilio’s TwiML and REST API contract. Calls to
@@ -415,7 +415,7 @@ Twilio when the provider is switched.</p>
 <div class="section" id="installation">
 <h1><a class="toc-backref" href="#toc-entry-1">Installation</a></h1>
 <ol class="arabic simple">
-<li>Install the module in an Odoo 19.0 Community instance with the Python
+<li>Install the module in an Odoo 20.0 Community instance with the Python
 packages <tt class="docutils literal">voiceml</tt> (0.9.9 or later), <tt class="docutils literal">packaging</tt>,
 <tt class="docutils literal">phonenumbers</tt> and <tt class="docutils literal">httpx</tt> available (the VoiceML RTC SDK is
 bundled). See <tt class="docutils literal">requirements.txt</tt>. The module depends on the
@@ -440,26 +440,15 @@ SDK. The browser must allow microphone access.</p>
 <p>Before any upgrade, bring the Python package up to date:
 <tt class="docutils literal">pip install <span class="pre">--upgrade</span> <span class="pre">&quot;voiceml&gt;=0.9.9&quot;</span> packaging</tt>. Odoo refuses to
 upgrade the module with an older one.</p>
-<p>When upgrading an existing database to 19.0.1.1.0, update with
-<tt class="docutils literal"><span class="pre">-u</span> voiceml_connector,voiceml_crm</tt>: a migration updates the record
-rule that lets ring-group members see the calls that rang them.</p>
-<p>When upgrading to 19.0.2.0.0, update with
-<tt class="docutils literal"><span class="pre">-u</span> voiceml_connector,voiceml_crm,voiceml_twilio_phone</tt> (the modules
-installed). The old SIP tables and their passwords are dropped and
-<tt class="docutils literal">voiceml_twilio_inbound</tt> is retired; a VoiceML company then sets up
-the browser phone with a signing key and a TwiML App. From 19.0.2.38.0
-the account’s SIP configuration can be loaded again under <strong>VoiceML ›
-Configuration › SIP</strong>; passwords cannot be read back.</p>
-<p>When upgrading to 19.0.2.2.0, update with <tt class="docutils literal"><span class="pre">-u</span> voiceml_connector</tt>: a
-migration updates the record rule so that the colleague an internal call
-rang can see it. Then press <strong>Route Browser Calls to Odoo</strong> again, so
-that calls between colleagues get their final status.</p>
-<p>When upgrading to 19.0.2.34.0, a migration leaves one default caller ID
-per company (a validated one first, otherwise the oldest) before a
-unique index is added.</p>
-<p>When upgrading to 19.0.2.35.0, a migration moves each automatically
-created SMS contact, named after its number and with no company, to the
-one company its texts belong to.</p>
+<p>To move a database from Odoo 19, first update the connector there to its
+latest version from the <tt class="docutils literal">19.0</tt> branch: its upgrade steps run on Odoo
+19 only. Then upgrade the database to Odoo 20 and update the module with
+the code of the <tt class="docutils literal">20.0</tt> branch.</p>
+<p>When upgrading a database that is already on Odoo 20 to 20.0.2.37.0, two
+migrations run: one leaves one default caller ID per company (a
+validated one first, otherwise the oldest) before a unique index is
+added, and one moves each automatically created SMS contact, named after
+its number and with no company, to the one company its texts belong to.</p>
 </div>
 <div class="section" id="configuration">
 <h1><a class="toc-backref" href="#toc-entry-2">Configuration</a></h1>
@@ -712,12 +701,13 @@ and changed at the provider when saved. A call to a user does not ring
 On VoiceML a user’s preferred extension rings with their phone and
 browser, and a desk phone’s calls go through Odoo once its domain has
 <strong>Route Calls to Odoo</strong>.</li>
-<li><strong>Click-to-call</strong>: every phone field shows a call button. With a
-registered browser phone it dials from the browser; otherwise it rings
-your own phone first, then dials the number. With a <strong>VoiceML Phone</strong>
-set, the laptop icon in the browser phone’s header (“Place calls from
-your phone”) makes the panel place your calls to numbers that way too;
-colleagues are still called from the browser.</li>
+<li><strong>Click-to-call</strong>: Odoo’s Call buttons call through VoiceML, and lists
+show one too. With a registered browser phone it dials from the
+browser; otherwise it rings your own phone first, then dials the
+number. With a <strong>VoiceML Phone</strong> set, the laptop icon in the browser
+phone’s header (“Place calls from your phone”) makes the panel place
+your calls to numbers that way too; colleagues are still called from
+the browser.</li>
 <li><strong>AI agents</strong>: configure the greeting (it must say that the caller is
 speaking with an AI: “AI”, or a word such as “virtual”, “automated” or
 “artificial”), system prompt, language, voice, calling window and
@@ -756,7 +746,7 @@ provisioning command).</li>
 <p>Bugs are tracked on <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/issues">GitHub Issues</a>.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
-<a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/issues/new?body=module:%20voiceml_connector%0Aversion:%2019.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**">feedback</a>.</p>
+<a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/issues/new?body=module:%20voiceml_connector%0Aversion:%2020.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**">feedback</a>.</p>
 <p>Do not contact contributors directly about support or help with technical issues.</p>
 </div>
 <div class="section" id="credits">
@@ -769,7 +759,7 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 </div>
 <div class="section" id="maintainers">
 <h2><a class="toc-backref" href="#toc-entry-12">Maintainers</a></h2>
-<p>This module is part of the <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/voiceml_connector">voicetel/voiceml-odoo-connect</a> project on GitHub.</p>
+<p>This module is part of the <a class="reference external" href="https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector">voicetel/voiceml-odoo-connect</a> project on GitHub.</p>
 <p>You are welcome to contribute.</p>
 </div>
 </div>
