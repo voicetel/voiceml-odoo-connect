@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+# Verify or vendor the published RTC SDK bundles.
+#
+# The integrity value and the tarball both come from the npm registry metadata,
+# so this check catches a truncated or replaced download but is NOT an
+# independent supply-chain signature: whoever controls the registry response
+# controls both sides. Treat a matching result as consistency with npm, review
+# the upstream release notes and the diff before committing an update, and see
+# scripts/README.md for the trust boundary.
 set -euo pipefail
 
 mode=${1:---check}
