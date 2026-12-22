@@ -332,6 +332,25 @@ def take_pages(b):
     if wanted("sip-extensions"):
         b.open(f"{ACTION}sip_extension", ".o_data_row", height=420)
         b.shot("sip-extensions")
+    if wanted("sip-domain"):
+        path = form(
+            "voiceml.sip.domain",
+            [["domain_name", "=", "harborline.sip.example.com"]],
+            f"{ACTION}sip_domain",
+        )
+        b.open(path, ".o_form_sheet", height=1040)
+        b.shot("sip-domain")
+    if wanted("numbers-list"):
+        b.open(f"{ACTION}number", ".o_data_row", height=400)
+        b.shot("numbers-list")
+    if wanted("number-hours"):
+        path = form(
+            "voiceml.number",
+            [["friendly_name", "=", "Main Line"]],
+            f"{ACTION}number",
+        )
+        b.open(path, ".o_form_sheet", height=1600)
+        b.shot("number-hours")
     if wanted("settings"):
         b.open(
             "settings", ".settings_tab .tab[data-key=voiceml_connector]", height=1000
