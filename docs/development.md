@@ -4,6 +4,8 @@ For the developer changing the connector or the relay. Before:
 [Architecture](architecture.md) and [Installation](installation.md). Next:
 [Call routing](call-routing.md).
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
 ## Repository layout
 
 ```

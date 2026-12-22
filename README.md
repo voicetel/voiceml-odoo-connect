@@ -136,7 +136,7 @@ The [documentation index](docs/README.md) maps every page by reader. Also: [Gett
 
 This connector is **free and community maintained**: no licence fee, no licence key, no trial period, no licence server, and no required continued development or consulting fees. Issues and pull requests are welcome.
 
-Keep to Twilio's documented contract (provider differences belong in the provider profile), run the checks under both profiles, and use OCA commit prefixes (`[ADD]`, `[IMP]`, `[FIX]`). Conventions are in [Development](docs/development.md); planned next is a settings button to mint the relay's API key.
+See [contributing guide](docs/CONTRIBUTING.md) for the contributor guide: local setup, coding standards, checks and pull request instructions. Keep to Twilio's documented contract (provider differences belong in the provider profile), run the checks under both profiles, and use OCA commit prefixes (`[ADD]`, `[IMP]`, `[FIX]`). Conventions are in [Development](docs/development.md); planned next is a settings button to mint the relay's API key.
 
 <a id="third-party-notices"></a>
 
