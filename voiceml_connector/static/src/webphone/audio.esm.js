@@ -14,9 +14,6 @@ import {user} from "@web/core/user";
 
 // How long the microphone test listens, in milliseconds.
 const MIC_TEST = 3000;
-// Local file for the fallback speaker test instead of the SDK's CDN default.
-const SPEAKER_TEST_SOUND =
-    "/voiceml_twilio_phone/static/lib/twilio-voice/sounds/outgoing.mp3";
 const DENIED = _t(
     "The browser blocks the microphone for this site. Allow it in the browser's site settings, then try again."
 );
@@ -102,6 +99,8 @@ export class AudioSettings extends Component {
         status: t.string(),
         inCall: t.boolean(),
         onReconnect: t.function(),
+        // A sound the device's SDK plays on its speakers as their test
+        testSound: t.string().optional(),
     });
 
     setup() {
@@ -301,11 +300,12 @@ export class AudioSettings extends Component {
             return;
         }
         try {
-            if (this.canChooseOutput) {
-                await this.audio.speakerDevices.test(SPEAKER_TEST_SOUND);
+            if (this.canChooseOutput && this.props.testSound) {
+                await this.audio.speakerDevices.test(this.props.testSound);
                 return;
             }
-            await this.beep();
+            const speaker = this.canChooseOutput && !this.speakerMissing;
+            await this.beep(speaker ? this.state.choices.speaker : "");
         } catch {
             this.notification.add(_t("The test sound could not be played."), {
                 type: "warning",
@@ -313,17 +313,35 @@ export class AudioSettings extends Component {
         }
     }
 
-    /** A short tone on the default speaker, where speakers cannot be chosen. */
-    async beep() {
+    /**
+     * A short tone made in the browser, on the chosen speaker when one is
+     * given: the test for an SDK that has neither a speaker test nor a sound
+     * of its own. It needs no sound file, so no other module.
+     */
+    async beep(speaker) {
         const context = audioContext();
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        gain.gain.value = 0.1;
-        oscillator.connect(gain).connect(context.destination);
-        oscillator.start();
-        await new Promise((resolve) => setTimeout(resolve, 400));
-        oscillator.stop();
-        await context.close();
+        try {
+            const oscillator = context.createOscillator();
+            const gain = context.createGain();
+            gain.gain.value = 0.1;
+            oscillator.connect(gain);
+            if (speaker) {
+                // Web Audio plays on the default speaker: an element is routed
+                const routed = context.createMediaStreamDestination();
+                gain.connect(routed);
+                const player = new Audio();
+                player.srcObject = routed.stream;
+                await player.setSinkId(speaker);
+                await player.play();
+            } else {
+                gain.connect(context.destination);
+            }
+            oscillator.start();
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            oscillator.stop();
+        } finally {
+            await context.close();
+        }
     }
 
     /** Three seconds of the microphone's level, measured in this browser. */

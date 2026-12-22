@@ -299,6 +299,7 @@
                         status="this.state.status"
                         inCall="this.phoneBusy"
                         onReconnect.bind="this.reconnect"
+                        testSound="this.testSound"
                     />
                     <CallCheck
                         t-if="this.state.audioOpen and this.canCheckCalls"

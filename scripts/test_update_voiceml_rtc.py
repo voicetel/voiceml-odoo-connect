@@ -30,6 +30,11 @@ case "$*" in
         exit 1 ;;
 esac
 """
+LOADER = """import {{loadJS}} from "@web/core/assets";
+
+export const SDK_VERSION = "{version}";
+export const SDK_URL = `/static/lib/sdk.min.js?v=${{SDK_VERSION}}`;
+"""
 
 
 class TestUpdateVoiceMLRTC(unittest.TestCase):
@@ -38,6 +43,7 @@ class TestUpdateVoiceMLRTC(unittest.TestCase):
     bundle_dir = "voiceml_connector/static/lib/voiceml-rtc"
     bundle_member = "dist/browser/voiceml-rtc.min.js"
     license = "LICENSE"
+    loader_path = "voiceml_connector/static/src/webphone/sdk.esm.js"
 
     def setUp(self):
         super().setUp()
@@ -46,6 +52,9 @@ class TestUpdateVoiceMLRTC(unittest.TestCase):
         workspace = Path(temporary.name)
         self.bundle = workspace / self.bundle_dir
         self.bundle.mkdir(parents=True)
+        self.loader = workspace / self.loader_path
+        self.loader.parent.mkdir(parents=True)
+        self.pin_loader("1.2.3")
         scripts = workspace / "scripts"
         scripts.mkdir()
         self.script = shutil.copyfile(UPDATE_SCRIPT, scripts / UPDATE_SCRIPT.name)
@@ -74,6 +83,12 @@ class TestUpdateVoiceMLRTC(unittest.TestCase):
             "TEST_ARCHIVE": str(archive),
         }
 
+    def pin_loader(self, version):
+        self.loader.write_text(LOADER.format(version=version))
+
+    def assertLoaderPinned(self, version):
+        self.assertEqual(self.loader.read_text(), LOADER.format(version=version))
+
     def run_updater(self, mode, error=None):
         result = subprocess.run(
             ["bash", self.script, mode, self.provider],
@@ -92,9 +107,29 @@ class TestUpdateVoiceMLRTC(unittest.TestCase):
         self.run_updater("--update")
         for filename, content in self.files.items():
             self.assertEqual((self.bundle / filename).read_bytes(), content)
+        self.assertLoaderPinned("9.8.7")
         self.run_updater("--check")
+        self.run_updater("--verify")
+
+    def test_check_and_verify_reject_a_loader_pinned_to_another_version(self):
+        self.run_updater("--update")
+        self.pin_loader("9.8.6")
+        for mode in ("--check", "--verify"):
+            with self.subTest(mode=mode):
+                self.run_updater(
+                    mode, error=f"SDK_VERSION in {self.loader_path} is 9.8.6"
+                )
+                self.assertLoaderPinned("9.8.6")
+
+    def test_update_needs_a_version_to_pin_before_writing(self):
+        self.loader.write_text("export const SDK_URL = '/static/lib/sdk.min.js';\n")
+        self.run_updater(
+            "--update", error=f"No SDK_VERSION to pin in {self.loader_path}"
+        )
+        self.assertEqual(list(self.bundle.iterdir()), [])
 
     def test_verify_rejects_each_mismatched_file_without_changing_it(self):
+        self.pin_loader("9.8.7")
         for filename, content in self.files.items():
             (self.bundle / filename).write_bytes(content)
         for filename, content in self.files.items():
@@ -113,11 +148,13 @@ class TestUpdateVoiceMLRTC(unittest.TestCase):
         self.run_updater("--check", error=f"{self.package}@9.8.8")
         for filename, content in self.files.items():
             self.assertEqual((self.bundle / filename).read_bytes(), content)
+        self.assertLoaderPinned("9.8.7")
 
     def test_update_rejects_bad_integrity_before_writing(self):
         self.env["TEST_INTEGRITY"] = "sha512-invalid"
         self.run_updater("--update", error="tarball integrity check failed")
         self.assertEqual(list(self.bundle.iterdir()), [])
+        self.assertLoaderPinned("1.2.3")
 
     def test_update_rejects_prerelease_latest(self):
         self.env["TEST_LATEST"] = "9.8.7-rc.1"
@@ -131,6 +168,7 @@ class TestUpdateTwilioVoice(TestUpdateVoiceMLRTC):
     bundle_dir = "voiceml_twilio_phone/static/lib/twilio-voice"
     bundle_member = "dist/twilio.min.js"
     license = "LICENSE.md"
+    loader_path = "voiceml_twilio_phone/static/src/sdk.esm.js"
 
 
 if __name__ == "__main__":

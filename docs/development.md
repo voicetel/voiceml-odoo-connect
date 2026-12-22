@@ -63,13 +63,17 @@ bash scripts/update-voiceml-rtc.sh --check
 ```
 
 The script verifies the tarball against npm's SHA-512 integrity value, copies the
-browser bundle and license byte for byte, and records the version in `VERSION`. The
-**VoiceML RTC SDK** workflow runs the updater's offline tests and verifies the pinned
-files of both SDKs (`--verify voiceml`, `--verify twilio`) against npm on pull requests
-and pushes to `20.0`. The **Browser SDK freshness** workflow compares both with npm
-`latest` daily (`--check`), without changing the files. Review the upstream release
-notes and run the browser tests before releasing: one of them checks that the bundle
-provides the `Device` and methods the phone uses.
+browser bundle and license byte for byte, and records the version in `VERSION`. It also
+writes the version to `SDK_VERSION` in the provider's loader
+(`voiceml_connector/static/src/webphone/sdk.esm.js`,
+`voiceml_twilio_phone/static/src/sdk.esm.js`), which puts it in the bundle's URL so that
+browsers fetch the new bundle after an upgrade; `--check` and `--verify` fail when the
+two differ. The **VoiceML RTC SDK** workflow runs the updater's offline tests and
+verifies the pinned files of both SDKs (`--verify voiceml`, `--verify twilio`) against
+npm on pull requests and pushes to `20.0`. The **Browser SDK freshness** workflow
+compares both with npm `latest` daily (`--check`), without changing the files. Review
+the upstream release notes and run the browser tests before releasing: one of them
+checks that the bundle provides the `Device` and methods the phone uses.
 
 ### SDK features the panel does not use
 
