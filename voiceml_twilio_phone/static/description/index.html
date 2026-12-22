@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VoiceML Twilio Phone</title>
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        .hero { background: linear-gradient(135deg, #F22F46 0%, #c41230 100%); color: white; padding: 60px 0; }
+        .feature-icon { font-size: 2.5rem; color: #F22F46; margin-bottom: 1rem; }
+        .screenshot { border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0; }
+        .section { padding: 40px 0; }
+        .bg-light-custom { background-color: #fdf2f4; }
+    </style>
+</head>
+<body>
+
+<!-- Hero Section -->
+<div class="hero text-center">
+    <div class="container">
+        <h1 class="display-4 font-weight-bold">VoiceML Twilio Phone</h1>
+        <p class="lead">Twilio's Voice JavaScript SDK for the VoiceML browser phone</p>
+        <p>Add a full-featured browser phone to Odoo for companies using Twilio as their voice provider. Make and receive calls directly from your Odoo web client.</p>
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="section">
+    <div class="container">
+        <h2 class="text-center mb-5">Key Features</h2>
+        <div class="row">
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128242;</div>
+                <h4>Browser-Based Calling</h4>
+                <p>Make and receive calls directly in your web browser using Twilio's official Voice JavaScript SDK. No desk phone required.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#9742;</div>
+                <h4>Full Call Controls</h4>
+                <p>Mute, hold, transfer, and send DTMF tones during calls. Blind and attended transfers to numbers or colleagues.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128276;</div>
+                <h4>Secure Access Tokens</h4>
+                <p>Short-lived access tokens signed with your Twilio API key. No credentials stored in the browser.</p>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128229;</div>
+                <h4>Automatic Call Logging</h4>
+                <p>Every call is automatically logged in Odoo with duration, status, and recordings when enabled.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128100;</div>
+                <h4>Click-to-Call</h4>
+                <p>Every phone field in Odoo shows a call button. One click dials from your browser phone.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="feature-icon">&#128276;</div>
+                <h4>Do Not Disturb</h4>
+                <p>Set DND for an hour or until a specific time. Calls route to voicemail while you're unavailable.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Screenshot Section -->
+<div class="section bg-light-custom">
+    <div class="container">
+        <h2 class="text-center mb-5">See It In Action</h2>
+        
+        <div class="row align-items-center mb-5">
+            <div class="col-md-6">
+                <h3>Active Call Interface</h3>
+                <p>During a call, see the caller's information, call duration, and all call controls in a clean, intuitive interface.</p>
+                <ul>
+                    <li>Mute and hold buttons</li>
+                    <li>DTMF keypad for menu navigation</li>
+                    <li>Transfer to numbers or colleagues</li>
+                    <li>Mini phone mode for multitasking</li>
+                </ul>
+            </div>
+            <div class="col-md-6">
+                <img src="images/phone-active-call.png" class="img-fluid screenshot" alt="Active call in browser phone">
+            </div>
+        </div>
+        
+        <div class="row align-items-center mb-5">
+            <div class="col-md-6 order-md-2">
+                <h3>Dial Pad & Contacts</h3>
+                <p>Dial any number directly, or search your colleagues and contacts by name or number from the integrated dial field.</p>
+                <ul>
+                    <li>Search colleagues by name with presence status</li>
+                    <li>Find contacts by name or phone number</li>
+                    <li>Recent calls and favourites tabs</li>
+                </ul>
+            </div>
+            <div class="col-md-6 order-md-1">
+                <img src="images/phone-keypad.png" class="img-fluid screenshot" alt="Phone keypad and dialer">
+            </div>
+        </div>
+        
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h3>Incoming Call Alerts</h3>
+                <p>Get notified of incoming calls with the caller's name and photo (when matched to a contact). Answer or reject with one click.</p>
+                <ul>
+                    <li>Desktop notifications for hidden tabs</li>
+                    <li>Caller ID with contact matching</li>
+                    <li>Ringer with mutable sound</li>
+                </ul>
+            </div>
+            <div class="col-md-6">
+                <img src="images/incoming-call.png" class="img-fluid screenshot" alt="Incoming call notification">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- How It Works Section -->
+<div class="section">
+    <div class="container">
+        <h2 class="text-center mb-5">How It Works</h2>
+        <div class="row">
+            <div class="col-md-4 text-center mb-4">
+                <div class="rounded-circle bg-danger text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">1</div>
+                <h5 class="mt-3">Install the Add-on</h5>
+                <p>Install VoiceML Twilio Phone alongside VoiceML Connector on your Odoo instance.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="rounded-circle bg-danger text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">2</div>
+                <h5 class="mt-3">Configure Twilio</h5>
+                <p>Enter your Twilio Account SID, API key, and TwiML App SID in Settings &rsaquo; VoiceML &rsaquo; Browser Phone.</p>
+            </div>
+            <div class="col-md-4 text-center mb-4">
+                <div class="rounded-circle bg-danger text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">3</div>
+                <h5 class="mt-3">Start Calling</h5>
+                <p>The phone icon appears in your Odoo header. Click to open the phone and start making or receiving calls.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Twilio vs VoiceML Section -->
+<div class="section bg-light-custom">
+    <div class="container">
+        <h2 class="text-center mb-4">Twilio vs VoiceML</h2>
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <p class="text-center mb-4">This add-on enables the browser phone for <strong>Twilio</strong> companies. The VoiceML Connector includes the VoiceML RTC SDK built-in for VoiceML companies.</p>
+                <table class="table table-bordered bg-white">
+                    <thead class="thead-light">
+                        <tr>
+                            <th>Feature</th>
+                            <th class="text-center">VoiceML (built-in)</th>
+                            <th class="text-center">Twilio (this add-on)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Browser phone</td>
+                            <td class="text-center">&#10003;</td>
+                            <td class="text-center">&#10003;</td>
+                        </tr>
+                        <tr>
+                            <td>Hold (native SDK)</td>
+                            <td class="text-center">&#10003;</td>
+                            <td class="text-center">Via hold queue</td>
+                        </tr>
+                        <tr>
+                            <td>Video calls between colleagues</td>
+                            <td class="text-center">&#10003;</td>
+                            <td class="text-center">&mdash;</td>
+                        </tr>
+                        <tr>
+                            <td>Recording tone</td>
+                            <td class="text-center">&#10003;</td>
+                            <td class="text-center">&mdash;</td>
+                        </tr>
+                        <tr>
+                            <td>Call logging</td>
+                            <td class="text-center">&#10003;</td>
+                            <td class="text-center">&#10003;</td>
+                        </tr>
+                        <tr>
+                            <td>Click-to-call</td>
+                            <td class="text-center">&#10003;</td>
+                            <td class="text-center">&#10003;</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Requirements Section -->
+<div class="section">
+    <div class="container">
+        <h2 class="text-center mb-4">Requirements</h2>
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <ul class="list-group">
+                    <li class="list-group-item"><strong>VoiceML Connector</strong> — The base module must be installed and configured</li>
+                    <li class="list-group-item"><strong>Twilio Account</strong> — With Account SID, API key (Standard or Main), and a TwiML App</li>
+                    <li class="list-group-item"><strong>Odoo 19.0 Community</strong> — Or Odoo 20.0 (separate branch)</li>
+                    <li class="list-group-item"><strong>Modern web browser</strong> — Chrome, Firefox, Edge, or Safari with microphone access</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CTA Section -->
+<div class="section text-center bg-light-custom">
+    <div class="container">
+        <h2>Ready to Add a Browser Phone to Your Twilio Setup?</h2>
+        <p class="lead">Install VoiceML Twilio Phone and give your team the power to call from anywhere.</p>
+        <p class="text-muted">Part of the VoiceML Connector suite by VoiceTel Communications</p>
+    </div>
+</div>
+
+</body>
+</html>
