@@ -1,4 +1,3 @@
-import base64
 import logging
 import re
 from datetime import timedelta
@@ -169,7 +168,7 @@ class VoiceMLCall(models.Model):
 
     @api.model
     def _voiceml_partner(self, number):
-        if not number or not E164.match(number):
+        if not number or not E164.fullmatch(number):
             return self.env["res.partner"]
         company = ("company_id", "in", [False, self.env.company.id])
         return self.env["res.partner"].search(
@@ -223,7 +222,7 @@ class VoiceMLCall(models.Model):
         self, company, sid, direction, from_number, to_number, *, call=None, **values
     ):
         """Create the call once; ``call`` is a lookup the caller already made."""
-        if not CALL_SID.match(sid or ""):
+        if not CALL_SID.fullmatch(sid or ""):
             return self.browse()
         if call is None:
             call = self.search_fetch(
@@ -236,8 +235,8 @@ class VoiceMLCall(models.Model):
             "sid": sid,
             "company_id": company.id,
             "direction": direction,
-            "from_number": from_number if E164.match(from_number or "") else False,
-            "to_number": to_number if E164.match(to_number or "") else False,
+            "from_number": from_number if E164.fullmatch(from_number or "") else False,
+            "to_number": to_number if E164.fullmatch(to_number or "") else False,
             "partner_id": self._voiceml_partner(other).id,
             **values,
         }
@@ -400,7 +399,7 @@ class VoiceMLCall(models.Model):
             self.write({"voicemail_transcript": text[:200000]})
 
     def _voiceml_store_audio(self, kind, recording_sid):
-        if not RECORDING_SID.match(recording_sid or "") or self[f"{kind}_sid"]:
+        if not RECORDING_SID.fullmatch(recording_sid or "") or self[f"{kind}_sid"]:
             return
         self.write({f"{kind}_sid": recording_sid})
         self.env.ref("voiceml_connector.cron_fetch_audio").sudo()._trigger()
@@ -433,7 +432,7 @@ class VoiceMLCall(models.Model):
         raw = (
             self.env["ir.config_parameter"]
             .sudo()
-            .get_param("voiceml_connector.max_recording_bytes")
+            .get_str("voiceml_connector.max_recording_bytes")
         )
         if not raw:
             return MAX_RECORDING_BYTES
@@ -537,7 +536,7 @@ class VoiceMLCall(models.Model):
             self[f"{kind}_id"] = self.env["ir.attachment"].create(
                 {
                     "name": f"{kind}-{self.sid}.wav",
-                    "datas": base64.b64encode(audio.content),
+                    "raw": audio.content,
                     "mimetype": "audio/wav",
                     "res_model": self._name,
                     "res_id": self.id,
@@ -640,7 +639,7 @@ class VoiceMLCall(models.Model):
         record = None
         if lead_id:
             destination = isinstance(number, str) and self._phone_format(number=number)
-            if destination and E164.match(destination):
+            if destination and E164.fullmatch(destination):
                 record = self._voiceml_browser_origin(
                     destination, lead_id, self.env.user
                 )
@@ -667,7 +666,7 @@ class VoiceMLCall(models.Model):
     def _voiceml_destination(self, number):
         number = number.strip()[:64] if isinstance(number, str) else ""
         destination = number and self._phone_format(number=number)
-        if not destination or not E164.match(destination):
+        if not destination or not E164.fullmatch(destination):
             raise UserError(self.env._("%s is not a valid phone number.", number))
         return destination
 
@@ -1062,7 +1061,7 @@ class VoiceMLCall(models.Model):
         if not user.has_group("voiceml_connector.group_voiceml_user"):
             raise AccessError(self.env._("Only VoiceML users can place calls."))
         destination = number and self._phone_format(number=number)
-        if not destination or not E164.match(destination):
+        if not destination or not E164.fullmatch(destination):
             raise UserError(self.env._("%s is not a valid phone number.", number))
         if not user.voiceml_phone:
             raise UserError(

@@ -1,3 +1,4 @@
+from . import test_access
 from . import test_install
 from . import test_jsonschema
 from . import test_profile
@@ -18,4 +19,5 @@ from . import test_js
 from . import test_menus
 from . import test_phone
 from . import test_queue
+from . import test_identifiers
 from . import test_sip
