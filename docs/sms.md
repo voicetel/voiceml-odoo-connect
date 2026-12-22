@@ -1,5 +1,9 @@
 # SMS
 
+For the administrator enabling SMS and the operator or developer tracing a message.
+Before: [Configuration](configuration.md). Next: [User guide](user-guide.md) or
+[Known limitations](limitations.md).
+
 The module plugs into Odoo's standard SMS framework. Composing, templates, mass SMS, the
 SMS queue and the resend action all work as usual; only the transport changes.
 
