@@ -197,8 +197,8 @@ message with its number (`voiceml_sms_number` on `mail.message`):
   numbers is tagged with one of them.
 
 <p>
-  <img src="images/phone-messages.png" width="300" alt="The list of text conversations, one of them with unread texts">
-  <img src="images/phone-conversation.png" width="300" alt="A text conversation with a contact">
+  <img src="images/phone-messages.png" width="300" align="top" alt="The list of text conversations, one of them with unread texts">
+  <img src="images/phone-conversation.png" width="300" align="top" alt="A text conversation with a contact">
 </p>
 
 A text sent from the panel is an ordinary SMS of the company, sent as described under

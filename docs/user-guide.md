@@ -136,8 +136,8 @@ has a badge counting its waiting callers.
 ### Calling
 
 <p>
-  <img src="images/phone-keypad.png" width="300" alt="The keypad with part of a name typed: a colleague who is on a call, and a contact">
-  <img src="images/phone-recent.png" width="300" alt="Recent calls by day, with answered and missed calls and a voicemail">
+  <img src="images/phone-keypad.png" width="300" align="top" alt="The keypad with part of a name typed: a colleague who is on a call, and a contact">
+  <img src="images/phone-recent.png" width="300" align="top" alt="Recent calls by day, with answered and missed calls and a voicemail">
 </p>
 
 - Type a number in the field ("Name or number"), or press the keypad, and press the dial
@@ -199,7 +199,7 @@ you set or clear your **VoiceML Phone**, reload the page for the panel to see it
 ### During a call
 
 <p>
-  <img src="images/phone-active-call.png" width="300" alt="The phone during a call: the caller, the time, the keypad, and buttons to hang up, mute, hold, transfer and record">
+  <img src="images/phone-active-call.png" width="300" align="top" alt="The phone during a call: the caller, the time, the keypad, and buttons to hang up, mute, hold, transfer and record">
 </p>
 
 - The panel shows the other person's photo and name when exactly one of your contacts
@@ -522,7 +522,7 @@ caller: your browser rings for that caller, and you answer it as for any incomin
 Each pick-up is for the caller you chose, never for whoever has waited longest.
 
 <p>
-  <img src="images/phone-queues.png" width="300" alt="Two callers waiting in the Customer Support queue, each with a Pick up button">
+  <img src="images/phone-queues.png" width="300" align="top" alt="Two callers waiting in the Customer Support queue, each with a Pick up button">
 </p>
 
 While your browser rings, the entry shows **Ringing _your name_**, and no other agent
@@ -585,8 +585,8 @@ VoiceML and Twilio. You see the texts on the records you may see, in the current
 company.
 
 <p>
-  <img src="images/phone-messages.png" width="300" alt="The list of text conversations, one of them with unread texts">
-  <img src="images/phone-conversation.png" width="300" alt="A text conversation with a contact">
+  <img src="images/phone-messages.png" width="300" align="top" alt="The list of text conversations, one of them with unread texts">
+  <img src="images/phone-conversation.png" width="300" align="top" alt="A text conversation with a contact">
 </p>
 
 - **Open a conversation** by clicking it. Its latest 50 texts are shown, the ones you
@@ -658,7 +658,7 @@ assigned to you, on any record), the most urgent first. It works the same on Voi
 Twilio, and is not shown during a call.
 
 <p>
-  <img src="images/phone-activities.png" width="300" alt="Call activities due today, with buttons to call, reschedule and mark as done">
+  <img src="images/phone-activities.png" width="300" align="top" alt="Call activities due today, with buttons to call, reschedule and mark as done">
 </p>
 
 - **Overdue**, **Today** and **Upcoming** show the activities due then; each shows how

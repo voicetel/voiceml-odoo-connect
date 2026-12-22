@@ -110,9 +110,9 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 ### Browser phone and click-to-call
 
 <p>
-  <img src="docs/images/phone-active-call.png" width="260" alt="The phone during a call: the caller, the time, the keypad, and buttons to hang up, mute, hold, transfer and record">
-  <img src="docs/images/phone-keypad.png" width="260" alt="The keypad with part of a name typed: a colleague who is on a call, and a contact">
-  <img src="docs/images/phone-recent.png" width="260" alt="Recent calls by day, with answered and missed calls and a voicemail">
+  <img src="docs/images/phone-active-call.png" width="260" align="top" alt="The phone during a call: the caller, the time, the keypad, and buttons to hang up, mute, hold, transfer and record">
+  <img src="docs/images/phone-keypad.png" width="260" align="top" alt="The keypad with part of a name typed: a colleague who is on a call, and a contact">
+  <img src="docs/images/phone-recent.png" width="260" align="top" alt="Recent calls by day, with answered and missed calls and a voicemail">
 </p>
 
 - A **browser phone** in the Odoo web client, on both providers, built on the provider's official RTC SDK: the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) on VoiceML, [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) on Twilio (with the optional `voiceml_twilio_phone` add-on). Dial phone numbers, answer, reject, mute and send DTMF, also from the computer keyboard.
