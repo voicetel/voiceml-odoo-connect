@@ -1,9 +1,10 @@
 from datetime import timedelta
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import httpx
 
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import LockError, UserError, ValidationError
 from odoo.http import request as http_request
 from odoo.tests import new_test_user, tagged
 
@@ -452,6 +453,22 @@ class TestQueues(VoiceMLHttpCase):
             self.assertEqual(tags(response), [])
             self.assertEqual(agent_call.state, state)
             self.assertEqual(entry.state, "active")
+
+    def test_lock_contention_is_retryable_not_success(self):
+        queue = self.queue()
+        api = QueueApi()
+        call_sid = sid("CA", 640)
+        _response, entry = self.inbound(api, call_sid, queue)
+        empty = self.Entry.browse()
+        with patch.object(type(self.Entry), "try_lock_for_update", return_value=empty):
+            with self.assertRaises(LockError):
+                queue._fallback(self.env, self.company, entry)
+            with self.assertRaises(LockError):
+                queue._replay(self.env, entry)
+            with self.assertRaises(LockError):
+                queue._agent_document(self.env, self.company, entry)
+            with self.assertRaises(LockError):
+                self.Entry._for_update(self.company, entry.id)
 
     def test_cron_fallback_retry_and_ghost_cleanup(self):
         queue = self.queue(wait_timeout=60)
