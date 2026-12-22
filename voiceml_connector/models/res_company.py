@@ -172,13 +172,13 @@ class ResCompany(models.Model):
     def _check_voiceml_settings(self):
         for company in self:
             sid, host = company.voiceml_account_sid, company.voiceml_api_host
-            if sid and not ACCOUNT_SID.match(sid):
+            if sid and not ACCOUNT_SID.fullmatch(sid):
                 raise ValidationError(
                     self.env._(
                         "The Account SID is AC followed by 32 letters or digits."
                     )
                 )
-            if host and not HOSTNAME.match(host):
+            if host and not HOSTNAME.fullmatch(host):
                 raise ValidationError(
                     self.env._(
                         "The API host is a bare hostname, such as %s.",
@@ -198,7 +198,7 @@ class ResCompany(models.Model):
 
     @api.model
     def _voiceml_from_account_sid(self, account_sid):
-        if not isinstance(account_sid, str) or not ACCOUNT_SID.match(account_sid):
+        if not isinstance(account_sid, str) or not ACCOUNT_SID.fullmatch(account_sid):
             return self.browse()
         # one query for the search and the key the signature check needs
         return self.sudo().search_fetch(
@@ -332,13 +332,14 @@ class ResCompany(models.Model):
             remote = {
                 n.sid: n
                 for n in sdk.incoming_phone_numbers.iter()
-                if PHONE_SID.match(n.sid or "") and E164.match(n.phone_number or "")
+                if PHONE_SID.fullmatch(n.sid or "")
+                and E164.fullmatch(n.phone_number or "")
             }
             removed, added = self._voiceml_sync_numbers(env, remote)
             caller_ids = [
                 c
                 for c in sdk.outgoing_caller_ids.iter()
-                if E164.match(c.phone_number or "")
+                if E164.fullmatch(c.phone_number or "")
             ]
         self._voiceml_sync_caller_ids(env, caller_ids)
         message = self.env._(
