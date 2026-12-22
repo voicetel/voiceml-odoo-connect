@@ -4,8 +4,8 @@ For the integrator and the developer: how the browser phone works, and its RPC a
 reference, with links to the webhook reference. **To use the panel, read the
 [User guide](user-guide.md); to set it up,
 [Configuration](configuration.md#setting-it-up-in-order).** Before:
-[Installation](installation.md). Limits and numbers:
-[Known limitations](limitations.md).
+[Installation](installation.md). Next: [Known limitations](limitations.md) for limits
+and numbers.
 
 The browser phone is a phone panel in the Odoo web client. A user makes and takes calls
 in the browser, with a headset, while Odoo decides who may call whom, logs the calls and
