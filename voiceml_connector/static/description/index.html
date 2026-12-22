@@ -6,19 +6,11 @@
     <meta name="description" content="Self-hosted Odoo 19 and 20 Community telephony with VoiceTel or Twilio: call routing, a browser phone, call logging, SMS, CRM linking, SIP management and optional AI voice agents.">
     <title>VoiceML/TwiML connector</title>
     <link rel="stylesheet" href="listing.css">
-    <style>
-        .hero { background: linear-gradient(135deg, #007c83 0%, #005f66 100%); color: white; padding: 60px 0; }
-        .feature-icon { font-size: 2.5rem; color: #007c83; margin-bottom: 1rem; }
-        .screenshot { border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0; }
-        .section { padding: 40px 0; }
-        .bg-light-custom { background-color: #f2f7f7; }
-        .bg-primary { background-color: #007c83 !important; }
-    </style>
 </head>
 <body>
 
 <!-- Manual store description; maintained with local resources. -->
-<div class="hero text-center">
+<div class="hero text-center bg-primary text-white" style="padding: 60px 0; background-image: linear-gradient(135deg, #007c83 0%, #005f66 100%);">
     <div class="container">
         <h1 class="display-4 font-weight-bold">VoiceML/TwiML connector</h1>
         <p class="lead">Calls, a browser phone, SMS and AI voice agents via VoiceTel or Twilio</p>
@@ -26,7 +18,7 @@
     </div>
 </div>
 
-<div class="section bg-light-custom">
+<div class="section bg-light-custom bg-light" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-4">Compatibility and requirements</h2>
         <div class="row justify-content-center">
@@ -34,7 +26,7 @@
                 <ul class="list-group">
                     <li class="list-group-item"><strong>Self-hosted Odoo 19 and 20 Community</strong> — this module includes Python code and is not available on Odoo Online SaaS; each Odoo version has its own release</li>
                     <li class="list-group-item"><strong>VoiceTel or Twilio account</strong> — required for calls and messaging</li>
-                    <li class="list-group-item"><strong>Python packages</strong> — install the packages listed in <code>requirements.txt</code> before installing the module</li>
+                    <li class="list-group-item"><strong>Python packages</strong> — install <code>voiceml&gt;=0.9.9</code>, <code>httpx&gt;=0.27</code>, <code>packaging</code> and <code>phonenumbers</code> with pip before installing the module</li>
                     <li class="list-group-item"><strong>Public HTTPS address</strong> — provider webhooks require a public <code>web.base.url</code> and a TLS-terminating proxy with <code>proxy_mode = True</code></li>
                     <li class="list-group-item"><strong>Optional components</strong> — add <code>voiceml_crm</code> for CRM links, <code>voiceml_twilio_phone</code> for the Twilio browser phone, or <code>voiceml_relay</code> behind a public secure WebSocket endpoint for AI voice agents</li>
                 </ul>
@@ -44,37 +36,37 @@
     </div>
 </div>
 
-<div class="section">
+<div class="section" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-5">Features</h2>
         <div class="row justify-content-center">
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128222;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #007c83; margin-bottom: 1rem;">&#128222;</div>
                 <h4>Inbound call routing</h4>
                 <p>Route numbers to users, ring groups, queues, spoken menus, call-flow apps or AI voice agents.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128187;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #007c83; margin-bottom: 1rem;">&#128187;</div>
                 <h4>Browser phone and click-to-call</h4>
                 <p>Place and answer WebRTC calls with hold, transfer, conferencing and parking, or dial from any phone field.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128196;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #007c83; margin-bottom: 1rem;">&#128196;</div>
                 <h4>Calls, recordings and voicemail</h4>
                 <p>Log calls on contacts with duration and status, plus recordings, voicemail and transcripts when enabled.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128172;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #007c83; margin-bottom: 1rem;">&#128172;</div>
                 <h4>SMS and picture messages</h4>
                 <p>Send and receive text and picture messages in Odoo's composer and in the browser phone's Messages tab.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128101;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #007c83; margin-bottom: 1rem;">&#128101;</div>
                 <h4>CRM and SIP management</h4>
                 <p>Optionally link calls to leads and opportunities, and load and manage provider SIP domains, extensions, IP access, trunking and BYOC.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#129302;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #007c83; margin-bottom: 1rem;">&#129302;</div>
                 <h4>AI voice agents</h4>
                 <p>Run optional AI agents through the separate relay service, with consent-gated calls to contacts.</p>
             </div>
@@ -82,63 +74,63 @@
     </div>
 </div>
 
-<div class="section bg-light-custom">
+<div class="section bg-light-custom bg-light" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-5">Screenshots</h2>
         <div class="row mb-5">
             <div class="col-md-6 mb-4">
                 <h3>Incoming call on a contact</h3>
-                <img src="images/main_screenshot.png" class="img-fluid screenshot" alt="Incoming browser phone call on a contact in Odoo">
+                <img src="images/main_screenshot.png" class="img-fluid screenshot" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0;" alt="Incoming browser phone call on a contact in Odoo">
             </div>
             <div class="col-md-6 mb-4">
                 <h3>Provider and account settings</h3>
-                <img src="images/settings.png" class="img-fluid screenshot" alt="Provider and account settings in Odoo">
+                <img src="images/settings.png" class="img-fluid screenshot" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0;" alt="Provider and account settings in Odoo">
             </div>
         </div>
         <div class="row mb-5">
             <div class="col-md-6 mb-4">
                 <h3>Inbound number routing</h3>
-                <img src="images/number-routing.png" class="img-fluid screenshot" alt="Inbound number routing configuration in Odoo">
+                <img src="images/number-routing.png" class="img-fluid screenshot" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0;" alt="Inbound number routing configuration in Odoo">
             </div>
             <div class="col-md-6 mb-4">
                 <h3>Active browser phone call</h3>
-                <img src="images/phone-active-call.png" class="img-fluid screenshot" alt="Active call in the Odoo browser phone">
+                <img src="images/phone-active-call.png" class="img-fluid screenshot" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0;" alt="Active call in the Odoo browser phone">
             </div>
         </div>
         <div class="row">
             <div class="col-md-6 mb-4">
                 <h3>AI voice agent configuration</h3>
-                <img src="images/ai-agent.png" class="img-fluid screenshot" alt="AI voice agent configuration in Odoo">
+                <img src="images/ai-agent.png" class="img-fluid screenshot" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0;" alt="AI voice agent configuration in Odoo">
             </div>
             <div class="col-md-6 mb-4">
                 <h3>SIP domain configuration</h3>
-                <img src="images/sip-domain.png" class="img-fluid screenshot" alt="SIP domain configuration in Odoo">
+                <img src="images/sip-domain.png" class="img-fluid screenshot" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0;" alt="SIP domain configuration in Odoo">
             </div>
         </div>
     </div>
 </div>
 
-<div class="section">
+<div class="section" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-5">How it works</h2>
         <div class="row">
             <div class="col-md-3 text-center mb-4">
-                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">1</div>
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; padding: 12px 22px; font-size: 1.5rem; background-image: linear-gradient(#007c83, #007c83);">1</div>
                 <h5 class="mt-3">Install</h5>
                 <p>Install the Python packages and the connector on self-hosted Odoo 19 and 20 Community. Add the optional CRM or Twilio add-on when needed.</p>
             </div>
             <div class="col-md-3 text-center mb-4">
-                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">2</div>
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; padding: 12px 22px; font-size: 1.5rem; background-image: linear-gradient(#007c83, #007c83);">2</div>
                 <h5 class="mt-3">Connect</h5>
                 <p>Enter the provider account, press <strong>Sync Account</strong>, and choose a default caller ID.</p>
             </div>
             <div class="col-md-3 text-center mb-4">
-                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">3</div>
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; padding: 12px 22px; font-size: 1.5rem; background-image: linear-gradient(#007c83, #007c83);">3</div>
                 <h5 class="mt-3">Route</h5>
                 <p>Assign each user's phone, route numbers, then set up <strong>Browser Phone</strong> and press <strong>Route Browser Calls to Odoo</strong>.</p>
             </div>
             <div class="col-md-3 text-center mb-4">
-                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">4</div>
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; padding: 12px 22px; font-size: 1.5rem; background-image: linear-gradient(#007c83, #007c83);">4</div>
                 <h5 class="mt-3">Extend</h5>
                 <p>Add CRM linking, SIP management or the relay for AI voice agents when your deployment needs them.</p>
             </div>
@@ -146,30 +138,31 @@
     </div>
 </div>
 
-<div class="section bg-light-custom">
+<div class="section bg-light-custom bg-light" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-4">Support</h2>
         <div class="row justify-content-center">
             <div class="col-md-8 text-center">
-                <p>For connector or add-on issues, open a ticket through <a href="https://github.com/voicetel/voiceml-odoo-connect/issues">GitHub Issues</a> with the module name and version, steps to reproduce, and the expected and actual behavior. Please use GitHub rather than support email for these issues.</p>
+                <p>For connector or add-on issues, open a ticket in GitHub Issues at <a href="https://github.com/voicetel/voiceml-odoo-connect/issues">github.com/voicetel/voiceml-odoo-connect/issues</a>, with the module name and version, steps to reproduce, and the expected and actual behavior. Please use GitHub rather than support email for these issues.</p>
                 <p>For VoiceTel service or account issues, email <a href="mailto:support@voicetel.com">support@voicetel.com</a>.</p>
-                <p>VoiceTel does not support Twilio's products or TwiML itself. For Twilio account, API, TwiML or service issues, contact <a href="https://help.twilio.com">Twilio Support</a>.</p>
+                <p>VoiceTel does not support Twilio's products or TwiML itself. For Twilio account, API, TwiML or service issues, contact Twilio Support at <a href="https://help.twilio.com">help.twilio.com</a>.</p>
             </div>
         </div>
     </div>
 </div>
 
-<div class="section">
+<div class="section" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-4">Project and provider</h2>
         <div class="row justify-content-center">
             <div class="col-md-8 text-center">
-                <p><strong>Project:</strong> <a href="https://github.com/voicetel/voiceml-odoo-connect">GitHub repository</a><br>
-                <strong>Provider:</strong> <a href="https://voicetel.com">VoiceTel website</a><br>
-                <strong>VoiceML:</strong> <a href="https://voicetel.com/voiceml/">VoiceTel VoiceML</a><br>
-                <strong>Privacy:</strong> <a href="https://voicetel.com/legal/#privacy">VoiceTel privacy policy</a></p>
-                <p>This project is community-driven and source-available. We welcome <a href="https://github.com/voicetel/voiceml-odoo-connect/issues">issues</a> and <a href="https://github.com/voicetel/voiceml-odoo-connect/pulls">pull requests</a>.</p>
+                <p><strong>Project on GitHub:</strong> <a href="https://github.com/voicetel/voiceml-odoo-connect">github.com/voicetel/voiceml-odoo-connect</a><br>
+                <strong>VoiceTel:</strong> <a href="https://voicetel.com">voicetel.com</a><br>
+                <strong>VoiceML:</strong> <a href="https://voicetel.com/voiceml/">voicetel.com/voiceml/</a><br>
+                <strong>Privacy policy:</strong> <a href="https://voicetel.com/legal/#privacy">voicetel.com/legal/#privacy</a></p>
+                <p>This project is community-driven and source-available. We welcome issues and pull requests in the GitHub project.</p>
                 <p class="text-muted">Part of the VoiceML/TwiML connector suite by VoiceTel Communications.</p>
+                <p class="text-muted">VoiceML/TwiML connector is an independent product by VoiceTel. Twilio is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio. Odoo is a trademark of Odoo S.A.</p>
             </div>
         </div>
     </div>
