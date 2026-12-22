@@ -161,7 +161,15 @@ class VoiceMLWebhooks(http.Controller):
                 company, sid, "inbound", params.get("From"), number.phone, **values
             )
             if call and number.call_record:
-                call._voiceml_link_record(number, sudo=True)
+                if number.target_model_id:
+                    call._voiceml_link_record(number, sudo=True)
+                else:
+                    # Existing configurations and a removed model can leave
+                    # a missing target. Keep routing the inbound call.
+                    _logger.warning(
+                        "Skipping call record for number %s: missing target model",
+                        number.id,
+                    )
             return call
 
         if number.queue_id:
@@ -765,7 +773,9 @@ class VoiceMLWebhooks(http.Controller):
         if not agent or not agent.active or not call or call.agent_id != agent:
             # an unknown or archived agent, or a call that is not this agent's
             return hangup(env, env._("Thank you for calling, goodbye."))
-        if params.get("SessionStatus") == "failed" and not call.agent_outcome:
+        # a session the relay only saw disconnect failed, if the provider says so
+        failed = params.get("SessionStatus") == "failed"
+        if failed and not call._voiceml_agent_settled():
             _logger.warning(
                 "Agent session of %s failed: %s", call.sid, params.get("ErrorCode", "")
             )

@@ -42,8 +42,12 @@ OUTCOMES = (
     "max_duration",
     "max_turns",
     "idle",
+    "disconnected",
     "error",
 )
+# the one outcome that is not final: the relay lost the session's socket, and the
+# call may go on with another session, a machine answer or the provider's verdict
+DISCONNECTED = "disconnected"
 MACHINE_ANSWERS = ("machine", "fax")  # Twilio AnsweredBy values that are not a person
 MAX_RECORDING_BYTES = 50 * 1024 * 1024
 MAX_AUDIO_TRIES = 5
@@ -293,8 +297,12 @@ class VoiceMLCall(models.Model):
         if rank == 4:
             self._voiceml_post_summary()
 
+    def _voiceml_agent_settled(self):
+        """Whether the agent call has an outcome that nothing later replaces."""
+        return self.agent_outcome not in (False, DISCONNECTED)
+
     def _voiceml_machine_answer(self):
-        if self.agent_outcome:
+        if self._voiceml_agent_settled():
             return
         self.agent_outcome = "machine"
         _logger.info("Machine answered agent call %s; hanging up", self.sid)
