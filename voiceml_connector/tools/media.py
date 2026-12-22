@@ -21,8 +21,6 @@ _logger = logging.getLogger(__name__)
 MAX_MEDIA_BYTES = 5_000_000
 MAX_MEDIA_COUNT = 10
 MIN_SDK = Version("0.9.9")
-# newest voiceml SDK whose transport layout was verified with the wrapper below
-VERIFIED_SDK = Version("0.9.9")
 
 
 class MediaRetry(Exception):
@@ -157,19 +155,12 @@ def _transport(sdk):
     if (installed is not None and installed < MIN_SDK) or not usable:
         _logger.error(
             "Unsupported VoiceML SDK %s: media downloads need >= %s with the "
-            "verified transport layout",
+            "expected transport layout",
             installed or "unknown",
             MIN_SDK,
         )
         raise MediaRetry(
             "The installed VoiceML SDK does not support authenticated media downloads"
-        )
-    if installed is not None and installed > VERIFIED_SDK:
-        _logger.warning(
-            "VoiceML SDK %s is newer than the verified %s; checking its "
-            "transport layout",
-            installed,
-            VERIFIED_SDK,
         )
     return transport
 
