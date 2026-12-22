@@ -3109,6 +3109,17 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 },
             )
         self.assertEqual(log.recording_ids.mapped("status"), ["completed", "completed"])
+        for status in ("in-progress", "stopped", "completed"):
+            self.post(
+                f"/voiceml/webhook/phone/recording/{row.id}",
+                {
+                    "CallSid": BROWSER,
+                    "RecordingSid": sid("RE", 300),
+                    "RecordingStatus": status,
+                    "RecordingDuration": "0",
+                },
+            )
+        self.assertEqual(log.recording_ids.mapped("status"), ["completed", "completed"])
         self.assertEqual(log.recording_ids.mapped("duration"), [12, 12])
         api, made, updates = self._recorder()
         with api:
@@ -3134,6 +3145,53 @@ class TestPhoneCalls(VoiceMLHttpCase):
             },
         )
         self.assertEqual(Recordings.search_count([("sid", "=", sid("RE", 399))]), 0)
+
+    def test_old_recording_leg_after_resume(self):
+        for n, state in enumerate(("held", "parked")):
+            parent = sid("CA", 400 + n)
+            child = sid("CA", 410 + n)
+            call = self.Call._voiceml_log(
+                self.company,
+                parent,
+                "inbound",
+                OTHER_NUMBER,
+                LINE,
+                user_id=self.user.id,
+            )
+            session = self.Phone.create(
+                {
+                    "user_id": self.user.id,
+                    "company_id": self.company.id,
+                    "direction": "inbound",
+                    "other_sid": parent,
+                    "browser_sid": child,
+                    "state": state,
+                    "held_since": fields.Datetime.now(),
+                    "park_slot": 1 if state == "parked" else 0,
+                }
+            )
+            recording = self.env["voiceml.call.recording"]._voiceml_note(
+                call, sid("RE", 420 + n), child, self.user
+            )
+            self.assertEqual(recording.session_id, session)
+            session._reissue()
+            new_leg = sid("CA", 430 + n)
+            session._use(self.env, new_leg, f"client:{self.identity()}")
+            self.assertEqual(session.browser_sid, new_leg)
+            url = f"/voiceml/webhook/phone/recording/{session.id}"
+            params = {
+                "CallSid": child,
+                "RecordingSid": recording.sid,
+                "RecordingStatus": "completed",
+                "RecordingDuration": "23",
+            }
+            self.post(url, dict(params, RecordingSid=sid("RE", 440 + n)))
+            self.post(url, dict(params, CallSid=new_leg))
+            self.post(url, dict(params, CallSid=sid("CA", 450 + n)))
+            self.assertEqual(call.recording_ids, recording)
+            self.assertEqual(recording.status, "in-progress")
+            self.post(url, params)
+            self.assertEqual((recording.status, recording.duration), ("completed", 23))
 
     def test_recording_off_refuses(self):
         self._connected()
