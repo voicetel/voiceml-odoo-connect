@@ -16,7 +16,14 @@ class TestProfile(TransactionCase):
             profile.get(self.env, "voiceml")["api_host"], "voiceml.voicetel.com"
         )
         self.assertEqual(profile.get(self.env, "twilio")["relay_attributes"], "*")
-        self.assertFalse(profile.get(self.env, "voiceml")["send_digits"])
+        voiceml = profile.get(self.env, "voiceml")
+        # the platform takes sendDigits, language and the session's
+        # interruptible and speechTimeout (callBroadcast #443, #446)
+        self.assertTrue(voiceml["send_digits"])
+        self.assertTrue(voiceml["language_switch"])
+        self.assertTrue(
+            {"interruptible", "speechTimeout"}.issubset(voiceml["relay_attributes"])
+        )
         self.assertEqual(
             profile.get(self.env, "twilio")["provider_attributes"], "per_call"
         )
