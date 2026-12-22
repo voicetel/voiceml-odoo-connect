@@ -1,5 +1,8 @@
 # The relay service
 
+For the administrator deploying and operating the relay, and for the developer changing
+it. Before: [Installation](installation.md).
+
 `voiceml_relay` is the WebSocket endpoint that `<Connect><ConversationRelay>` connects
 to. It is a single asyncio process built on `websockets` and `httpx`. It keeps no state
 beyond the sessions it is serving: when a socket closes it delivers the transcript to
