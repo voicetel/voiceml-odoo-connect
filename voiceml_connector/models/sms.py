@@ -89,11 +89,26 @@ def _checked_company_id(env, value, user_company_ids):
     return company_id
 
 
+class VoiceMLNumber(models.Model):
+    _inherit = "voiceml.number"
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_mark_missing_sms_senders(self):
+        # Account sync deletes numbers. Preserve explicit selections before
+        # the foreign key is cleared, including messages queued before upgrade.
+        self.env["sms.sms"].sudo().search(
+            [("voiceml_number_id", "in", self.ids)]
+        ).write({"voiceml_sender_removed": True})
+
+
 class SmsSms(models.Model):
     _inherit = "sms.sms"
 
     voiceml_number_id = fields.Many2one(
         "voiceml.number", "VoiceML Sender", ondelete="set null"
+    )
+    voiceml_sender_removed = fields.Boolean(
+        "VoiceML Sender Removed", readonly=True, copy=False
     )
     voiceml_company_id = fields.Many2one(
         "res.company", "VoiceML Company", readonly=True, index=True
