@@ -1,6 +1,7 @@
 import {contains, onRpc} from "@web/../tests/web_test_helpers";
 import {contractSDK, contractToken} from "./rtc_transport.esm";
 import {expect, waitFor} from "@odoo/hoot";
+import {mockLocks} from "./locks.esm";
 import {Webphone} from "@voiceml_connector/webphone/webphone.esm";
 import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
 import {phoneSDKs} from "@voiceml_connector/webphone/sdk.esm";
@@ -34,6 +35,7 @@ export async function ready(phone) {
 
 /** The panel, open and registered through the SDK. */
 export async function mountPanel({capabilities, registration = {}} = {}) {
+    mockLocks();
     const sdk = await contractSDK(capabilities);
     phoneSDKs.add("contract", async () => ({...sdk.VoiceML, Device: sdk.Device}), {
         force: true,
@@ -56,11 +58,11 @@ export async function mountPanel({capabilities, registration = {}} = {}) {
     await contains(`${MENU} > button`).click();
     await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
     const notices = [];
-    const add = phone.notification.add;
+    const {notification} = phone;
     phone.notification = {
         add: (message, options) => {
             notices.push(String(message));
-            return add(message, options);
+            return notification.add(message, options);
         },
     };
     return {...sdk, phone, transport: sdk.transports[0], notices};
