@@ -57,8 +57,12 @@ itself and when it last registered. That is read when the page is opened and wit
 **Refresh**; only the latest is kept. Twilio does not say it, and the columns are not
 shown.
 
-An extension is not yet rung by calls to its user in Odoo, and its own calls are not in
-Odoo's call log.
+On VoiceML, an extension can be called from the browser panel. A user's preferred
+extension also rings with their browser and phone. **Route Calls to Odoo** on a domain
+sets its Voice URL and status callback to signed Odoo URLs. A registered extension with
+an assigned user can then place calls through Odoo; the outbound call is logged with
+that user and the destination contact. Unknown, unregistered or unassigned callers are
+refused.
 
 ## Domains
 

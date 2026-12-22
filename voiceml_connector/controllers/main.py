@@ -11,10 +11,11 @@ from odoo.exceptions import LockError, UserError
 from odoo.http import request
 from odoo.tools.safe_eval import safe_eval
 
+from ..models.res_users import IDENTITY
 from ..models.sms import SMS_ERRORS, SMS_STATES
 from ..models.voiceml_app import JINJA
-from ..models.voiceml_call import CALL_SID, MACHINE_ANSWERS, STATUS_RANK
-from ..models.voiceml_number import MESSAGE_SID, PHONE_SID
+from ..models.voiceml_call import CALL_SID, MACHINE_ANSWERS, STATUS_RANK, _validated_in
+from ..models.voiceml_number import E164, MESSAGE_SID, PHONE_SID
 from ..tools import client
 from ..tools import media as media_tools
 from ..tools.jsonschema import SchemaError, validate
@@ -23,6 +24,9 @@ from ..tools.media import MediaRetry
 
 _logger = logging.getLogger(__name__)
 PARAM_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}$")
+SIP_URI = re.compile(
+    r"^sip:([^@\s:;?]+)@([A-Za-z0-9.-]+)(?::[0-9]{1,5})?(?:;[^?\s]*)?(?:\?\S*)?$"
+)
 SMS_UUID = re.compile(r"^[0-9a-f]{32}$")
 RECORD_ID = re.compile(r"^[0-9]{1,9}$")  # ASCII digits only, unlike str.isdigit
 MAX_PARAMS = 100
@@ -190,6 +194,259 @@ class VoiceMLWebhooks(http.Controller):
             return self._dial_group(env, company, number)
         return hangup(env, env._("Sorry, this number cannot take calls right now."))
 
+    def _sip_identity_user(self, env, company, value):
+        """Resolve a browser identity without relying on the webhook user's groups."""
+        match = IDENTITY.fullmatch(value or "")
+        if not match:
+            return env["res.users"]
+        namespace = env["res.users"]._voiceml_phone_namespace(company)
+        if (
+            match.group(1) != namespace.split("_")[1]
+            or int(match.group(2)) != company.id
+        ):
+            return env["res.users"]
+        user = env["res.users"].sudo().browse(int(match.group(3))).exists()
+        if not (
+            user
+            and user.active
+            and not user.share
+            and company in user.company_ids
+            and user.with_user(user).has_group("voiceml_connector.group_voiceml_user")
+        ):
+            return env["res.users"]
+        return user
+
+    def _sip_credential(self, env, company, value):
+        """Find a credential by its SIP user and domain in this company."""
+        match = SIP_URI.fullmatch(value or "")
+        if not match:
+            return env["voiceml.sip.credential"]
+        username, domain_name = match.groups()
+        credentials = (
+            env["voiceml.sip.credential"]
+            .sudo()
+            .search([("username", "=", username), ("company_id", "=", company.id)])
+        )
+        return credentials.filtered(
+            lambda credential: any(
+                domain.domain_name.lower() == domain_name.lower()
+                for domain in credential.register_domain_ids
+            )
+        )[:1]
+
+    def _sip_caller_id(self, env, company, user):
+        """The user's validated caller ID, or the company's validated default."""
+        caller_id = user.sudo().voiceml_caller_id_id
+        if not _validated_in(caller_id, company):
+            caller_id = (
+                env["voiceml.caller.id"]
+                .sudo()
+                .search(
+                    [
+                        ("company_id", "=", company.id),
+                        ("state", "=", "validated"),
+                        ("is_default", "=", True),
+                    ],
+                    limit=1,
+                )
+            )
+        return (
+            caller_id if _validated_in(caller_id, company) else env["voiceml.caller.id"]
+        )
+
+    def _sip_record_attributes(self, company):
+        if company.sudo().voiceml_browser_recording == "always":
+            return {
+                "record": "record-from-answer",
+                "recordingStatusCallback": recording_callback(company),
+            }
+        return {}
+
+    def _dial_sip_number(self, env, company, destination, caller_id):
+        status = company._voiceml_signed_url("/voiceml/webhook/call-status")
+        if not status:
+            return hangup(env, env._("Odoo's base URL must use https for VoiceML."))
+        return response(
+            E(
+                "Dial",
+                E(
+                    "Number",
+                    destination,
+                    statusCallback=status,
+                    statusCallbackEvent="initiated completed",
+                ),
+                action=status,
+                callerId=caller_id.phone,
+                **self._sip_record_attributes(company),
+            )
+        )
+
+    def _dial_sip_extension(
+        self, env, company, extension, caller_id, domain_name=False
+    ):
+        domains = extension._voiceml_call_domains(company)
+        if domain_name:
+            domains = domains.filtered(
+                lambda domain: domain.domain_name.lower() == domain_name.lower()
+            )
+        domain = domains[:1]
+        if not domain:
+            return hangup(env)
+        uri = f"sip:{extension.username}@{domain.domain_name}"
+        if extension.user_id:
+            return self._dial_user(
+                env,
+                company,
+                extension.user_id,
+                caller_id=caller_id.phone,
+                events=company._voiceml_signed_url("/voiceml/webhook/call-status"),
+                record=company.sudo().voiceml_browser_recording == "always",
+                recording_url=recording_callback(company),
+                extension=extension,
+                sip_uri=uri,
+            )
+        status = company._voiceml_signed_url("/voiceml/webhook/call-status")
+        if not status:
+            return hangup(env, env._("Odoo's base URL must use https for VoiceML."))
+        return response(
+            E(
+                "Dial",
+                E(
+                    "Sip",
+                    uri,
+                    statusCallback=status,
+                    statusCallbackEvent="initiated completed",
+                ),
+                timeout=20,
+                action=status,
+                callerId=caller_id.phone,
+                **self._sip_record_attributes(company),
+            )
+        )
+
+    def _sip_destination(self, env, company, raw_to):
+        """Resolve a destination without logging or dialing anything."""
+        if raw_to.startswith("tel:"):
+            raw_to = raw_to[4:]
+        target_user = env["res.users"]
+        target_extension = env["voiceml.sip.credential"]
+        target_domain = False
+        destination = False
+        if raw_to.startswith("client:"):
+            target_user = self._sip_identity_user(env, company, raw_to)
+            if not target_user or not target_user._voiceml_reachable(company):
+                return None
+            return destination, target_user, target_extension, target_domain
+        match = SIP_URI.fullmatch(raw_to)
+        if not match:
+            try:
+                destination = env["voiceml.call"]._voiceml_destination(raw_to)
+            except UserError:
+                return None
+            return destination, target_user, target_extension, target_domain
+        username, domain_name = match.groups()
+        target_domain = domain_name
+        if E164.fullmatch(username):
+            if (
+                not env["voiceml.sip.domain"]
+                .sudo()
+                .search_count(
+                    [
+                        ("company_id", "=", company.id),
+                        ("domain_name", "=", domain_name.lower()),
+                    ]
+                )
+            ):
+                return None
+            destination = username
+            return destination, target_user, target_extension, target_domain
+        target_extension = self._sip_credential(env, company, raw_to)
+        if not target_extension or not target_extension._voiceml_call_domains(
+            company
+        ).filtered(lambda domain: domain.domain_name.lower() == domain_name.lower()):
+            return None
+        if target_extension.user_id:
+            target_user = target_extension.user_id
+            if not target_user._voiceml_eligible(company) or not target_user.with_user(
+                target_user
+            ).has_group("voiceml_connector.group_voiceml_user"):
+                return None
+        return destination, target_user, target_extension, target_domain
+
+    @webhook("/voiceml/webhook/sip")
+    def sip(self, env, company, params):
+        """Route a registered extension's call to a number, extension or colleague."""
+        if not CALL_SID.fullmatch(params.get("CallSid", "")):
+            return hangup(env)
+        caller = self._sip_credential(env, company, params.get("From"))
+        if not caller or not caller.registered or not caller.user_id:
+            return hangup(env)
+        from_match = SIP_URI.fullmatch(params.get("From", ""))
+        if not from_match or not caller._voiceml_call_domains(company).filtered(
+            lambda domain: domain.domain_name.lower() == from_match.group(2).lower()
+        ):
+            return hangup(env)
+        user = caller.user_id
+        if not user._voiceml_eligible(company) or not user.with_user(user).has_group(
+            "voiceml_connector.group_voiceml_user"
+        ):
+            return hangup(env)
+        caller_id = self._sip_caller_id(env, company, user)
+        if not caller_id or not company._voiceml_signed_url(
+            "/voiceml/webhook/call-status"
+        ):
+            return hangup(
+                env,
+                env._(
+                    "Sync a number, choose a caller ID and use an https base URL first."
+                ),
+            )
+        resolved = self._sip_destination(env, company, params.get("To", ""))
+        if resolved is None:
+            return hangup(env)
+        destination, target_user, target_extension, target_domain = resolved
+        if destination and not E164.fullmatch(destination):
+            return hangup(env)
+        partner = target_user.partner_id if target_user else self.env["res.partner"]
+        if not target_user and destination:
+            partner = env["voiceml.call"]._voiceml_partner(destination)
+            if not partner:
+                partner = (
+                    env["res.partner"]
+                    .sudo()
+                    .create({"name": destination, "phone": destination})
+                )
+        values = {"user_id": user.id, "partner_id": partner.id if partner else False}
+        if target_user:
+            values["peer_user_id"] = target_user.id
+        call = env["voiceml.call"]._voiceml_log(
+            company,
+            params["CallSid"],
+            "outbound",
+            caller_id.phone,
+            destination,
+            **values,
+        )
+        if not call:
+            return hangup(env)
+        if destination:
+            return self._dial_sip_number(env, company, destination, caller_id)
+        if target_extension:
+            return self._dial_sip_extension(
+                env, company, target_extension, caller_id, target_domain
+            )
+        if target_user:
+            return self._dial_user(
+                env,
+                company,
+                target_user,
+                caller_id=caller_id.phone,
+                events=company._voiceml_signed_url("/voiceml/webhook/call-status"),
+                record=company.sudo().voiceml_browser_recording == "always",
+                recording_url=recording_callback(company),
+            )
+        return hangup(env)
+
     def _dial_user(
         self,
         env,
@@ -202,8 +459,10 @@ class VoiceMLWebhooks(http.Controller):
         events=None,
         recording_url=None,
         video=False,
+        extension=None,
+        sip_uri=False,
     ):
-        """Ring ``user``: browser phone and phone, screening, voicemail.
+        """Ring ``user``: browser phone, SIP extension and phone, screening, voicemail.
 
         ``recording`` names the audio a recorded call keeps: ``recording``, or
         ``transfer_recording`` for the part after a transfer. ``caller_id``
@@ -223,7 +482,9 @@ class VoiceMLWebhooks(http.Controller):
             return self._voicemail(env, company, user)
         phone = not video and user.voiceml_phone
         identity = user._voiceml_browser_client(company.sudo())
-        if not (phone or identity):
+        extension = extension or (not video and user._voiceml_extension(company))
+        uri = sip_uri or (extension._voiceml_sip_uri(company) if extension else False)
+        if not (phone or identity or uri):
             return self._voicemail(env, company, user)
         screen = user.voiceml_screen and company._voiceml_signed_url(
             f"/voiceml/webhook/screen/{user.id}"
@@ -265,6 +526,8 @@ class VoiceMLWebhooks(http.Controller):
             )
         elif identity:
             legs.append(E("Client", identity, url=screen or None, **progress))
+        if uri:
+            legs.append(E("Sip", uri, url=screen or None, **progress))
         if phone:
             legs.append(E("Number", phone, url=screen or None, **progress))
         return response(E("Dial", *legs, **dial))
@@ -302,6 +565,10 @@ class VoiceMLWebhooks(http.Controller):
             identity = member._voiceml_browser_client(company)
             if identity:
                 legs.append(E("Client", identity, url=screen))
+            extension = member._voiceml_extension(company)
+            uri = extension._voiceml_sip_uri(company) if extension else False
+            if uri:
+                legs.append(E("Sip", uri, url=screen))
             if member.voiceml_phone:
                 legs.append(E("Number", member.voiceml_phone, url=screen))
         return response(E("Dial", *legs, timeout=number.ring_timeout, action=action))
@@ -535,7 +802,7 @@ class VoiceMLWebhooks(http.Controller):
         sid, status = params.get("CallSid", ""), params.get("CallStatus")
         if not CALL_SID.match(sid) or status not in STATUS_RANK:
             return None
-        call = _call(env, sid)
+        call = _call(env, sid) or _call(env, params.get("ParentCallSid"))
         if (
             not call
             and params.get("Direction") == "inbound"

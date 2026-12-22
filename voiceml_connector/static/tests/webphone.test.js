@@ -188,6 +188,10 @@ function mockPhone({token = "tok", held = false, sdk = "fake", ...more} = {}) {
         ({args}) => args[0].replace(/[^\d+]/g, "") || false
     );
     onRpc("voiceml.call", "action_browser_call", ({args}) => {
+        if (args[4]) {
+            expect.step(`ticket for extension:${args[4]}`);
+            return {ticket: TICKET, to: "101", extension_id: args[4]};
+        }
         if (args[2]) {
             expect.step(`ticket for colleague:${args[2]}`);
             return {ticket: TICKET, to: "Ada", colleague_id: args[2]};
@@ -1145,6 +1149,43 @@ test("colleagues are found by name, called, and kept as favourites", async () =>
         `connect:${TICKET}`,
         "colleagues::5",
         "ticket for colleague:5",
+        `connect:${TICKET}`,
+    ]);
+});
+
+test("an unassigned extension is found by number and called", async () => {
+    mockPhone();
+    onRpc("res.partner", "search_read", () => []);
+    onRpc("res.users", "voiceml_phone_colleagues", () => []);
+    onRpc("voiceml.sip.credential", "voiceml_phone_extensions", ({args}) => {
+        expect.step(`extensions:${args[0]}`);
+        return [
+            {
+                id: 91,
+                extensionId: 91,
+                key: "extension:91",
+                name: "101",
+                username: "101",
+                domain: "sip.example.com",
+                status: "available",
+            },
+        ];
+    });
+    const phone = await mountRegistered();
+    const field = `${MENU} input[aria-label='Name or number to call']`;
+    await contains(field).edit("101", {confirm: false});
+    await waitFor(`${MENU} .o_voiceml_colleague_matches li:contains(101)`);
+    await contains(
+        `${MENU} .o_voiceml_colleague_matches button[data-extension-id='91']`
+    ).click();
+    await waitFor(REMOTE);
+    expect(phone.session.customParameters).toEqual({
+        To: "extension",
+        Ticket: TICKET,
+    });
+    expect.verifySteps([
+        "extensions:101",
+        "ticket for extension:91",
         `connect:${TICKET}`,
     ]);
 });

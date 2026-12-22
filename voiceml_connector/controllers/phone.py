@@ -90,11 +90,23 @@ class VoiceMLPhone(http.Controller):
         if item and item.state == "active" and state in STATUS_RANK:
             item = item.try_lock_for_update()
         if item and item.state == "active" and state in STATUS_RANK:
+            if item.direction == "internal":
+                if not item.logged:
+                    call = item._call_log()
+                    if call:
+                        call._voiceml_status(
+                            {
+                                "CallStatus": state,
+                                "CallDuration": params.get("DialCallDuration", ""),
+                            }
+                        )
+                    item.logged = True
             # the provider's last word on the dialed leg, should an event have
             # gone missing; a leg that was brought back from hold is not it
             sid = item.other_sid or params.get("DialCallSid", "")
             if (
-                item.parent_sid
+                item.direction != "internal"
+                and item.parent_sid
                 and item.browser_sid == item.parent_sid
                 and not item.logged
                 and CALL_SID.fullmatch(sid)

@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 import voiceml
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 from .res_company import HOSTNAME
 
@@ -225,6 +225,47 @@ class VoiceMLSipDomain(models.Model):
     @api.model
     def _voiceml_resource(self, sdk, parent_sid):
         return sdk.sip.domains
+
+    def action_push(self):
+        """Route this domain's calls and status callbacks to this Odoo."""
+        self.ensure_one()
+        self.check_access("write")
+        company = self.company_id
+        voice_url = company._voiceml_signed_url("/voiceml/webhook/sip")
+        status_url = company._voiceml_signed_url("/voiceml/webhook/call-status")
+        if not (voice_url and status_url):
+            raise UserError(self.env._("Odoo's base URL must use https for VoiceML."))
+        domain = self.with_context(voiceml_sync=True)
+        domain.write(
+            {
+                "voice_url": voice_url,
+                "voice_method": "POST",
+                "status_callback_url": status_url,
+                "status_callback_method": "POST",
+            }
+        )
+
+        def job(sdk):
+            domain._voiceml_update_remote(
+                sdk,
+                [
+                    "voice_url",
+                    "voice_method",
+                    "status_callback_url",
+                    "status_callback_method",
+                ],
+            )
+            yield
+
+        self._voiceml_push([(company, job)])
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "message": self.env._("This domain now routes calls to Odoo."),
+                "type": "info",
+            },
+        }
 
     @api.model
     def _voiceml_values(self, item, links):
