@@ -28,11 +28,9 @@ jobs:
         run: python3 scripts/test_stage_translation_templates.py
       - run: |
           for reqfile in requirements.txt test-requirements.txt ; do
-              if [ -f ${reqfile} ] ; then
-                  result=0
+              if [ -f "${reqfile}" ] ; then
                   # reject non-comment lines that contain a / (i.e. URLs, relative paths)
-                  grep "^[^#].*/" ${reqfile} || result=$?
-                  if [ $result -eq 0 ] ; then
+                  if grep "^[^#].*/" "${reqfile}" ; then
                       echo "Unreleased dependencies found in ${reqfile}."
                       exit 1
                   fi
