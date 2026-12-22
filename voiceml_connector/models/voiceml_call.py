@@ -1,4 +1,3 @@
-import base64
 import logging
 import re
 from datetime import timedelta
@@ -49,6 +48,7 @@ MAX_AUDIO_TRIES = 5
 # a price that has not arrived after this many polls is given up on
 MAX_PRICE_TRIES = 12
 DURATION = re.compile(r"[0-9]{1,6}")
+_MISSING_LINK_MSG = "The record linked to this call no longer exists."
 # per kind of audio: the fields that say it was given up on, and how often it failed
 AUDIO_STATE = {
     "recording": ("audio_skipped", "audio_tries"),
@@ -265,19 +265,31 @@ class VoiceMLCall(models.Model):
     def _voiceml_status(self, params):
         self.ensure_one()
         status = params.get("CallStatus")
-        if self.agent_id and params.get("AnsweredBy", "").startswith(MACHINE_ANSWERS):
-            self._voiceml_machine_answer()
-        if STATUS_RANK.get(status, -1) <= STATUS_RANK[self.status]:
+        rank = STATUS_RANK.get(status, -1)
+        if rank < 0:
             return
+        self.flush_recordset(["status"])
+        # Lock the call row and read its committed status in one query. A
+        # concurrent callback that waited on the lock sees the status that
+        # writer committed, so only one terminal update writes and posts notes.
+        self.env.cr.execute(
+            f'SELECT status, agent_id FROM "{self._table}" WHERE id = %s FOR UPDATE',
+            (self.id,),
+        )
+        row = self.env.cr.fetchone()
+        if not row or rank <= STATUS_RANK[row[0]]:
+            return
+        if row[1] and params.get("AnsweredBy", "").startswith(MACHINE_ANSWERS):
+            self._voiceml_machine_answer()
         values = {"status": status}
-        if STATUS_RANK[status] == 4:
+        if rank == 4:
             duration = params.get("CallDuration", "")
             values.update(
                 date_end=fields.Datetime.now(),
                 duration=int(duration) if DURATION.fullmatch(duration) else 0,
             )
         self.write(values)
-        if STATUS_RANK[status] == 4:
+        if rank == 4:
             self._voiceml_post_summary()
 
     def _voiceml_machine_answer(self):
@@ -436,7 +448,7 @@ class VoiceMLCall(models.Model):
         raw = (
             self.env["ir.config_parameter"]
             .sudo()
-            .get_param("voiceml_connector.max_recording_bytes")
+            .get_str("voiceml_connector.max_recording_bytes")
         )
         if not raw:
             return MAX_RECORDING_BYTES
@@ -540,7 +552,7 @@ class VoiceMLCall(models.Model):
             self[f"{kind}_id"] = self.env["ir.attachment"].create(
                 {
                     "name": f"{kind}-{self.sid}.wav",
-                    "datas": base64.b64encode(audio.content),
+                    "raw": audio.content,
                     "mimetype": "audio/wav",
                     "res_model": self._name,
                     "res_id": self.id,
@@ -586,11 +598,18 @@ class VoiceMLCall(models.Model):
         if not (self.record_model_id and self.record_res_id):
             return self.action_create_record()
         model = self.record_model_id.sudo().model
-        self.env[model].browse(self.record_res_id).check_access("read")
+        target = (
+            self.env[model].browse(self.record_res_id).exists()
+            if model in self.env
+            else None
+        )
+        if not target:
+            raise UserError(_MISSING_LINK_MSG)
+        target.check_access("read")
         return {
             "type": "ir.actions.act_window",
             "res_model": model,
-            "res_id": self.record_res_id,
+            "res_id": target.id,
             "view_mode": "form",
         }
 

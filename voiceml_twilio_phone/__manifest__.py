@@ -1,7 +1,7 @@
 {
     "name": "VoiceML Twilio Browser Phone",
     "summary": "Twilio's Voice JavaScript SDK for the VoiceML browser phone",
-    "version": "19.0.2.1.0",
+    "version": "20.0.2.1.0",
     "category": "Productivity",
     "website": "https://github.com/voicetel/voiceml-odoo-connect",
     "author": "VoiceTel Communications",
