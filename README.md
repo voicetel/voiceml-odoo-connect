@@ -588,4 +588,6 @@ Primary development and production infrastructure: [VoiceTel Communications](htt
 
 This project is licensed under the [MIT License with the Commons Clause License Condition](LICENSE): you may use, copy, modify and distribute it freely, but you may not Sell it — including offering it to third parties, for a fee, as a hosted or supported product or service whose value derives substantially from this software. Third-party components remain under their own terms; see [Third-party notices](#third-party-notices).
 
+Charging for your own work around it is not Selling the software: an integrator may charge a customer to install, host, integrate or support it. VoiceTel does not charge for the connector itself.
+
 The Odoo manifests declare `Other proprietary` because Odoo's licence list has no entry for MIT with the Commons Clause; the `LICENSE` file is the licence that applies.

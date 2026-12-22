@@ -238,12 +238,12 @@ signing key and the language model's key. Started as it is, the copy acts on the
 account: it can send texts and place calls, saving a number's destination points that
 number's webhooks at the copy, and a change under **SIP** is made at the provider.
 
-Neutralize every copy before it starts. Odoo.sh does it for its staging and development
-builds; elsewhere run `odoo neutralize -d <database>`. For the connector, neutralizing
-forgets the three keys and switches off the browser phone, recorded-call analysis, price
-fetching and the scheduled SIP load. Every request to the provider is then refused with
-"Set the VoiceML Account SID and API key first.", and no webhook is accepted. To try the
-copy against a provider, enter the credentials of a test account.
+Neutralize every copy before it starts: run `odoo neutralize -d <database>`. For the
+connector, neutralizing forgets the three keys and switches off the browser phone,
+recorded-call analysis, price fetching and the scheduled SIP load. Every request to the
+provider is then refused with "Set the VoiceML Account SID and API key first.", and no
+webhook is accepted. To try the copy against a provider, enter the credentials of a test
+account.
 
 ## Upgrading
 
