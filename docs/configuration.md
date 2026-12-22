@@ -718,3 +718,96 @@ does is described in [VoiceML CRM](../voiceml_crm/README.md) and in the
 | `web.base.url`                          |            | Must be the public `https://` address                                                                                                                                                 |
 | `web.base.url.freeze`                   |            | Set to `True` to stop sign-ins from changing the base URL                                                                                                                             |
 | `voiceml_connector.max_recording_bytes` | `52428800` | Recordings larger than this are not stored in Odoo, and not played through **Listen**. A value that is not a positive number is ignored: the default applies and a warning is logged. |
+
+## Starting on Twilio
+
+A concise guide for teams deploying on Twilio rather than VoiceML. The connector is
+written to Twilio's documented contract, so the steps are the same as for VoiceML
+except where noted. See [Provider profiles](provider-profiles.md) for the full list of
+differences.
+
+### 1. Select the provider
+
+Under **Settings › VoiceML**, set **Voice Provider** to **Twilio**. The **API Host**
+changes to `api.twilio.com` automatically. Only a system administrator can change the
+provider.
+
+### 2. Enter the account credentials
+
+- **VoiceML Account SID**: the Twilio Account SID (`AC` followed by 32 hexadecimal
+  characters).
+- **API Key**: the Twilio **Auth Token**. Webhooks are signed with it, so it must be
+  the Auth Token, not an API key SID and secret.
+
+Both fields are readable and writable by system administrators only. Press **Sync
+Account** to pull numbers, caller IDs and apps from the Twilio account.
+
+### 3. Install the browser phone add-on
+
+A Twilio company needs the optional **`voiceml_twilio_phone`** add-on for the browser
+phone. It ships Twilio's Voice JavaScript SDK; without it a Twilio company has no
+browser phone and **Call** places a click-to-call by callback. Install it from the Apps
+list alongside `voiceml_connector`.
+
+### 4. Set up the browser phone
+
+Under **Settings › VoiceML › Browser Phone**:
+
+- **Browser Phone**: switch on.
+- **Signing Key SID** and **Signing Key Secret**: a Twilio API key resource of the
+  account created for signing access tokens (not the Auth Token). Odoo signs one-hour
+  access tokens with it; the secret never leaves Odoo.
+- **TwiML App SID**: enter one, or leave empty and Odoo creates one.
+- Press **Route Browser Calls to Odoo**: this sets the TwiML App's Voice URL to
+  `/voiceml/webhook/phone/app` and its status callback to
+  `/voiceml/webhook/phone/status`.
+
+Then set **Ring Browser Phone** on each user who should be rung in the browser.
+
+### 5. Number webhooks
+
+Saving a number pushes these signed URLs to the provider:
+
+| Purpose | Path |
+| --- | --- |
+| Voice (inbound calls) | `/voiceml/webhook/number` |
+| Status callback | `/voiceml/webhook/call-status` |
+| SMS inbound | `/voiceml/webhook/sms` |
+| SMS status callback | `/voiceml/webhook/sms-status/<uuid>` |
+
+The browser phone's TwiML App uses `/voiceml/webhook/phone/app` (voice) and
+`/voiceml/webhook/phone/status` (status callback). All paths are relative to
+`web.base.url`, which must be the public `https://` address and frozen.
+
+### 6. What is different on Twilio
+
+- **Hold** is a hold queue moved by Odoo through the REST API, not in-call hold: the
+  Twilio SDK has no `call.hold()`. There is no switching between two live calls and no
+  **Hold and dial**; the hold queue is the second line during a call.
+- **Video calls between colleagues** are not offered (`video_calls: false` in the
+  Twilio profile).
+- **The recording tone** (`PlayBeep=true`) is not sent; say so in a greeting where the
+  law asks for notice.
+- **SIP calling** (ringing a user's preferred extension, logging calls placed from a
+  registered extension) is VoiceML only. On Twilio, SIP domains, credentials, extensions,
+  trunking and BYOC are managed but devices are not rung or logged, and device
+  registration status is not shown. See [SIP](sip.md) and
+  [Known limitations](limitations.md).
+- **AI agent tools** `press_keys` and `switch_language` **are** available on Twilio
+  (they are not on VoiceML), and per-agent `ttsProvider`, `transcriptionProvider`,
+  `interruptible` and `speechTimeout` are shown and sent. See
+  [Provider profiles](provider-profiles.md#what-each-profile-changes).
+
+### 7. Verify the deployment
+
+1. Place an outbound call from the browser phone and confirm it appears in
+   **VoiceML › Calls** with the right status.
+2. Call a routed number from an outside phone and confirm the inbound call is logged.
+3. Send a test SMS from a record and confirm the delivery receipt updates the message
+   state (the receipt job also picks up missed receipts every 10 minutes).
+4. If the browser phone is used, answer an inbound call in the browser and try hold
+   and resume.
+
+If every webhook answers `403`, `web.base.url` does not match the public address the
+provider calls, or the Auth Token is wrong. See
+[Troubleshooting](troubleshooting.md).
