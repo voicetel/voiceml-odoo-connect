@@ -2,10 +2,12 @@ import base64
 import importlib.util
 import re
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
 from freezegun import freeze_time
+from packaging.version import Version
 
 from odoo.exceptions import UserError
 from odoo.tests import Form, new_test_user, tagged
@@ -489,6 +491,23 @@ class TestSms(VoiceMLHttpCase):
         ]
         self.assertNotIn(foreign.id, visible)
         self.assertTrue(set(attachments.ids).issubset(visible))
+
+    def test_media_download_wraps_unsupported_sdk(self):
+        url = self.media_url(1, 1)
+        with (
+            self.assertLogs(media_tools._logger, "ERROR"),
+            self.assertRaisesRegex(media_tools.MediaRetry, "does not support"),
+        ):
+            media_tools._open(SimpleNamespace(), url)
+        with (
+            patch(
+                "odoo.addons.voiceml_connector.tools.media._sdk_version",
+                return_value=Version("0.9.8"),
+            ),
+            self.assertLogs(media_tools._logger, "ERROR"),
+            self.assertRaisesRegex(media_tools.MediaRetry, "does not support"),
+        ):
+            media_tools._open(SimpleNamespace(), url)
 
     def test_inbound_mms_scope_limits_and_transient_retry(self):
         def message(number):
