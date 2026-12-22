@@ -2356,8 +2356,7 @@ snapshots and cleanup, and practice refusal.
 Video calls are covered by server tests for who may place one, the TwiML and the refused
 recording, and by browser tests on the bundled SDK with a stand-in for the wire and the
 camera: start after the answer, retry, refusal, a blocked camera, hold, the end of the
-call and the called side. No picture has been exchanged through a live VoiceML service
-yet.
+call and the called side.
 
 Inbound queues are covered by tests for enqueue and position, timeout, abandon, full and
 no-agent fallback, call-specific pickup and retry races, control-before-callback
