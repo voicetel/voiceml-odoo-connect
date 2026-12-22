@@ -151,8 +151,9 @@ reloads the page after a change.
 
 ### The panel says "The browser phone is not set up."
 
-The icon is there, but the company's phone cannot sign in. Check, in the company the
-user is working in:
+To set the phone up from the start, follow
+[Setting it up, in order](configuration.md#setting-it-up-in-order). The icon is there,
+but the company's phone cannot sign in. Check, in the company the user is working in:
 
 1. **Settings › VoiceML › Browser Phone** has **Browser Phone** switched on, a **Signing
    Key SID**, a **Signing Key Secret** and a **TwiML App SID**, and the company has its
@@ -181,7 +182,9 @@ click-to-call by callback.
 
 The message is "The phone server refused this browser's sign-in. Ask an administrator to
 check the browser phone settings, then retry." The provider refused the access token,
-with one of the errors 20101, 31201, 31202, 31203 or 31207. Check, in order:
+with one of the errors 20101, 31201, 31202, 31203 or 31207. The
+[browser phone setup procedure](configuration.md#setting-it-up-in-order) shows how these
+settings are entered and routed. Check, in order:
 
 1. **Signing Key SID** and **Signing Key Secret** are one signing key of the company's
    own account: not a key of another account, and not the account's API key or Auth
