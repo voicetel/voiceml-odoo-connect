@@ -1406,6 +1406,70 @@ class TestSms(VoiceMLHttpCase):
             self.assertEqual(cleanup(), 0, "repeated cleanup is harmless")
             self.assertEqual(self.url_open(path).status_code, 404)
 
+    def queued_mms(self, user, name):
+        """A picture message queued from the panel: its SMS and its snapshot."""
+        data = base64.b64encode(name.encode()).decode()
+        with self.mock_api(lambda request: self.fail("panel MMS sent before commit")):
+            self.env["res.users"].with_user(user).voiceml_phone_text(
+                CUSTOMER, "", [{"name": name, "mimetype": "image/jpeg", "data": data}]
+            )
+        sms = self.latest_sms()
+        snapshot = sms.voiceml_attachment_ids
+        self.assertEqual(len(snapshot), 1)
+        return sms, snapshot
+
+    def test_sms_garbage_collection_detaches_mms_snapshot(self):
+        """The daily vacuum deletes the rows marked for it once they are sent."""
+        sms, snapshot = self.queued_mms(self.texter("vml_mms_gc"), "gc.jpg")
+        url = self.company._voiceml_mms_media_url(sms.uuid, snapshot.id, ttl=7200)
+        path = url.replace(BASE_URL, "")
+        # accepted by the provider: marked, and kept until it is delivered
+        sms.write({"state": "pending", "to_delete": True})
+        self.env["sms.sms"]._gc_old_sms()
+        self.assertTrue(sms.exists())
+        self.assertEqual((snapshot.res_model, snapshot.res_id), ("sms.sms", sms.id))
+        self.assertFalse(snapshot.voiceml_detached_at)
+        sms.state = "sent"
+        self.env["sms.sms"]._gc_old_sms()
+        self.env.invalidate_all()
+        self.assertFalse(sms.exists())
+        self.assertTrue(snapshot.exists(), "the provider may still fetch it")
+        self.assertEqual((snapshot.res_model, snapshot.res_id), (False, 0))
+        self.assertTrue(snapshot.voiceml_detached_at)
+        cleanup = self.env["ir.attachment"]._voiceml_cleanup_detached_mms
+        self.assertEqual(cleanup(), 0, "a fresh detached snapshot is kept")
+        self.assertEqual(self.url_open(path).status_code, 200)
+        later = snapshot.voiceml_detached_at + timedelta(seconds=MMS_MEDIA_TTL + 1)
+        with freeze_time(later):
+            self.assertEqual(cleanup(), 1)
+            self.assertFalse(snapshot.exists())
+            self.assertEqual(self.url_open(path).status_code, 404)
+
+    def test_cleanup_takes_snapshots_whose_sms_is_gone(self):
+        """A row deleted in SQL, past unlink(), leaves no snapshot for ever."""
+        user = self.texter("vml_mms_orphan")
+        sms, snapshot = self.queued_mms(user, "orphan.jpg")
+        kept_sms, kept = self.queued_mms(user, "kept.jpg")
+        self.env.flush_all()
+        self.env.cr.execute("DELETE FROM sms_sms WHERE id = %s", [sms.id])
+        self.env.invalidate_all()
+        self.assertEqual(snapshot.res_model, "sms.sms")
+        self.assertFalse(snapshot.voiceml_detached_at)
+        cleanup = self.env["ir.attachment"]._voiceml_cleanup_detached_mms
+        self.assertEqual(cleanup(), 0, "its signed URLs may not have expired yet")
+        self.assertEqual((snapshot.res_model, snapshot.res_id), (False, 0))
+        detached = snapshot.voiceml_detached_at
+        self.assertTrue(detached)
+        self.assertEqual(cleanup(), 0)
+        self.assertEqual(snapshot.voiceml_detached_at, detached, "detached once")
+        self.assertEqual((kept.res_model, kept.res_id), ("sms.sms", kept_sms.id))
+        self.assertFalse(kept.voiceml_detached_at, "a queued message keeps its media")
+        with freeze_time(detached + timedelta(seconds=MMS_MEDIA_TTL + 1)):
+            self.assertEqual(cleanup(), 1)
+            self.assertFalse(snapshot.exists())
+            self.assertTrue(kept.exists())
+            self.assertFalse(kept.voiceml_detached_at)
+
     # the browser phone's conversations
 
     def texter(self, login="vml_texter"):
