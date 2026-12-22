@@ -423,11 +423,8 @@ message from Odoo.
 - It does not start during a call, and a call that rings or is placed stops it. **Stop**
   and closing the audio view end it.
 - The result says whether calls work, with the delay, jitter, lost packets and quality,
-  or what failed: the sign-in, the TwiML App, or the network. On Twilio, this optional
-  check downloads the SDK's default sounds and `cowbell.mp3` from
-  `https://sdk.twilio.com/js/client/sounds/releases/1.0.0/`; normal phone registration
-  and call sounds are local. A strict `connect-src` or `media-src` policy, or an offline
-  environment, must allow `https://sdk.twilio.com` for the check.
+  or what failed: the sign-in, the TwiML App, or the network. On Twilio, the SDK
+  downloads the tone from Twilio.
 
 The choices are kept per user in this browser's local storage
 (`voiceml.phone.audio:<user id>`), and applied to every `Device` the phone signs in

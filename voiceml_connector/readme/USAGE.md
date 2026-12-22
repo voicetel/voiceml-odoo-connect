@@ -106,7 +106,7 @@
   Configuration** and changed at the provider when saved. On VoiceML a user's preferred
   extension rings with their phone and browser, and a desk phone's calls go through Odoo
   once its domain has **Route Calls to Odoo**.
-- **Click-to-call**: every phone field shows a call button. With a registered browser
+- **Click-to-call**: Odoo's Call buttons call through VoiceML, and lists show one too. With a registered browser
   phone it dials from the browser; otherwise it rings your own phone first, then dials
   the number. With a **VoiceML Phone** set, the laptop icon in the browser phone's
   header ("Place calls from your phone") makes the panel place your calls to numbers
