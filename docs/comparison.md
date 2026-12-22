@@ -1,4 +1,4 @@
-# VoiceML/TwiML Connector and Oduist Connect, side by side
+# VoiceML/TwiML connector and Oduist Connect, side by side
 
 For anyone choosing between this connector and Oduist Connect. Before: the repository
 [README](../README.md). Next: [Installation](installation.md) and
@@ -7,14 +7,14 @@ For anyone choosing between this connector and Oduist Connect. Before: the repos
 Two ways to connect Odoo to a telephony platform. This page sets them next to each other
 so you can pick the one that fits.
 
-**VoiceML/TwiML Connector is free to use and community driven.** There is no licence
+**VoiceML/TwiML connector is free to use and community driven.** There is no licence
 fee, no licence key, no trial period, no registration and no licence server. It is
 developed in the open; issues and pull requests are welcome.
 
 > **About this comparison.** The Oduist Connect column describes the public repository
 > [`github.com/oduist/connect_addons_ng`](https://github.com/oduist/connect_addons_ng),
 > default branch `19.0`, as read on 2026-12-21 from that project's README,
-> documentation, changelog and licence files. The VoiceML/TwiML Connector column
+> documentation, changelog and licence files. The VoiceML/TwiML connector column
 > describes versions
 > [19.0.2.38.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) and
 > [20.0.2.38.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) of this
@@ -23,7 +23,7 @@ developed in the open; issues and pull requests are welcome.
 
 ## At a glance
 
-|                             | VoiceML/TwiML Connector                                                                                                                                                                                         | Oduist Connect                                                                                                                                                            |
+|                             | VoiceML/TwiML connector                                                                                                                                                                                         | Oduist Connect                                                                                                                                                            |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Cost of the software**    | **Free**                                                                                                                                                                                                        | Free for production use since 2026-12-21; before that, paid per module after a 30-day evaluation                                                                          |
 | **Licence**                 | MIT with the Commons Clause: use, modify and share freely; not for resale                                                                                                                                       | Business Source License 1.1 with a grant for production use, commercial use included; each version becomes LGPL-3.0-or-later four years after its release                 |
@@ -44,7 +44,7 @@ developed in the open; issues and pull requests are welcome.
 Both are free to use since 2026-12-21, when Oduist Connect retired its licence
 activation. The licences still differ.
 
-|                           | VoiceML/TwiML Connector                                                             | Oduist Connect                                                               |
+|                           | VoiceML/TwiML connector                                                             | Oduist Connect                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Price                     | Free                                                                                | Free for production use                                                      |
 | Evaluation                | Not needed                                                                          | Not needed since 2026-12-21                                                  |
@@ -61,7 +61,7 @@ price.
 
 ## Providers
 
-|                                     | VoiceML/TwiML Connector                                                             | Oduist Connect                                                                                                                                                                                                          |
+|                                     | VoiceML/TwiML connector                                                             | Oduist Connect                                                                                                                                                                                                          |
 | ----------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | VoiceTel VoiceML                    | Yes                                                                                 | No. VoiceTel contributed a provider module in [#230](https://github.com/oduist/connect_addons_ng/pull/230) on 2026-10-21; it has had no review, and a follow-up on 2026-11-19 went unanswered. Still open on 2026-12-21 |
 | Twilio                              | Yes                                                                                 | Yes                                                                                                                                                                                                                     |
@@ -74,7 +74,7 @@ price.
 
 ## Calls
 
-|                                        | VoiceML/TwiML Connector                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Oduist Connect                                                                         |
+|                                        | VoiceML/TwiML connector                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Oduist Connect                                                                         |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Route a number to a user               | Yes, to the user's own phone, their browser phone, or both                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Yes                                                                                    |
 | Route a number to a custom call flow   | Yes: markup template, Python snippet or model method                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Yes                                                                                    |
@@ -103,7 +103,7 @@ price.
 
 ## AI voice agents
 
-|                                        | VoiceML/TwiML Connector                                                                                                                                                  | Oduist Connect                                                                                                         |
+|                                        | VoiceML/TwiML connector                                                                                                                                                  | Oduist Connect                                                                                                         |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | Included in the base product           | **Yes**                                                                                                                                                                  | Separate add-on modules                                                                                                |
 | Technology                             | The provider's `<ConversationRelay>` plus a small relay service                                                                                                          | ElevenLabs agents, Telnyx AI Assistants, LiveKit agents, Pipecat, Dograh                                               |
@@ -126,7 +126,7 @@ price.
 
 ## Messaging
 
-|                                           | VoiceML/TwiML Connector                                                                                                                     | Oduist Connect                                       |
+|                                           | VoiceML/TwiML connector                                                                                                                     | Oduist Connect                                       |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Send SMS through Odoo's SMS framework     | Yes                                                                                                                                         | Yes                                                  |
 | Choose the sending number                 | Yes                                                                                                                                         | Yes                                                  |
@@ -140,7 +140,7 @@ price.
 
 ## Odoo integration
 
-|                                                   | VoiceML/TwiML Connector                                                                                                            | Oduist Connect                                                                                                                           |
+|                                                   | VoiceML/TwiML connector                                                                                                            | Oduist Connect                                                                                                                           |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Call log with contact matching                    | Yes                                                                                                                                | Yes                                                                                                                                      |
 | Note when a call ends                             | On the contact and on the linked lead or opportunity with the CRM add-on                                                           | Yes, also on linked records                                                                                                              |
@@ -152,7 +152,7 @@ price.
 
 ## Security
 
-|                            | VoiceML/TwiML Connector                                                                                     | Oduist Connect                                                                                                                                               |
+|                            | VoiceML/TwiML connector                                                                                     | Oduist Connect                                                                                                                                               |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Webhook request signatures | Always checked; cannot be disabled; fails closed                                                            | Per provider: Twilio's request signature, Ed25519 on Telnyx, Standard Webhooks on Bird, a JWT on LiveKit and Vonage, a token on Infobip, Asterisk and Dograh |
 | Multi-company isolation    | Yes: record rules on every model, webhooks scoped to one company                                            | Not determined                                                                                                                                               |
@@ -165,7 +165,7 @@ price.
 
 ## Running it
 
-|                           | VoiceML/TwiML Connector                                                                                                   | Oduist Connect                                                                            |
+|                           | VoiceML/TwiML connector                                                                                                   | Oduist Connect                                                                            |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Public HTTPS URL for Odoo | Required                                                                                                                  | Required for cloud providers                                                              |
 | Extra services            | None for calls and SMS; the relay for AI agents                                                                           | None for cloud providers; containers and sidecars for self-hosted PBX and some AI options |
@@ -174,14 +174,14 @@ price.
 
 ## Quality and documentation
 
-|                        | VoiceML/TwiML Connector                                                                                                                                                                                                                                                                                                                                                                            | Oduist Connect                                                                                                      |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Automated tests        | Python tests for the Odoo modules, browser tests for the panel and tests for the relay, run under both provider profiles; each run prints its totals, see [Development](development.md)                                                                                                                                                                                                            | 245 Python test files, about 41,000 lines; run with an external tool                                                |
-| Continuous integration | On every pull request: linting; the Odoo suite on Odoo under both provider profiles, and on OCB under the VoiceML profile with the oldest supported `voiceml` package; the production images built and smoke-tested; the production images built and smoke-tested; the bundled SDKs checked against npm. When the relay changes: its tests on Python 3.10 and 3.12, types and a 95% coverage floor | A workflow that publishes the documentation; no test workflow found                                                 |
-| Type checking          | The relay passes `mypy --strict`                                                                                                                                                                                                                                                                                                                                                                   | Not determined                                                                                                      |
-| Documentation          | This set: 19 pages                                                                                                                                                                                                                                                                                                                                                                                 | A documentation site built from each module's documentation, a changelog, and design documents                      |
-| Maturity               | New. Automated tests and live provider verification are complete.                                                                                                                                                                                                                                                                                                                                  | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
-| Releases               | Tagged per version: [v19.0.2.38.0](https://github.com/voicetel/voiceml-odoo-connect/releases/tag/v19.0.2.38.0) and [v20.0.2.38.0](https://github.com/voicetel/voiceml-odoo-connect/releases/tag/v20.0.2.38.0)                                                                                                                                                                                      | Versioned per module; no published releases                                                                         |
+|                        | VoiceML/TwiML connector                                                                                                                                                                                                                                                                                                                              | Oduist Connect                                                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Automated tests        | Python tests for the Odoo modules, browser tests for the panel and tests for the relay, run under both provider profiles; each run prints its totals, see [Development](development.md)                                                                                                                                                              | 245 Python test files, about 41,000 lines; run with an external tool                                                |
+| Continuous integration | On every pull request: linting; the Odoo suite on Odoo under both provider profiles, and on OCB under the VoiceML profile with the oldest supported `voiceml` package; the production images built and smoke-tested; the bundled SDKs checked against npm. When the relay changes: its tests on Python 3.10 and 3.12, types and a 95% coverage floor | A workflow that publishes the documentation; no test workflow found                                                 |
+| Type checking          | The relay passes `mypy --strict`                                                                                                                                                                                                                                                                                                                     | Not determined                                                                                                      |
+| Documentation          | This set: 19 pages                                                                                                                                                                                                                                                                                                                                   | A documentation site built from each module's documentation, a changelog, and design documents                      |
+| Maturity               | New. Automated tests and live provider verification are complete.                                                                                                                                                                                                                                                                                    | About ten months of active development; some modules are marked by their own documentation as not yet verified live |
+| Releases               | Tagged per version: [v19.0.2.38.0](https://github.com/voicetel/voiceml-odoo-connect/releases/tag/v19.0.2.38.0) and [v20.0.2.38.0](https://github.com/voicetel/voiceml-odoo-connect/releases/tag/v20.0.2.38.0)                                                                                                                                        | Versioned per module; no published releases                                                                         |
 
 ## Where Oduist Connect does more
 
@@ -195,7 +195,7 @@ Choose it if you need any of these today:
 - a choice of AI agent platforms, with tools such as calendar booking and order checks;
 - Odoo 15.0 or 18.0.
 
-## Where VoiceML/TwiML Connector does more
+## Where VoiceML/TwiML connector does more
 
 Choose it if these matter to you:
 
@@ -223,7 +223,7 @@ Choose it if these matter to you:
 Oduist Connect is a broad suite, free to use since 2026-12-21: many providers, a
 softphone, SIP, IVR, WhatsApp and bridges into most Odoo apps, one module each.
 
-VoiceML/TwiML Connector is a smaller, free, community-driven connector for Odoo
+VoiceML/TwiML connector is a smaller, free, community-driven connector for Odoo
 [19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) and
 [20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0): calls and SMS on
 your own phones or a browser phone, call flows, queues, parking and conferences, the
