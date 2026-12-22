@@ -74,6 +74,14 @@ class ResUsers(models.Model):
         "Extensions",
         groups="voiceml_connector.group_voiceml_admin",
     )
+    voiceml_extension_id = fields.Many2one(
+        "voiceml.sip.credential",
+        "Extension",
+        domain="[('id', 'in', voiceml_extension_ids)]",
+        groups="voiceml_connector.group_voiceml_admin",
+        user_writeable=True,
+        help="The extension to ring in addition to this user's phone and browser.",
+    )
     voiceml_ring_timeout = fields.Integer(
         "Ring Timeout", default=20, user_writeable=True
     )
@@ -575,13 +583,38 @@ class ResUsers(models.Model):
         self.ensure_one()
         return bool(self.active and not self.share and company in self.company_ids)
 
+    def _voiceml_extension(self, company):
+        """The preferred callable extension of this user, if any."""
+        self.ensure_one()
+        credentials = self.sudo().voiceml_extension_ids.filtered(
+            lambda credential: credential.company_id == company
+            and credential._voiceml_sip_uri(company)
+        )
+        chosen = self.sudo().voiceml_extension_id
+        if chosen:
+            return (
+                chosen if chosen in credentials else self.env["voiceml.sip.credential"]
+            )
+        # With several extensions, an explicit choice is required; with one,
+        # there is no ambiguity about which device should ring.
+        return (
+            credentials[:1]
+            if len(credentials) == 1
+            else self.env["voiceml.sip.credential"]
+        )
+
     def _voiceml_reachable(self, company):
-        """Whether a call can ring this user in ``company``: phone or browser."""
+        """Whether a call can ring this user in ``company``: phone, browser or
+        extension."""
         self.ensure_one()
         return bool(
             self._voiceml_eligible(company)
             and not self._voiceml_dnd()
-            and (self.voiceml_phone or self._voiceml_browser_client(company))
+            and (
+                self.voiceml_phone
+                or self._voiceml_browser_client(company)
+                or self._voiceml_extension(company)
+            )
         )
 
     def _voiceml_browser_client(self, company):
@@ -649,6 +682,7 @@ class ResUsers(models.Model):
                 if colleague in busy
                 else "available",
                 "presence": colleague.im_status if "im_status" in colleague else "",
+                "extension": colleague._voiceml_extension(company).username or False,
                 "video": bool(video and colleague._voiceml_browser_client(company)),
             }
             for colleague in colleagues

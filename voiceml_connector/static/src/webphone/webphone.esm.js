@@ -3633,26 +3633,28 @@ export class Webphone extends Component {
         const query = this.state.entry.trim();
         const digits = query.replace(/\D/g, "");
         const byName = /\p{L}/u.test(query);
-        if (!byName) {
+        const byExtension = !byName && digits.length > 0;
+        if (!byName && !byExtension) {
             this.state.colleagueMatches = [];
-        }
-        if (!byName && digits.length < 3) {
             this.state.matches = [];
             return;
         }
         this.searchTimer = setTimeout(async () => {
-            const domain = /\p{L}/u.test(query)
+            const domain = byName
                 ? [["name", "ilike", query]]
                 : [["phone_sanitized", "ilike", digits]];
             try {
-                const matches = await this.orm.searchRead(
-                    "res.partner",
-                    [["phone_sanitized", "!=", false], ...domain],
-                    ["display_name", "phone_sanitized"],
-                    {limit: MATCHES, order: "name, id"}
-                );
-                // Colleagues are found by name only: their numbers are theirs
-                const colleagues = byName ? await this.findColleagues(query) : [];
+                const matches =
+                    byName || digits.length >= 3
+                        ? await this.orm.searchRead(
+                              "res.partner",
+                              [["phone_sanitized", "!=", false], ...domain],
+                              ["display_name", "phone_sanitized"],
+                              {limit: MATCHES, order: "name, id"}
+                          )
+                        : [];
+                const colleagues =
+                    byName || byExtension ? await this.findColleagues(query) : [];
                 if (!this.stopped && query === this.state.entry.trim()) {
                     this.state.matches = matches;
                     this.state.colleagueMatches = colleagues;
@@ -3665,24 +3667,35 @@ export class Webphone extends Component {
         }, SEARCH_DELAY);
     }
 
-    /** Colleagues by name; contacts are still shown should this fail. */
+    /** Colleagues and unassigned extensions; contacts survive a lookup failure. */
     async findColleagues(query) {
         try {
-            return await this.orm.silent.call("res.users", "voiceml_phone_colleagues", [
-                query,
+            const [colleagues, extensions] = await Promise.all([
+                this.orm.silent.call("res.users", "voiceml_phone_colleagues", [query]),
+                this.state.phase
+                    ? Promise.resolve([])
+                    : this.orm.silent
+                          .call("voiceml.sip.credential", "voiceml_phone_extensions", [
+                              query,
+                          ])
+                          .catch(() => []),
             ]);
+            return [...colleagues, ...extensions];
         } catch {
             return [];
         }
     }
 
-    /** A colleague found: call them, or during a call, send the call to them. */
+    /** A colleague or extension found: call it, or transfer to a colleague. */
     pickColleague(ev) {
         const userId = Number(ev.currentTarget.dataset.userId);
+        const extensionId = Number(ev.currentTarget.dataset.extensionId) || false;
         this.state.matches = [];
         this.state.colleagueMatches = [];
         this.state.entry = "";
-        if (this.state.phase) {
+        if (extensionId) {
+            this.callExtension(extensionId);
+        } else if (this.state.phase) {
             this.transferTo({userId});
         } else {
             this.callColleague(userId);
@@ -3729,11 +3742,15 @@ export class Webphone extends Component {
         }
         ev.preventDefault();
         const colleague = this.state.colleagueMatches.find((c) => this.canRing(c));
-        if (colleague && /\p{L}/u.test(this.state.entry)) {
+        if (colleague && (colleague.extensionId || /\p{L}/u.test(this.state.entry))) {
             this.state.colleagueMatches = [];
             this.state.matches = [];
             this.state.entry = "";
-            this.callColleague(colleague.id);
+            if (colleague.extensionId) {
+                this.callExtension(colleague.extensionId);
+            } else {
+                this.callColleague(colleague.id);
+            }
             return;
         }
         const [first] = this.state.matches;
@@ -4020,7 +4037,18 @@ export class Webphone extends Component {
         return this.dial(false, false, userId);
     }
 
-    async dial(value, leadId = false, userId = false, video = false) {
+    /** Call an extension without putting its SIP address in the browser. */
+    callExtension(extensionId) {
+        return this.dial(false, false, false, false, extensionId);
+    }
+
+    async dial(
+        value,
+        leadId = false,
+        userId = false,
+        video = false,
+        extensionId = false
+    ) {
         if (this.session || this.dialing) {
             this.notification.add(_t("Finish the current call before dialing again."));
             return;
@@ -4035,24 +4063,33 @@ export class Webphone extends Component {
         if (this.state.status !== "registered" || !device) {
             return;
         }
-        if (!value && !userId) {
+        if (!value && !userId && !extensionId) {
             this.notification.add(_t("Enter a phone number."));
             return;
         }
         if (this.state.practice) {
             // Nothing is asked of Odoo: the practice call rings nobody
-            await this.connect(
-                device,
-                PRACTICE_TICKET,
-                userId ? _t("A colleague") : String(value).trim(),
-                {colleagueId: userId || false}
-            );
+            const remote = extensionId
+                ? _t("An extension")
+                : userId
+                  ? _t("A colleague")
+                  : String(value).trim();
+            await this.connect(device, PRACTICE_TICKET, remote, {
+                colleagueId: userId || false,
+                extensionId: extensionId || false,
+            });
             this.state.entry = "";
             return;
         }
         // A colleague is called from the browser, for the callback dials
         // numbers; so is a second line, consulted or dialed beside a held call
-        if (this.callsFromPhone && !userId && !this.other && !this.state.held) {
+        if (
+            this.callsFromPhone &&
+            !userId &&
+            !extensionId &&
+            !this.other &&
+            !this.state.held
+        ) {
             await this.callBack(value, leadId);
             return;
         }
@@ -4063,9 +4100,11 @@ export class Webphone extends Component {
             const authorized = await this.orm.call(
                 "voiceml.call",
                 "action_browser_call",
-                userId
-                    ? [false, false, userId, ...(video ? [true] : [])]
-                    : [String(value).trim(), leadId || false]
+                extensionId
+                    ? [false, false, false, false, extensionId]
+                    : userId
+                      ? [false, false, userId, ...(video ? [true] : [])]
+                      : [String(value).trim(), leadId || false]
             );
             if (!authorized) {
                 this.notification.add(_t("The browser phone is not set up."), {
@@ -4075,6 +4114,7 @@ export class Webphone extends Component {
             }
             await this.connect(device, authorized.ticket, authorized.to, {
                 colleagueId: authorized.colleague_id,
+                extensionId: authorized.extension_id,
                 video: Boolean(authorized.video),
             });
             this.state.entry = "";
@@ -4086,14 +4126,22 @@ export class Webphone extends Component {
     /**
      * Place the call a ticket authorizes. The platform routes it by the
      * token's application, which reads the ticket: `To` only names it, so an
-     * internal call sends "colleague".
+     * internal call sends "colleague" or "extension".
      */
-    async connect(device, ticket, remote, {colleagueId = false, video = false} = {}) {
+    async connect(
+        device,
+        ticket,
+        remote,
+        {colleagueId = false, extensionId = false, video = false} = {}
+    ) {
         if (this.stopped || this.device !== device) {
             return null;
         }
         const options = {
-            params: {To: colleagueId ? "colleague" : remote, Ticket: ticket},
+            params: {
+                To: extensionId ? "extension" : colleagueId ? "colleague" : remote,
+                Ticket: ticket,
+            },
         };
         let call = null;
         try {

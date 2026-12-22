@@ -64,6 +64,10 @@ class VoiceMLPhoneCall(models.Model):
     )
     # an internal call: the colleague it rings
     colleague_id = fields.Many2one("res.users", readonly=True)
+    # a direct extension call: the credential, never its SIP address in the browser
+    extension_id = fields.Many2one(
+        "voiceml.sip.credential", readonly=True, ondelete="cascade"
+    )
     state = fields.Selection(
         [
             ("ticket", "Ticket Issued"),
@@ -139,20 +143,28 @@ class VoiceMLPhoneCall(models.Model):
         record,
         colleague=None,
         video=False,
+        extension=None,
     ):
         # tickets that were never used, and rows of finished calls, go first
         self.search([("create_date", "<", fields.Datetime.now() - KEEP)]).unlink()
         ticket = secrets.token_urlsafe(24)
+        if extension:
+            remote = extension.username
+        elif colleague:
+            remote = colleague.name
+        else:
+            remote = destination
         self.create(
             {
                 "company_id": company.id,
                 "user_id": user.id,
-                "direction": "internal" if colleague else "outbound",
+                "direction": "internal" if colleague or extension else "outbound",
                 "colleague_id": colleague.id if colleague else False,
+                "extension_id": extension.id if extension else False,
                 "ticket": ticket,
                 "ticket_date": fields.Datetime.now(),
                 "destination": destination,
-                "remote": colleague.name if colleague else destination,
+                "remote": remote,
                 "video": video,
                 "caller_id": caller_id.phone,
                 "record_model_id": self.env["ir.model"]._get_id(record._name)
@@ -268,6 +280,8 @@ class VoiceMLPhoneCall(models.Model):
                     **self._always_recorded(),
                 )
             )
+        if self.extension_id:
+            return self._dial_extension(env, sid)
         if self.colleague_id:
             return self._dial_colleague(env, sid)
         events = signed("/voiceml/webhook/phone/status")
@@ -330,6 +344,41 @@ class VoiceMLPhoneCall(models.Model):
             record=self._recording_policy() == "always",
             recording_url=self._recording_url(),
             video=self.video and self.company_id._voiceml_phone_video(),
+        )
+
+    def _dial_extension(self, env, sid):
+        """Ring only the extension named by this ticket, without exposing its URI."""
+        extension = self.extension_id
+        uri = extension._voiceml_sip_uri(self.company_id)
+        if not uri:
+            return response(E("Hangup"))
+        user = extension.user_id
+        env["voiceml.call"]._voiceml_log(
+            self.company_id,
+            sid,
+            "internal",
+            False,
+            False,
+            user_id=self.user_id.id,
+            peer_user_id=user.id if user else False,
+        )
+        events = self.company_id._voiceml_signed_url("/voiceml/webhook/phone/status")
+        return response(
+            E(
+                "Dial",
+                E(
+                    "Sip",
+                    uri,
+                    statusCallback=events,
+                    statusCallbackEvent="initiated completed",
+                ),
+                timeout=user.voiceml_ring_timeout if user else 20,
+                action=self.company_id._voiceml_signed_url(
+                    "/voiceml/webhook/phone/dial"
+                ),
+                callerId=self.caller_id,
+                **self._always_recorded(),
+            )
         )
 
     def _is_video(self):

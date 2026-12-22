@@ -203,7 +203,7 @@ class VoiceMLWebhooks(http.Controller):
         recording_url=None,
         video=False,
     ):
-        """Ring ``user``: browser phone and phone, screening, voicemail.
+        """Ring ``user``: browser phone, SIP extension and phone, screening, voicemail.
 
         ``recording`` names the audio a recorded call keeps: ``recording``, or
         ``transfer_recording`` for the part after a transfer. ``caller_id``
@@ -223,7 +223,9 @@ class VoiceMLWebhooks(http.Controller):
             return self._voicemail(env, company, user)
         phone = not video and user.voiceml_phone
         identity = user._voiceml_browser_client(company.sudo())
-        if not (phone or identity):
+        extension = not video and user._voiceml_extension(company)
+        uri = extension._voiceml_sip_uri(company) if extension else False
+        if not (phone or identity or uri):
             return self._voicemail(env, company, user)
         screen = user.voiceml_screen and company._voiceml_signed_url(
             f"/voiceml/webhook/screen/{user.id}"
@@ -265,6 +267,8 @@ class VoiceMLWebhooks(http.Controller):
             )
         elif identity:
             legs.append(E("Client", identity, url=screen or None, **progress))
+        if uri:
+            legs.append(E("Sip", uri, url=screen or None, **progress))
         if phone:
             legs.append(E("Number", phone, url=screen or None, **progress))
         return response(E("Dial", *legs, **dial))
@@ -302,6 +306,10 @@ class VoiceMLWebhooks(http.Controller):
             identity = member._voiceml_browser_client(company)
             if identity:
                 legs.append(E("Client", identity, url=screen))
+            extension = member._voiceml_extension(company)
+            uri = extension._voiceml_sip_uri(company) if extension else False
+            if uri:
+                legs.append(E("Sip", uri, url=screen))
             if member.voiceml_phone:
                 legs.append(E("Number", member.voiceml_phone, url=screen))
         return response(E("Dial", *legs, timeout=number.ring_timeout, action=action))
