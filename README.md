@@ -2,7 +2,7 @@
 
 **A free, community-driven telephony connector for Odoo 20: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on [VoiceTel](https://voicetel.com) [VoiceML](https://voicetel.com/voiceml/).**
 
-This repository connects Odoo 20.0 Community to [VoiceML](https://voicetel.com/voiceml/), [VoiceTel](https://voicetel.com)'s Twilio-compatible voice and messaging platform. Calls to your numbers ring a user, a ring group, a spoken menu, a call-flow app or an AI voice agent; every call, recording, voicemail, transcript and text message is logged in Odoo against the contact. The code is written only to Twilio's documented TwiML, REST API and ConversationRelay contract, so the same modules and the same relay run unchanged against Twilio when the provider is switched in the settings. The browser phone runs the provider's own RTC SDK in the browser, the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js); the optional `voiceml_twilio_phone` add-on ships Twilio's.
+This repository connects Odoo 20.0 Community to [VoiceML](https://voicetel.com/voiceml/), [VoiceTel](https://voicetel.com)'s Twilio-compatible voice and messaging platform. Calls to your numbers ring a user or a ring group, wait in a queue, or go to a spoken menu, a call-flow app or an AI voice agent; every call, recording, voicemail, transcript and text message is logged in Odoo against the contact. The code is written only to Twilio's documented TwiML, REST API and ConversationRelay contract, so the same modules and the same relay run unchanged against Twilio when the provider is switched in the settings. The browser phone runs the provider's own RTC SDK in the browser, the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js); the optional `voiceml_twilio_phone` add-on ships Twilio's.
 
 Each Odoo version has its own branch: [`20.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) for Odoo 20 and [`19.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) for Odoo 19. The first two numbers of a module's version are the Odoo version, and the rest is the same release of the connector on both.
 
@@ -10,7 +10,7 @@ Each Odoo version has its own branch: [`20.0`](https://github.com/voicetel/voice
 [![Odoo 19.0](https://img.shields.io/badge/also%20for-Odoo%2019.0-lightgrey)](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0)
 ![Python](https://img.shields.io/badge/relay-python%20%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
-![Tests](https://img.shields.io/badge/tests-324%20Odoo%20%2B%20194%20browser%20%2B%20222%20relay-brightgreen)
+![Tests](https://img.shields.io/badge/tests-336%20Odoo%20%2B%20195%20browser%20%2B%20222%20relay-brightgreen)
 ![Calling](https://img.shields.io/badge/calling-PSTN%20%2B%20WebRTC-blue)
 ![Messaging](https://img.shields.io/badge/messaging-SMS%20%2B%20MMS-blue)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
@@ -95,7 +95,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 
 ### Inbound call routing
 
-- Each number routes to one destination: a **user**, a **ring group**, a **spoken menu**, an **app** or an **AI agent**.
+- Each number routes to one destination: a **user**, a **ring group**, a **queue**, a **spoken menu**, an **app** or an **AI agent**.
 - **Call screening:** the user hears who is calling and presses 1 to accept, so a mobile's own voicemail never takes the call.
 - **Ring groups** ring up to ten members at once; the first to answer takes the call, and every member can see the call and its voicemail.
 - **Spoken menus** built in Odoo: a welcome message and one option per key (dial a user, dial a number, open a submenu, hang up).
@@ -136,7 +136,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 ### 📠 SIP
 
 - **Domains, extensions, IP access, trunking and BYOC** of the account are loaded into Odoo, on demand or by schedule, and changed from it.
-- **New Extension** gives a user a desk phone or softphone line in one step. Its password is shown once and never stored.
+- **New Extension** creates, in one step, the extension a user's desk phone or softphone registers with at the provider. Its password is shown once and never stored. On VoiceML a user's preferred extension rings with their phone and browser, the panel can call an extension, and **Route Calls to Odoo** on a domain routes a desk phone's own calls through Odoo and logs them; see [SIP](docs/sip.md).
 - See [SIP](docs/sip.md).
 
 ### Call log, recordings and transcripts
@@ -185,7 +185,7 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 
 Read these before deploying. The full list is in [`docs/limitations.md`](docs/limitations.md).
 
-- **SIP is managed, not used by Odoo's own calls.** Domains, credentials, extensions, IP access, trunking and BYOC are loaded from the account and changed from Odoo ([SIP](docs/sip.md)). A call to a user does not ring their extension, calls placed from a desk phone are not in Odoo's log, and a phone is not provisioned from Odoo: you enter the extension and its password in it. The browser phone needs no SIP settings; it dials phone numbers, and colleagues by name.
+- **SIP calling is VoiceML only, and phones are not provisioned.** Domains, credentials, extensions, IP access, trunking and BYOC are loaded from the account and changed from Odoo on both providers ([SIP](docs/sip.md)). On VoiceML a user's preferred extension rings with their phone and browser, and a desk phone's calls go through Odoo once its domain has **Route Calls to Odoo**. You enter the extension and its password in the phone yourself, and Odoo's calls do not go out over a BYOC trunk. The browser phone needs no SIP settings.
 - **Browser recording has no pause**, and the only notice to the other party is the optional tone, which is not sent on Twilio. Check the law where you and your callers are before recording.
 - **Conferencing is bounded and host-controlled.** Up to ten participants; the host's departure ends the room, a guest's does not. A host who never joins is cleaned up after five minutes, and an ignored browser invitation expires after two minutes. Participant controls and audio stay in the tab with the phone.
 - **Inbound queues are bounded.** Queues hold 1 to 5000 callers and wait 5 to 600 seconds; full or agentless queues take the fallback. Pickup uses call-specific REST dequeue to the selected agent's browser; the first agent wins and the provider's Dial timeout owns the ringing result. Transfer is to a phone number or to a colleague, blind or after a consultation; the call on hold and the consultation must be in the same tab, the one with the phone. The panel holds two calls at most, the call on screen and one other; on Twilio, one call on hold per user, and no switching between two live calls. A parked call waits three minutes, then rings the user who parked it.
@@ -290,24 +290,27 @@ Installing creates four groups, two technical users, the scheduled jobs and the 
 
 ## ⚙️ Configure the connector
 
-Everything is configured per company. This is the order that works on a new installation; each step is described in [`docs/configuration.md`](docs/configuration.md).
+Everything is configured per company. This is the order that works on a new installation. The numbers are those of the sections of [`docs/configuration.md`](docs/configuration.md), where each step is described; the sections left out here are optional.
 
 | Step | Where | What |
 | --- | --- | --- |
-| 1. Account | **Settings › VoiceML** | Provider (VoiceML or Twilio), API host, Account SID, API key |
-| 2. Sync | **Sync Account** button | Pulls numbers, caller IDs and apps from the account, and loads its SIP configuration |
-| 3. Users | **My Preferences › VoiceML** | Each user's phone (E.164), ring timeout, screening, caller ID, voicemail greeting |
-| 4. Numbers | **VoiceML › Configuration › Numbers** | One destination per number; saving pushes the voice, status and SMS URLs to the provider |
-| 5. Browser phone | **Settings › VoiceML › Browser Phone**, then the user's form | **Browser Phone**, a Signing Key SID and Secret, a TwiML App SID (or none, to have one created), **Route Browser Calls to Odoo**; **Ring Browser Phone** on each user who should be rung in the browser; optionally **Video Calls Between Colleagues** (VoiceML). On a Twilio company, install `voiceml_twilio_phone` too |
-| SIP (optional) | **VoiceML › Configuration › SIP**, and **SIP Configuration** in **Settings › VoiceML** | Domains, extensions, credential lists, IP access, trunking and BYOC of the account; see [SIP](docs/sip.md) |
-| 6. SMS | **Settings › VoiceML › SMS** | Send SMS via VoiceML, default sending number |
-| 7. AI agents | **Settings › VoiceML › AI Voice Agent**, then **Agents** | Relay URL, model endpoint and key; then each agent's prompt, greeting, tools, handoff targets and calling window |
+| [1. Account](docs/configuration.md#1-account) | **Settings › VoiceML** | Provider (VoiceML or Twilio), API host, Account SID, API key |
+| [2. Sync](docs/configuration.md#2-sync-the-account) | **Sync Account** button | Pulls numbers, caller IDs and apps from the account, and loads its SIP configuration |
+| [3. Users](docs/configuration.md#3-users) | **My Preferences › VoiceML** | Each user's phone (E.164), ring timeout, screening, caller ID, voicemail greeting |
+| [4. Numbers](docs/configuration.md#4-numbers) | **VoiceML › Configuration › Numbers** | One destination per number; saving pushes the voice, status and SMS URLs to the provider |
+| [5. Caller IDs](docs/configuration.md#5-caller-ids) | **VoiceML › Configuration › Caller IDs** | **Make Default** on the caller ID that outgoing calls present, unless each user chooses their own |
+| [7. Browser phone](docs/configuration.md#7-the-browser-phone) | **Settings › VoiceML › Browser Phone**, then the user's form | **Browser Phone**, a Signing Key SID and Secret, a TwiML App SID (or none, to have one created), **Route Browser Calls to Odoo**; **Ring Browser Phone** on each user who should be rung in the browser; optionally **Video Calls Between Colleagues** (VoiceML). On a Twilio company, install `voiceml_twilio_phone` too |
+| [8. SIP](docs/configuration.md#8-sip) (optional) | **VoiceML › Configuration › SIP**, and **SIP Configuration** in **Settings › VoiceML** | Domains, extensions, credential lists, IP access, trunking and BYOC of the account; see [SIP](docs/sip.md) |
+| [9. SMS](docs/configuration.md#9-sms) | **Settings › VoiceML › SMS** | Send SMS via VoiceML, default sending number |
+| [10. AI agents](docs/configuration.md#10-ai-voice-agents) | **Settings › VoiceML › AI Voice Agent**, then **Agents** | Relay URL, model endpoint and key; then each agent's prompt, greeting, tools, handoff targets and calling window |
 
 | Group | Can |
 | --- | --- |
 | VoiceML / User | Use click-to-call and the browser phone, see their own calls, set their own phone and greeting, place AI calls |
-| VoiceML / Administrator | The above for all users, plus numbers, apps, menus, caller IDs, **Ring Browser Phone**, agents and SIP |
-| Settings (system administrator) | Everything, plus the API key, the browser phone's signing key and the language model key |
+| VoiceML / Administrator | See every call, and manage numbers, apps, caller IDs, menus, queues, agents and SIP under **VoiceML › Configuration** |
+| System administrator | Everything, with all of **Settings › VoiceML** (the account and its keys, **Sync Account**, the browser phone) and, on the user form, each user's phone and **Ring Browser Phone** |
+
+**Settings › VoiceML** opens for system administrators only; see [Who can configure what](docs/configuration.md#who-can-configure-what).
 
 <a id="deploy-the-relay"></a>
 

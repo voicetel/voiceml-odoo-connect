@@ -64,9 +64,9 @@ The same block holds **Record Browser Calls** and **Tone When Recording Starts**
 On a Twilio company, install `voiceml_twilio_phone` as well; see
 [On a Twilio company](#on-a-twilio-company).
 
-**Settings › Users › VoiceML** on a user's record (VoiceML administrators): select
-**Ring Browser Phone** for calls to the user to ring the browser. It is specific to the
-company; see [Calls to a user](#calls-to-a-user).
+**Settings › Users › VoiceML** on a user's record (a VoiceML administrator who may edit
+users): select **Ring Browser Phone** for calls to the user to ring the browser. It is
+specific to the company; see [Calls to a user](#calls-to-a-user).
 
 The user needs an open Odoo tab and browser microphone permission. The phone icon
 appears in the top-right corner for every VoiceML user, and shows **Ready** once the
@@ -150,12 +150,12 @@ other value clears the field. While it is in force the button is red and pressed
 the panel shows "Do not disturb: nothing rings you." The registration answer carries
 `dnd_until` while it is in force, so the panel shows it again after a page reload.
 
-The field is also on the user's form (**VoiceML** tab, for administrators) and in the
-user's own preferences, where any date and time can be set. A time in the past is not in
-force. While it is in force, nothing rings the user: calls to them go to their voicemail
-(a closed number's business hours still come first), ring groups pass them by, and a
-transfer to them, an agent's handoff to them and a colleague's call to them are refused;
-their browser phone is not rung. See [Call routing](call-routing.md#to-a-user).
+The field is also on the user's form (**VoiceML** tab, for whoever may edit users) and
+in the user's own preferences, where any date and time can be set. A time in the past is
+not in force. While it is in force, nothing rings the user: calls to them go to their
+voicemail (a closed number's business hours still come first), ring groups pass them by,
+and a transfer to them, an agent's handoff to them and a colleague's call to them are
+refused; their browser phone is not rung. See [Call routing](call-routing.md#to-a-user).
 
 ### Tabs
 

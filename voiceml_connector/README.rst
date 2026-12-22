@@ -163,9 +163,10 @@ Numbers
 -------
 
 Each number routes to one destination — a user, a ring group (at most
-ten members), a spoken menu, an app or an AI agent — and can **Record
-User Calls**, apply **Business Hours** to calls for its user, **Create a
-Record From Calls**, and answer inbound SMS into a configured record.
+ten members), a queue, a spoken menu, an app or an AI agent — and can
+**Record User Calls**, apply **Business Hours** to calls for its user,
+**Create a Record From Calls**, and answer inbound SMS into a configured
+record.
 
 Browser phone
 -------------
@@ -199,19 +200,19 @@ providers):
   company that records every browser call (**Always**) is not offered
   it.
 
-**Ring Browser Phone** on a user (VoiceML administrators, per company)
-makes calls to that user ring their browser too. **Do Not Disturb
-Until** on a user (or in their own preferences) stops anything ringing
-them until that time. See ``docs/browser-phone.md``.
+**Ring Browser Phone** on a user (VoiceML administrators who may edit
+users, per company) makes calls to that user ring their browser too.
+**Do Not Disturb Until** on a user (or in their own preferences) stops
+anything ringing them until that time. See ``docs/browser-phone.md``.
 
 Usage
 =====
 
 - **Numbers**: route each synced number to one destination — a user
   (ring their own phone, with optional screening and voicemail), a ring
-  group (several users at once), a spoken menu, an app (markup / Python
-  / method call flow), or an AI agent. A number with no destination
-  answers with a polite message.
+  group (several users at once), a queue, a spoken menu, an app (markup
+  / Python / method call flow), or an AI agent. A number with no
+  destination answers with a polite message.
 - **Browser phone**: a phone icon in the web client registers with the
   provider's RTC SDK and dials phone numbers, answers, mutes, sends
   DTMF, holds and resumes (in the call on VoiceML, through a hold queue
