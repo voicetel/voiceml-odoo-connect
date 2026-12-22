@@ -234,8 +234,10 @@ def fetch(company, url, message_sid, declared_type=None, remaining=MAX_MEDIA_BYT
     path are fetched. Redirects are followed only to that exact resource;
     cross-host and path-changing redirects are refused before another request.
     Downloads are bounded by ``remaining`` bytes, including chunked responses.
-    Provider 400/404/410 responses are permanent misses; other failures roll
-    back the webhook so the provider can retry it.
+    Provider 400/401/403/404/410 responses are permanent misses; other
+    failures roll back the webhook so the provider can retry it. Authentication
+    and permission failures (401/403) are permanent: retrying with the same
+    credentials will never succeed.
     """
     sid = _media_sid(company, url, message_sid)
     if not sid:
@@ -249,7 +251,7 @@ def fetch(company, url, message_sid, declared_type=None, remaining=MAX_MEDIA_BYT
         if downloaded is None:
             return None
     except (UserError, voiceml.VoiceMLError) as exc:
-        if _status(exc) in (400, 404, 410):
+        if _status(exc) in (400, 401, 403, 404, 410):
             return None
         raise MediaRetry("Inbound media is temporarily unavailable") from exc
     except httpx.TransportError as exc:
