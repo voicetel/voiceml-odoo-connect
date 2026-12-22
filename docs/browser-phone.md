@@ -1148,113 +1148,106 @@ entry, so it never appears in Recent, card `history` or **VoiceML › Calls**.
 
 ## Call activities
 
-The **Activities** tab lists the user's own call activities, and calls from them. It
-works the same on both providers.
+The **Activities** tab works on Odoo activities on both providers. How to filter, call,
+reschedule and complete them is in [Call activities](user-guide.md#call-activities);
+limits in [Known limitations](limitations.md#the-numbers).
 
 ### Which activities are listed
 
-`res.users.voiceml_phone_activities()` answers the activities assigned to the current
-user whose type is of the **Phonecall** category (Odoo's **Call** type, and any other
-type of that category), on any record, at most 50, by due date. A user without the
-VoiceML User group gets `[]`. Each is
-`{id, summary, note, date, state, res_model, res_id, res_name, number}`: `summary` is
-the activity's summary, or the type's name without one; `state` is Odoo's `overdue`,
-`today` or `planned`.
-
-The tab reads the list each time it opens, and again after a reschedule or a done. Three
-filters, **Overdue**, **Today** (the default) and **Upcoming**, each with its count,
-show the activities of that state. Each activity shows its summary, its record's name
-and its due date; clicking it opens the record. With none, the filter says "No call
-activities here." The tab is not shown during a call.
+`res.users.voiceml_phone_activities()` searches `mail.activity` for `user_id` equal to
+the user and `activity_type_id.category` equal to `"phonecall"`, ordered by
+`date_deadline, id` and limited to `MAX_ACTIVITIES` (50); non-VoiceML users get `[]`.
+Each item is `{id, summary, note, date, state, res_model, res_id, res_name, number}`:
+`summary` defaults to the activity type's name, `note` is plain text cut to 200
+characters, `date` is `date_deadline` as an ISO date string and `state` is Odoo's
+`overdue`/`today`/`planned`. `number` is `_voiceml_activity_number(record)` of the
+target record, set to `""` if the record is missing or its read raises `AccessError`
+(which disables **Call**). The list is re-read on tab open and after a reschedule or
+done, and the tab is hidden during a call.
 
 ### Calling from an activity
 
-**Call** dials the number of the activity's record: its own `phone_sanitized`, `mobile`
-or `phone` that Odoo can put in E.164 form, in that order, else the `phone_sanitized` of
-its `partner_id`. Without one, or on a record the user may not read, **Call** is
-disabled. Calling from an activity on a lead (`crm.lead`) makes the lead the call's
-record, as the lead's own **Call** button does, so the call is logged on it.
+`_voiceml_activity_number` takes the first non-empty of the record's `phone_sanitized`,
+`mobile` or `phone` that formats (via `_phone_format` where the model has it) to an
+E.164 number, else `partner_id.phone_sanitized`. An activity on a `crm.lead` passes
+`lead_id`, so the call logs on the lead like its own **Call** button.
 
 ### Rescheduling
 
-**Reschedule** (the calendar icon) shows a date, the current due date to begin with;
-**Save** calls `voiceml_phone_activity_reschedule(activity_id, date)`, which sets the
-new due date. A date it cannot read is refused: "Choose the new date."
+`voiceml_phone_activity_reschedule(activity_id, date)` sets `date_deadline` to
+`fields.Date.to_date(date)` and returns `True`; an unreadable date raises
+`UserError("Choose the new date.")`.
 
 ### Marking it done
 
-**Mark as done** (the check mark) opens a form: what came of the call ("What came of the
-call"), **Add the call's summary** and **Plan a follow-up to-do for tomorrow**. **Done**
-calls `voiceml_phone_activity_done(activity_id, result, add_summary, follow_up)`:
+`voiceml_phone_activity_done(activity_id, result="", add_summary=False, follow_up=False)`
+returns `True` and finishes via `activity.action_feedback` (as chatter **Mark Done**,
+archiving the activity and posting the feedback):
 
-- **The feedback** is the text typed, trimmed and at most 2,000 characters. With **Add
-  the call's summary**, Odoo adds the summary of the latest call with the activity's
-  number that has one: a call of the current company, from or to that number, that the
-  user may read. Without such a call nothing is added.
-- **A follow-up** is a **To-Do** activity on the same record, for the user, due
-  tomorrow, with the summary "Follow up on the call".
-- **Done** is Odoo's own activity feedback (`action_feedback`): the activity is marked
-  done and kept archived, and the feedback is posted on the record with it, as **Mark
-  Done** in the chatter does.
+- `feedback` is `result.strip()[:MAX_NOTE]` (2,000 characters). With `add_summary`, if a
+  readable `voiceml.call` in the current company has `summary` set and `from_number` or
+  `to_number` equal to `_voiceml_activity_number(record)` (newest first, `limit=1`), its
+  `summary` is appended after a blank line.
+- With `follow_up` it schedules a `"mail.mail_activity_data_todo"` on the same record
+  for the current user due `context_today` + one day, summarised "Follow up on the
+  call".
 
-`voiceml_phone_activity_reschedule` and `voiceml_phone_activity_done` act only on an
-activity that exists, is assigned to the current user and has a type of the
-**Phonecall** category. Anything else is refused: "This is not one of your call
-activities."
+Both methods call `_voiceml_call_activity(activity_id)` first, which raises
+`AccessError` for non-VoiceML users ("Only VoiceML users have call activities.") and for
+an id that does not exist, is assigned to another user or is not of category
+`"phonecall"` ("This is not one of your call activities.").
 
 ## Practice mode
 
-Practice replaces the panel's phone with a simulated one, for training. It needs no
-provider account, no token and no setup, and is the same on both providers. Every
-VoiceML user may use it, also in a company whose browser phone is not set up: the
-registration answers `practice: true` to every VoiceML user.
+Practice replaces the panel's `Device` with a simulated one, on both providers and with
+no provider account, token or setup. Every VoiceML user gets `practice: true` in
+registration, even in a company without a browser phone. How to practise and what the
+user sees are in [Practising](user-guide.md#practising).
 
 ### Starting and leaving
 
-- **Practice with a simulated phone** (the graduation cap in the [header](#the-header)),
-  or **Practice** in a panel that says the browser phone is not set up, starts it. The
-  panel releases its `Device`, so calls to the user no longer ring this browser, and
-  registers a simulated device instead: the `practice` entry of the SDK registry,
-  `static/src/webphone/practice.esm.js`. It loads no provider SDK, uses no token Odoo
-  signed, and its calls do not use the microphone.
-- While it is on, the panel shows "Practice: calls are simulated and reach nobody.
-  Nothing is logged." with **Incoming call** and **Leave practice**, and the systray
-  icon shows a **Practice** badge.
-- **Leave practice**, or the header button again, releases the simulated device and
-  signs the real phone in again with a new registration, as **Reconnect** does. In a
-  company without a browser phone the panel says again that it is not set up.
-- Switching either way is refused while a call is on screen, waiting or on hold: "Finish
-  the current call before switching."
-- Practice is kept in the page only. A reload starts with the real phone.
-- Practice runs in the tab that holds the phone. The [other tabs](#several-tabs) have no
-  practice button; they say "The tab with the phone is practising: calls to you do not
-  ring in this browser.", show its practice calls, and do not dial their **Call**
-  buttons through it. Where the tabs share the phone, no tab of this browser rings for
-  calls to the user while it is on. A tab that takes the phone over with **Use this
-  tab** ends the practice, which is refused during a practice call.
+Starting releases the real `Device` (so calls to the user stop ringing this browser) and
+registers the `practice` entry of the SDK registry
+(`static/src/webphone/practice.esm.js`): it loads no provider SDK bundle, uses no
+Odoo-signed token and opens no microphone. Leaving releases the simulated device and
+re-registers the real phone with a fresh registration, as **Reconnect** does (or shows
+not-set-up again).
+
+- Switching either way is refused while a call is on screen, waiting or on hold ("Finish
+  the current call before switching."). State is kept in page memory only; a reload
+  starts with the real phone.
+- Practice runs only in the [tab holding the phone](#several-tabs): no other tab has a
+  practice button, while sharing is active no tab of this browser rings for calls to the
+  user, and **Use this tab** takeover ends practice (refused during a practice call).
+  How other tabs display practice is in [Several tabs](#a-following-tab).
 
 ### Calls in practice
 
-| What                                                                                                                                               | In practice                                                                                                                                                                          |
-| -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| An outgoing call: the keypad, the dial field's search, the recent calls, the favourites, the number card, a conversation, an activity, a colleague | Rings after a moment and is answered about two seconds after it was placed. Odoo issues no ticket (`action_browser_call` is not called); the number is still put in E.164 form first |
-| The **Call** button on phone fields                                                                                                                | The same, while the panel is in practice. In another tab of this browser the button places its own click-to-call by callback, a real call                                            |
-| A call to a colleague                                                                                                                              | Rings nobody; the caller card shows "A colleague"                                                                                                                                    |
-| **Incoming call** ("Simulate an incoming call")                                                                                                    | A practice caller, `+15005550006` (the platform's test number), rings the panel, to answer or reject. During a call it is a [call waiting](#a-call-waiting)                          |
-| Mute, tones, hold                                                                                                                                  | As on a real call. Hold is in the call, as on VoiceML, on both providers; tones reach nobody but are shown under the caller card                                                     |
-| Two lines and consulting                                                                                                                           | [Hold and answer](#hold-and-answer), [Hold and dial](#hold-and-dial-voiceml), switching lines, [Consult](#consult) and [coming back](#coming-back) work as on a real call            |
-| Transfer, to a number or a colleague                                                                                                               | Says "Practice: the call would be transferred now." and ends the practice call                                                                                                       |
-| The attended transfer's join                                                                                                                       | Says "Practice: the two calls would be joined now." and ends both practice calls                                                                                                     |
-| Parking, recording, calls from the user's phone                                                                                                    | Off: no **Parked** tab, no **Park** or **Record** button, no **Place calls from your phone**                                                                                         |
-| A conference                                                                                                                                       | Not available: **Start a conference** is disabled                                                                                                                                    |
-| The call log                                                                                                                                       | Nothing is logged: no `voiceml.call`, no `voiceml.phone.call`, no chatter note. Practice calls are not in **Recent** or **VoiceML › Calls**                                          |
+Simulated calls run entirely in the page; no provider or ticket RPC is involved:
 
-The rest of the panel works on real records. The caller card, the messages, the number
-card and the activities read them with the user's rights, and what the user does there
-is real: rescheduling or marking an activity done, logging a call by hand and Do Not
-Disturb change the records as they do outside practice. A text is the exception: a reply
-written in a conversation is not sent ("Practice: the text would be sent now.").
-Practice keeps the user's own favourites, and shows their Do Not Disturb.
+- **Outgoing calls** never call `action_browser_call`, so they create no
+  `voiceml.phone.call` row, no `voiceml.call` and no chatter note and never enter
+  **Recent** or **VoiceML › Calls**. Numbers are still formatted to E.164 first; a
+  simulated call rings after a moment and auto-answers about two seconds in. A practice
+  call to a colleague shows "A colleague" on the caller card. A **Call** button on a
+  phone field in _another_ tab places a real click-to-call callback.
+- **Simulated incoming call** rings `+15005550006` (the platform's test number), to
+  answer or reject, or as a [call waiting](#a-call-waiting) during a call.
+- **Controls that work:** mute, tones and in-call hold (VoiceML-style `call.hold()`
+  behaviour on both providers), plus [Hold and answer](#hold-and-answer),
+  [Hold and dial](#hold-and-dial-voiceml), switching, [Consult](#consult) and
+  [coming back](#coming-back). Tones display under the caller card without sound
+  reaching anyone.
+- **Simulated hand-offs:** transfer reports "Practice: the call would be transferred
+  now." and ends the practice call; the attended join reports "Practice: the two calls
+  would be joined now." and ends both practice calls. Parking, recording and calls from
+  the user's phone are off (no **Parked** tab, **Park** or **Record**), and **Start a
+  conference** is disabled.
+- **Real data, except texts.** The caller card, conversations, number card and
+  activities still read and write real records under the user's rights (activity
+  completion, rescheduling, manual call logging and Do Not Disturb all persist), and
+  favourites are real. Only sending a text is held back ("Practice: the text would be
+  sent now.").
 
 ## Mini phone
 
