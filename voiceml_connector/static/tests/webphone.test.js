@@ -439,6 +439,73 @@ test("a call that cannot start is reported and leaves the phone free", async () 
     expect.verifySteps([`ticket:${DESTINATION}:false`, "notify:warning"]);
 });
 
+test("a call Odoo refuses says why once, places no callback and leaves the phone free", async () => {
+    const REFUSAL = "This number may not be called.";
+    const SHOWN = `.modal:contains(${REFUSAL})`;
+    mockPhone();
+    onRpc("has_group", () => true);
+    let refused = true;
+    onRpc("voiceml.call", "action_browser_call", ({args}) => {
+        if (refused) {
+            expect.step("refused");
+            throw makeServerError({message: REFUSAL});
+        }
+        expect.step(`ticket:${args[0]}:${args[1]}`);
+        return {ticket: TICKET, to: DESTINATION};
+    });
+    await mountPartner();
+    const phone = await mountRegistered();
+    const notifications = mockNotifications(phone);
+    // The refusal is Odoo's to show, as for any request it refuses
+    expect.errors(2);
+    phone.state.entry = DESTINATION;
+    await phone.dialEntry();
+    await waitFor(SHOWN);
+    expect(".modal").toHaveCount(1);
+    await contains(".modal button:contains(Close)").click();
+    await until(gone(".modal"));
+    expect(phone.dialing).toBe(false);
+    expect(phone.session).toBe(null);
+    // What was typed is still there to correct
+    expect(phone.state.entry).toBe(DESTINATION);
+    // A record's Call button: the refusal is the answer, and no callback follows
+    await contains(".o_field_phone_voiceml").click();
+    await waitFor(SHOWN);
+    expect(".modal").toHaveCount(1);
+    await contains(".modal button:contains(Close)").click();
+    await until(gone(".modal"));
+    expect(phone.dialing).toBe(false);
+    expect(notifications.shown).toBe(0);
+    expect.verifyErrors([REFUSAL, REFUSAL]);
+    expect.verifySteps(["refused", "refused"]);
+    refused = false;
+    await contains(".o_field_phone_voiceml").click();
+    await waitFor(REMOTE);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
+test("a call the device cannot start from a Call button is told once, with no callback", async () => {
+    mockPhone();
+    onRpc("has_group", () => true);
+    await mountPartner();
+    const phone = await mountRegistered();
+    const notifications = mockNotifications(phone);
+    const connect = phone.device.connect;
+    phone.device.connect = async () => {
+        throw new Error("no microphone");
+    };
+    await contains(".o_field_phone_voiceml").click();
+    await until(() => notifications.shown === 1 && !phone.dialing);
+    expect(phone.session).toBe(null);
+    expect(".modal").toHaveCount(0);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, "notify:warning"]);
+    phone.device.connect = connect;
+    await contains(".o_field_phone_voiceml").click();
+    await waitFor(REMOTE);
+    expect(notifications.shown).toBe(1);
+    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+});
+
 test("a call error clears the call and a lost connection takes the phone offline", async () => {
     mockPhone();
     const phone = await mountRegistered();
@@ -814,6 +881,128 @@ test("the dial field finds contacts by name, Enter dials, favorites have a tab",
         `ticket:${DESTINATION}:false`,
         `connect:${TICKET}`,
     ]);
+});
+
+const FIELD = `${MENU} input[aria-label='Name or number to call']`;
+const BACKSPACE = `${MENU} .o_voiceml_keypad button:has(.fa-long-arrow-left)`;
+const TESS = {id: 2, display_name: "Tess Other", phone_sanitized: CALLER};
+const TEST = {id: 1, display_name: "Test Contact", phone_sanitized: DESTINATION};
+const extension = (id, name) => ({
+    id,
+    extensionId: id,
+    key: `extension:${id}`,
+    name,
+    username: name,
+    domain: "sip.example.com",
+    status: "available",
+});
+
+/**
+ * A directory whose answer depends on the text searched for. The search of
+ * `slow` is answered only once the test releases it, however long that takes.
+ */
+function mockDirectory(slow) {
+    const contacts = {T: [TEST], Test: [TEST], Tes: [TESS, TEST]};
+    const extensions = {101: [extension(91, "101")], 10: [extension(90, "100")]};
+    const release = Promise.withResolvers();
+    onRpc("res.partner", "search_read", async ({kwargs}) => {
+        const [, [, , text]] = kwargs.domain;
+        if (text === slow) {
+            await release.promise;
+        }
+        return contacts[text] || [];
+    });
+    onRpc("res.users", "voiceml_phone_colleagues", () => []);
+    onRpc("voiceml.sip.credential", "voiceml_phone_extensions", async ({args}) => {
+        if (args[0] === slow) {
+            await release.promise;
+        }
+        return extensions[args[0]] || [];
+    });
+    return release.resolve;
+}
+
+test("after the keypad's Backspace, Enter dials no contact found before it", async () => {
+    mockPhone();
+    const release = mockDirectory("Tes");
+    const phone = await mountRegistered();
+    const notifications = mockNotifications(phone);
+    await contains(FIELD).edit("Test", {confirm: false});
+    await waitFor(`${MENU} .o_voiceml_matches li:contains(Test Contact)`);
+    await contains(BACKSPACE).click();
+    expect(phone.state.entry).toBe("Tes");
+    // The shorter text has not been searched yet: only the text is there to dial
+    await contains(FIELD).press("Enter");
+    await until(() => notifications.shown === 1);
+    expect(phone.session).toBe(null);
+    expect.verifySteps(["notify:info"]);
+    // Once it has, Enter dials the first contact found for it
+    release();
+    await waitFor(`${MENU} .o_voiceml_matches li:contains(Tess Other)`);
+    await contains(FIELD).press("Enter");
+    await waitFor(REMOTE);
+    expect.verifySteps([`ticket:${CALLER}:false`, `connect:${TICKET}`]);
+});
+
+test("after Backspace to nothing, no contact is left to dial", async () => {
+    mockPhone();
+    mockDirectory();
+    const phone = await mountRegistered();
+    const notifications = mockNotifications(phone);
+    await contains(FIELD).edit("T", {confirm: false});
+    await waitFor(`${MENU} .o_voiceml_matches li:contains(Test Contact)`);
+    await contains(BACKSPACE).click();
+    await until(gone(`${MENU} .o_voiceml_matches`));
+    await contains(FIELD).press("Enter");
+    await until(() => notifications.shown === 1);
+    expect(phone.session).toBe(null);
+    expect.verifySteps(["notify:info"]);
+});
+
+test("an extension found for a longer number is not called once a digit is deleted", async () => {
+    mockPhone();
+    const release = mockDirectory("10");
+    const phone = await mountRegistered();
+    const found = (name) => `${MENU} .o_voiceml_colleague_matches li:contains(${name})`;
+    await contains(FIELD).edit("101", {confirm: false});
+    await waitFor(found("101"));
+    // With the keyboard, and Enter before the shorter number is searched
+    await contains(FIELD).press("Backspace");
+    expect(phone.state.entry).toBe("10");
+    await contains(FIELD).press("Enter");
+    await waitFor(REMOTE);
+    expect(phone.session.customParameters.To).toBe(DESTINATION);
+    expect.verifySteps(["ticket:10:false", `connect:${TICKET}`]);
+    phone.session.emit("disconnect");
+    await until(gone(REMOTE));
+    // And after: the extension the shorter number finds
+    release();
+    await contains(FIELD).edit("101", {confirm: false});
+    await waitFor(found("101"));
+    await contains(FIELD).press("Backspace");
+    await waitFor(found("100"));
+    await contains(FIELD).press("Enter");
+    await waitFor(REMOTE);
+    expect(phone.session.customParameters.To).toBe("extension");
+    expect.verifySteps(["ticket for extension:90", `connect:${TICKET}`]);
+});
+
+test("Enter while a longer text is being searched dials no contact of the shorter", async () => {
+    mockPhone();
+    const release = mockDirectory("Tesla");
+    const phone = await mountRegistered();
+    const notifications = mockNotifications(phone);
+    await contains(FIELD).edit("Tes", {confirm: false});
+    await waitFor(`${MENU} .o_voiceml_matches li:contains(Tess Other)`);
+    await contains(FIELD).press("l");
+    await contains(FIELD).press("a");
+    expect(phone.state.entry).toBe("Tesla");
+    await contains(FIELD).press("Enter");
+    await until(() => notifications.shown === 1);
+    expect(phone.session).toBe(null);
+    release();
+    await until(gone(`${MENU} .o_voiceml_matches`));
+    expect.verifySteps(["notify:info"]);
 });
 
 test("keyboard digits send tones during a call, not while typing in a field", async () => {
@@ -2780,8 +2969,13 @@ test("a valid Picture-in-Picture window closes when the phone is destroyed", asy
 
 // Tabs: one holds the phone, the others follow
 
-/** Web Locks as the browser grants them: one holder, a queue, and steal. */
-function fakeLocks() {
+/**
+ * Web Locks as the browser grants them: one holder, a queue, and steal. A tab
+ * hears in its own time that its lock was stolen: with `moving`, only when the
+ * test calls `moving.lost()`, and until then two tabs take themselves for the
+ * holder.
+ */
+function fakeLocks(moving = null) {
     const waiting = [];
     let held = null;
     function grant() {
@@ -2814,7 +3008,13 @@ function fakeLocks() {
                 if (options.steal && held) {
                     const stolen = held;
                     held = null;
-                    stolen.reject(new DOMException("stolen", "AbortError"));
+                    const lost = () =>
+                        stolen.reject(new DOMException("stolen", "AbortError"));
+                    if (moving) {
+                        moving.lost = lost;
+                    } else {
+                        lost();
+                    }
                 }
                 waiting[options.steal ? "unshift" : "push"](entry);
                 grant();
@@ -2895,6 +3095,89 @@ test("a call that rings in the tab with the phone is answered from another", asy
     await contains(".o_voiceml_elsewhere button[title='Answer']").click();
     await until(() => first.state.phase === "active");
     expect.verifySteps(["registration", "accept"]);
+});
+
+const COMMANDS = [
+    "answer",
+    "reject",
+    "hangup",
+    "toggleMute",
+    "toggleHold",
+    "switchLines",
+    "holdAndAnswer",
+    "declineWaiting",
+    "resume",
+    "hangupHeld",
+];
+
+test("a command is for the phone its tab shows, and no other tab carries it out", async () => {
+    mockPhone();
+    patchWithCleanup(navigator, {locks: fakeLocks()});
+    const first = await mountWithCleanup(Webphone);
+    await until(() => first.state.status === "registered");
+    const second = await mountWithCleanup(Webphone);
+    await until(() => second.state.away?.status === "registered");
+    expect(second.tabs.phone).toBe(first.tabs.id);
+    expect.verifySteps(["registration"]);
+    for (const name of COMMANDS) {
+        first[name] = () => expect.step(name);
+    }
+    // From a tab that shows the phone of another tab, or of none
+    for (const name of COMMANDS) {
+        second.tabs.post({type: "command", name, to: "another tab"});
+        second.tabs.post({type: "command", name});
+    }
+    // The channel delivers in order: these come after those
+    for (const name of COMMANDS) {
+        second.sendCommand(name);
+    }
+    await expect.waitForSteps(COMMANDS);
+});
+
+test("while the phone moves, a command is carried out once, by the tab it is for", async () => {
+    const held = {id: 7, remote: CALLER};
+    mockPhone({held});
+    onRpc("voiceml.call", "action_browser_hangup_held", ({args}) => {
+        expect.step(`end held:${args[0]}`);
+        return true;
+    });
+    const moving = {};
+    patchWithCleanup(navigator, {locks: fakeLocks(moving)});
+    const first = await mountWithCleanup(Webphone);
+    await until(() => first.state.status === "registered");
+    const second = await mountWithCleanup(Webphone);
+    const third = await mountWithCleanup(Webphone);
+    await until(() => Boolean(second.state.away?.held && third.state.away?.held));
+    // The caller waits in Odoo's queue: the phone may move, and the second
+    // tab has it before the first has heard that it lost it
+    second.takeOverPhone();
+    await until(
+        () => second.state.status === "registered" && second.state.held?.id === 7
+    );
+    expect(first.tabs.leader).toBe(true);
+    expect(second.tabs.leader).toBe(true);
+    expect(first.state.held.id).toBe(7);
+    expect.verifySteps(["registration", "registration"]);
+    // The third tab shows the phone that told its state last. End, pressed
+    // there for the call on hold, is for that phone
+    second.tellTabs();
+    await until(() => third.tabs.phone === second.tabs.id);
+    third.sendCommand("hangupHeld");
+    await until(() => second.state.held === false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(first.state.held.id).toBe(7);
+    expect.verifySteps(["end held:7"]);
+    first.tellTabs();
+    await until(() => third.tabs.phone === first.tabs.id);
+    third.sendCommand("hangupHeld");
+    await until(() => first.state.held === false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect.verifySteps(["end held:7"]);
+    moving.lost();
+    await until(() => first.state.elsewhere === true);
+    expect(first.tabs.leader).toBe(false);
+    expect(second.tabs.leader).toBe(true);
+    expect.verifySteps([]);
 });
 
 /** Two tabs, the first with an answered call, for the second to take over. */
@@ -3632,6 +3915,139 @@ test("an authorized done snapshot cleans up a joined guest without a state RPC",
         `connect:${CONFERENCE_TICKET}`,
         "disconnect",
     ]);
+});
+
+// The question about the sound of the last call: never for a conference leg
+
+const FEEDBACK = `${MENU} .o_voiceml_feedback`;
+
+/** A leg whose SDK takes a rating, as both real ones do. */
+function rateable(call) {
+    call.postFeedback = async () => expect.step("rated");
+    return call;
+}
+
+/** A host room on a leg that could be rated, its start already verified. */
+async function rateableHostConference() {
+    mockPhone();
+    mockConferenceStart(conferenceSnapshot());
+    onRpc("voiceml.call", "action_browser_conference_leave", ({args}) => {
+        expect.step(`conference leave:${args[0]}`);
+        return true;
+    });
+    const phone = await mountRegistered();
+    rateable(await activeCall(phone));
+    const {joined} = await hostConference(phone);
+    rateable(joined);
+    // The leg the room replaced is not asked about either
+    expect(phone.state.feedback).toBe(false);
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        `conference start:${LEG}`,
+        "disconnect",
+        `connect:${CONFERENCE_TICKET}`,
+    ]);
+    return {phone, joined};
+}
+
+/** A guest in a room on a leg that could be rated. */
+async function rateableGuestConference() {
+    mockPhone({conference_invite: {id: CONFERENCE_ID, host: "Ada"}});
+    onRpc("voiceml.call", "action_browser_conference_accept", ({args}) => {
+        expect.step(`conference accept:${args[0]}`);
+        return {
+            ticket: CONFERENCE_TICKET,
+            remote: "Ada",
+            conference: conferenceSnapshot("connected"),
+        };
+    });
+    const phone = await mountRegistered();
+    const joined = rateable(await guestConference(phone));
+    expect.verifySteps([
+        `conference accept:${CONFERENCE_ID}`,
+        `connect:${CONFERENCE_TICKET}`,
+    ]);
+    return {phone, joined};
+}
+
+/** The room and its leg are gone, and nothing was asked about the sound. */
+async function endedUnrated(phone) {
+    await until(() => !phone.session && !phone.state.conference);
+    await until(gone(ROOM));
+    expect(phone.state.phase).toBe(null);
+    expect(phone.state.feedback).toBe(false);
+    expect(phone.rated).toBe(null);
+    expect(FEEDBACK).toHaveCount(0);
+}
+
+test("an ordinary call that was answered is asked about its sound", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    const call = rateable(await activeCall(phone));
+    phone.hangup();
+    call.emit("disconnect");
+    await waitFor(FEEDBACK);
+    expect(phone.state.feedback).toBe("ask");
+    expect(phone.rated).toBe(call);
+    await contains(`${MENU} button[title='The sound was good']`).click();
+    await until(gone(FEEDBACK));
+    expect.verifySteps([
+        `ticket:${DESTINATION}:false`,
+        `connect:${TICKET}`,
+        "disconnect",
+        "rated",
+    ]);
+});
+
+test("a host who leaves the conference is not asked about its sound", async () => {
+    const {phone} = await rateableHostConference();
+    await contains(`${ROOM} button[title='Leave conference']`).click();
+    await endedUnrated(phone);
+    expect.verifySteps([`conference leave:${CONFERENCE_ID}`, "disconnect"]);
+});
+
+test("a host whose room is completed is not asked about its sound", async () => {
+    const {phone, joined} = await rateableHostConference();
+    // The SDK may tell the end of the leg while it is being hung up
+    const disconnect = joined.disconnect.bind(joined);
+    joined.disconnect = () => {
+        disconnect();
+        joined.emit("disconnect");
+    };
+    phone.onConferenceEvent({
+        id: CONFERENCE_ID,
+        kind: "state",
+        state: "done",
+        conference: {...conferenceSnapshot("connected"), state: "done"},
+    });
+    await endedUnrated(phone);
+    expect.verifySteps(["disconnect"]);
+});
+
+test("a guest removed from the conference is not asked about its sound", async () => {
+    const {phone, joined} = await rateableGuestConference();
+    phone.onConferenceEvent({id: CONFERENCE_ID, kind: "invite-end", host: "Ada"});
+    await endedUnrated(phone);
+    // The provider's own word of the end comes later, and changes nothing
+    joined.emit("disconnect");
+    expect(phone.state.feedback).toBe(false);
+    expect.verifySteps(["disconnect"]);
+});
+
+test("a guest whose room is completed is not asked about its sound", async () => {
+    const {phone} = await rateableGuestConference();
+    // The notification older servers send: no snapshot with it
+    phone.onConferenceEvent({id: CONFERENCE_ID, kind: "state", state: "done"});
+    await endedUnrated(phone);
+    expect.verifySteps(["disconnect"]);
+});
+
+test("a conference leg that ends by itself is not asked about its sound", async () => {
+    const {phone, joined} = await rateableGuestConference();
+    joined.emit("disconnect");
+    await endedUnrated(phone);
+    expect.verifySteps([]);
 });
 
 test("practice refuses to start or join a real conference", async () => {
