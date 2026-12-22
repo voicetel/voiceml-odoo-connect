@@ -226,3 +226,12 @@ The migration gives automatically created SMS contacts their company. A contact 
 after its number, with no company, whose texts through the connector all belong to one
 company, is moved to that company. Named contacts, and numbers that texted more than one
 company, are left as they are.
+
+### Upgrading to 19.0.2.44.0
+
+No migration and nothing to do after the upgrade. The apps have new names in the Apps
+list: **VoiceML Connector** is now **VoiceML/TwiML connector** and **VoiceML Twilio
+Phone** is now **VoiceML/TwiML Phone** (`voiceml_crm` 19.0.1.2.0 and
+`voiceml_twilio_phone` 19.0.2.2.0 change their store pages only). The technical names
+(`voiceml_connector`, `voiceml_crm`, `voiceml_twilio_phone`), menus, groups, settings
+and data are unchanged.

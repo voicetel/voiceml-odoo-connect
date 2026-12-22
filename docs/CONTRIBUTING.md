@@ -1,12 +1,12 @@
-# Contributing to VoiceML/TwiML Connector
+# Contributing to VoiceML/TwiML connector
 
-Thank you for helping improve **VoiceML/TwiML Connector**. This repository holds the
+Thank you for helping improve **VoiceML/TwiML connector**. This repository holds the
 Odoo modules, the relay service, the browser SDK bundles and their documentation.
 
-VoiceML/TwiML Connector is free and community maintained: there are no licence fees and
-no required continued development or consulting fees. It just works. Contributions of
-all sizes are welcome — bug reports, focused fixes, tests, documentation corrections and
-new provider-compatible features.
+VoiceML/TwiML connector is free and community maintained: there are no licence fees and
+no required continued development or consulting fees. Contributions of all sizes are
+welcome — bug reports, focused fixes, tests, documentation corrections and new
+provider-compatible features.
 
 ## Before you start
 
@@ -81,11 +81,12 @@ The most important rules are:
   when changing strings, refresh the affected `.pot` template as described in
   [Development: Translations](development.md#translations). Do not edit generated `.pot`
   files by hand.
-- **Generated files stay generated.** `voiceml_connector/README.rst` and
-  `voiceml_connector/static/description/index.html` come from the fragments in
-  `voiceml_connector/readme/`. Edit the fragments and regenerate them with the OCA
-  tooling; do not hand-edit the generated files. Manifest version bumps, release
-  headings and tags are done by the maintainers.
+- **Generated files stay generated.** `voiceml_connector/README.rst` comes from the
+  fragments in `voiceml_connector/readme/`. Edit the fragments and regenerate it with
+  the OCA tooling. The Apps Store pages at `static/description/index.html` are
+  maintained manually with local images and styles; edit them directly rather than
+  regenerating them from README fragments. Manifest version bumps, release headings and
+  tags are done by the maintainers.
 - **Third-party code needs its notice.** Do not copy code or assets without recording
   their licence and source in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
   Vendored browser bundles are updated with `scripts/update-voiceml-rtc.sh`, not by
@@ -195,7 +196,7 @@ you agree that your contributions are licensed under the same terms. Third-party
 components remain under their own terms and must be recorded in
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio is a trademark of
+VoiceML/TwiML connector is an independent product by VoiceTel. Twilio is a trademark of
 Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.
 
 ## Further reading

@@ -1,10 +1,11 @@
-# VoiceML/TwiML Connector documentation
+# VoiceML/TwiML connector documentation
 
 For readers looking for the right page. Before: the repository [README](../README.md).
 Next: [Getting started](getting-started.md) or [Installation](installation.md).
 
-`voiceml_connector` is the core Odoo 19.0 Community module for calls, a WebRTC browser
-phone, SMS and SIP settings. Optional `voiceml_crm` links calls to leads and
+`voiceml_connector` is the core module for self-hosted Odoo 19 and 20 Community, with
+calls, a WebRTC browser phone, SMS and SIP settings. It is not available on Odoo Online
+SaaS because it includes Python code. Optional `voiceml_crm` links calls to leads and
 opportunities, and optional `voiceml_twilio_phone` supplies Twilio's Voice JavaScript
 SDK for the browser phone on a Twilio company. For AI voice agents, `voiceml_relay` is
 the Python service that streams a language model's replies and runs the agent's tools
@@ -24,8 +25,14 @@ explains how the pieces fit together.
 Interface labels and menu paths are bold and keep Odoo's spelling; the prose is British.
 Every fact has one home, so pages above link rather than repeat it.
 
-VoiceML/TwiML Connector is free and community maintained: there are no licence fees and
-no required continued development or consulting fees. It just works.
+VoiceML/TwiML connector is free and community maintained: there are no licence fees and
+no required continued development or consulting fees.
 
-Trademark notice: VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio
+Trademark notice: VoiceML/TwiML connector is an independent product by VoiceTel. Twilio
 is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.
+
+Project, provider, privacy and support links, including the Twilio/TwiML support
+boundary, are in the [repository README](../README.md#support-and-project-links). The
+project is community-driven and source-available;
+[GitHub Issues](https://github.com/voicetel/voiceml-odoo-connect/issues) and
+[pull requests](https://github.com/voicetel/voiceml-odoo-connect/pulls) are welcome.

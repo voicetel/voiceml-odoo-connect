@@ -1,7 +1,7 @@
 {
     "name": "VoiceML CRM",
-    "summary": "Link VoiceML calls to CRM leads and opportunities",
-    "version": "19.0.1.1.0",
+    "summary": "Link calls to CRM leads and opportunities",
+    "version": "19.0.1.2.0",
     "category": "Sales/CRM",
     "website": "https://github.com/voicetel/voiceml-odoo-connect",
     "author": "VoiceTel Communications",
