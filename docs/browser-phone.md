@@ -1395,195 +1395,173 @@ layout are in [the guide](user-guide.md#several-tabs).
 
 ## Conferencing
 
-A normal active browser call can become a controlled conference, on VoiceML and on
-Twilio. The provider owns the room and its legs; Odoo keeps the host, the invitations
-and the participant labels. There are at most ten participants, including the host.
+A normal active browser call becomes a controlled conference on both providers: the
+provider owns the room and legs; Odoo keeps host, invitations and participant labels
+(models in
+[Data model](data-model.md#voicemlphoneconference-browser-phone-conferences)). How to
+host or join is in [Conferencing](user-guide.md#conferencing), rights in
+[Security model](security.md#the-browser-phone), callback fields in
+[Browser phone routes](webhooks.md#browser-phone-routes), and bounds in
+[Known limitations](limitations.md#the-numbers).
 
 ### Starting and joining
 
-**Start a conference** is offered during an active call when there is no other line, no
-call in the hold queue and no call waiting, and outside practice. Odoo moves the other
-party into a private room with a REST call update. The room has a random name, no join
-or leave beep, silence while a participant waits (`waitUrl=""`), and
-`startConferenceOnEnter=true`. The first party's document carries the signed conference
-callback and `maxParticipants=10`.
+Offered during an active call with no other line, hold-queue call or waiting call and
+outside practice. Odoo moves the other party into a random-named room by REST call
+update (`beep="false"`, `waitUrl=""` for silence while waiting,
+`startConferenceOnEnter="true"`). The first party's document carries the signed
+conference callback and `maxParticipants="10"`.
 
-The old browser leg then ends. The host uses a new single-use ticket to join the same
-room, as Resume and pick-up use their tickets. The host's leg has
-`endConferenceOnExit=true`; a guest's leg has it false. Thus the host leaving ends the
-room for everybody, while a guest leaving does not. An explicit hang-up while the start
-request is still pending cancels the rejoin and ends a room the server already created;
-the expected disconnect caused by the redirect is not a cancellation.
+The old browser leg ends and the host joins the same room with a new single-use ticket,
+as for resume and pick-up. The host's leg has `endConferenceOnExit="true"` and a guest's
+`false`: the host leaving ends the room for everyone, a guest leaving only their own
+leg. An explicit hang-up while the start request is still pending cancels the rejoin and
+ends a room already created on the server; the expected disconnect from the redirect is
+not a cancellation.
 
-If the replacement browser leg cannot connect, the panel keeps the room snapshot and
-offers **Refresh conference** and **Leave conference**. Participant changes require the
-replacement leg. A room whose host never confirms a join is ended by a one-minute
-scheduled check after five minutes, so a failed rejoin does not leave the first party
-waiting forever. Established rooms are cleaned up by their provider events.
+If the replacement browser leg fails to connect, the panel keeps the room snapshot and
+offers refresh and leave; participant changes need that live host leg. A one-minute
+scheduled check ends a room whose host never confirmed a join after five minutes, and
+provider events clean up established rooms.
 
 ### Participants and invitations
 
-The conference section lists each live participant's name or number, state, mute and
-hold. The host can **Remove** a non-host participant, **Refresh conference**, and
-**Leave conference**, which ends the room for everyone. Finished participants disappear
-from the live snapshot. Ordinary hold, transfer, parking, second-line and recording
-controls are not offered for a conference leg; the server refuses those call-control
-requests too.
+The room snapshot lists live participants (name or number, state, mute, hold); finished
+participants leave it. Only the host can remove a participant other than itself (ringing
+or joined), refresh the room or leave (ending it for everyone). Ordinary hold, transfer,
+parking, second-line and recording controls are neither shown for a conference leg nor
+accepted by the server.
 
-A number is formatted to E.164 before **Invite** sends it. A colleague is chosen from
-the same searchable list as transfer, with the same availability check. A number or a
-colleague's phone is called through the provider's Create Participant REST resource,
-with the company's caller ID, and is logged as an outbound call. The host may remove a
-participant who is still ringing as well as one who joined.
-
-A colleague with a browser phone receives an invitation instead of an unauthenticated
-client call to the TwiML App. The invitation carries only the conference id and host
-name, appears in the panel and in the registration, and expires with the two-minute
-ticket lifetime. **Accept** uses the single-use ticket to join as a guest; **Decline**,
-expiry, or removal ends the invitation and releases its place. Pending invitees receive
-no participant snapshot. Joined guests receive authorised state snapshots and see the
-participant list read-only; their ordinary **Hang up** leaves only their own leg.
+Numbers are formatted to E.164 before invite and colleagues chosen with the same
+availability check as transfer. Phone numbers and colleagues' phones are called via the
+provider's Create Participant REST resource with the company's caller ID and logged as
+outbound calls. A colleague with a browser phone gets an invitation
+(`voiceml_phone/conference` on the bus, plus registration `conference_invite` and the
+panel) carrying only conference id and host name and expiring with the two-minute ticket
+life, never an unauthenticated `<Client>` call to the TwiML App. **Accept** redeems the
+single-use ticket to join as guest; decline, expiry or removal ends the invite and frees
+its place. Pending invitees get no participant snapshot; joined guests get authorised
+read-only snapshots and their **Hang up** leaves only their leg.
 
 ### Events, recording and tabs
 
 Signed `/voiceml/webhook/phone/conference/<id>` callbacks carry `ConferenceSid`,
-`FriendlyName`, `CallSid` and `ParticipantLabel`. Conference start/end and participant
-join/leave/mute/hold events update the room and its participants; call-status events
-update the corresponding call log. A host leave or conference end marks the room and all
-its browser rows done. A guest leave closes that guest's row without ending the room.
-Terminal provider statuses release capacity, and ignored invitations expire even when
-the invitee never opens the panel.
+`FriendlyName`, `CallSid` and `ParticipantLabel`. Start/end and join/leave/mute/hold
+update room and participants; call-status events update call logs. Host leave or
+conference end marks the room and all browser rows done; guest leave closes only that
+guest's row. Terminal provider statuses release capacity, and ignored invitations expire
+even if never opened.
 
-When the host's call is recorded (by its number's **Record User Calls**, or under
-**Always**), the room is recorded from the start.
-`/voiceml/webhook/phone/conference-recording/<id>` stores the completed recording as the
-host call's **Conference Recording**, separate from its **Recording After Transfer**,
-and schedules its download. A following tab shows that the other tab is in a conference
-and can hang up there; participant controls, the keypad and the audio remain in the tab
-with the phone. The mini phone keeps its ordinary call controls, not the participant
-list.
+When the host's number has **Record User Calls** on or under **Always**, the room is
+recorded from the start; `/voiceml/webhook/phone/conference-recording/<id>` stores it as
+the host call's **Conference Recording** (separate from **Recording After Transfer**)
+and schedules download. A following tab shows the conference and can hang up there;
+participant controls, keypad and audio stay in the phone tab and the mini phone keeps
+ordinary call controls.
 
 ## Inbound queues
 
 A number can route to a company queue instead of a user, ring group, menu, app or agent.
-Queue administration is under **VoiceML › Configuration › Queues**: agents, maximum
-callers (1 to 5000), wait timeout (5 to 600 seconds), an optional fallback user, and
-whether the queue is active. The provider queue is found or created on first use, and
-later capacity edits are converged on the next enqueue. There is no extra browser-phone
-setting.
+Administration under **VoiceML › Configuration › Queues** (VoiceML administrators,
+[Configuration](configuration.md#inbound-queues)) sets agents, max callers, wait
+timeout, an optional **Fallback User** and active flag; the provider queue is found or
+created on first use and `MaxSize` converges on the next enqueue. Bounds are in
+[Known limitations](limitations.md#the-numbers), agent usage in
+[Inbound queues](user-guide.md#inbound-queues), rights in
+[Security model](security.md#the-browser-phone) and routes/parameters in
+[Browser phone routes](webhooks.md#browser-phone-routes).
 
 ### Waiting, full queues and fallback
 
-An inbound call is logged and receives `<Enqueue>` with signed wait and action URLs. The
-wait URL answers "Please hold." and, when the provider reports it, the caller's
-position. A caller who hangs up is marked abandoned. At the queue's own timeout the wait
-URL answers `<Leave>`, and the action route takes the fallback. A one-minute cron also
-dequeues callers whose timeout action was lost to a signed fallback URL, rather than
-only changing Odoo's rows.
+Inbound calls are logged and given `<Enqueue>` with signed wait
+(`/voiceml/webhook/queue/wait/<id>`) and action URLs. The wait URL answers "Please
+hold." and, when reported, position; hang-up marks abandoned. At timeout it answers
+`<Leave>` and the action route takes fallback. A one-minute cron also dequeues callers
+whose timeout action was lost via a signed `/voiceml/webhook/queue/fallback/<id>` URL
+rather than only updating Odoo rows.
 
-The provider's `CurrentSize` and Odoo's waiting entries both enforce `MaxSize`. A full
-queue does not enqueue the new caller. A queue with no reachable agent, an inactive
-queue, or a provider error takes the fallback too. The optional **Fallback User** is
-rung as any call to them, with the called number's schedule, screening, Do Not Disturb
-and voicemail; without one, the caller hears "No agent is available right now. Please
-try again later." and the call ends. A fallback user's answered browser leg keeps its
-ordinary hold, transfer, recording, parking and conference controls; it is not linked as
-a queue-agent row.
+Provider `CurrentSize` and Odoo's waiting entries both enforce `MaxSize` (a full queue
+does not enqueue). Full, inactive or unreachable-agent queues and provider errors take
+fallback: the **Fallback User** rung as a [call to them](#calls-to-a-user) with the
+called number's schedule, screening, Do Not Disturb and voicemail, or with none a fixed
+no-agent message and hang-up. A fallback user's answered browser leg keeps normal
+controls and is not linked as a queue-agent row.
 
 ### Agent pickup
 
-Every agent of the queue sees a **Queues** tab with its waiting callers, position and
-wait time, and a waiting-count badge. **Pick up** claims the entry, then uses the
-provider's call-specific `dequeue_member` operation in a separate RPC, with a signed
-`/voiceml/webhook/queue/agent/<id>` URL. No row lock is held while the provider fetches
-that document. The URL returns `<Dial><Client>` for the selected agent's browser
-identity and, when the agent has a preferred extension, a `<Sip>` leg beside it; an
-extension-only agent gets the `<Sip>` leg alone. These are call-specific destinations,
-each one dialling that agent for that caller only, so picking up the second caller
-cannot connect the agent to the first. The entry becomes `ringing`, and the agent
-answers through the normal incoming-call SDK event or SIP answer and an authoritative
-answered webhook, which links the agent row and call log even when recording is off.
-There is no pickup ticket to redeem late or reuse. An agent needs a browser or a
-callable preferred extension; a phone alone does not qualify.
+Agents read their queues' waiting callers via `res.users.voiceml_phone_queues()` and
+`voiceml_phone/queue` bus notices. An agent needs a browser or callable preferred
+extension (a phone alone does not qualify). **Pick up** runs in two RPCs so no row lock
+is held while the provider fetches documents:
 
-The claim locks the entry row. The first agent wins; another agent is refused while the
-selected agent is ringing. The same agent can retry the dequeue RPC. A member 404 is
-treated as an idempotent retry only when the stored agent document proves that the
-provider already fetched that destination; an unexplained 404 remains an error and
-preserves any fallback document. A failed dequeue leaves the entry ringing for
-same-agent retry. Local expiry applies to waiting callers; once the agent document
-exists, the provider Dial timeout owns the ringing answer or no-answer result. Late wait
-polls hold rather than tear down the call being established.
+1. `voiceml.call.action_browser_queue_pick_up(entry_id)` claims the entry under a row
+   lock (first agent wins; others refused while `ringing`; same agent may retry).
+2. `voiceml.call.action_browser_queue_dequeue(entry_id)` then calls the provider's
+   call-specific `dequeue_member` with a signed `/voiceml/webhook/queue/agent/<id>` URL
+   after commit, holding no row lock. There is no pickup ticket.
 
-When the agent answers, the answered webhook and the existing inbound-control check link
-the queue entry to the agent's browser or extension row and assign the call log to that
-agent, so recent calls and recording access follow the handler even with recording off.
-Hold, transfer, recording and the other ordinary controls then use the existing
-call-control paths. Ordinary controls link the queue row only after their provider
-operation; transfer, attended join and hangup likewise finish a linked entry after the
-redirect. Intentional hold, park and conference redirects preserve those control
-sessions; a redirect alone is not treated as the end of the call. Lock contention is
-retried rather than decided from stale state. Ending the agent row finishes the queue
-entry.
+That URL returns `<Dial><Client>` for the selected agent's browser identity plus `<Sip>`
+for a preferred extension (`<Sip>` alone for extension-only agents). These call-specific
+URLs dial that agent for that caller only, so picking up a second caller cannot bridge
+the agent to the first. The entry turns `ringing` and answer via SDK incoming event or
+SIP answer plus an authoritative answered webhook links the agent row and assigns the
+call log even with recording off.
 
-Signed `/voiceml/webhook/queue/answered/<id>` and
-`/voiceml/webhook/queue/agent-left/<id>` callbacks link the answered agent and handle
-`DialCallStatus`/`DialBridged`, including no-answer fallback and preservation of hold,
-park and conference redirects.
-
-Queue changes notify the agents' panels through `voiceml_phone/queue`. Practice mode
-cannot pick up a real queue call, and a following tab leaves the Queues tab and audio in
-the tab with the phone. Initial number webhooks and fallback callbacks replay their
-exact stored TwiML documents, so provider retries do not duplicate entries, fallback
-ringing or call-log writes.
+- A member 404 on dequeue is an idempotent retry only when the stored agent document
+  proves the provider already fetched that URL; an unexplained 404 stays an error
+  keeping the fallback. Failed dequeue leaves `ringing` for same-agent retry.
+- Local expiry applies to waiting callers; once the agent document exists, the provider
+  `<Dial>` timeout owns answer/no-answer. Late wait polls hold rather than tearing down
+  a call being established.
+- Controls link the queue row after the provider operation succeeds; transfer, attended
+  join and hangup finish it after redirect. Intentional hold, park and conference
+  redirects keep control sessions; ending the agent row finishes it. Contention is
+  retried, not decided on stale state.
+- Signed `/voiceml/webhook/queue/answered/<id>` and
+  `/voiceml/webhook/queue/agent-left/<id>` callbacks handle `DialCallStatus` and
+  `DialBridged`, no-answer fallback and preserving hold/park/conference redirects.
+  Initial and fallback webhooks replay exact stored TwiML, so retries never duplicate
+  entries, fallback rings or call-log writes. Practice cannot pick up queue calls and
+  following tabs leave Queues and audio in the phone tab.
 
 ## Recording
 
-A company chooses whether the browser phone records, in **Record Browser Calls** (see
-[Configuration](configuration.md#recording)). It works the same on both providers.
+**Record Browser Calls** ([Configuration](configuration.md#recording)) sets **Off**
+(`off`), **User's Choice** (`choice`) or **Always** (`always`); registration's
+`recording` key tells the panel which. Policy, buttons and user flow are in
+[During a call](user-guide.md#during-a-call), rows and fields in
+[`voiceml.call.recording`](data-model.md#voicemlcallrecording-browser-recordings),
+callback parameters in [Browser phone routes](webhooks.md#browser-phone-routes) and
+limits in [Known limitations](limitations.md#calls). Both providers work the same.
 
-| Policy        | The panel                                                                                 | What is recorded                                                       |
-| ------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Off (default) | No record button                                                                          | Nothing                                                                |
-| User's Choice | A **Record** button on an active call; while recording, **Stop recording** with a red REC | From the moment the user starts a recording until they stop it         |
-| Always        | A disabled REC, "Recorded by the company"                                                 | Every call placed or answered in the browser, from the answer; no stop |
+**User's Choice.** Odoo records the user's browser leg via REST
+`POST /Calls/<browser leg>/Recordings.json` with `RecordingChannels=dual` and status
+callback `/voiceml/webhook/phone/recording/<id>`, stopping with
+`POST .../Recordings/<RE…>.json` `Status=stopped`. With **Tone When Recording Starts**
+on and provider profile `recording_beep` true (VoiceML yes, Twilio no) it sends
+`PlayBeep=true`. There is no pause: stopping and starting makes a new recording.
 
-**Starting and stopping.** Odoo records the user's browser leg through the provider's
-REST call recordings: `POST /Calls/<browser leg>/Recordings.json` with
-`RecordingChannels=dual` (both sides, on two channels) and the recording status callback
-`/voiceml/webhook/phone/recording/<id>`, and `POST .../Recordings/<RE…>.json` with
-`Status=stopped` to stop it. When the company's **Tone When Recording Starts** is on and
-the provider profile says the provider can play it (`recording_beep`: VoiceML yes,
-Twilio no), the request also carries `PlayBeep=true`, which asks the provider for a
-short tone to both parties. There is no pause: stopping and starting again makes a new
-recording.
+**Always.** Outbound browser calls (numbers and colleagues) record from their `<Dial>`
+with `record="record-from-answer"` and that callback. Browser-answered calls start
+recording on the browser leg when the panel reports the answer and asks Odoo for
+recording state — after provider answer, and not at all if Odoo is unreachable from the
+panel then. Neither can be stopped by the user.
 
-**Always.** A call placed from the browser, to a number or to a colleague, is recorded
-by its `<Dial>` itself: `record="record-from-answer"` with the same recording callback.
-A call answered in the browser is recorded from the moment the panel reports the answer:
-the panel asks Odoo for the call's recording state, and that request starts the
-recording on the browser leg. The user cannot stop either.
+**RPCs and rights.** `voiceml.call.action_browser_recording(call_sid)` (asked on answer)
+and `action_browser_record(call_sid, start)` return
+`{policy, recording, automatic, can_record}` and act only on the user's own live call
+with the hold and transfer checks. A company-recorded call (`Record User Calls` or
+**Always**) refuses start/stop ("This call is recorded by the company: it cannot be
+stopped."), users stop only their own recordings, and **Off** refuses ("This company
+does not record browser calls.").
 
-**The button's state.** When a call is answered, the panel calls
-`voiceml.call.action_browser_recording(call_sid)`, which answers
-`{policy, recording, automatic, can_record}`; the button calls
-`action_browser_record(call_sid, start)`, which answers the same. Both act only on the
-user's own live call, with the same checks as hold and transfer. A call recorded by the
-company (the number's **Record User Calls** on an inbound call, or **Always**) shows the
-disabled REC, and its user can neither start a second recording nor stop it: "This call
-is recorded by the company: it cannot be stopped." A user stops only the recordings they
-started. Under **Off**, a request to record is refused: "This company does not record
-browser calls."
-
-**Several recordings per call.** Every start makes a **Call Recording**
-(`voiceml.call.recording`) on the call log entry: its SID, the recorded leg, who started
-it, whether the company's policy started it, its status (Recording, Stopped, Completed,
-Absent, Failed) and duration from the provider's callback, and the downloaded audio. The
-call form lists them under **Browser Recordings**. When a recording is completed, the
-scheduled job "download recordings and voicemail" downloads it into an attachment on the
-call, `recording-<Call SID>-<Recording SID>.wav`, with the same size limit and retries
-as other audio. Browser recordings are separate from the call's **Recording** (Record
-User Calls), **Recording After Transfer** and **Conference Recording**.
+**Rows and download.** Every start makes a `voiceml.call.recording` with its SID,
+recorded leg, starter, policy flag and provider status and duration, listed under
+**Browser Recordings** on the call. The scheduled job "download recordings and
+voicemail" downloads completed rows into call attachment
+`recording-<Call SID>-<Recording SID>.wav` with the usual audio size limit and retries,
+separate from **Recording** (Record User Calls), **Recording After Transfer** and
+**Conference Recording**.
 
 ## Webhooks
 
