@@ -134,13 +134,14 @@ class TestPhoneRegistration(VoiceMLCase):
             {"name": "Other", "voiceml_provider": "twilio"}
         )
         self.phone_user.company_ids += other
-        self.assertEqual(self.registration(other), {"sdk": "twilio", "practice": True})
+        own = {"practice": True, "own_phone": bool(self.phone_user.voiceml_phone)}
+        self.assertEqual(self.registration(other), {"sdk": "twilio", **own})
         self.company.voiceml_phone_enabled = False
-        self.assertEqual(self.registration(), {"sdk": PROVIDER, "practice": True})
+        self.assertEqual(self.registration(), {"sdk": PROVIDER, **own})
         self.company.write(
             {"voiceml_phone_enabled": True, "voiceml_phone_app_sid": False}
         )
-        self.assertEqual(self.registration(), {"sdk": PROVIDER, "practice": True})
+        self.assertEqual(self.registration(), {"sdk": PROVIDER, **own})
 
     def test_sid_validation(self):
         for values in (
@@ -1000,7 +1001,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
             )
         # every browser phone user of the company is told, the taker too
         told = {call.args[0] for call in sent.call_args_list}
-        self.assertLessEqual({self.user.partner_id, taker.partner_id}, told)
+        self.assertLessEqual({self.user, taker}, told)
         ((leg, body),) = updates
         self.assertEqual(leg, LEG, "the other party is moved, not the browser")
         (enqueue,) = ET.fromstring(body["Twiml"])
@@ -1469,6 +1470,8 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 self.Call.with_user(other).action_browser_conference_accept(
                     conference.id
                 )
+            # the refusal rolls back; the invitation is ended by the clean-up
+            conference._expire_invitations()
         self.assertEqual(expired.state, "done")
         self.assertEqual(
             conference.participant_ids.filtered(
@@ -2975,7 +2978,8 @@ class TestPhoneCalls(VoiceMLHttpCase):
         with api:
             self.Call._cron_fetch_audio()
         self.assertEqual(
-            log.recording_ids.attachment_id.mapped("raw"), [b"audio", b"audio"]
+            [audio.raw.content for audio in log.recording_ids.attachment_id],
+            [b"audio", b"audio"],
         )
         self.assertEqual(
             set(log.recording_ids.attachment_id.mapped("res_id")), {log.id}
