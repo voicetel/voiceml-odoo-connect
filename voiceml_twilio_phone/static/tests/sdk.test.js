@@ -1,8 +1,15 @@
 import {describe, expect, test} from "@odoo/hoot";
-import {loadTwilio} from "@voiceml_twilio_phone/sdk.esm";
+import {SDK_URL, SDK_VERSION, loadTwilio} from "@voiceml_twilio_phone/sdk.esm";
 import {phoneSDKs} from "@voiceml_connector/webphone/sdk.esm";
 
 describe.current.tags("desktop");
+
+test("the SDK URL is versioned to bypass the static cache", () => {
+    expect(SDK_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(SDK_URL).toBe(
+        `/voiceml_twilio_phone/static/lib/twilio-voice/twilio.min.js?v=${SDK_VERSION}`
+    );
+});
 
 test("a Twilio company's phone loads the bundled Voice SDK", async () => {
     expect(phoneSDKs.get("twilio")).toBe(loadTwilio);
