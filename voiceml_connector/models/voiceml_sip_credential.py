@@ -6,7 +6,9 @@ from datetime import timezone
 from email.utils import parsedate_to_datetime
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
+
+from ..tools import profile
 
 USERNAME = re.compile(r"[^\s@:;<>\"]{1,32}")
 # characters that are told apart when a password is typed into a phone
@@ -168,6 +170,66 @@ class VoiceMLSipCredential(models.Model):
     @api.model
     def _voiceml_resource(self, sdk, parent_sid):
         return sdk.sip.credential_lists.credentials(parent_sid)
+
+    def _voiceml_call_domains(self, company):
+        """The domains on which this credential can be called, in stable order."""
+        self.ensure_one()
+        if not profile.get(self.env, company.sudo().voiceml_provider)["sip_devices"]:
+            return self.env["voiceml.sip.domain"]
+        return self.register_domain_ids.filtered(
+            lambda domain: domain.company_id == company
+            and domain.sip_registration
+            and self.credential_list_id in domain.call_credential_list_ids
+        ).sorted(key=lambda domain: (domain.domain_name, domain.id))
+
+    def _voiceml_call_domain(self, company):
+        """The first domain on which this extension can be called."""
+        return self._voiceml_call_domains(company)[:1]
+
+    def _voiceml_sip_uri(self, company):
+        """The server-side SIP address of this extension, if it can be called."""
+        domain = self._voiceml_call_domain(company)
+        return f"sip:{self.username}@{domain.domain_name}" if domain else False
+
+    def _voiceml_call_allowed(self, company, caller):
+        """Whether ``caller`` may place a browser call to this extension."""
+        self.ensure_one()
+        if not self._voiceml_sip_uri(company):
+            return False
+        if not self.user_id:
+            return True
+        try:
+            caller._voiceml_transfer_target(self.user_id.id, company)
+        except UserError:
+            return False
+        return True
+
+    @api.model
+    def voiceml_phone_extensions(self, query=""):
+        """Unassigned extensions for the panel's dial field."""
+        user = self.env.user
+        if not user.has_group("voiceml_connector.group_voiceml_user"):
+            return []
+        company = self.env.company
+        query = query.strip()[:64] if isinstance(query, str) else ""
+        domain = [("company_id", "=", company.id), ("user_id", "=", False)]
+        if query:
+            domain.append(("username", "ilike", query))
+        extensions = self.sudo().search(domain, order="username, id", limit=20)
+        return [
+            {
+                "id": extension.id,
+                "extensionId": extension.id,
+                "key": f"extension:{extension.id}",
+                "name": extension.username,
+                "username": extension.username,
+                "domain": extension._voiceml_call_domain(company).domain_name or False,
+                "status": "available"
+                if extension._voiceml_sip_uri(company)
+                else "unreachable",
+            }
+            for extension in extensions
+        ]
 
     def _voiceml_create_remote(self, sdk):
         password = new_password()

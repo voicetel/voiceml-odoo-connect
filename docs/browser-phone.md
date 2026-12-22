@@ -187,50 +187,54 @@ than 15 starred colleagues, those after the 15th are shown but cannot be called.
 
 ### The dial field
 
-The dial field ("Name or number") takes a number to dial, and searches colleagues and
-contacts:
+The dial field ("Name or number") takes a number to dial, and searches colleagues,
+unassigned extensions and contacts:
 
-- **Letters** search colleagues and contacts by name; **three digits or more** search
-  contacts' phone numbers (`phone_sanitized`). Colleagues are found by name only. The
-  panel lists, 250 ms after the last key, the matching [colleagues](#colleagues) first,
-  up to 15, then up to eight contacts that have a phone number and that the user may
-  read, each ordered by name. A field with no letter and fewer than three digits lists
-  nothing.
+- **Letters** search colleagues, extensions and contacts by name. **Digits** search
+  extension user names; with three digits or more they also search contacts' phone
+  numbers (`phone_sanitized`). The panel lists, 250 ms after the last key, the matching
+  [colleagues](#colleagues) and extensions first, up to 15, then up to eight contacts
+  that have a phone number and that the user may read, each ordered by name. A field
+  with no letter and fewer than three digits lists only matching extensions.
 - **Clicking a colleague** [calls them](#calls-to-a-colleague). During a call it
   [transfers the call](#blind-transfer) to them. The button is disabled for a colleague
-  who cannot be rung.
+  who cannot be rung. An unassigned extension is called directly on VoiceML; it is not
+  offered as a transfer target or a favourite.
 - **Clicking a contact** dials its number. During a call it puts the number in the field
   instead, for **Transfer**.
 - **The star** next to a colleague keeps the colleague in the favourites, and next to a
   contact its number; pressed again, it removes them.
 - **Number card** (the address-card icon) next to a contact opens the
   [number card](#number-card) of its number.
-- **Enter**, when the field holds a name, calls the first colleague listed who can be
-  rung, or else dials the first contact listed; otherwise it dials what was typed, as
-  **Dial** does. During a call Enter does nothing.
+- **Enter**, when the field holds a name or an extension number, calls the first
+  colleague or extension listed who can be rung, or else dials the first contact listed;
+  otherwise it dials what was typed, as **Dial** does. During a call Enter does nothing.
 - **Text this number** (the speech bubble beside the field, while no call is on screen)
   puts what was typed in E.164 form from the company's country and opens the
   [conversation](#messages) with that number on the **Messages** tab. An empty field
   says "Enter the number to text."
 
-A failed contact search shows "Could not load contacts." A failed colleague search lists
-no colleague, and the contacts are still shown.
+A failed contact search shows "Could not load contacts." A failed colleague or extension
+search lists no colleague or extension, and the contacts are still shown.
 
 ### Colleagues
 
 `res.users.voiceml_phone_colleagues(query, ids=None)` answers the colleagues of the
 current user: active internal users of the current company with the VoiceML User group,
 other than the user, by name (`query`), or the users `ids` (the starred colleagues), at
-most 15, ordered by name. Each is `{id, name, status, presence, video}`, `video` saying
-whether a [video call](#video-calls) would ring their browser. The panel shows the
-status beside the name:
+most 15, ordered by name. Each is `{id, name, status, presence, extension, video}`;
+`extension` names the preferred extension, and `video` says whether a
+[video call](#video-calls) would ring their browser. Unassigned extensions are returned
+separately by `voiceml.sip.credential.voiceml_phone_extensions(query)` with
+`extensionId`, `key`, `username`, `domain` and `status`. The panel shows the status
+beside the name:
 
-| Status        | Label          | Meaning                                                                                                            | Can be called |
-| ------------- | -------------- | ------------------------------------------------------------------------------------------------------------------ | ------------- |
-| `available`   | None           | Can be rung in the company: a **VoiceML Phone**, or **Ring Browser Phone** with the company's browser phone set up | Yes           |
-| `busy`        | On a call      | Can be rung, and has a call in progress; see below                                                                 | Yes           |
-| `dnd`         | Do not disturb | **Do Not Disturb Until** is in force; see [Do Not Disturb](#do-not-disturb)                                        | No            |
-| `unreachable` | No phone       | Neither a VoiceML Phone nor a browser phone that rings in this company                                             | No            |
+| Status        | Label          | Meaning                                                                                           | Can be called |
+| ------------- | -------------- | ------------------------------------------------------------------------------------------------- | ------------- |
+| `available`   | None           | Can be rung in the company: a **VoiceML Phone**, **Ring Browser Phone**, or a preferred extension | Yes           |
+| `busy`        | On a call      | Can be rung, and has a call in progress; see below                                                | Yes           |
+| `dnd`         | Do not disturb | **Do Not Disturb Until** is in force; see [Do Not Disturb](#do-not-disturb)                       | No            |
+| `unreachable` | No phone       | No VoiceML Phone, browser phone or callable preferred extension in this company                   | No            |
 
 A colleague who can be rung and is not on a call shows Odoo's presence (`im_status`)
 instead: **Online** or **Away**, and nothing when offline. It is a label only and does
@@ -518,7 +522,8 @@ the next call. It is not asked after a conference or a practice call.
 With a registered phone, the dial field and its contact search, the recent calls, the
 favourites and the **Call** button on phone fields all dial from the browser, unless the
 user chose [calls from their phone](#calls-from-your-phone). The panel dials phone
-numbers, and [colleagues](#calls-to-a-colleague) by name; it dials no extensions.
+numbers, [colleagues](#calls-to-a-colleague) by name, and, on VoiceML, extensions. An
+extension is identified to the browser by its ID and label, never by its SIP address.
 
 1. The browser asks Odoo for the E.164 form of the number
    (`res.users.voiceml_dial_number`), formatted from the company's country.
@@ -619,11 +624,11 @@ calls. The colleague is rung like any [call to them](#calls-to-a-user).
    routes a browser call by the token's application, so `To` only names the call; Odoo
    reads the ticket alone, with the same checks as for a number.
 3. The TwiML App's Voice URL answers with the colleague's own routing (see
-   [Calls to a user](#calls-to-a-user)): their browser phone and their VoiceML Phone
-   together, their screening and ring timeout, their voicemail and the missed-call
-   notice when they do not answer. Their phone is shown the caller ID of the call: the
-   user's own validated one or the company's default. A number's business hours do not
-   apply.
+   [Calls to a user](#calls-to-a-user)): their browser phone, preferred SIP extension
+   and VoiceML Phone together, their screening and ring timeout, their voicemail and the
+   missed-call notice when they do not answer. Their phone is shown the caller ID of the
+   call: the user's own validated one or the company's default. A number's business
+   hours do not apply.
 4. The call is logged once, as an **Internal** `voiceml.call` under the caller's browser
    leg: the user as **User**, the colleague as **Colleague** (`peer_user_id`), no
    **From**, **To** or contact. The colleague's legs report when one is answered
@@ -704,20 +709,24 @@ with **Ring Browser Phone**, Odoo answers:
 </Dial>
 ```
 
-The browser and the user's **VoiceML Phone** ring together, and the first to answer
-takes the call. With no VoiceML Phone the browser alone rings. Screening (press 1 to
-accept, on the panel's keypad as on the phone), the ring timeout, call recording,
-business hours and holidays, the missed-call notice and the voicemail fallback are the
-connector's existing routes; see [Call routing](call-routing.md#to-a-user). A call to a
-colleague adds `callerId` to the `<Dial>`, the caller's caller ID.
+When the user has a preferred extension, Odoo adds a `<Sip>` leg with
+`sip:<extension>@<domain>` beside `<Client>`. With several extensions, choose one in
+**VoiceML › Preferences**; with one, it is used automatically. The browser, preferred
+extension and the user's **VoiceML Phone** ring together when present, and the first to
+answer takes the call. With no VoiceML Phone the browser or extension alone rings.
+Screening (press 1 to accept, on the panel's keypad as on the phone), the ring timeout,
+call recording, business hours and holidays, the missed-call notice and the voicemail
+fallback are the connector's existing routes; see
+[Call routing](call-routing.md#to-a-user). A call to a colleague adds `callerId` to the
+`<Dial>`, the caller's caller ID.
 
 **Ring Browser Phone** applies only to an active internal user with the VoiceML User
 group, in a company whose browser phone is set up, and who has no
 [Do Not Disturb](#do-not-disturb) in force. It also counts for ring groups, which ring
-every member on their browser phone and their VoiceML Phone together, and for an agent's
-transfer, which reaches a handoff target who has either. While a user's Do Not Disturb
-is in force, a call to them goes to their voicemail after the business-hours check, and
-nothing rings.
+every member on their browser phone, preferred extension and VoiceML Phone together, and
+for an agent's transfer, which reaches a handoff target who has any of them. While a
+user's Do Not Disturb is in force, a call to them goes to their voicemail after the
+business-hours check, and nothing rings.
 
 In the panel an incoming call shows the [caller card](#the-caller-card), with **Answer**
 and **Reject**. During a connected call a second call is offered beside it as a
