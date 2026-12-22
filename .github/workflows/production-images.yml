@@ -45,7 +45,7 @@ jobs:
           docker network create "$CI_NETWORK"
           docker run -d --name "$CI_DATABASE" --network "$CI_NETWORK" \
             -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo \
-            -e POSTGRES_DB=postgres postgres:16
+            -e POSTGRES_DB=postgres postgres:16.16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
           for _ in $(seq 1 30); do
             if docker exec "$CI_DATABASE" pg_isready -U odoo -d postgres; then
               exit 0
