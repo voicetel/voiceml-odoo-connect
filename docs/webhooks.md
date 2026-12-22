@@ -481,20 +481,19 @@ for.
 ### `voiceml_relay_tool(call_sid, name, args)` → object
 
 Runs one tool for that call. Refuses a call that has ended or has a final outcome, a
-session that does not hold the call, a tool
-that is not enabled on the call's agent or not allowed by the provider profile, and
-arguments that do not match the tool's schema. Results are in
-[AI voice agents](ai-agents.md#tools). A refusal's message is returned in the error
-response, and the relay passes it on to the model.
+session that does not hold the call, a tool that is not enabled on the call's agent or
+not allowed by the provider profile, and arguments that do not match the tool's schema.
+Results are in [AI voice agents](ai-agents.md#tools). A refusal's message is returned in
+the error response, and the relay passes it on to the model.
 
 ### `voiceml_relay_finish(call_sid, transcript, summary, outcome)` → true
 
 Stores the transcript (up to 200,000 characters), the summary (up to 10,000) and the
-outcome (one of the nine outcome values) on the call. An outcome already recorded by
-the provider's callbacks (`machine`, `error`) is kept. It is stored once, from the
-session that holds the call; a repeated, late or foreign delivery changes nothing, even
-when the first one carried an empty transcript. After a `disconnected` session, the next
-one's transcript and summary are appended.
+outcome (one of the nine outcome values) on the call. An outcome already recorded by the
+provider's callbacks (`machine`, `error`) is kept. It is stored once, from the session
+that holds the call; a repeated, late or foreign delivery changes nothing, even when the
+first one carried an empty transcript. After a `disconnected` session, the next one's
+transcript and summary are appended.
 
 Errors are returned as JSON-2 error responses; the relay treats any non-200 answer as a
 refusal.
