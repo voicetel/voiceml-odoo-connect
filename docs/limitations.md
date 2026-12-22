@@ -29,11 +29,6 @@ providers, under both provider profiles. Live provider verification is complete.
   and there are no feature codes. A user is reached through a number routed to them, a
   menu option, a ring group, an agent's transfer, or a colleague's call or transfer from
   the browser phone.
-- **Conferences are bounded and host-controlled.** There are at most ten participants.
-  The host's departure ends the room; a guest's does not. A host who never confirms a
-  join is cleaned up after five minutes, and an ignored browser invitation expires after
-  two minutes. Participant controls and audio stay in the tab with the phone. See
-  [Conferencing](browser-phone.md#conferencing).
 - **Inbound queues are bounded.** A queue holds 1 to 5000 callers and waits 5 to 600
   seconds. Full queues, inactive queues and queues with no reachable agent take the
   optional fallback user or a goodbye. Pickup uses call-specific REST dequeue to the
@@ -116,10 +111,10 @@ providers, under both provider profiles. Live provider verification is complete.
   Twilio, a caller the transfer moves out of the hold queue makes Twilio request the
   queue's action URL; Twilio documents the request, not what it does with the answer for
   a redirected call. A blind transfer of a held call does the same.
-- **Conferencing.** A room holds at most ten participants. The host's departure ends it;
-  a guest's does not. Participant controls and audio stay in the tab with the phone. A
-  host who never confirms a join is cleaned up after five minutes, and an ignored
-  browser invitation expires after two minutes. See
+- **Conferencing is host-controlled.** A room holds at most ten participants. The host's
+  departure ends it; a guest's does not. Participant controls and audio stay in the tab
+  with the phone. A host who never confirms a join is cleaned up after five minutes, and
+  an ignored browser invitation expires after two minutes. See
   [Conferencing](browser-phone.md#conferencing).
 - **Call parking.** A company has at most 20 slots, six by default. Only the call on
   screen can be parked, and a call is picked up only while no call is on screen. A

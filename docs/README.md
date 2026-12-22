@@ -54,8 +54,8 @@ the SDK file differs; see [Browser phone](browser-phone.md).
 
 - **Inbound calls.** Each number routes to one destination: a user (rung on their own
   phone, the browser phone or both, with optional call screening and voicemail), a ring
-  group, a spoken menu, an app (a markup template, a Python snippet or a model method),
-  or an AI agent.
+  group, a queue, a spoken menu, an app (a markup template, a Python snippet or a model
+  method), or an AI agent.
 - **Inbound queues.** A number can route to a company queue. Callers hear their
   position, and agents pick up waiting calls from the browser phone's **Queues** tab; a
   full queue, a timeout or an abandoned call takes the fallback.
@@ -124,8 +124,7 @@ the SDK file differs; see [Browser phone](browser-phone.md).
 - **No calls to or from SIP extensions.** SIP domains, extensions, trunking and BYOC are
   managed from Odoo (see [SIP](sip.md)), but a call to a user does not ring their
   extension, and a desk phone's own calls are not logged. Phones are not provisioned.
-- **No WhatsApp, RCS or fax.** Inbound queues are bounded: 1 to 5000 callers, and a wait
-  of 5 to 600 seconds.
+- **No WhatsApp, RCS or fax.**
 
 See [Known limitations](limitations.md) for the full list.
 

@@ -19,20 +19,27 @@ installation.
 
 ## Who can configure what
 
-| Group                   | Can                                                                                                                                                                         |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VoiceML / User          | Use click-to-call and their browser phone, see their own calls, set their own phone and greeting, place AI calls                                                            |
-| VoiceML / Administrator | Everything above for all users, plus numbers, apps, caller IDs, menus, queues, agents, the SIP configuration, who rings in the browser phone, and the settings              |
-| Settings (system admin) | Everything, plus read and write the API key and the language model key, change the provider, the API host, the LLM base URL and the relay URL, and set up the browser phone |
+| Who                     | Can                                                                                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| VoiceML / User          | Use click-to-call and their browser phone, see their own calls, set their own phone and greeting, place AI calls                                                                                                         |
+| VoiceML / Administrator | See every call, and manage what is under **VoiceML › Configuration**: numbers, apps, caller IDs, menus, queues, agents and the SIP configuration                                                                         |
+| System administrator    | Everything, with all of **Settings › VoiceML**: the account and its keys, **Sync Account**, the browser phone with its recording, video calls and parking, voicemail, SMS, the AI voice agent and recorded-call analysis |
 
-Odoo's system administrators are VoiceML administrators automatically.
+A system administrator is a user whose **Role** is **Administrator** on the user form,
+and is a VoiceML administrator automatically. **Settings › VoiceML** opens for nobody
+else: a VoiceML administrator who is not a system administrator manages the numbers, the
+queues and the rest of **VoiceML › Configuration**, and asks a system administrator to
+change a setting or to press **Sync Account**.
+
+A user's **VoiceML Phone** and **Ring Browser Phone** are on the user form, which takes
+the right to edit users: a system administrator has it, and so does a user with Odoo's
+**Access Rights**. **Ring Browser Phone** is shown to VoiceML administrators only.
 
 The provider, the API host, the LLM base URL and the relay URL decide where the API key
-and the language model key are sent, so they are protected like the keys. A VoiceML
-administrator who is not a system administrator can open the settings and change
-everything else, but changing one of these four is refused with "Only system
-administrators can change the provider, the API host, the LLM base URL and the relay
-URL."
+and the language model key are sent, so they are protected like the keys. Changing one
+of the four is refused for anyone but a system administrator, by any route, with "Only
+system administrators can change the provider, the API host, the LLM base URL and the
+relay URL."
 
 ## 1. Account
 
@@ -90,8 +97,8 @@ verifying a caller ID outside Odoo.
 
 ## 3. Users
 
-Each user sets these under **My Preferences › VoiceML**; administrators can set them on
-the user form.
+Each user sets these under **My Preferences › VoiceML**; whoever may edit users can set
+them on the user form (see [Who can configure what](#who-can-configure-what)).
 
 | Field                | Default | Meaning                                                                                                                                                                                                                                                                                                     |
 | -------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -105,12 +112,12 @@ the user form.
 A user can choose only a validated caller ID of one of their own companies; anything
 else is refused with "Choose a validated caller ID of one of your companies."
 
-Administrators also find **Ring Browser Phone** on the **VoiceML** tab of the user form.
-It is set per company: select the receiving company before you change it. With it on,
-calls to the user ring their browser phone together with their **VoiceML Phone** when
-they have one; the first to answer takes the call. Clear **VoiceML Phone** for
-browser-only calls. Without either destination, calls go to voicemail. See
-[Calls to a user](#calls-to-a-user).
+A VoiceML administrator who may edit users also finds **Ring Browser Phone** on the
+**VoiceML** tab of the user form. It is set per company: select the receiving company
+before you change it. With it on, calls to the user ring their browser phone together
+with their **VoiceML Phone** when they have one; the first to answer takes the call.
+Clear **VoiceML Phone** for browser-only calls. Without either destination, calls go to
+voicemail. See [Calls to a user](#calls-to-a-user).
 
 The same tab shows the user's **Extensions**, the SIP extensions whose **User** is this
 user; see [SIP](sip.md#extensions).
@@ -370,7 +377,7 @@ for it, and it cannot be switched off.
 
 ### Recording
 
-**Settings › VoiceML › Browser Phone › Recording**, per company, for VoiceML
+**Settings › VoiceML › Browser Phone › Recording**, per company, for system
 administrators. Check the law where you and your callers are before you record.
 
 | Field                      | Meaning                                                                                                                                                                                                                                                                                                        |
@@ -388,9 +395,9 @@ start a second recording or stop it. Users reload the page after a change. See
 ### Video calls
 
 **Settings › VoiceML › Browser Phone › Video Calls Between Colleagues**, per company,
-for VoiceML administrators. Off by default, and on VoiceML only. It adds a **Video
-call** button beside a colleague in the browser phone. A video call cannot be recorded,
-so none is offered while **Record Browser Calls** is **Always**.
+for system administrators. Off by default, and on VoiceML only. It adds a **Video call**
+button beside a colleague in the browser phone. A video call cannot be recorded, so none
+is offered while **Record Browser Calls** is **Always**.
 
 Your VoiceML service must act on the `BypassMedia` parameter Odoo sends with such a
 call. Where it does not, the call is connected with sound only, and the panel says that
@@ -409,7 +416,7 @@ applied on the next enqueue. No additional browser-phone setting is needed. See
 
 ### Call parking
 
-**Settings › VoiceML › Browser Phone › Call Parking**, per company, for VoiceML
+**Settings › VoiceML › Browser Phone › Call Parking**, per company, for system
 administrators:
 
 | Field         | Meaning                                                                                                                                                                                        |
@@ -424,14 +431,14 @@ pushed to the provider. Users reload the page after a change. See
 
 ### Calls to a user
 
-**Ring Browser Phone**, on the **VoiceML** tab of the user form (VoiceML
-administrators), is set per company. With it on, a call to the user (a number routed to
-them, a menu option that dials them, an agent's transfer, a colleague's transfer or call
-from the browser phone) rings their browser phone together with their **VoiceML Phone**
-when they have one; the first to answer takes the call. Without a VoiceML Phone the
-browser alone rings. Screening, the ring timeout, recording, business hours and
-holidays, the missed-call notice and voicemail work as for any call to the user;
-screening asks to press 1 in the browser too.
+**Ring Browser Phone**, on the **VoiceML** tab of the user form (for VoiceML
+administrators who may edit users), is set per company. With it on, a call to the user
+(a number routed to them, a menu option that dials them, an agent's transfer, a
+colleague's transfer or call from the browser phone) rings their browser phone together
+with their **VoiceML Phone** when they have one; the first to answer takes the call.
+Without a VoiceML Phone the browser alone rings. Screening, the ring timeout, recording,
+business hours and holidays, the missed-call notice and voicemail work as for any call
+to the user; screening asks to press 1 in the browser too.
 
 It applies only to an active internal user with the VoiceML / User group, in a company
 whose browser phone is set up, and not while the user's **Do Not Disturb Until** is in
@@ -469,11 +476,12 @@ it, so the user's phone keeps ringing.
   chose to [place calls from their phone](browser-phone.md#calls-from-your-phone) falls
   back to the callback described in [Click-to-call](call-routing.md#click-to-call).
 - **Hold.** On a VoiceML company the SDK holds the call in the call: the same call stays
-  up, the other party may hear the platform's hold music, and the user cannot place
-  another call until it is resumed. On a Twilio company Odoo moves the other party to
-  the user's hold queue through the REST API (one call on hold per user and company;
-  after 15 minutes the party leaves the hold), and the user may place another call
-  meanwhile. Nothing needs to be configured for either.
+  up, the other party may hear the platform's hold music, and after **Hold** the user
+  places no other call until it is resumed; **Hold and dial** holds the call and frees
+  the keypad for another. On a Twilio company Odoo moves the other party to the user's
+  hold queue through the REST API (one call on hold per user and company; after 15
+  minutes the party leaves the hold), and the user may place another call meanwhile.
+  Nothing needs to be configured for either.
 - **Transfer.** The panel transfers a live or held call to a phone number or to a
   colleague. Odoo moves the other party's call through the provider's REST API, and only
   for the user's own calls. The colleagues offered are the active VoiceML users of the

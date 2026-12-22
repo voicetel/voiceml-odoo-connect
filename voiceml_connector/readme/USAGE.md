@@ -1,6 +1,6 @@
 - **Numbers**: route each synced number to one destination — a user (ring their own
   phone, with optional screening and voicemail), a ring group (several users at once), a
-  spoken menu, an app (markup / Python / method call flow), or an AI agent. A number with
+  queue, a spoken menu, an app (markup / Python / method call flow), or an AI agent. A number with
   no destination answers with a polite message.
 - **Browser phone**: a phone icon in the web client registers with the provider's RTC
   SDK and dials phone numbers, answers, mutes, sends DTMF, holds and resumes (in the

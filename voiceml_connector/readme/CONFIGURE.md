@@ -57,7 +57,7 @@ puts callers in it; agents pick them up from the browser phone's **Queues** tab.
 ## Numbers
 
 Each number routes to one destination — a user, a ring group (at most ten members), a
-spoken menu, an app or an AI agent — and can **Record User Calls**, apply **Business
+queue, a spoken menu, an app or an AI agent — and can **Record User Calls**, apply **Business
 Hours** to calls for its user, **Create a Record From Calls**, and answer inbound SMS
 into a configured record.
 
@@ -87,6 +87,7 @@ Under *Settings › VoiceML › Browser Phone* (system administrators, both prov
   only. A video call is not recorded, and a company that records every browser call
   (**Always**) is not offered it.
 
-**Ring Browser Phone** on a user (VoiceML administrators, per company) makes calls to
+**Ring Browser Phone** on a user (VoiceML administrators who may edit users, per
+company) makes calls to
 that user ring their browser too. **Do Not Disturb Until** on a user (or in their own
 preferences) stops anything ringing them until that time. See `docs/browser-phone.md`.
