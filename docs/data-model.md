@@ -651,24 +651,24 @@ Public methods: `action_voiceml_calls()` opens the lead's calls;
 
 ### `sms.sms`, `sms.tracker`, `sms.composer`, `ir.attachment`, `mail.notification`, `mail.message`
 
-| Model               | Field                    | Notes                                                                                                                                                                                                    |
-| ------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sms.sms`           | `voiceml_number_id`      | The sender chosen for this message                                                                                                                                                                       |
-| `sms.sms`           | `voiceml_company_id`     | Originating company: the message's `record_company_id`, or the composing company for message-less sends; kept for cron                                                                                   |
-| `sms.sms`           | `voiceml_attachment_ids` | Immutable MMS snapshots queued with this message; validated passive files, copied to the message target's thread                                                                                         |
-| `ir.attachment`     | `voiceml_sms_uuid`       | Binds a snapshot to its SMS uuid; the signed media URL uses it, surviving SMS cleanup for its lifetime. Only an administrator or the connector itself may change or delete an attachment that carries it |
-| `ir.attachment`     | `voiceml_detached_at`    | When the snapshot's SMS was deleted (by Odoo's SMS garbage collection, by hand, or found missing by the hourly job); the hourly job deletes the snapshot one hour later, once its media URL has expired  |
-| `sms.tracker`       | `voiceml_sid`            | The provider's Message SID, stored from the create response or bound by an early status callback                                                                                                         |
-| `sms.tracker`       | `voiceml_company_id`     | The company that queued the message, set when the tracker is created                                                                                                                                     |
-| `sms.tracker`       | `voiceml_checked`        | When the provider was last asked for this message's status                                                                                                                                               |
-| `sms.tracker`       | `voiceml_status`         | VoiceML Last Status: the latest status the provider reported and Odoo applied                                                                                                                            |
-| `sms.tracker`       | `voiceml_status_rank`    | VoiceML Status Rank: how far that status is; a status of a lower or equal rank is ignored, so a late callback never moves the message back                                                               |
-| `sms.composer`      | `voiceml_number_id`      | **Send From**: one of the company's numbers that is not ignored                                                                                                                                          |
-| `sms.composer`      | `voiceml_attachment_ids` | **Attachments**: validated files queued for outbound MMS                                                                                                                                                 |
-| `sms.composer`      | `voiceml_sms`            | Computed: the current company sends through VoiceML. Hides **Send From** otherwise.                                                                                                                      |
-| `mail.notification` | `sms_number`             | A standard field; the module adds an index, because inbound SMS looks the last conversation up by the sender's number                                                                                    |
-| `mail.message`      | `voiceml_sms_number`     | SMS Number: the number of a text to or from one number, for the browser phone's conversations; indexed, read-only                                                                                        |
-| `mail.message`      | `voiceml_sms_inbound`    | Received SMS: the text was received, not sent; read-only                                                                                                                                                 |
+| Model               | Field                    | Notes                                                                                                                                      |
+| ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sms.sms`           | `voiceml_number_id`      | The sender chosen for this message                                                                                                         |
+| `sms.sms`           | `voiceml_company_id`     | Originating company: the message's `record_company_id`, or the composing company for message-less sends; kept for cron                     |
+| `sms.sms`           | `voiceml_attachment_ids` | Immutable MMS snapshots queued with this message; validated passive files, copied to the message target's thread                           |
+| `ir.attachment`     | `voiceml_sms_uuid`       | Binds a snapshot to its SMS uuid; the signed media URL uses it, surviving SMS cleanup for its lifetime                                     |
+| `ir.attachment`     | `voiceml_detached_at`    | When the snapshot's SMS was deleted; the hourly job deletes the snapshot once its one-hour media URL has expired                           |
+| `sms.tracker`       | `voiceml_sid`            | The provider's Message SID, stored from the create response or bound by an early status callback                                           |
+| `sms.tracker`       | `voiceml_company_id`     | The company that queued the message, set when the tracker is created                                                                       |
+| `sms.tracker`       | `voiceml_checked`        | When the provider was last asked for this message's status                                                                                 |
+| `sms.tracker`       | `voiceml_status`         | VoiceML Last Status: the latest status the provider reported and Odoo applied                                                              |
+| `sms.tracker`       | `voiceml_status_rank`    | VoiceML Status Rank: how far that status is; a status of a lower or equal rank is ignored, so a late callback never moves the message back |
+| `sms.composer`      | `voiceml_number_id`      | **Send From**: one of the company's numbers that is not ignored                                                                            |
+| `sms.composer`      | `voiceml_attachment_ids` | **Attachments**: validated files queued for outbound MMS                                                                                   |
+| `sms.composer`      | `voiceml_sms`            | Computed: the current company sends through VoiceML. Hides **Send From** otherwise.                                                        |
+| `mail.notification` | `sms_number`             | A standard field; the module adds an index, because inbound SMS looks the last conversation up by the sender's number                      |
+| `mail.message`      | `voiceml_sms_number`     | SMS Number: the number of a text to or from one number, for the browser phone's conversations; indexed, read-only                          |
+| `mail.message`      | `voiceml_sms_inbound`    | Received SMS: the text was received, not sent; read-only                                                                                   |
 
 Inbound media uses the standard `mail.message.attachment_ids` relation and
 `ir.attachment` on the conversation's target record; no separate media model is added.

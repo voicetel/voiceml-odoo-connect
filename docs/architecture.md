@@ -135,9 +135,9 @@ voiceml_connector/
 │   ├── media.py               scoped media downloads and MIME validation
 │   └── sms_api.py             the SMS sender
 ├── data/                      provider profile + schema, technical users, crons, tools
-├── security/                  groups, access rights, record rules
+├── security/                  groups, and access rights with their domains
 ├── views/                     settings, menus, forms, lists
-├── static/src/phone_field/    the Call button on phone fields
+├── static/src/phone_field/    the handler of Odoo's Call buttons, and one for lists
 ├── static/src/webphone/       the browser phone panel and the SDK loader; card.esm.js
 │                              the number card, activities.esm.js the Activities tab,
 │                              tabs.esm.js the phone shared between the browser's tabs
@@ -203,7 +203,7 @@ provider.
 | VoiceML: transcribe and summarize recorded calls         | Every 5 minutes                                | For companies with **Transcribe and Summarize Recorded Calls** on: processes 2 recorded calls per run; when both slots were used, the next run starts at once. See [Configuration](configuration.md#11-recorded-call-analysis).                 |
 | VoiceML: end browser conferences whose host did not join | Every minute                                   | Expires the invitations of active rooms and asks the provider for their participants. Ends a room whose host has not joined within five minutes, and hangs up the other legs still connecting or ringing after five minutes.                    |
 | VoiceML: redirect queue callers whose wait timed out     | Every minute                                   | Asks the provider about each queue entry that is waiting, ringing or with an agent, and closes the entries whose leg has ended. Sends a caller who waited longer than the queue's **Wait Timeout** to the fallback.                             |
-| VoiceML: clean up expired detached SMS media             | Hourly                                         | Detaches MMS snapshots whose SMS no longer exists, and deletes up to 200 detached snapshots once their one-hour media URL has expired.                                                                                                          |
+| VoiceML: clean up expired detached SMS media             | Hourly                                         | Deletes up to 200 MMS snapshots whose SMS was deleted, once their one-hour media URL has expired.                                                                                                                                               |
 
 ## Inside `voiceml_crm`
 
