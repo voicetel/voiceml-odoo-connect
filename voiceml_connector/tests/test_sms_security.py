@@ -817,6 +817,11 @@ class TestSmsMediaContextSecurity(VoiceMLCase):
                 Attachment.create(
                     dict(self._own_file_vals("fake.jpg", b"fake", "image/jpeg"), **vals)
                 )
+            default = {f"default_{name}": value for name, value in vals.items()}
+            with self.assertRaises(AccessError), self.cr.savepoint():
+                Attachment.with_context(**default).create(
+                    self._own_file_vals("fake.jpg", b"fake", "image/jpeg")
+                )
         own.write({"name": "renamed.jpg"})
         own.unlink()
 
