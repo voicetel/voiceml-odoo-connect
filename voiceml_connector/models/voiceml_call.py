@@ -1,4 +1,3 @@
-import base64
 import logging
 import re
 from datetime import timedelta
@@ -42,12 +41,8 @@ OUTCOMES = (
     "max_duration",
     "max_turns",
     "idle",
-    "disconnected",
     "error",
 )
-# the one outcome that is not final: the relay lost the session's socket, and the
-# call may go on with another session, a machine answer or the provider's verdict
-DISCONNECTED = "disconnected"
 MACHINE_ANSWERS = ("machine", "fax")  # Twilio AnsweredBy values that are not a person
 MAX_RECORDING_BYTES = 50 * 1024 * 1024
 MAX_AUDIO_TRIES = 5
@@ -297,12 +292,8 @@ class VoiceMLCall(models.Model):
         if rank == 4:
             self._voiceml_post_summary()
 
-    def _voiceml_agent_settled(self):
-        """Whether the agent call has an outcome that nothing later replaces."""
-        return self.agent_outcome not in (False, DISCONNECTED)
-
     def _voiceml_machine_answer(self):
-        if self._voiceml_agent_settled():
+        if self.agent_outcome:
             return
         self.agent_outcome = "machine"
         _logger.info("Machine answered agent call %s; hanging up", self.sid)
@@ -457,7 +448,7 @@ class VoiceMLCall(models.Model):
         raw = (
             self.env["ir.config_parameter"]
             .sudo()
-            .get_param("voiceml_connector.max_recording_bytes")
+            .get_str("voiceml_connector.max_recording_bytes")
         )
         if not raw:
             return MAX_RECORDING_BYTES
@@ -561,7 +552,7 @@ class VoiceMLCall(models.Model):
             self[f"{kind}_id"] = self.env["ir.attachment"].create(
                 {
                     "name": f"{kind}-{self.sid}.wav",
-                    "datas": base64.b64encode(content),
+                    "raw": content,
                     "mimetype": "audio/wav",
                     "res_model": self._name,
                     "res_id": self.id,

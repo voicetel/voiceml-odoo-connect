@@ -17,9 +17,7 @@ agent's fields are listed in [Configuration](configuration.md#agents).
 1. The provider opens a WebSocket to the relay and sends `setup` with the Call SID. It
    speaks the agent's **welcome greeting** itself.
 2. The relay asks Odoo for the session: system prompt, limits, tools, language model
-   settings and what Odoo knows about the caller. Odoo gives the call to that session
-   and to no other while it lasts; see
-   [One session per call](relay.md#one-session-per-call).
+   settings and what Odoo knows about the caller.
 3. Each time the caller finishes speaking, the provider sends the transcribed text. The
    relay adds it to the conversation and asks the language model for a reply, streaming
    the text back as it arrives so speech starts early.
@@ -156,11 +154,10 @@ Outbound agent calls also carry the maximum duration as the provider's own time 
 ## Interruptions and key presses
 
 - When the caller speaks over the agent, the provider sends `interrupt` with the part of
-  the reply that was spoken. If the model's words for a reply have begun to arrive, the
-  relay stops that reply and keeps only what the caller heard of it, which is nothing
-  when none of it had been sent yet. If the reply was already complete, the relay
-  shortens it in the conversation to what was heard, and the transcript gets a line
-  "(caller interrupted after: …)".
+  the reply that was spoken. If the reply is still being generated and some of it has
+  been sent, the relay stops it and keeps only what the caller heard. If the reply was
+  already complete, the relay shortens it in the conversation to what was heard, and the
+  transcript gets a line "(caller interrupted after: …)".
 - Each key the caller presses reaches the model as a turn reading "(caller pressed 5)",
   and appears in the transcript as "Caller: (caller pressed 5)".
 
@@ -176,18 +173,8 @@ call ends with the outcome `error` when:
 - the relay itself hits an internal fault.
 
 A session the provider reports as failed (`SessionStatus=failed` on the `<Connect>`
-action) gets the outcome `error` too, unless it already has an outcome other than
-`disconnected`; the caller hears the goodbye.
-
-The outcome is `disconnected` when the relay lost the session's connection without the
-call having ended: the provider closed it in another way than after a hangup, the
-connection dropped, or the relay was stopped. The transcript up to that moment is
-stored. `disconnected` is the one outcome that is not final. While the call is still in
-progress the provider may connect again, and the new session's transcript and summary
-are added to the first one's and its outcome replaces `disconnected`; an answering
-machine reported afterwards still gives `machine`. `completed` is kept for a call the
-provider closed in the ordinary way, as after the caller hung up. The rules are in
-[Finishing](relay.md#finishing).
+action) gets the outcome `error` too, unless it already has an outcome; the caller hears
+the goodbye.
 
 ## Outbound agent calls
 

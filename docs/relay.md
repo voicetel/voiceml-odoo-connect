@@ -126,44 +126,11 @@ stateDiagram-v2
     Finishing --> [*]: summary if the caller spoke, then voiceml_relay_finish
 ```
 
-### One session per call
-
-The relay gives every WebSocket an id of its own, 32 hexadecimal characters, and sends
-it with each request it makes to Odoo for that socket: in the request's `context`, under
-`voiceml_relay_session`. Odoo gives the call to the session that starts it and keeps it
-for that session:
-
-- while a session holds a call, `voiceml_relay_start` is refused for any other session.
-  The relay then closes that socket with code 1000 without a word, and delivers nothing
-  for it; the goodbye is for Odoo's `<Connect>` action to say;
-- `voiceml_relay_tool` runs only for the session that holds the call;
-- `voiceml_relay_finish` is stored once, from the session that holds the call, and ends
-  its hold. A delivery that is repeated, late, or from another session changes nothing.
-
-A session holds its call until it finishes, and no longer than the agent's maximum call
-duration plus three minutes: by then a session has reached its limit and had the 15 and
-60 seconds of [Finishing](#finishing). The hold needs no renewal, because a session
-cannot outlive it. After a relay that was killed, a call cannot be started again until
-that time is up.
-
-Another session can start on the same call once the one before it has finished with the
-outcome `disconnected` and the call itself is still in progress. Its transcript and
-summary are then added after what the first session delivered, and its outcome replaces
-`disconnected`. The first session's hold ends when its result arrives, which is after
-its summary: a provider that connects again sooner than that is refused.
-
-Odoo runs the relay's requests for one call one after the other: each waits for the one
-before it and reads the call again. That is also what makes the recording of an agent
-call be asked for once.
-
-The id travels in the context so that the relay and the connector can be upgraded in
-either order; see [Upgrading](upgrading.md).
-
 ### Messages from the provider
 
 | Type        | Fields used               | Handling                                                                                                        |
 | ----------- | ------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `setup`     | `callSid`                 | Calls `voiceml_relay_start`. A malformed, unknown or already held Call SID closes the socket.                   |
+| `setup`     | `callSid`                 | Calls `voiceml_relay_start`. A malformed or unknown Call SID closes the socket.                                 |
 | `prompt`    | `voicePrompt`, `last`     | With `last: true`, a caller turn. Interim transcripts are ignored.                                              |
 | `dtmf`      | `digit`                   | A caller turn reading "(caller pressed N)"                                                                      |
 | `interrupt` | `utteranceUntilInterrupt` | Handled at once, not queued; see [Interruptions](#interruptions)                                                |
@@ -228,14 +195,10 @@ Other failures give the model "the tool could not be run" only.
 
 An `interrupt` message says how much of the agent's speech the caller heard.
 
-- **The model's words for a reply have begun to arrive.** The interrupt is for that
-  reply, and the relay cancels it. If some of it was sent, the relay closes the open
-  message and keeps what the caller heard in the history and the transcript; when the
-  provider reports an empty utterance, the text that was already sent is kept. If only
-  the first piece has arrived, it is still held back (see
-  [A caller turn](#a-caller-turn), step 4): nothing of the reply is sent or kept, and
-  the reply before it is left as it is.
-- **The model has not said a word of the reply yet**, or **the reply was already
+- **A reply is being generated and some of it was sent.** The relay cancels it, closes
+  the open message, and keeps what the caller heard in the history and the transcript.
+  When the provider reports an empty utterance, the text that was already sent is kept.
+- **A reply is being generated but nothing was sent yet**, or **the reply was already
   complete.** Nothing is cancelled. If the reported utterance is shorter than the last
   complete reply, that reply is shortened to it in the history, and the transcript gets
   the line "(caller interrupted after: …)".
@@ -256,21 +219,6 @@ When a session that was set up ends, for any reason, the relay:
 
 A session that was never set up sends Odoo nothing: no setup arrived, the Call SID was
 malformed, or `voiceml_relay_start` was refused or timed out.
-
-When the socket closes before the session has ended in a way of its own (a tool that
-ends or transfers, a limit, a failure), the way it closed decides the outcome:
-
-| How the socket closed                                                                      | Outcome        |
-| ------------------------------------------------------------------------------------------ | -------------- |
-| The provider closed it with code 1000, as both providers do after a hangup                 | `completed`    |
-| The provider closed it with another code, such as 1001, or it was lost with no close frame | `disconnected` |
-| The relay closed it because it is stopping, or the provider stopped answering pings        | `disconnected` |
-| The relay closed it over what the provider sent, such as a frame over the size limit       | `error`        |
-
-`disconnected` says that the relay lost the call, not that the call ended: the provider
-may connect again, and Odoo then lets a new session start. To a connector from before
-this outcome existed, which does not confirm the session's id at the start, the relay
-reports `error` instead.
 
 These are wall-clock limits independent of `RELAY_TIMEOUT`: the summary has 15 seconds,
 transcript delivery has a separate 60 seconds including retries and their delays, and
@@ -328,7 +276,7 @@ only.
 | `start_refused`       | warning | Odoo refused `voiceml_relay_start`; carries the HTTP `status`                                                              |
 | `tool_refused`        | warning | Odoo refused a tool call; carries `tool` and `status`                                                                      |
 | `odoo_retry`          | warning | A retry of `voiceml_relay_finish`; carries `status` and `attempt`                                                          |
-| `socket_closed`       | warning | The socket closed otherwise than by the provider's code 1000; carries the `code` received, or `null`                       |
+| `socket_closed`       | warning | The socket closed with a code other than 1000 or 1001                                                                      |
 | `malformed_frames`    | warning | Ten malformed frames in a row                                                                                              |
 | `event_dropped`       | warning | A caller event arrived while 64 were already waiting                                                                       |
 | `error`               | warning | An `error` message from the provider: `name`, `code`, `length`                                                             |
@@ -360,16 +308,12 @@ at the edge along with `handshake_throttled` and `verify_unavailable` in the rel
   and sessions still finalizing is capped at twice `RELAY_MAX_SESSIONS`. The measured
   time from a caller's final prompt to the first token sent, excluding the model's own
   latency, is a few tens of milliseconds at 100 concurrent sessions.
-- **Restarts.** On `SIGTERM` or `SIGINT` the relay closes every socket with code 1001
-  and waits for sessions to deliver their transcripts, with the outcome `disconnected`
-  for a call that was still going on. The drain has a 100-second limit, followed by up
-  to 5 seconds to close the shared Odoo client. Both limits apply even with
+- **Restarts.** On `SIGTERM` or `SIGINT` the relay closes every socket and waits for
+  sessions to deliver their transcripts. The drain has a 100-second limit, followed by
+  up to 5 seconds to close the shared Odoo client. Both limits apply even with
   `RELAY_TIMEOUT=300`. Give the process a stop timeout of 120 seconds: `compose.yaml`
   sets `stop_grace_period: 120s`, and with `docker run` use `--stop-timeout 120`. A
   process that is killed outright loses the transcripts of the calls it was serving.
-- **Upgrades.** The relay and the connector can be upgraded in either order, and relays
-  of both kinds can run side by side meanwhile; what each combination does is in
-  [Upgrading](upgrading.md).
 - **Odoo outages.** New handshakes are refused with `503` while Odoo is down. Live calls
   continue to talk; tools fail and the model is told so.
 - **Key rotation.** Mint a new key, put it in the relay's environment or env file and

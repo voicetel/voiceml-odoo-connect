@@ -133,6 +133,29 @@ Keep the known-good backup until the old or replacement release has passed valid
 Restoring an older filestore over a newer database (or the reverse) can permanently
 orphan recordings and attachments.
 
+## From Odoo 19
+
+The connector for Odoo 20 has no steps for databases of earlier connector versions:
+
+1. On Odoo 19, update the connector to its latest version from the `19.0` branch, and
+   follow the notes below for the versions you pass.
+2. Upgrade the database to Odoo 20 with Odoo's upgrade service, as for any Odoo
+   database. This step has not been tried with the connector yet: test it on a copy.
+3. Run the connector from the `20.0` branch, with
+   `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the add-ons installed).
+
+What is different on Odoo 20:
+
+- It needs PostgreSQL 16 or later.
+- Odoo's own **Call** button on a phone field calls through VoiceML for VoiceML users,
+  where Odoo 19 had a second button beside it. It still opens the device's phone for
+  everyone else, and for a user with neither a browser phone nor a VoiceML Phone.
+- The access rights and the rules on which records a user sees are one list,
+  `security/ir.access.csv`. It is updated with the module.
+
+A database that is already on Odoo 20 gets, with the update to 20.0.2.37.0 or later, the
+two repairs described below under 19.0.2.34.0 and 19.0.2.35.0.
+
 ## Upgrade notes by release
 
 Odoo runs the migrations of every release between the installed one and the new one, in
@@ -140,6 +163,8 @@ order, so an upgrade can pass several releases at once. Read the notes from the 
 you have upwards, and do what each asks after the upgrade.
 
 ### Upgrading to 19.0.1.1.0
+
+This and the sections below are about updates on Odoo 19.
 
 The migration updates the "own calls" record rule on existing databases, so that
 ring-group members can read the calls that rang them. The rule is loaded once and never
@@ -236,25 +261,3 @@ Phone** is now **VoiceML/TwiML Phone** (`voiceml_crm` 19.0.1.2.0 and
 `voiceml_twilio_phone` 19.0.2.2.0 change their store pages only). The technical names
 (`voiceml_connector`, `voiceml_crm`, `voiceml_twilio_phone`), menus, groups, settings
 and data are unchanged.
-
-### Upgrading to 19.0.2.45.0
-
-No migration. The call log gets two fields for system administrators, and agent calls a
-new outcome, `disconnected`: the relay lost the session's connection while the call was
-not over. Until now such a session was stored as `completed` when the provider or the
-relay closed the connection as going away (code 1001), and as `error` when the
-connection dropped.
-
-From this release a call has one relay session at a time; see
-[One session per call](relay.md#one-session-per-call). This needs both the connector and
-the relay of this release, but they can be upgraded in either order, and the runbook's
-order (Odoo, then the relay) is fine:
-
-| Connector | Relay | What happens                                                                                                                                |
-| --------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| new       | new   | One session per call. A lost connection is stored as `disconnected`, and the provider may connect again                                     |
-| new       | old   | As before the upgrade: the old relay names no session, so its calls are not held, and it reports a lost connection as it did                |
-| old       | new   | As before the upgrade: the old connector skips the session's id. The relay reports a lost connection as `error`, which that connector knows |
-
-While relays of both kinds run side by side, a relay that names no session is refused a
-call that a named session holds.

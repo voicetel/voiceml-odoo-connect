@@ -102,20 +102,6 @@ class VoiceMLNumber(models.Model):
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "This number is already synced.")
 
-    @api.constrains("call_record", "target_model_id")
-    def _check_call_target(self):
-        for number in self:
-            if number.call_record and not number.target_model_id:
-                raise ValidationError(
-                    self.env._("Choose a target model to create records from calls.")
-                )
-
-    @api.constrains("queue_id", "company_id")
-    def _check_queue_company(self):
-        # check_company on a field supplies a form domain; the number model
-        # doesn't opt into automatic company checks on every write.
-        self._check_company(["queue_id"])
-
     @api.constrains("phone", "sid")
     def _check_identity(self):
         for number in self:

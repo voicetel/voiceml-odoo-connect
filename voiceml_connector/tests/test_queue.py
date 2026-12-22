@@ -391,7 +391,7 @@ class TestQueues(VoiceMLHttpCase):
         ]
         self.assertEqual(len(arrivals), 2)
         self.assertEqual(
-            {args[0] for args in arrivals}, set(queue.agent_ids.partner_id)
+            {args[0] for args in arrivals}, set(queue.agent_ids)
         )
         self.assertTrue(all(args[2]["state"] == "waiting" for args in arrivals))
         self.assertEqual(agent.voiceml_phone_queues()[0]["waiting"][0]["id"], entry.id)

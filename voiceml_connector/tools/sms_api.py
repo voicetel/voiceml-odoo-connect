@@ -47,16 +47,12 @@ class SmsApiVoiceML(SmsApiBase):
             for message in messages:
                 for number in message.get("numbers") or []:
                     sms = sms_by_uuid.get(number["uuid"])
-                    chosen = sms.voiceml_number_id if sms else None
-                    if sms and not chosen and sms.voiceml_sender_removed:
+                    sender = sms.voiceml_number_id if sms else None
+                    if sender and (sender.company_id != company or sender.ignored):
+                        # never send from another number than the one chosen
                         results.append(self._refused_sender(number["uuid"]))
                         continue
-                    sender = chosen or default_sender
-                    if sender and (sender.company_id != company or sender.ignored):
-                        if chosen:
-                            results.append(self._refused_sender(number["uuid"]))
-                            continue
-                        sender = None  # report the unusable default as missing
+                    sender = sender or default_sender
                     results.append(
                         self._send_one(
                             sdk,

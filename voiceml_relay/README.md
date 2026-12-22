@@ -6,14 +6,6 @@ chat model and runs the agent's tools through the `voiceml_connector` Odoo modul
 JSON-2 API. It keeps no state beyond live sessions: when the socket closes it delivers
 the transcript, summary and outcome back to Odoo and forgets the call.
 
-Every WebSocket is a session with an id of its own, sent to Odoo with each request in
-the request's `context` (`voiceml_relay_session`). Odoo lets one session at a time hold
-a call: a second start for the same call is refused, and that socket is closed with
-code 1000. A socket the provider closes with code 1000 ends the call as `completed`; one
-that is lost in another way, or closed because the relay is stopping, is reported as
-`disconnected`, after which the provider may connect again. A connector from before
-these sessions skips the id and is told `error` instead of `disconnected`.
-
 ## Configuration
 
 Everything comes from the environment:

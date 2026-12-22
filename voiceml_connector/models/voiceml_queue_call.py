@@ -123,7 +123,7 @@ class VoiceMLQueueCall(models.Model):
                 ).has_group("voiceml_connector.group_voiceml_user"):
                     continue
                 entry.env["bus.bus"].sudo()._sendone(
-                    agent.partner_id,
+                    agent,
                     "voiceml_phone/queue",
                     {
                         "queue_id": entry.queue_id.id,

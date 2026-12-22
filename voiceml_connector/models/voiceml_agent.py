@@ -269,11 +269,7 @@ class VoiceMLAgent(models.Model):
         return self._voiceml_twiml()
 
     def _voiceml_start_recording(self, call):
-        """Record once the session is live: a ringing call has no earlier moment.
-
-        The caller holds the call's row lock, so of two starts the second reads
-        what the first asked for and the provider is asked once.
-        """
+        """Record once the session is live: a ringing call has no earlier moment."""
         self.ensure_one()
         url = call.company_id._voiceml_signed_url("/voiceml/webhook/recording")
         if not (self.record_call and url):

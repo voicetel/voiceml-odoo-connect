@@ -96,8 +96,8 @@ def webhook(path):
             except (LockError, MediaRetry):
                 # Contention and temporary media failures are retryable; never
                 # commit a partial post before asking the provider to retry.
-                env.clear()
-                request.env.clear()
+                env.transaction.clear()
+                request.env.transaction.clear()
                 return request.make_response("", status=503)
             if isinstance(result, bytes):
                 return request.make_response(result, [("Content-Type", "text/xml")])
@@ -161,15 +161,7 @@ class VoiceMLWebhooks(http.Controller):
                 company, sid, "inbound", params.get("From"), number.phone, **values
             )
             if call and number.call_record:
-                if number.target_model_id:
-                    call._voiceml_link_record(number, sudo=True)
-                else:
-                    # Existing configurations and a removed model can leave
-                    # a missing target. Keep routing the inbound call.
-                    _logger.warning(
-                        "Skipping call record for number %s: missing target model",
-                        number.id,
-                    )
+                call._voiceml_link_record(number, sudo=True)
             return call
 
         if number.queue_id:
@@ -769,9 +761,7 @@ class VoiceMLWebhooks(http.Controller):
         if not agent or not agent.active or not call or call.agent_id != agent:
             # an unknown or archived agent, or a call that is not this agent's
             return hangup(env, env._("Thank you for calling, goodbye."))
-        # a session the relay only saw disconnect failed, if the provider says so
-        failed = params.get("SessionStatus") == "failed"
-        if failed and not call._voiceml_agent_settled():
+        if params.get("SessionStatus") == "failed" and not call.agent_outcome:
             _logger.warning(
                 "Agent session of %s failed: %s", call.sid, params.get("ErrorCode", "")
             )

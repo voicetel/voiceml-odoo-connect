@@ -35,13 +35,7 @@ from voiceml_relay.server import Relay, valid_host
 from voiceml_relay.session import MAX_CALLS, QUEUE, ROUNDS, SORRY, Session
 from websockets.asyncio.client import ClientConnection
 from websockets.asyncio.server import ServerConnection
-from websockets.exceptions import (
-    ConnectionClosed,
-    ConnectionClosedError,
-    ConnectionClosedOK,
-    InvalidStatus,
-)
-from websockets.frames import Close
+from websockets.exceptions import ConnectionClosed, ConnectionClosedOK, InvalidStatus
 
 from voiceml_relay import jsonschema
 
@@ -145,8 +139,6 @@ class FakeOdoo:
         self.refusal = "not enabled"  # why a refused tool was refused
         self.garbled = False  # answer 200 with a body that is not JSON
         self.verify_error = False  # answer verify with a 200 JSON error object
-        self.leases = True  # a connector that gives the call to the named session
-        self.held = False  # another session holds the call: a start is refused
         self.failure: type[httpx.TransportError] = httpx.ConnectError
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -177,12 +169,6 @@ class FakeOdoo:
         if method == "voiceml_relay_start":
             if payload["call_sid"] != CALL_SID:
                 return httpx.Response(500, json={"message": "Unknown agent call."})
-            if self.held:
-                held = "Another relay session holds this agent call."
-                return httpx.Response(422, json={"message": held})
-            session = payload.get("context", {}).get("voiceml_relay_session")
-            if self.leases and session and isinstance(self.started, dict):
-                return httpx.Response(200, json={**self.started, "session": session})
             return httpx.Response(200, json=self.started)
         if method == "voiceml_relay_tool":
             if payload["name"] in self.refusing:
@@ -473,12 +459,7 @@ async def test_tool_round_trip(rig: Rig) -> None:
     ]
     assert offered[0]["function"]["parameters"] == SCHEMA
     assert rig.odoo.named("voiceml_relay_tool") == [
-        {
-            "call_sid": CALL_SID,
-            "name": "find_contact",
-            "args": {},
-            "context": rig.odoo.named("voiceml_relay_start")[0]["context"],
-        }
+        {"call_sid": CALL_SID, "name": "find_contact", "args": {}}
     ]
     _first, second = rig.model.streams()
     assert [message["role"] for message in second] == [
@@ -1836,185 +1817,3 @@ async def test_health_check_follows_the_bind(rig: Rig) -> None:
             stderr=asyncio.subprocess.DEVNULL,
         )
         assert await check.wait() == status
-
-
-def session_of(payload: dict[str, Any]) -> str:
-    """The id of the session that sent ``payload`` to Odoo."""
-    assert list(payload["context"]) == ["voiceml_relay_session"]
-    return cast(str, payload["context"]["voiceml_relay_session"])
-
-
-async def test_every_request_names_its_session(rig: Rig) -> None:
-    ids = []
-    for _ in range(2):
-        rig.odoo.calls.clear()
-        rig.model.script = [tool("find_contact", {}), text("You are Caller Co.")]
-        ws = await opened(rig)
-        await prompt(ws, "Who am I?")
-        await reply(ws)
-        await ws.close()
-        await settled(rig.odoo)
-        sent = {
-            method: [session_of(payload) for payload in rig.odoo.named(method)]
-            for method in (
-                "voiceml_relay_start",
-                "voiceml_relay_tool",
-                "voiceml_relay_finish",
-            )
-        }
-        assert [len(named) for named in sent.values()] == [1, 1, 1]
-        (one,) = {name for named in sent.values() for name in named}
-        assert re.fullmatch(r"[0-9a-f]{32}", one), "one id for the whole session"
-        assert "context" not in rig.odoo.named("voiceml_relay_verify")[0], (
-            "a handshake is not a session yet"
-        )
-        ids.append(one)
-        await idle(rig.relay)
-    assert ids[0] != ids[1], "each socket is a session of its own"
-
-
-async def test_a_refused_start_closes_cleanly(
-    rig: Rig, caplog: pytest.LogCaptureFixture
-) -> None:
-    """Another session holds the call: no word, no tool, no result, a normal close.
-
-    A close other than 1000 would invite the provider to connect once more, and
-    the goodbye is for the provider's action URL to say.
-    """
-    rig.odoo.held = True
-    ws = await connect(rig)
-    with caplog.at_level(logging.WARNING, logger="voiceml_relay"):
-        await say(ws, {"type": "setup", "callSid": CALL_SID})
-        with pytest.raises(ConnectionClosed) as caught:
-            await asyncio.wait_for(ws.recv(), 3)
-    assert caught.value.rcvd and caught.value.rcvd.code == 1000
-    (refusal,) = [record for record in caplog.records if record.msg == "start_refused"]
-    assert vars(refusal)["fields"]["status"] == 422
-    await idle(rig.relay)
-    assert [method for method, _ in rig.odoo.calls] == [
-        "voiceml_relay_verify",
-        "voiceml_relay_start",
-    ], "a session that never held the call delivers nothing"
-    assert not rig.model.requests
-
-
-async def test_going_away_is_not_a_completed_call(
-    rig: Rig, caplog: pytest.LogCaptureFixture
-) -> None:
-    rig.model.script = [text("Hello")]
-    ws = await opened(rig)
-    await prompt(ws, "Are you there?")
-    await reply(ws)
-    with caplog.at_level(logging.WARNING, logger="voiceml_relay"):
-        await ws.close(1001)  # the provider's endpoint is going away
-        finish = await settled(rig.odoo)
-    assert finish["outcome"] == "disconnected"
-    assert finish["transcript"] == "Caller: Are you there?\nAgent: Hello"
-    (lost,) = [record for record in caplog.records if record.msg == "socket_closed"]
-    assert vars(lost)["fields"]["code"] == 1001
-    rig.odoo.calls.clear()
-    ws = await opened(rig)
-    ws.transport.abort()  # no close frame at all
-    assert (await settled(rig.odoo))["outcome"] == "disconnected"
-
-
-async def test_a_connector_without_leases_is_told_error(rig: Rig) -> None:
-    rig.odoo.leases = False  # it does not confirm the session, nor know its outcome
-    ws = await opened(rig)
-    await ws.close(1001)
-    finish = await settled(rig.odoo)
-    assert finish["outcome"] == "error"
-    assert session_of(finish), "the id is sent all the same: such a connector skips it"
-    rig.odoo.calls.clear()
-    ws = await opened(rig)
-    await ws.close()
-    assert (await settled(rig.odoo))["outcome"] == "completed"
-
-
-async def test_a_stopping_relay_reports_its_calls_disconnected(rig: Rig) -> None:
-    rig.model.script = [text("Hello")]
-    ws = await opened(rig)
-    await prompt(ws, "Are you there?")
-    await reply(ws)
-    rig.server.close()
-    with pytest.raises(ConnectionClosed) as caught:
-        await asyncio.wait_for(ws.recv(), 3)
-    assert caught.value.rcvd and caught.value.rcvd.code == 1001
-    await asyncio.wait_for(rig.server.wait_closed(), 3)
-    (finish,) = rig.odoo.named("voiceml_relay_finish")
-    assert finish["outcome"] == "disconnected"
-    assert finish["transcript"] == "Caller: Are you there?\nAgent: Hello"
-
-
-@pytest.mark.parametrize(
-    ("received", "sent", "received_first", "before", "after"),
-    [
-        (1000, 1000, True, "completed", "completed"),  # a hangup, or after ``end``
-        (1001, 1001, True, "completed", "disconnected"),
-        (1011, 1011, True, "completed", "disconnected"),
-        (None, None, None, "completed", "disconnected"),  # the connection dropped
-        (1001, 1001, False, "completed", "disconnected"),  # this relay is stopping
-        (1000, 1001, False, "completed", "disconnected"),  # and is answered 1000
-        (None, 1001, None, "completed", "disconnected"),  # or not at all
-        (None, 1011, None, "completed", "disconnected"),  # no pong from the peer
-        (None, 1009, None, "completed", "error"),  # a frame over the limit
-        (1002, 1002, False, "completed", "error"),
-        (1001, 1001, True, "transfer", "transfer"),  # the session had ended itself
-        (None, None, None, "max_duration", "max_duration"),
-    ],
-)
-def test_what_a_close_says_about_the_call(
-    rig: Rig,
-    received: int | None,
-    sent: int | None,
-    received_first: bool | None,
-    before: str,
-    after: str,
-) -> None:
-    session = Session(rig.config, rig.client, cast(ServerConnection, object()), 1)
-    session.outcome = before
-    frames = [None if code is None else Close(code, "") for code in (received, sent)]
-    session._closed(ConnectionClosedError(frames[0], frames[1], received_first))
-    assert session.outcome == after
-
-
-async def test_interrupt_while_the_first_piece_is_held(rig: Rig) -> None:
-    """The model said one piece and paused: the relay still holds that piece back.
-
-    The interrupt is for the reply in the making. It is cancelled, not a token of
-    it is sent, and the reply before it is left as it was.
-    """
-    rig.odoo.started["agent"]["max_turns"] = 3
-    rig.model.script = [
-        text("First reply here."),
-        text("Hello ", "there"),
-        text("Third."),
-    ]
-    ws = await opened(rig)
-    await prompt(ws, "one")
-    await reply(ws)
-    rig.model.pace = 0.3
-    await prompt(ws, "two")
-    await asyncio.sleep(0.45)  # "Hello " has arrived; "there" is 0.15 s away
-    await say(ws, {"type": "interrupt", "utteranceUntilInterrupt": "First"})
-    rig.model.pace = 0.0
-    await prompt(ws, "three")
-    assert tokens(await reply(ws)) == [("Third.", True)], (
-        "nothing of the cut reply was sent"
-    )
-    await ws.close()
-    finish = await settled(rig.odoo)
-    assert finish["transcript"].split("\n") == [
-        "Caller: one",
-        "Agent: First reply here.",
-        "Caller: two",
-        "Caller: three",
-        "Agent: Third.",
-    ]
-    third = rig.model.streams()[2]
-    assert [(message["role"], message["content"]) for message in third[1:]] == [
-        ("user", "one"),
-        ("assistant", "First reply here."),
-        ("user", "two"),
-        ("user", "three"),
-    ]

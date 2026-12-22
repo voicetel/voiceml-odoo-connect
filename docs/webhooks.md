@@ -428,9 +428,7 @@ The error answers are `text/plain`.
 These are not webhooks. The relay calls them through Odoo's JSON-2 API,
 `POST /json/2/voiceml.call/<method>`, with `Authorisation: Bearer <key>` and the
 arguments as a JSON object. Every method refuses a caller that does not hold the
-**VoiceML Relay** group. The relay names its WebSocket session in the request's
-`context`, as `voiceml_relay_session`; see
-[One session per call](relay.md#one-session-per-call).
+**VoiceML Relay** group.
 
 ### `voiceml_relay_verify(company_id, url, signature)` → boolean
 
@@ -440,11 +438,9 @@ valid `X-Twilio-Signature` for it. The API key never leaves Odoo.
 ### `voiceml_relay_start(call_sid, company_id)` → object
 
 Refuses unless the call is an agent call of that company that has not ended and has no
-final outcome (`disconnected` is not one), the agent is active and the company's
-language model settings are complete. Refuses while another session holds the call.
+outcome yet, the agent is active and the company's language model settings are complete.
 Starts the recording when the agent records calls; a session that starts again for the
-same call does not ask for a second recording. Returns, with `session`, the id, when one
-was sent:
+same call does not ask for a second recording. Returns:
 
 ```json
 {
@@ -480,20 +476,18 @@ for.
 
 ### `voiceml_relay_tool(call_sid, name, args)` → object
 
-Runs one tool for that call. Refuses a call that has ended or has a final outcome, a
-session that does not hold the call, a tool that is not enabled on the call's agent or
-not allowed by the provider profile, and arguments that do not match the tool's schema.
-Results are in [AI voice agents](ai-agents.md#tools). A refusal's message is returned in
-the error response, and the relay passes it on to the model.
+Runs one tool for that call. Refuses a call that has ended or has an outcome, a tool
+that is not enabled on the call's agent or not allowed by the provider profile, and
+arguments that do not match the tool's schema. Results are in
+[AI voice agents](ai-agents.md#tools). A refusal's message is returned in the error
+response, and the relay passes it on to the model.
 
 ### `voiceml_relay_finish(call_sid, transcript, summary, outcome)` → true
 
 Stores the transcript (up to 200,000 characters), the summary (up to 10,000) and the
-outcome (one of the nine outcome values) on the call. An outcome already recorded by the
-provider's callbacks (`machine`, `error`) is kept. It is stored once, from the session
-that holds the call; a repeated, late or foreign delivery changes nothing, even when the
-first one carried an empty transcript. After a `disconnected` session, the next one's
-transcript and summary are appended.
+outcome (one of the eight outcome values) on the call. An outcome already recorded by
+the provider's callbacks (`machine`, `error`) is kept. A repeated delivery changes
+nothing, even when the first one carried an empty transcript.
 
 Errors are returned as JSON-2 error responses; the relay treats any non-200 answer as a
 refusal.

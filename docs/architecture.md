@@ -135,9 +135,9 @@ voiceml_connector/
 │   ├── media.py               scoped media downloads and MIME validation
 │   └── sms_api.py             the SMS sender
 ├── data/                      provider profile + schema, technical users, crons, tools
-├── security/                  groups, access rights, record rules
+├── security/                  groups, and access rights with their domains
 ├── views/                     settings, menus, forms, lists
-├── static/src/phone_field/    the Call button on phone fields
+├── static/src/phone_field/    the handler of Odoo's Call buttons, and one for lists
 ├── static/src/webphone/       the browser phone panel and the SDK loader; card.esm.js
 │                              the number card, activities.esm.js the Activities tab,
 │                              tabs.esm.js the phone shared between the browser's tabs
@@ -268,10 +268,6 @@ sequenceDiagram
     O-->>P: <Dial> to a person, or goodbye
     R->>O: voiceml_relay_finish(callSid, transcript, summary, outcome)
 ```
-
-With `voiceml_relay_start`, `voiceml_relay_tool` and `voiceml_relay_finish` the relay
-names the WebSocket session it speaks for, and Odoo lets one session at a time act on a
-call; see [One session per call](relay.md#one-session-per-call).
 
 ## Multi-company
 

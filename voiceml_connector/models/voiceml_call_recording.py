@@ -1,6 +1,5 @@
 """Recordings made from the browser phone: one row per start and stop."""
 
-import base64
 import logging
 import re
 
@@ -46,9 +45,6 @@ class VoiceMLCallRecording(models.Model):
     sid = fields.Char("SID", required=True, readonly=True)
     # the leg the provider records: the user's browser leg
     leg_sid = fields.Char("Recorded Leg", readonly=True)
-    session_id = fields.Many2one(
-        "voiceml.phone.call", readonly=True, ondelete="set null"
-    )
     user_id = fields.Many2one("res.users", "Started By", readonly=True)
     automatic = fields.Boolean(
         readonly=True, help="Started by the company's policy, not by the user."
@@ -62,13 +58,11 @@ class VoiceMLCallRecording(models.Model):
     _sid_uniq = models.Constraint("UNIQUE (sid)", "A recording is stored once.")
 
     @api.model
-    def _voiceml_note(self, call, sid, leg, user=None, automatic=False, session=None):
+    def _voiceml_note(self, call, sid, leg, user=None, automatic=False):
         """The row of recording ``sid`` of ``call``, made the first time."""
         found = self.search([("sid", "=", sid)], limit=1)
         if found or not RECORDING.fullmatch(sid or ""):
             return found
-        if session is None:
-            session = self.env["voiceml.phone.call"]._for_browser(call.company_id, leg)
         try:
             with mute_logger("odoo.sql_db"), self.env.cr.savepoint():
                 return self.create(
@@ -76,7 +70,6 @@ class VoiceMLCallRecording(models.Model):
                         "call_id": call.id,
                         "sid": sid,
                         "leg_sid": leg,
-                        "session_id": session.id,
                         "user_id": user.id if user else False,
                         "automatic": automatic,
                     }
@@ -90,19 +83,7 @@ class VoiceMLCallRecording(models.Model):
         status = params.get("RecordingStatus")
         if status not in dict(STATUSES):
             return
-        self.lock_for_update()
-        self.invalidate_recordset(["status", "duration"])
         duration = params.get("RecordingDuration", "")
-        if self.status in ("completed", "absent", "failed"):
-            if (
-                status == self.status == "completed"
-                and not self.duration
-                and DURATION.fullmatch(duration)
-            ):
-                self.duration = int(duration)
-            return
-        if self.status == "stopped" and status == "in-progress":
-            return
         values = {"status": status}
         if DURATION.fullmatch(duration):
             values["duration"] = int(duration)
@@ -163,7 +144,7 @@ class VoiceMLCallRecording(models.Model):
         self.attachment_id = self.env["ir.attachment"].create(
             {
                 "name": f"recording-{self.call_id.sid}-{self.sid}.wav",
-                "datas": base64.b64encode(content),
+                "raw": content,
                 "mimetype": "audio/wav",
                 "res_model": "voiceml.call",
                 "res_id": self.call_id.id,

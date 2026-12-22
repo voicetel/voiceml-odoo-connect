@@ -1,5 +1,4 @@
-import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from odoo import fields, models
@@ -12,20 +11,6 @@ from .voiceml_agent import TOOL_SCHEMAS, tool_allowed
 from .voiceml_call import CALL_SID, OUTCOMES, STATUS_RANK
 
 RELAY_GROUP = "voiceml_connector.group_voiceml_relay"
-# The relay names each WebSocket session in this context key of its requests. A
-# context key is skipped by a connector that does not know it, and a relay that
-# sends none is served as before, so either side can be upgraded first.
-SESSION_KEY = "voiceml_relay_session"
-SESSION = re.compile(r"[A-Za-z0-9_-]{16,64}")
-# A session ends with its agent's maximum duration, and then has 15 seconds for the
-# summary and 60 for the delivery: three minutes past the duration, no session
-# that was given the call is left to hold it.
-LEASE_GRACE = 180
-
-
-def _joined(earlier, text, limit):
-    """``text`` after what an earlier session delivered, cut at the start."""
-    return "\n".join(part for part in (earlier, text) if part)[-limit:]
 
 
 class VoiceMLRelay(models.Model):
@@ -38,19 +23,6 @@ class VoiceMLRelay(models.Model):
     )
     recording_requested = fields.Boolean(
         readonly=True, help="The provider was asked to record this agent call."
-    )
-    # between relay processes the id is what lets one session act on the call
-    relay_session = fields.Char(
-        readonly=True,
-        copy=False,
-        groups="base.group_system",
-        help="The relay session that holds this agent call, or held it last.",
-    )
-    relay_lease_until = fields.Datetime(
-        readonly=True,
-        copy=False,
-        groups="base.group_system",
-        help="Until when that session holds the call. Empty once it has finished.",
     )
 
     def _voiceml_relay_guard(self):
@@ -71,19 +43,10 @@ class VoiceMLRelay(models.Model):
             raise UserError(self.env._("Unknown company."))
         return self.env["res.company"].sudo().browse(company_id)
 
-    def _voiceml_relay_session(self):
-        """The id the relay gave its session, or None from a relay that names none."""
-        session = self.env.context.get(SESSION_KEY)
-        if session is None:
-            return None
-        if not isinstance(session, str) or not SESSION.fullmatch(session):
-            raise UserError(self.env._("Invalid relay session."))
-        return session
-
     def _voiceml_relay_call(self, call_sid, company_id=None, live=True):
-        """The agent call in a relay company, locked: a superuser search after checks.
+        """The agent call in a relay company; one superuser search after checks.
 
-        ``live`` also refuses a call that has ended or has its final outcome.
+        ``live`` also refuses a call that has ended or already has an outcome.
         """
         self._voiceml_relay_guard()
         if not isinstance(call_sid, str) or not CALL_SID.fullmatch(call_sid):
@@ -92,56 +55,16 @@ class VoiceMLRelay(models.Model):
         if company_id is not None:
             domain.append(("company_id", "=", company_id))
         call = self.sudo().search(domain, limit=1)
-        if not call or call.company_id.id not in self._voiceml_relay_companies():
-            raise UserError(self.env._("Unknown agent call."))
-        # the relay's requests for one call run one after the other, and each
-        # decides on what the one before it wrote, not on what was read earlier
-        call._voiceml_relay_lock()
-        call.invalidate_recordset()
-        if live and (
-            call._voiceml_agent_settled() or STATUS_RANK[call.status or "queued"] == 4
+        over = live and (
+            call.agent_outcome or STATUS_RANK[call.status or "queued"] == 4
+        )
+        if (
+            not call
+            or over
+            or call.company_id.id not in self._voiceml_relay_companies()
         ):
             raise UserError(self.env._("Unknown agent call."))
         return call
-
-    def _voiceml_relay_lock(self):
-        """Wait for the call's row and keep it until the request is committed."""
-        self.ensure_one()
-        # as an update of the row does, this leaves other rows free to refer to it
-        self.env.cr.execute(
-            "SELECT id FROM voiceml_call WHERE id = %s FOR NO KEY UPDATE", [self.id]
-        )
-
-    def _voiceml_relay_holds(self, session):
-        """Whether ``session`` is the session that may act on the call."""
-        self.ensure_one()
-        if session:  # the one the call was given to, until its result is in
-            return self.relay_session == session and bool(self.relay_lease_until)
-        # a relay that names no session: wherever no named session holds the call
-        until = self.relay_lease_until
-        return not (until and until > fields.Datetime.now())
-
-    def _voiceml_relay_lease(self, session):
-        """Give the call to ``session`` for as long as a session can last."""
-        self.ensure_one()
-        now = fields.Datetime.now()
-        held = bool(self.relay_lease_until and self.relay_lease_until > now)
-        if held and self.relay_session != session:
-            raise UserError(self.env._("Another relay session holds this agent call."))
-        if session and self.relay_session == session and not self.relay_lease_until:
-            # its result is in: a session does not start a second time
-            raise UserError(self.env._("This agent call cannot start a session."))
-        if session:
-            life = self.agent_id.max_duration + LEASE_GRACE
-            self.write(
-                {
-                    "relay_session": session,
-                    "relay_lease_until": now + timedelta(seconds=life),
-                }
-            )
-        elif self.relay_session:
-            # what a named session left behind must not hold the call again
-            self.write({"relay_session": False, "relay_lease_until": False})
 
     def voiceml_relay_verify(self, company_id, url, signature):
         """Check the relay handshake's signature; the API key never leaves Odoo."""
@@ -153,16 +76,8 @@ class VoiceMLRelay(models.Model):
         return company._voiceml_verify(url, [], signature)
 
     def voiceml_relay_start(self, call_sid, company_id):
-        """Open a session on the call, for the one relay session that may have it.
-
-        A call has one live session. While the session named in the context holds
-        the call, a start by any other is refused; the same session starting again
-        gets the same answer. Another session can start once that one has finished
-        without ending the call, or when its lease has run out.
-        """
         if type(company_id) is not int:  # never a call of whichever company
             raise UserError(self.env._("Unknown agent call."))
-        session = self._voiceml_relay_session()
         call = self._voiceml_relay_call(call_sid, company_id)
         agent, company = call.agent_id, call.company_id
         if not agent.active:
@@ -177,9 +92,8 @@ class VoiceMLRelay(models.Model):
                 self.env._("The company's language model settings are incomplete.")
             )
         current = profile.get(self.env, company.voiceml_provider)
-        call._voiceml_relay_lease(session)
         agent._voiceml_start_recording(call)
-        answer = {
+        return {
             "agent": {
                 "prompt": agent.system_prompt,
                 "greeting": agent.welcome_greeting,
@@ -201,11 +115,6 @@ class VoiceMLRelay(models.Model):
             "llm": dict(zip(("base_url", "model", "key"), llm, strict=False)),
             "profile": current,
         }
-        if session:
-            # tells the relay that its session holds the call, and that this
-            # connector takes the outcome of a session that was disconnected
-            answer["session"] = session
-        return answer
 
     def _voiceml_contact(self, call):
         partner = call.partner_id
@@ -219,10 +128,6 @@ class VoiceMLRelay(models.Model):
 
     def voiceml_relay_tool(self, call_sid, name, args):
         call = self._voiceml_relay_call(call_sid)
-        if not call._voiceml_relay_holds(self._voiceml_relay_session()):
-            raise UserError(
-                self.env._("This relay session does not hold the agent call.")
-            )
         agent = call.agent_id
         current = profile.get(self.env, call.company_id.voiceml_provider)
         if (
@@ -340,7 +245,6 @@ class VoiceMLRelay(models.Model):
         return {"action": "language", "language": args["language"]}
 
     def voiceml_relay_finish(self, call_sid, transcript, summary, outcome):
-        session = self._voiceml_relay_session()
         call = self._voiceml_relay_call(call_sid, live=False)
         if (
             not isinstance(transcript, str)
@@ -350,23 +254,15 @@ class VoiceMLRelay(models.Model):
             or outcome not in OUTCOMES
         ):
             raise UserError(self.env._("Invalid relay result."))
-        # The first delivery of the session that holds the call is stored. One
-        # repeated, late, or from a session that does not hold the call changes
-        # nothing, even after an empty transcript.
-        if not call._voiceml_relay_holds(session):
-            return True
-        if not session and (call.relay_finished_at or call.transcript):
-            return True  # a relay that names no session delivers once per call
-        if call._voiceml_agent_settled():
-            outcome = call.agent_outcome  # machine and error stand
-        call.write(
-            {
-                # a session that follows a disconnected one adds to what that left
-                "transcript": _joined(call.transcript, transcript, 200000),
-                "summary": _joined(call.summary, summary, 10000),
-                "agent_outcome": outcome,
-                "relay_finished_at": fields.Datetime.now(),
-                "relay_lease_until": False,
-            }
-        )
+        # a repeated delivery changes nothing, even after an empty transcript
+        if not call.relay_finished_at and not call.transcript:
+            outcome = call.agent_outcome or outcome  # machine and error stand
+            call.write(
+                {
+                    "transcript": transcript,
+                    "summary": summary,
+                    "agent_outcome": outcome,
+                    "relay_finished_at": fields.Datetime.now(),
+                }
+            )
         return True
