@@ -16,12 +16,13 @@ Branches: [`20.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) f
 [![Odoo 19.0](https://img.shields.io/badge/also%20for-Odoo%2019.0-lightgrey)](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
 ![Providers](https://img.shields.io/badge/providers-VoiceTel%20%7C%20Twilio-blue)
+[![Odoo Apps Store](https://img.shields.io/badge/Odoo%20Apps%20Store-3%20apps-875A7B)](https://apps.odoo.com/apps/modules/browse?author=VoiceTel%20Communications)
 
 <a id="support-and-project-links"></a>
 
 ## 🤝 Project, provider and support
 
-**Project:** [voicetel/voiceml-odoo-connect](https://github.com/voicetel/voiceml-odoo-connect) · **Provider:** [VoiceTel](https://voicetel.com) · **Privacy:** [VoiceTel privacy policy](https://voicetel.com/legal/#privacy).
+**Project:** [voicetel/voiceml-odoo-connect](https://github.com/voicetel/voiceml-odoo-connect) · **Odoo Apps Store:** [the three apps](https://apps.odoo.com/apps/modules/browse?author=VoiceTel%20Communications) · **Provider:** [VoiceTel](https://voicetel.com) · **Privacy:** [VoiceTel privacy policy](https://voicetel.com/legal/#privacy).
 
 For connector or add-on issues, open a ticket through [GitHub Issues](https://github.com/voicetel/voiceml-odoo-connect/issues) with the module name and version, steps to reproduce, and the expected and actual behavior. Please use GitHub rather than support email for these issues.
 
