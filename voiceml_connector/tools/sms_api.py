@@ -18,6 +18,18 @@ SEND_ERRORS = {
     21604: "sms_number_missing",
 }
 
+# Context keys our composer and phone panel fill from validated values. RPC
+# callers can supply arbitrary context keys, so entry points strip incoming
+# values and pass back only the ones they derived themselves.
+VOICEML_SMS_CONTEXT_KEYS = frozenset(
+    {
+        "voiceml_company_id",
+        "voiceml_number_id",
+        "voiceml_attachment_ids",
+        "voiceml_defer_mms",
+    }
+)
+
 
 class SmsApiVoiceML(SmsApiBase):
     """Send through the company's account, one REST call per number."""
