@@ -3,6 +3,8 @@
 import logging
 import secrets
 from datetime import timedelta
+from itertools import pairwise
+from statistics import median
 
 import voiceml
 from psycopg2.errors import UniqueViolation
@@ -13,7 +15,7 @@ from odoo.exceptions import LockError, UserError, ValidationError
 
 from ..tools import client
 from ..tools.markup import E, response
-from .voiceml_call import CALL_SID, STATUS_RANK
+from .voiceml_call import CALL_SID, DURATION, STATUS_RANK
 from .voiceml_number import E164
 from .voiceml_queue_call import TERMINAL_QUEUE_STATES, _error_status
 
@@ -25,12 +27,20 @@ class VoiceMLQueue(models.Model):
     _description = "VoiceML Inbound Queue"
     _order = "name, id"
 
-    company_id = fields.Many2one("res.company", required=True, ondelete="cascade")
+    company_id = fields.Many2one(
+        "res.company",
+        required=True,
+        default=lambda self: self.env.company,
+        ondelete="cascade",
+    )
     name = fields.Char(required=True)
     token = fields.Char(
-        required=True, default=lambda self: secrets.token_hex(12), readonly=True
+        required=True,
+        default=lambda self: secrets.token_hex(12),
+        readonly=True,
+        copy=False,
     )
-    sid = fields.Char(readonly=True)
+    sid = fields.Char(readonly=True, copy=False)
     active = fields.Boolean(default=True)
     agent_ids = fields.Many2many(
         "res.users",
@@ -53,7 +63,19 @@ class VoiceMLQueue(models.Model):
         "UNIQUE (company_id, name)", "A queue name is used once per company."
     )
 
-    @api.constrains("max_size", "wait_timeout", "agent_ids", "fallback_user_id")
+    def write(self, vals):
+        # The company is also part of the remote queue name and signed URLs.
+        if "company_id" in vals and any(
+            queue.company_id.id != vals["company_id"] for queue in self
+        ):
+            raise ValidationError(
+                self.env._("Create a new queue to use a different company.")
+            )
+        return super().write(vals)
+
+    @api.constrains(
+        "company_id", "max_size", "wait_timeout", "agent_ids", "fallback_user_id"
+    )
     def _check_queue(self):
         for queue in self:
             if not 1 <= queue.max_size <= 5000:
@@ -65,6 +87,25 @@ class VoiceMLQueue(models.Model):
                     raise ValidationError(
                         self.env._("Queue agents must belong to the queue's company.")
                     )
+
+    def _agent_endpoints(self, user):
+        """The destinations available to the agent picking up in Odoo."""
+        company = self.company_id.sudo()
+        if (
+            user not in self.agent_ids
+            or not user._voiceml_eligible(company)
+            or user._voiceml_dnd()
+            or not company._voiceml_phone_ready()
+            or not user.with_user(user).has_group(
+                "voiceml_connector.group_voiceml_user"
+            )
+        ):
+            return False, False
+        extension = user._voiceml_extension(company)
+        return (
+            user._voiceml_browser_client(company),
+            extension._voiceml_sip_uri(company) if extension else False,
+        )
 
     def _provider_name(self):
         self.ensure_one()
@@ -88,6 +129,17 @@ class VoiceMLQueue(models.Model):
             )
         self.sid = remote.sid
         return self.sid
+
+    def _provider_queue(self, sdk):
+        """Recover a deleted queue once, strictly on a queue resource 404."""
+        cached = self.sid
+        try:
+            return sdk.queues.get(self._ensure_provider(sdk))
+        except voiceml.NotFoundError:
+            if not cached:
+                raise
+            self.sid = False
+            return sdk.queues.get(self._ensure_provider(sdk))
 
     def _caller_id(self):
         self.ensure_one()
@@ -179,13 +231,22 @@ class VoiceMLQueue(models.Model):
 
         self.ensure_one()
         sid = params.get("CallSid", "")
-        if not CALL_SID.fullmatch(sid):
+        if (
+            not CALL_SID.fullmatch(sid)
+            or self.company_id != company
+            or not call
+            or call.company_id != company
+            or call.sid != sid
+            or (number and number.company_id != company)
+        ):
             return hangup(env)
         Entry = self.env["voiceml.queue.call"].sudo()
         existing = Entry.search(
             [("company_id", "=", company.id), ("call_sid", "=", sid)], limit=1
         )
         if existing:
+            if existing.queue_id != self or not existing._consistent():
+                return hangup(env)
             return self._replay(env, existing)
         try:
             with self.env.cr.savepoint():
@@ -204,71 +265,122 @@ class VoiceMLQueue(models.Model):
             entry = Entry.search(
                 [("company_id", "=", company.id), ("call_sid", "=", sid)], limit=1
             )
+            if not entry or entry.queue_id != self or not entry._consistent():
+                return hangup(env)
             return self._replay(env, entry)
-        agents = self.agent_ids.filtered(
-            lambda user: user._voiceml_reachable(company.sudo())
-        )
-        if not self.active or not agents:
+        if not self.active or not any(
+            any(self._agent_endpoints(user)) for user in self.agent_ids
+        ):
             entry._finish("done", "no_agents")
             return self._fallback(env, company, entry)
         try:
             with client.client(company) as sdk:
-                queue_sid = self._ensure_provider(sdk)
-                remote = sdk.queues.get(queue_sid)
+                remote = self._provider_queue(sdk)
                 if remote.max_size != self.max_size:
                     remote = sdk.queues.update(
-                        queue_sid, UpdateQueueRequest(max_size=self.max_size)
+                        self.sid, UpdateQueueRequest(max_size=self.max_size)
                     )
                 waiting = Entry.search_count(
                     [
                         ("queue_id", "=", self.id),
+                        ("company_id", "=", company.id),
                         ("state", "in", ("waiting", "ringing")),
                     ]
                 )
                 if remote.current_size >= self.max_size or waiting > self.max_size:
                     entry._finish("full", "full")
                     return self._fallback(env, company, entry)
-                return self._enqueue_document(entry)
+                document = self._enqueue_document(entry)
         except (voiceml.VoiceMLError, UserError) as exc:
             _logger.info("Queue %s could not enqueue %s: %s", self.id, sid, exc)
             entry._finish("done", "error")
             return self._fallback(env, company, entry)
+        entry._notify()
+        return document
+
+    def _pickup_interval(self):
+        """Typical seconds per pickup while callers were already waiting.
+
+        Queue exits include abandonment. Use only recent verified answers,
+        ignoring gaps where no one was known to be waiting. A smaller pool
+        of eligible agents slows the forecast; new capacity is unproven.
+        """
+        now = fields.Datetime.now()
+        answered = (
+            self.env["voiceml.queue.call"]
+            .sudo()
+            .search(
+                [
+                    ("company_id", "=", self.company_id.id),
+                    ("queue_id", "=", self.id),
+                    ("answered_at", ">=", now - timedelta(minutes=30)),
+                    ("answered_at", "<=", now),
+                ],
+                order="answered_at desc, id desc",
+                limit=30,
+            )
+        )
+        if len(answered) < 4 or answered[0].answered_at < now - timedelta(minutes=5):
+            return None
+        gaps = [
+            (later.answered_at - earlier.answered_at).total_seconds()
+            for later, earlier in pairwise(answered)
+            if later.enqueued_at <= earlier.answered_at
+            and later.answered_at > earlier.answered_at
+        ]
+        if len(gaps) < 3:
+            return None
+        agents = sum(any(self._agent_endpoints(user)) for user in self.agent_ids)
+        if not agents:
+            return None
+        return median(gaps) * max(1, len(answered.agent_id) / agents)
+
+    def _wait_position(self, company, params, entry):
+        raw = params.get("QueuePosition", "")
+        if raw.isascii() and raw.isdigit() and len(raw) <= 4 and 1 <= int(raw) <= 5000:
+            return int(raw)
+        # Some providers omit position. Fetch only this member, even if the
+        # queue is longer than one page.
+        try:
+            with client.client(company) as sdk:
+                member = sdk.queues.get_member(
+                    self._ensure_provider(sdk), entry.call_sid
+                )
+                if member.call_sid == entry.call_sid and 1 <= member.position <= 5000:
+                    return member.position
+        except (voiceml.VoiceMLError, UserError) as exc:
+            _logger.info("Queue %s position is unavailable: %s", self.id, exc)
+        return None
 
     def _wait(self, env, company, params, entry_id):
         """Answer a waiting caller, or leave when its own timeout elapsed."""
-        entry = (
-            self.env["voiceml.queue.call"]
-            .sudo()
-            .search([("id", "=", entry_id), ("company_id", "=", company.id)], limit=1)
-        )
-        if not entry or entry.call_sid != params.get("CallSid"):
+        entry = self.env["voiceml.queue.call"]._for_callback(company, entry_id)
+        if (
+            not entry
+            or entry.call_sid != params.get("CallSid")
+            or entry.state in TERMINAL_QUEUE_STATES
+            or entry._expired()
+        ):
             return response(E("Leave"))
-        if entry._expire() or entry.state in TERMINAL_QUEUE_STATES:
-            return response(E("Leave"))
-        if entry.state in ("ringing", "active"):
+        if entry.agent_document or entry.state == "active":
             # A late wait poll must not tear down the agent call being established.
             return response(E("Say", env._("Please hold.")), E("Pause", length=20))
-        try:
-            with client.client(company) as sdk:
-                members = sdk.queues.list_members(
-                    self._ensure_provider(sdk)
-                ).queue_members
-                for member in members:
-                    if member.call_sid == entry.call_sid:
-                        return response(
-                            E(
-                                "Say",
-                                env._(
-                                    "Please hold. You are number %s in the queue.",
-                                    member.position,
-                                ),
-                            ),
-                            E("Pause", length=20),
-                        )
-        except (voiceml.VoiceMLError, UserError) as exc:
-            # Position is useful, but a provider read failure must not drop a caller.
-            _logger.info("Queue %s position is unavailable: %s", self.id, exc)
-        return response(E("Say", env._("Please hold.")), E("Pause", length=20))
+        position = self._wait_position(company, params, entry)
+        remaining = entry._remaining()
+        elapsed = params.get("QueueTime", "")
+        if elapsed.isascii() and elapsed.isdigit() and len(elapsed) <= 3:
+            remaining = min(remaining, self.wait_timeout - int(elapsed))
+        if remaining <= 0:
+            return response(E("Leave"))
+        message = env._("Please hold.")
+        if position:
+            message = env._("Please hold. You are number %s in the queue.", position)
+            estimate = entry._estimate(position, self._pickup_interval())
+            if estimate and estimate < remaining:
+                message += " " + env._(
+                    "Your estimated remaining wait is about %s seconds.", estimate
+                )
+        return response(E("Say", message), E("Pause", length=min(20, remaining)))
 
     def _left_bridged(self, entry, params, terminal):
         call = entry.call_id
@@ -299,11 +411,7 @@ class VoiceMLQueue(models.Model):
         """Handle the provider's reason for a caller leaving the queue."""
         from ..controllers.main import hangup
 
-        entry = (
-            self.env["voiceml.queue.call"]
-            .sudo()
-            .search([("id", "=", entry_id), ("company_id", "=", company.id)], limit=1)
-        )
+        entry = self.env["voiceml.queue.call"]._for_callback(company, entry_id)
         if not entry or entry.call_sid != params.get("CallSid"):
             return hangup(env)
         if entry.fallback_document:
@@ -347,16 +455,8 @@ class VoiceMLQueue(models.Model):
             return hangup(env)
         if entry.agent_document:
             return entry.agent_document.encode()
-        identity = entry.agent_id._voiceml_browser_client(company.sudo())
-        extension = entry.agent_id._voiceml_extension(company)
-        uri = extension._voiceml_sip_uri(company) if extension else False
-        remaining = int(
-            (
-                entry.enqueued_at
-                + timedelta(seconds=self.wait_timeout)
-                - fields.Datetime.now()
-            ).total_seconds()
-        )
+        identity, uri = self._agent_endpoints(entry.agent_id)
+        remaining = entry._remaining()
         if not (identity or uri):
             entry._finish("done", "no_agents")
             return self._fallback(env, company, entry)
@@ -378,7 +478,14 @@ class VoiceMLQueue(models.Model):
         legs = []
         progress = {"statusCallback": answered, "statusCallbackEvent": "answered"}
         if identity:
-            legs.append(E("Client", identity, **progress))
+            legs.append(
+                E(
+                    "Client",
+                    E("Identity", identity),
+                    E("Parameter", name="QueueEntry", value=entry.id),
+                    **progress,
+                )
+            )
         if uri:
             legs.append(E("Sip", uri, **progress))
         document = response(
@@ -399,8 +506,10 @@ class VoiceMLQueue(models.Model):
         """Claim this entry for an agent; the caller then invokes dequeue separately."""
         self.ensure_one()
         entry.ensure_one()
-        if user not in self.agent_ids:
+        if not entry._consistent() or user not in self.agent_ids:
             raise UserError(self.env._("You are not an agent of this queue."))
+        if entry._expired():
+            raise UserError(self.env._("This call is no longer waiting."))
         if entry.state == "ringing":
             if entry.agent_id == user:
                 return {
@@ -412,12 +521,7 @@ class VoiceMLQueue(models.Model):
             raise UserError(self.env._("Another agent is picking up this call."))
         if entry.state != "waiting":
             raise UserError(self.env._("This call is no longer waiting."))
-        if entry._expire():
-            raise UserError(self.env._("This call is no longer waiting."))
-        if not (
-            user._voiceml_browser_client(self.company_id.sudo())
-            or user._voiceml_extension(self.company_id)
-        ):
+        if not any(self._agent_endpoints(user)):
             raise UserError(
                 self.env._("This agent cannot take a browser or extension call.")
             )
@@ -436,7 +540,13 @@ class VoiceMLQueue(models.Model):
         """Dequeue the claimed caller without holding its row lock across HTTP."""
         self.ensure_one()
         entry.ensure_one()
-        if entry.agent_id != user or entry.state not in ("ringing", "active"):
+        if (
+            not entry._consistent()
+            or entry.agent_id != user
+            or entry.state not in ("ringing", "active")
+            or entry._expired()
+            or not any(self._agent_endpoints(user))
+        ):
             raise UserError(self.env._("This call is no longer waiting."))
         url = self.company_id._voiceml_signed_url(
             f"/voiceml/webhook/queue/agent/{entry.id}"
@@ -487,11 +597,7 @@ class VoiceMLQueue(models.Model):
 
     def _answered(self, env, company, params, entry_id):
         """Authoritatively link an answered agent leg, even with recording off."""
-        entry = (
-            self.env["voiceml.queue.call"]
-            .sudo()
-            .search([("id", "=", entry_id), ("company_id", "=", company.id)], limit=1)
-        )
+        entry = self.env["voiceml.queue.call"]._for_callback(company, entry_id)
         parent = params.get("ParentCallSid") or (entry and entry.call_sid) or ""
         if (
             not entry
@@ -534,11 +640,7 @@ class VoiceMLQueue(models.Model):
         """Handle the actual Dial action shape for the agent's Client leg."""
         from ..controllers.main import hangup
 
-        entry = (
-            self.env["voiceml.queue.call"]
-            .sudo()
-            .search([("id", "=", entry_id), ("company_id", "=", company.id)], limit=1)
-        )
+        entry = self.env["voiceml.queue.call"]._for_callback(company, entry_id)
         if not entry or entry.call_sid != params.get("CallSid"):
             return hangup(env)
         if entry.fallback_document:
@@ -566,17 +668,19 @@ class VoiceMLQueue(models.Model):
             if entry.state == "ringing" and entry.agent_id:
                 entry.write({"state": "active"})
                 entry._notify()
-            if STATUS_RANK.get(status, -1) == 4 and entry.state == "active":
+            if entry.agent_id and not call.user_id:
+                call.user_id = entry.agent_id
+            # The Dial duration belongs to the selected agent leg. Only the
+            # parent's own status callback can report its total elapsed time.
+            duration = params.get("DialCallDuration", "")
+            if DURATION.fullmatch(duration):
+                entry.agent_duration = int(duration)
+            if (
+                STATUS_RANK.get(status, -1) == 4
+                and entry.state == "active"
+                or not entry.agent_id
+            ):
                 entry._finish("done", "completed")
-            elif not entry.agent_id:
-                entry._finish("done", "completed")
-            if call and status:
-                call._voiceml_status(
-                    {
-                        "CallStatus": status,
-                        "CallDuration": params.get("DialCallDuration", ""),
-                    }
-                )
             return response()
         # No answer, busy, failure or rejection takes the fallback.
         entry._finish("done", status or "no-answer")
@@ -586,24 +690,22 @@ class VoiceMLQueue(models.Model):
         """This agent's queue and its current waiting/ringing list."""
         self.ensure_one()
         Entry = self.env["voiceml.queue.call"].sudo()
-        for entry in self.entry_ids.filtered(
-            lambda entry: entry.state in ("waiting", "ringing")
-        ):
-            entry._expire()
         entries = Entry.search(
             [
                 ("queue_id", "=", self.id),
+                ("company_id", "=", self.company_id.id),
                 ("state", "in", ("waiting", "ringing")),
             ],
             order="enqueued_at, id",
-        )
+        ).filtered(lambda entry: entry._consistent() and not entry._expired())
+        interval = self._pickup_interval() if entries else None
         return {
             "id": self.id,
             "name": self.name,
             "max_size": self.max_size,
             "wait_timeout": self.wait_timeout,
             "waiting": [
-                entry._panel_data(user, position)
+                entry._panel_data(user, position, interval)
                 for position, entry in enumerate(entries, 1)
             ],
         }

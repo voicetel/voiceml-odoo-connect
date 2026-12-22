@@ -2,6 +2,7 @@
 
 import logging
 from datetime import timedelta
+from math import ceil
 
 import voiceml
 from voiceml.models import DequeueRequest
@@ -32,11 +33,18 @@ class VoiceMLQueueCall(models.Model):
     _name = "voiceml.queue.call"
     _description = "Queued Browser Phone Call"
     _order = "enqueued_at, id"
+    _check_company_auto = True
 
-    queue_id = fields.Many2one("voiceml.queue", required=True, ondelete="cascade")
+    queue_id = fields.Many2one(
+        "voiceml.queue", required=True, ondelete="cascade", check_company=True
+    )
     company_id = fields.Many2one("res.company", required=True, ondelete="cascade")
-    call_id = fields.Many2one("voiceml.call", required=True, ondelete="cascade")
-    number_id = fields.Many2one("voiceml.number", readonly=True, ondelete="set null")
+    call_id = fields.Many2one(
+        "voiceml.call", required=True, ondelete="cascade", check_company=True
+    )
+    number_id = fields.Many2one(
+        "voiceml.number", readonly=True, ondelete="set null", check_company=True
+    )
     call_sid = fields.Char(required=True, readonly=True, index=True)
     remote = fields.Char("Caller", readonly=True)
     state = fields.Selection(
@@ -57,6 +65,8 @@ class VoiceMLQueueCall(models.Model):
     enqueued_at = fields.Datetime(
         required=True, default=fields.Datetime.now, readonly=True
     )
+    answered_at = fields.Datetime(readonly=True, index=True)
+    agent_duration = fields.Integer("Agent Talk Time (seconds)", readonly=True)
     agent_id = fields.Many2one("res.users", readonly=True, ondelete="set null")
     agent_call_id = fields.Many2one(
         "voiceml.phone.call", readonly=True, ondelete="set null"
@@ -69,6 +79,22 @@ class VoiceMLQueueCall(models.Model):
     _call_sid_uniq = models.Constraint(
         "UNIQUE (call_sid)", "A provider leg waits in one queue entry."
     )
+
+    def _consistent(self):
+        """Reject legacy links left behind by moving a queue across companies."""
+        self.ensure_one()
+        return (
+            self.company_id == self.queue_id.company_id == self.call_id.company_id
+            and self.call_id.sid == self.call_sid
+            and (not self.number_id or self.number_id.company_id == self.company_id)
+        )
+
+    @api.model
+    def _for_callback(self, company, entry_id):
+        entry = self.sudo().search(
+            [("id", "=", entry_id), ("company_id", "=", company.id)], limit=1
+        )
+        return entry if entry and entry._consistent() else self.browse()
 
     @api.model
     def _for_update(self, company, entry_id):
@@ -85,11 +111,17 @@ class VoiceMLQueueCall(models.Model):
         if not entry:
             raise LockError("The queue entry is busy; retry the request.")
         entry.invalidate_recordset()
-        return entry
+        return entry if entry._consistent() else self.browse()
 
     def _notify(self):
         for entry in self:
+            if not entry._consistent():
+                continue
             for agent in entry.queue_id.agent_ids:
+                if not agent._voiceml_eligible(entry.company_id) or not agent.with_user(
+                    agent
+                ).has_group("voiceml_connector.group_voiceml_user"):
+                    continue
                 entry.env["bus.bus"].sudo()._sendone(
                     agent.partner_id,
                     "voiceml_phone/queue",
@@ -113,7 +145,12 @@ class VoiceMLQueueCall(models.Model):
     def _agent_joined(self, call, sid):
         """The agent answered: link the row and assign the call log to them."""
         self.ensure_one()
-        if self.state not in ("ringing", "active") or call.queue_entry_id != self:
+        if (
+            self.state not in ("ringing", "active")
+            or call.queue_entry_id != self
+            or not self._consistent()
+            or call.company_id != self.company_id
+        ):
             raise UserError(self.env._("This call is no longer waiting."))
         if (
             self.state == "active"
@@ -126,6 +163,7 @@ class VoiceMLQueueCall(models.Model):
                 "state": "active",
                 "agent_id": call.user_id.id,
                 "agent_call_id": call.id,
+                "answered_at": self.answered_at or fields.Datetime.now(),
                 "end_reason": False,
             }
         )
@@ -138,20 +176,20 @@ class VoiceMLQueueCall(models.Model):
         if self.state not in TERMINAL_QUEUE_STATES:
             self._finish("done", "completed")
 
-    def _expire(self):
-        """Mark a waiting entry whose own queue's wait elapsed.
-
-        Once an agent document exists, the provider Dial action owns the
-        ringing result, including an answer during its timeout grace window.
-        """
+    def _remaining(self):
+        """Seconds left under the original deadline, including a pending claim."""
         self.ensure_one()
-        if self.state != "waiting":
-            return False
-        deadline = fields.Datetime.now() - timedelta(seconds=self.queue_id.wait_timeout)
-        if self.enqueued_at >= deadline:
-            return False
-        self._finish("timeout", "timeout")
-        return True
+        deadline = self.enqueued_at + timedelta(seconds=self.queue_id.wait_timeout)
+        return int((deadline - fields.Datetime.now()).total_seconds())
+
+    def _expired(self):
+        # Only a fetched Dial document transfers timeout ownership to the
+        # provider. Reading the panel or replying Leave does not confirm exit.
+        return (
+            self.state in ("waiting", "ringing")
+            and not self.agent_document
+            and self._remaining() <= 0
+        )
 
     def _current_if_same(self, entry, state, agent, enqueued_at):
         """Lock and return the entry only if the expected version is unchanged."""
@@ -169,6 +207,8 @@ class VoiceMLQueueCall(models.Model):
         """Apply one pending result after every provider request has finished."""
         current = self._current_if_same(entry, state, agent, enqueued_at)
         if not current:
+            return
+        if action in ("timeout", "fallback-timeout") and not current._expired():
             return
         if action == "abandoned":
             current._finish("abandoned", "hangup")
@@ -198,13 +238,11 @@ class VoiceMLQueueCall(models.Model):
         pending = []
         processed = 0
         for entry in entries:
+            if not entry._consistent():
+                continue
             expected_state = entry.state
             expected_agent = entry.agent_id
             expected_enqueued = entry.enqueued_at
-            deadline = fields.Datetime.now() - timedelta(
-                seconds=entry.queue_id.wait_timeout
-            )
-            stale = expected_enqueued < deadline
             try:
                 with client.client(entry.company_id) as sdk:
                     try:
@@ -244,8 +282,7 @@ class VoiceMLQueueCall(models.Model):
                             )
                         )
                         continue
-                    if expected_state != "waiting" or not stale:
-                        # Active calls and the provider Dial timeout own these phases.
+                    if not entry._expired():
                         continue
                     if limit and processed >= limit:
                         break
@@ -308,7 +345,14 @@ class VoiceMLQueueCall(models.Model):
             except (voiceml.ApiError, UserError) as exc:
                 _logger.info("Queue entry %s cleanup failed: %s", entry.id, exc)
 
-    def _panel_data(self, user, position):
+    def _estimate(self, position, interval):
+        if not interval or self.state != "waiting":
+            return None
+        # Round up to 15 seconds. Avoid promising an answer past fallback.
+        seconds = 15 * ceil(position * interval / 15)
+        return seconds if seconds < self._remaining() else None
+
+    def _panel_data(self, user, position, interval=None):
         self.ensure_one()
         partner = self.call_id.partner_id
         name = ""
@@ -325,6 +369,7 @@ class VoiceMLQueueCall(models.Model):
             "state": self.state,
             "since": fields.Datetime.to_string(self.enqueued_at),
             "wait_time": wait_time,
+            "estimated_wait": self._estimate(position, interval),
             "position": position,
             "agent_id": self.agent_id.id or False,
             "agent_name": self.agent_id.name or "",

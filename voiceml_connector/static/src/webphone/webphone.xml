@@ -970,10 +970,34 @@
                                         class="badge text-bg-secondary"
                                         t-esc="entry.position"
                                     />
-                                    <span class="flex-grow-1 text-truncate">
-                                        <t t-esc="entry.name or entry.remote" />
-                                        <span class="text-muted ms-1">
-                                            <t t-esc="entry.wait_time" />s
+                                    <span class="flex-grow-1 overflow-hidden">
+                                        <span
+                                            t-if="entry.name"
+                                            class="d-block text-truncate"
+                                            t-esc="entry.name"
+                                        />
+                                        <span class="d-block text-break" dir="ltr">
+                                            <t
+                                                t-if="entry.remote"
+                                                t-esc="entry.remote"
+                                            />
+                                            <t t-else="">Unknown caller</t>
+                                        </span>
+                                        <span class="text-muted">
+                                            Waited <t
+                                            t-esc="entry.wait_time + state.queueElapsed"
+                                        />s
+                                        </span>
+                                        <span
+                                            t-if="entry.state === 'waiting'"
+                                            class="text-muted d-block"
+                                        >
+                                            <t t-if="entry.estimated_wait">
+                                                Est. remaining: ~<t
+                                                t-esc="entry.estimated_wait"
+                                            />s
+                                            </t>
+                                            <t t-else="">Estimate unavailable</t>
                                         </span>
                                         <span
                                             t-if="entry.state === 'ringing'"

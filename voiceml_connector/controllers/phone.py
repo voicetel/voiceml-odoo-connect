@@ -242,11 +242,7 @@ class VoiceMLPhone(http.Controller):
     @webhook("/voiceml/webhook/queue/wait/<int:entry_id>")
     def queue_wait(self, env, company, params, entry_id):
         """The wait URL of one inbound queue entry."""
-        entry = (
-            env["voiceml.queue.call"]
-            .sudo()
-            .search([("id", "=", entry_id), ("company_id", "=", company.id)], limit=1)
-        )
+        entry = env["voiceml.queue.call"]._for_callback(company, entry_id)
         if not entry:
             return response(E("Leave"))
         return entry.queue_id._wait(env, company, params, entry.id)
@@ -254,11 +250,7 @@ class VoiceMLPhone(http.Controller):
     @webhook("/voiceml/webhook/queue/left/<int:entry_id>")
     def queue_left(self, env, company, params, entry_id):
         """The action URL when a caller leaves an inbound queue."""
-        entry = (
-            env["voiceml.queue.call"]
-            .sudo()
-            .search([("id", "=", entry_id), ("company_id", "=", company.id)], limit=1)
-        )
+        entry = env["voiceml.queue.call"]._for_callback(company, entry_id)
         if not entry:
             return hangup(env)
         return entry.queue_id._left(env, company, params, entry.id)
@@ -266,11 +258,7 @@ class VoiceMLPhone(http.Controller):
     @webhook("/voiceml/webhook/queue/agent/<int:entry_id>")
     def queue_agent(self, env, company, params, entry_id):
         """Ring the selected agent for this specific dequeued caller."""
-        entry = (
-            env["voiceml.queue.call"]
-            .sudo()
-            .search([("id", "=", entry_id), ("company_id", "=", company.id)], limit=1)
-        )
+        entry = env["voiceml.queue.call"]._for_callback(company, entry_id)
         if not entry or entry.call_sid != params.get("CallSid"):
             return hangup(env)
         return entry.queue_id._agent_document(env, company, entry)
@@ -288,18 +276,14 @@ class VoiceMLPhone(http.Controller):
     @webhook("/voiceml/webhook/queue/fallback/<int:entry_id>")
     def queue_fallback(self, env, company, params, entry_id):
         """The signed destination used by the timeout dequeue cron."""
-        entry = (
-            env["voiceml.queue.call"]
-            .sudo()
-            .search([("id", "=", entry_id), ("company_id", "=", company.id)], limit=1)
-        )
+        entry = env["voiceml.queue.call"].sudo()._for_update(company, entry_id)
         if not entry or entry.call_sid != params.get("CallSid"):
             return hangup(env)
         if entry.fallback_document:
             # A retry after a lost dequeue response must replay the exact
             # document even if another callback already made the entry terminal.
             return entry.fallback_document.encode()
-        if entry.state not in ("waiting", "ringing", "timeout"):
+        if entry.state != "timeout" and not entry._expired():
             return response()
         if entry.state in ("waiting", "ringing"):
             entry._finish("timeout", "timeout")
