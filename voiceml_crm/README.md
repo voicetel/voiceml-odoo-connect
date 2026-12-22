@@ -13,14 +13,15 @@ separate provider setup. Users need access to both CRM and VoiceML.
   party's number matches exactly one active lead or opportunity in the same company that
   is not won. Existing record links take precedence. An ambiguous match stays unlinked.
 - Use **Create CRM Lead** on an unlinked call to create one under your normal CRM
-  permissions. A linked call's status and duration appear in the lead's chatter.
+  permissions. When a linked call ends, the lead's chatter notes that a call was logged;
+  its status and duration stay on the call, under **VoiceML Calls**.
 
 Calls placed from the browser phone are added to history when the provider reports them,
 on both providers, and their status follows the call to its end. Dialling a phone field
 on a lead from the browser phone links the call to that lead, ahead of automatic
 matching, provided the lead has that number and is accessible when the call is placed.
-The outcome is written to the lead once. **Call via Callback** offers record-linked
-calling without the browser phone.
+The note is added to the lead once. **Call via Callback** offers record-linked calling
+without the browser phone.
 
 To process saved human-call recordings, enable **Transcribe and Summarize Recorded
 Calls** in the company's VoiceML settings. Set a speech model and configure a model API

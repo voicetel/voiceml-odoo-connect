@@ -125,7 +125,7 @@ class ResUsers(models.Model):
     @api.constrains("voiceml_phone", "voiceml_ring_timeout")
     def _check_voiceml(self):
         for user in self:
-            if user.voiceml_phone and not E164.match(user.voiceml_phone):
+            if user.voiceml_phone and not E164.fullmatch(user.voiceml_phone):
                 raise ValidationError(
                     self.env._("Use an E.164 number, such as +15005550006.")
                 )
@@ -160,7 +160,7 @@ class ResUsers(models.Model):
             return False
         number = number.strip()[:64]
         destination = number and self._phone_format(number=number)
-        return destination if destination and E164.match(destination) else False
+        return destination if destination and E164.fullmatch(destination) else False
 
     @api.model
     def voiceml_phone_registration(self):
@@ -238,8 +238,9 @@ class ResUsers(models.Model):
             [
                 ("share", "=", False),
                 ("company_ids", "in", company.id),
+                # all_group_ids: an administrator has the group by implication
                 (
-                    "group_ids",
+                    "all_group_ids",
                     "in",
                     self.env.ref("voiceml_connector.group_voiceml_user").id,
                 ),
@@ -673,8 +674,9 @@ class ResUsers(models.Model):
             ("share", "=", False),
             ("company_ids", "in", company.id),
             ("id", "!=", user.id),
+            # all_group_ids: an administrator has the group by implication
             (
-                "group_ids",
+                "all_group_ids",
                 "in",
                 self.env.ref("voiceml_connector.group_voiceml_user").id,
             ),
@@ -983,7 +985,7 @@ class ResUsers(models.Model):
                     if hasattr(record, "_phone_format")
                     else value
                 )
-                if formatted and E164.match(formatted):
+                if formatted and E164.fullmatch(formatted):
                     return formatted
         partner = "partner_id" in record._fields and record.partner_id
         return (partner and partner.phone_sanitized) or ""

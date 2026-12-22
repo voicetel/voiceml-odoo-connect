@@ -276,6 +276,8 @@ export class Webphone extends Component {
         this.session = null;
         // The calls that had a conversation: only those can be rated
         this.answered = new WeakSet();
+        // The text of the dial field that the contacts listed were found for
+        this.searched = null;
         // The other line: {call, started, fields}; the waiting call
         this.other = null;
         this.waiting = null;
@@ -2107,12 +2109,14 @@ export class Webphone extends Component {
     /** Forget the room and end its current browser leg, if it has one. */
     endConferenceLocally() {
         const call = this.conferenceCall;
-        this.clearConference();
         if (call && this.session === call) {
             this.state.phase = "ending";
+            // The leg goes while the room is still known, also when its
+            // disconnect is synchronous: a conference leg is not rated.
             call.disconnect();
             this.clearCall(call);
         }
+        this.clearConference();
     }
 
     /** Apply a snapshot only while the same room is still on screen. */
@@ -2989,8 +2993,14 @@ export class Webphone extends Component {
         }
     }
 
-    /** A command from another tab, for the call in this one. */
-    runCommand({name}) {
+    /**
+     * A command from another tab, for the call in this one: only from a tab
+     * that shows this tab's phone, for while the phone moves, two may hold it.
+     */
+    runCommand({name, to}) {
+        if (to !== this.tabs.id) {
+            return;
+        }
         const commands = {
             answer: () => this.answer(),
             reject: () => this.reject(),
@@ -3049,8 +3059,9 @@ export class Webphone extends Component {
         return true;
     }
 
+    /** A button of the call this tab shows, for the tab whose call it is. */
     sendCommand(name) {
-        this.tabs.post({type: "command", name});
+        this.tabs.post({type: "command", name, to: this.tabs.phone});
     }
 
     remote(ev) {
@@ -3662,6 +3673,7 @@ export class Webphone extends Component {
         if (!byName && !byExtension) {
             this.state.colleagueMatches = [];
             this.state.matches = [];
+            this.searched = query;
             return;
         }
         this.searchTimer = setTimeout(async () => {
@@ -3683,6 +3695,7 @@ export class Webphone extends Component {
                 if (!this.stopped && query === this.state.entry.trim()) {
                     this.state.matches = matches;
                     this.state.colleagueMatches = colleagues;
+                    this.searched = query;
                 }
             } catch {
                 this.notification.add(_t("Could not load contacts."), {
@@ -3766,7 +3779,11 @@ export class Webphone extends Component {
             return;
         }
         ev.preventDefault();
-        const colleague = this.state.colleagueMatches.find((c) => this.canRing(c));
+        // What is listed may still be for the text as it was: the search of
+        // an edited field has not answered yet. That is never dialed.
+        const found = this.searched === this.state.entry.trim();
+        const colleague =
+            found && this.state.colleagueMatches.find((c) => this.canRing(c));
         if (colleague && (colleague.extensionId || /\p{L}/u.test(this.state.entry))) {
             this.state.colleagueMatches = [];
             this.state.matches = [];
@@ -3778,7 +3795,7 @@ export class Webphone extends Component {
             }
             return;
         }
-        const [first] = this.state.matches;
+        const [first] = found ? this.state.matches : [];
         if (first && /\p{L}/u.test(this.state.entry)) {
             this.state.matches = [];
             this.state.entry = "";
@@ -4002,6 +4019,7 @@ export class Webphone extends Component {
 
     backspace() {
         this.state.entry = this.state.entry.slice(0, -1);
+        this.searchEntry();
     }
 
     /**

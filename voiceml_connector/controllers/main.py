@@ -54,7 +54,7 @@ def _params():
     return {
         key: value[: MAX_VALUES.get(key, MAX_VALUE)]
         for key, value in list(form.items())[:MAX_PARAMS]
-        if PARAM_NAME.match(key)
+        if PARAM_NAME.fullmatch(key)
     }
 
 
@@ -815,7 +815,7 @@ class VoiceMLWebhooks(http.Controller):
     @webhook("/voiceml/webhook/call-status")
     def call_status(self, env, company, params):
         sid, status = params.get("CallSid", ""), params.get("CallStatus")
-        if not CALL_SID.match(sid) or status not in STATUS_RANK:
+        if not CALL_SID.fullmatch(sid) or status not in STATUS_RANK:
             return None
         call = _call(env, sid) or _call(env, params.get("ParentCallSid"))
         if (
@@ -849,7 +849,11 @@ class VoiceMLWebhooks(http.Controller):
         caller_id_id = request.httprequest.args.get("caller_id", "")
         caller_id = env["voiceml.caller.id"].search(
             [
-                ("id", "=", int(caller_id_id) if RECORD_ID.match(caller_id_id) else 0),
+                (
+                    "id",
+                    "=",
+                    int(caller_id_id) if RECORD_ID.fullmatch(caller_id_id) else 0,
+                ),
                 ("company_id", "=", company.id),
                 ("state", "=", "pending"),
             ]
@@ -857,7 +861,7 @@ class VoiceMLWebhooks(http.Controller):
         status = params.get("VerificationStatus")
         if caller_id and status in ("success", "failed"):
             remote_sid = params.get("OutgoingCallerIdSid", "")
-            success = status == "success" and PHONE_SID.match(remote_sid)
+            success = status == "success" and PHONE_SID.fullmatch(remote_sid)
             caller_id.write(
                 {
                     "state": "validated" if success else "failed",
@@ -926,7 +930,7 @@ class VoiceMLMessaging(http.Controller):
         company = request.env["res.company"].sudo().browse(company_id).exists()
         if (
             not company
-            or not SMS_UUID.match(sms_uuid)
+            or not SMS_UUID.fullmatch(sms_uuid)
             or not company._voiceml_mms_token_valid(
                 sms_uuid, attachment_id, expires, token
             )
@@ -967,8 +971,8 @@ class VoiceMLMessaging(http.Controller):
         status = params.get("MessageStatus") or params.get("SmsStatus")
         message_sid = params.get("MessageSid") or params.get("SmsSid") or ""
         if (
-            not SMS_UUID.match(uuid)
-            or not MESSAGE_SID.match(message_sid)
+            not SMS_UUID.fullmatch(uuid)
+            or not MESSAGE_SID.fullmatch(message_sid)
             or (status not in SMS_STATES and status not in SMS_ERRORS)
         ):
             return None

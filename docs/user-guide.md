@@ -150,8 +150,9 @@ has a badge counting its waiting callers.
   numbers, and on VoiceML also SIP extensions.
 - **To find a contact**, type part of their name, or three digits or more of their
   number, in the same field. Up to eight contacts are listed under it; click one to call
-  it. **Enter** calls the first contact listed when you typed a name. The star next to a
-  contact adds its number to your favourites.
+  it. **Enter** calls the first contact listed when you typed a name, once the list
+  shows what you typed; before that, Enter dials the text in the field. The star next to
+  a contact adds its number to your favourites.
 - **To call a colleague**, type part of their name. Colleagues of your company who use
   VoiceML are listed first, up to 15, each with their status: **On a call**, **Do not
   disturb**, **No phone**, or Odoo's **Online** or **Away**. Click one to call them; a
@@ -758,12 +759,12 @@ show the call. If screening is on, answer and press **1** on the keypad. While
 
 A call you place from the browser phone appears in **VoiceML › Calls** as soon as the
 provider reports it, with its status and duration, which follow the call to its end. On
-a lead or opportunity, the outcome is written to that record. Calls to you are logged
-like any other call to you. A call between you and a colleague is logged once, as an
-**Internal** call with the colleague in its **Colleague** field; you both see it, and a
-voicemail left on it is the colleague's. An internal call is recorded only by the
-browser phone's own recording (the **Record** button, or a company that records every
-browser call).
+a lead or opportunity, a note that a call was logged is added to that record. Calls to
+you are logged like any other call to you. A call between you and a colleague is logged
+once, as an **Internal** call with the colleague in its **Colleague** field; you both
+see it, and a voicemail left on it is the colleague's. An internal call is recorded only
+by the browser phone's own recording (the **Record** button, or a company that records
+every browser call).
 
 ### If the phone shows "Sign-in refused"
 
@@ -850,10 +851,13 @@ With the **VoiceML CRM** add-on installed, and if you have both CRM and VoiceML 
 - When a call that is not linked to anything ends, it is linked automatically if the
   other party's number matches exactly one active lead or opportunity of the same
   company that is not won. With two or more matches it stays unlinked.
-- A linked call's status and duration are noted in the lead's chatter when it ends.
+- When a linked call ends, the lead's chatter notes "A call was logged. Its details are
+  under VoiceML Calls." The status and duration stay on the call, for those who may see
+  it.
 - On an unlinked call, **Create CRM Lead** creates a lead named "Call with _name or
   number_" and links it. On a call linked to something else you see "This call is
-  already linked to a record."
+  already linked to a record." If the call is being updated at that moment you see "This
+  call is being updated. Try again in a moment."
 - Clicking **Call** on a lead's phone field with the browser phone links that call to
   the lead, provided the lead has that number and you may read it when you place the
   call.

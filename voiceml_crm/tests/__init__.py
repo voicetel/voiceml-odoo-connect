@@ -1,1 +1,1 @@
-from . import test_call_link, test_crm
+from . import test_call_link, test_crm, test_translations
