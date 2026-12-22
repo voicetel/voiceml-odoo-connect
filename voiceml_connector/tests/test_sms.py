@@ -1479,6 +1479,21 @@ class TestSms(VoiceMLHttpCase):
             "voiceml_connector.group_voiceml_user",
         )
 
+    def test_a_text_is_told_to_who_has_access_by_implication(self):
+        boss = new_test_user(self.env, "vml_sms_implied", groups="base.group_system")
+        group = self.env.ref("voiceml_connector.group_voiceml_user")
+        self.assertNotIn(group, boss.group_ids)
+        outsider = new_test_user(self.env, "vml_sms_none", groups="base.group_user")
+        with patch.object(type(self.env["bus.bus"]), "_sendone") as told:
+            self.inbound()
+        partners = [
+            call.args[0]
+            for call in told.call_args_list
+            if call.args[1:] == ("voiceml_phone/sms", {})
+        ]
+        self.assertIn(boss.partner_id, partners)
+        self.assertNotIn(outsider.partner_id, partners)
+
     def test_panel_conversations(self):
         user = self.texter()
         Users = self.env["res.users"].with_user(user)
