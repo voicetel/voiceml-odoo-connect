@@ -1,8 +1,9 @@
 # Browser phone
 
-For the integrator and the developer: how the browser phone works, and its RPC, bus and
-webhook reference. **To use the panel, read the [User guide](user-guide.md); to set it
-up, [Configuration](configuration.md#setting-it-up-in-order).** Before:
+For the integrator and the developer: how the browser phone works, and its RPC and bus
+reference, with links to the webhook reference. **To use the panel, read the
+[User guide](user-guide.md); to set it up,
+[Configuration](configuration.md#setting-it-up-in-order).** Before:
 [Installation](installation.md). Limits and numbers:
 [Known limitations](limitations.md).
 
@@ -56,11 +57,11 @@ Browser Phone** on each user, and two test calls. The fields are in
 
 `res.users.voiceml_phone_registration()` answers the browser:
 
-| Situation                                            | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The user is not an internal user with VoiceML access | `{}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| The company's browser phone is not set up            | `{"sdk": <provider>, "practice": true}`: the phone icon, with "not set up" and [practice](#practice-mode)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Otherwise                                            | `{"sdk", "token", "held", "recording", "video", "park_slots", "own_phone", "conference_invite", "queues", "practice"}`: the SDK to load, a token, the call in the hold queue, the company's recording policy (`off`, `choice` or `always`), whether [video calls](#video-calls) are offered, its number of [parking slots](#call-parking), whether the user has a **VoiceML Phone** (see [Calls from your phone](#calls-from-your-phone)), a pending [conference invitation](#participants-and-invitations), the user's [queues](#agent-pickup), and `true` for practice. With `favorites_from` the browser keys of favourites to move (see [Upgrading to 19.0.2.0.0](#upgrading-to-190200)), and with `dnd_until` the user's [Do Not Disturb](#do-not-disturb) while it is in force |
+| Situation                                            | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The user is not an internal user with VoiceML access | `{}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| The company's browser phone is not set up            | `{"sdk": <provider>, "practice": true}`: the phone icon, with "not set up" and [practice](#practice-mode)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Otherwise                                            | `{"sdk", "token", "held", "recording", "video", "park_slots", "own_phone", "conference_invite", "queues", "practice"}`: the SDK to load, a token, the call in the hold queue, the company's recording policy (`off`, `choice` or `always`), whether [video calls](#video-calls) are offered, its number of [parking slots](#call-parking), whether the user has a **VoiceML Phone** (see [Calls from your phone](#calls-from-your-phone)), a pending [conference invitation](#participants-and-invitations), the user's [queues](#agent-pickup), and `true` for practice. With `favorites_from` the browser keys of favourites to move (see [Upgrading to 19.0.2.0.0](upgrading.md#upgrading-to-190200)), and with `dnd_until` the user's [Do Not Disturb](#do-not-disturb) while it is in force |
 
 The systray shows the phone icon for an answer with a `token` or with `practice`, so a
 VoiceML user always has it.
@@ -169,12 +170,17 @@ than 15 starred colleagues, those after the 15th are shown but cannot be called.
 The dial field ("Name or number") takes a number to dial, and searches colleagues,
 unassigned extensions and contacts:
 
-- **Letters** search colleagues, extensions and contacts by name. **Digits** search
-  extension user names; with three digits or more they also search contacts' phone
-  numbers (`phone_sanitized`). The panel lists, 250 ms after the last key, the matching
-  [colleagues](#colleagues) and extensions first, up to 15, then up to eight contacts
-  that have a phone number and that the user may read, each ordered by name. A field
-  with no letter and fewer than three digits lists only matching extensions.
+- **Letters** search colleagues by name, unassigned extensions by user name and contacts
+  by name. **Digits** search colleagues and extensions the same way (a colleague's name
+  or an extension's user name containing the digits); with three digits or more and no
+  letter they also search contacts' phone numbers (`phone_sanitized`). 250 ms after the
+  last key (`SEARCH_DELAY`) the panel lists the [colleagues](#colleagues) first (up to
+  15, by name), then matching unassigned extensions (up to 20, by user name, asked only
+  while no call is on screen), all of them in one list (`state.colleagueMatches`), then
+  up to eight contacts (`state.matches`, `MATCHES = 8`) that have a phone number and
+  that the user may read, ordered by name. Every returned suggestion is rendered. A
+  field with no letter and fewer than three digits lists no contacts, and one with
+  neither letter nor digit lists nothing.
 - **Clicking a colleague** [calls them](#calls-to-a-colleague). During a call it
   [transfers the call](#blind-transfer) to them. The button is disabled for a colleague
   who cannot be rung. An unassigned extension is called directly on VoiceML; it is not
@@ -621,7 +627,7 @@ calls. The colleague is rung like any [call to them](#calls-to-a-user).
    (`/voiceml/webhook/dial/<user>`) and from the TwiML App's status callback, which
    **Route Browser Calls to Odoo** sets to `/voiceml/webhook/call-status`. A database
    whose TwiML App was routed before 19.0.2.2.0 needs the button pressed again; see
-   [Upgrading to 19.0.2.2.0](#upgrading-to-190220).
+   [Upgrading to 19.0.2.2.0](upgrading.md#upgrading-to-190220).
 
 Both users see the call in their recent calls, each from their side: placed for the
 caller, received (answered, missed or voicemail) for the colleague. A voicemail left on
@@ -1930,9 +1936,11 @@ checked first, an empty `403` on any doubt.
 
 ## Security
 
-The signing key, the token and its claims, the tickets, and the rights checked by every
-RPC and callback are in [Security model](security.md#the-browser-phone), with the
-conference, notification, practice, mini-phone and multi-tab rules. The browser is never
+The signing key, the token and its claims, the tickets, the rights behind the panel's
+RPCs and callbacks, and the conference, notification, practice, mini-phone and multi-tab
+rules are in [Security model](security.md#the-browser-phone). `action_browser_call`'s
+checks are listed under [`voiceml.call`](data-model.md#voicemlcall-the-call-log), and
+the Recent list's checks are under [Recent calls](#recent-calls). The browser is never
 sent the signing secret or a SIP password.
 
 ## Network
@@ -1979,7 +1987,8 @@ The signing key is a Twilio API key (Standard or Main) of the company's Twilio a
 ## Limits
 
 Every limit, and every number, is in [Known limitations](limitations.md), which opens
-with a table of them. What follows here is how the phone works, not what it cannot do.
+with [the numbers](limitations.md#the-numbers). The sections above describe how the
+phone works.
 
 <a id="upgrading-to-190220"></a> <a id="upgrading-to-190200"></a>
 
