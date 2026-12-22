@@ -4,7 +4,8 @@
 
 | Item                             | Detail                                                                                                                                                               |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Odoo                             | 19.0 Community, PostgreSQL                                                                                                                                           |
+| Odoo                             | 20.0 Community, PostgreSQL 16 or later                                                                                                                               |
+| Python (Odoo)                    | Python 3.12 (recommended; the official `odoo:20.0` image used by `docker/odoo/Dockerfile` runs Python 3.12)                                                          |
 | Python packages                  | `voiceml` (0.9.9 or later), `packaging`, `phonenumbers` and `httpx` in Odoo's Python environment                                                                     |
 | Provider account                 | VoiceML or Twilio: Account SID and API key (on Twilio, the Auth Token)                                                                                               |
 | Public URL for Odoo              | `https://`, reachable by the provider                                                                                                                                |
@@ -19,7 +20,7 @@ without the relay. Only AI agents need it.
 
 ## Try it locally with Docker Compose
 
-`compose.yaml` at the repository root starts PostgreSQL 16, Odoo 19.0 with the `voiceml`
+`compose.yaml` at the repository root starts PostgreSQL 16, Odoo 20.0 with the `voiceml`
 package, and the relay.
 
 ```bash
@@ -50,11 +51,11 @@ stack can only receive calls through a tunnel or a reverse proxy.
 
    Odoo refuses to install or upgrade the module with an older `voiceml`, and names the
    version it found. `requirements.txt` at the repository root lists them. On the
-   official `odoo:19.0` image, Debian's `typing_extensions` is too old and cannot be
+   official `odoo:20.0` image, Debian's `typing_extensions` is too old and cannot be
    removed by pip; `docker/odoo/Dockerfile` shows the working install:
 
    ```dockerfile
-   FROM odoo:19.0@sha256:0b0bac1f55c6d36fbad228601eba490ba7ac819d8e08eb8c25221675ebc10de7
+   FROM odoo:20.0@sha256:6db78f0b6876775dca62bd693b847e589b0c6b9c49ff5dea3a805c0f614d0655
    USER root
    # typing_extensions comes from a Debian package pip cannot uninstall
    COPY odoo-requirements.txt /tmp/odoo-requirements.txt
@@ -107,7 +108,17 @@ them exactly.
 
 ## Deploy the relay
 
-The relay is a Python 3.10+ package with two dependencies (`httpx`, `websockets`).
+The relay declares `requires-python = ">=3.10"` and has two dependencies (`httpx`,
+`websockets`). Production runs **Python 3.12**: the relay image in
+`voiceml_relay/Dockerfile` is built from `python:3.12-slim`. Python 3.12 is the
+recommended version for both production and local development.
+
+Python 3.10 (end-of-life 2026-10-01) is **legacy / best-effort** only: installing on
+3.10 is still allowed by package metadata, but it is not a recommended deployment
+target. Relay CI tests both Python 3.12 (production, resolving `websockets` 17) and
+Python 3.10 (legacy compatibility, resolving `websockets` 16). Odoo itself uses its base
+image's Python (3.12 on the official `odoo:20.0` image); on the `20.0` branch Odoo CI
+uses OCA's pinned `py3.12` images (Python 3.12).
 
 ### With Docker
 
@@ -363,6 +374,29 @@ Keep the known-good backup until the old or replacement release has passed valid
 Restoring an older filestore over a newer database (or the reverse) can permanently
 orphan recordings and attachments.
 
+## From Odoo 19
+
+The connector for Odoo 20 has no steps for databases of earlier connector versions:
+
+1. On Odoo 19, update the connector to its latest version from the `19.0` branch, and
+   follow the notes below for the versions you pass.
+2. Upgrade the database to Odoo 20 with Odoo's upgrade service, as for any Odoo
+   database. This step has not been tried with the connector yet: test it on a copy.
+3. Run the connector from the `20.0` branch, with
+   `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the add-ons installed).
+
+What is different on Odoo 20:
+
+- It needs PostgreSQL 16 or later.
+- Odoo's own **Call** button on a phone field calls through VoiceML for VoiceML users,
+  where Odoo 19 had a second button beside it. It still opens the device's phone for
+  everyone else, and for a user with neither a browser phone nor a VoiceML Phone.
+- The access rights and the rules on which records a user sees are one list,
+  `security/ir.access.csv`. It is updated with the module.
+
+A database that is already on Odoo 20 gets, with the update to 20.0.2.37.0 or later, the
+two repairs described below under 19.0.2.34.0 and 19.0.2.35.0.
+
 ## Upgrade notes by release
 
 Odoo runs the migrations of every release between the installed one and the new one, in
@@ -370,6 +404,8 @@ order, so an upgrade can pass several releases at once. Read the notes from the 
 you have upwards, and do what each asks after the upgrade.
 
 ### Upgrading to 19.0.1.1.0
+
+This and the sections below are about updates on Odoo 19.
 
 The migration updates the "own calls" record rule on existing databases, so that
 ring-group members can read the calls that rang them. The rule is loaded once and never
