@@ -50,6 +50,9 @@ the SDK file differs; see [Browser phone](browser-phone.md).
 | Know what it does not do                      | [Known limitations](limitations.md)            |
 | Compare it with Oduist Connect                | [Side-by-side comparison](comparison.md)       |
 
+Interface text is quoted as Odoo shows it: buttons, labels and menu paths are bold and
+keep Odoo's American spelling, while the prose is British.
+
 ## What it does
 
 - **Inbound calls.** Each number routes to one destination: a user (rung on their own
@@ -104,7 +107,7 @@ the SDK file differs; see [Browser phone](browser-phone.md).
   linking of a call to the one open lead with that number, and **Create CRM Lead** on a
   call.
 - **SMS and MMS.** Outbound through Odoo's standard SMS framework with delivery
-  receipts, with up to ten pictures or files totaling 5 MB from a sending number that
+  receipts, with up to ten pictures or files totalling 5 MB from a sending number that
   supports MMS; inbound threaded to the conversation that last texted that number, its
   pictures and supported files kept as attachments, and shown in the browser phone's
   conversations.

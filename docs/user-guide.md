@@ -50,7 +50,7 @@ With **Screen Calls** on, you hear "Call from _name or number_. Press 1 to accep
 you pick up.
 
 - Press **1**: you are connected to the caller.
-- Press anything else, or nothing for ten seconds: your leg ends.
+- Press anything else, or nothing for ten seconds, and your phone is disconnected.
 
 The caller hears ringing the whole time. Screening exists so that your mobile's own
 voicemail cannot answer a business call: a voicemail system never presses 1.
@@ -75,7 +75,7 @@ and anywhere else. What it does depends on whether you have a browser phone:
   the browser, and you talk through your headset. If the phone cannot dial what is in
   the field, the callback below is used instead.
 - **Your browser phone is in [practice](#practising)**: the call is a practice call in
-  the dialer, and reaches nobody.
+  the panel, and reaches nobody.
 - **You chose to [place calls from your phone](#calls-from-your-phone)** in the browser
   phone, or **you have no browser phone**: Odoo calls you back on your own phone.
 
@@ -99,9 +99,9 @@ If you see an error instead:
 
 ## The browser phone
 
-A phone icon in the top-right corner of the web client opens the dialer. You need a
+A phone icon in the top-right corner of the web client opens the panel. You need a
 browser that allows microphone access. Until an administrator has set up the browser
-phone for your company, the dialer says "The browser phone is not set up. Ask an
+phone for your company, the panel says "The browser phone is not set up. Ask an
 administrator to turn it on.", and you can still [practise](#practising) with a
 simulated phone.
 
@@ -114,17 +114,17 @@ The line at the top shows the phone's state:
 | Offline         | Not connected. The phone reconnects by itself and shows **Ready** again once it is registered |
 | Sign-in refused | The phone server refused this browser's sign-in; see below                                    |
 
-The bell next to the state mutes the ringer: incoming calls still open the dialer, but
+The bell next to the state mutes the ringer: incoming calls still open the panel, but
 the browser plays no ringtone. The graduation cap starts and ends
 [practice](#practising). When you have a **VoiceML Phone**, the laptop icon chooses
 where your calls are placed; see [Calls from your phone](#calls-from-your-phone). The
-screen icon turns on [desktop alerts](#desktop-alerts). Both are remembered for you in
-this browser. The minus-circle icon turns on [Do Not Disturb](#do-not-disturb) for an
-hour, or off again; while it is on, the dialer shows "Do not disturb: nothing rings
-you." The sliders icon opens the
+screen icon turns on [desktop alerts](#desktop-alerts). Where your calls are placed and
+whether alerts are on are remembered in this browser. The minus-circle icon turns on
+[Do Not Disturb](#do-not-disturb) for an hour, or off again; while it is on, the panel
+shows "Do not disturb: nothing rings you." The sliders icon opens the
 [audio devices and phone checks](#audio-devices-and-phone-checks).
 
-When there is no call, the dialer has five tabs: **Keypad**, **Recent**, **Favorites**,
+When there is no call, the panel has five tabs: **Keypad**, **Recent**, **Favorites**,
 [**Messages**](#texting-from-the-browser-phone) and [**Activities**](#call-activities),
 plus **Parked** when your company uses [call parking](#parking-a-call) and **Queues**
 when you are an agent of an [inbound queue](#inbound-queues). A red badge on
@@ -166,18 +166,18 @@ has a badge counting its waiting callers.
 
 ### Calls from your phone
 
-When you have a **VoiceML Phone** in your preferences, you can have the dialer place
-your calls from that phone instead of the browser, for example when you have no headset.
-It works the same on VoiceML and Twilio.
+When you have a **VoiceML Phone** in your preferences, you can have the panel place your
+calls from that phone instead of the browser, for example when you have no headset. It
+works the same on VoiceML and Twilio.
 
-- **Turn it on** with the laptop icon at the top of the dialer ("Place calls from your
-  phone"). The icon becomes a mobile phone, and the dialer says "Your calls are placed
+- **Turn it on** with the laptop icon at the top of the panel ("Place calls from your
+  phone"). The icon becomes a mobile phone, and the panel says "Your calls are placed
   from your phone: it rings first, then the number." Press it again to call from the
   browser. Your choice is remembered for you in this browser.
 - **Calling** works as above: type or pick a number, or call from **Recent**,
   **Favorites**, the number card, a conversation or an activity. Your phone rings first,
   as with the [callback](#by-callback): answer it (and press **1** when you screen your
-  calls), then the number is dialled, showing your caller ID. The dialer shows no call,
+  calls), then the number is dialled, showing your caller ID. The panel shows no call,
   and its in-call buttons (mute, hold, transfer, park, record) do not apply: the call is
   on your phone.
 - **The Call button** next to phone numbers in Odoo rings your phone first as well.
@@ -187,16 +187,16 @@ It works the same on VoiceML and Twilio.
   lead; see [Calls on leads and opportunities](#calls-on-leads-and-opportunities).
 
 Without a **VoiceML Phone** there is no laptop icon and calls go from the browser. After
-you set or clear your **VoiceML Phone**, reload the page for the dialer to see it.
+you set or clear your **VoiceML Phone**, reload the page for the panel to see it.
 
 ### During a call
 
-- The dialer shows the other person's photo and name when exactly one of your contacts
+- The panel shows the other person's photo and name when exactly one of your contacts
   has the number, otherwise the number, and the call's duration. **Open contact** opens
   that contact. For a number none of your contacts has, **Create contact** opens a new
-  contact with the number filled in (a number several contacts share offers neither);
-  once you save it, the dialer shows the name. On a call with a colleague, the dialer
-  shows their name and photo with "Colleague".
+  contact with the number filled in; once you save it, the panel shows the name. When
+  several contacts have the number, neither button is shown. On a call with a colleague,
+  the panel shows their name and photo with "Colleague".
 - **Mute**, **Hold**, **Hang up**, **Transfer**, **Transfer to a colleague** and
   [**Consult first, then transfer**](#consulting-before-a-transfer), **Start a
   conference** (the people icon; see [Conferencing](#conferencing)), **Park** (the car
@@ -214,13 +214,13 @@ you set or clear your **VoiceML Phone**, reload the page for the dialer to see i
   stop it. With **Record Browser Calls** **Off** there is no button.
 - The keypad sends tones, and so do the digits, `*` and `#` of your keyboard, unless you
   are typing in a field. The tones you sent are shown under the caller ("Tones: …").
-- With the dialer closed, the phone icon shows the call's duration, and a red **Hang
-  up** button next to it ends the call.
+- With the panel closed, the phone icon shows the call's duration, and a red **Hang up**
+  button next to it ends the call.
 
 ### The mini phone
 
-During a connected call, **Shrink to a mini phone** (the compress icon) closes the
-dialer and keeps the call in a small mini phone, so you can work in Odoo or in another
+During a connected call, **Shrink to a mini phone** (the compress icon) closes the panel
+and keeps the call in a small mini phone, so you can work in Odoo or in another
 application while you talk. It works the same on VoiceML and Twilio, and in practice.
 
 - **Where it shows.** In Chrome, Edge and other Chromium-based browsers it opens in a
@@ -231,36 +231,35 @@ application while you talk. It works the same on VoiceML and Twilio, and in prac
   while the call is held. Its buttons are **Mute**, **Hold**, **Keypad** (a keypad for
   tones, for example to choose a menu option), **Back to the panel** and **Hang up**. A
   second call rings there too, with **Hold and answer** and **Decline**. On Twilio,
-  **Hold** puts the call in your hold queue, closes the mini phone and opens the dialer
+  **Hold** puts the call in your hold queue, closes the mini phone and opens the panel
   with **Resume**.
-- **Back to the panel**, or closing the mini phone's window, opens the dialer again. The
+- **Back to the panel**, or closing the mini phone's window, opens the panel again. The
   call goes on: closing the mini phone never ends the call.
 - When the call ends, the mini phone and its window close by themselves.
 - In the mini phone's own window, the keys of your keyboard send no tones: use its
-  **Keypad**. In the corner of the page they work as in the dialer.
-- Transfer, park, record and messages are in the dialer: press **Back to the panel** for
-  them. A second call that rings during the call opens the dialer as usual.
+  **Keypad**. In the corner of the page they work as in the panel.
+- Transfer, park, record and messages are in the panel: press **Back to the panel** for
+  them. A second call that rings during the call opens the panel as usual.
 
 ### Incoming calls
 
-An incoming call opens the dialer and shows the caller as above. Press **Answer** or
-**Reject**; while the dialer is closed, the red button next to the phone icon rejects
-the call. A colleague calling from their browser phone is shown by name, with
-"Colleague". A call that comes in while you are on a call is shown as a
-[call waiting](#a-second-call).
+An incoming call opens the panel and shows the caller as above. Press **Answer** or
+**Reject**; while the panel is closed, the red button next to the phone icon rejects the
+call. A colleague calling from their browser phone is shown by name, with "Colleague". A
+call that comes in while you are on a call is shown as a [call waiting](#a-second-call).
 
 ### Desktop alerts
 
-Press the screen icon at the top of the dialer and allow notifications when the browser
+Press the screen icon at the top of the panel and allow notifications when the browser
 asks. From then on, a call that rings while Odoo is not on screen (another tab in front,
 or the window minimised) shows a desktop alert, "Incoming call", that names nobody.
-Click it to bring Odoo to the front, and answer in the dialer. If the browser cannot
-show alerts, or notifications are blocked for the site, the dialer says so; allow them
-in the browser's site settings and press the icon again.
+Click it to bring Odoo to the front, and answer in the panel. If the browser cannot show
+alerts, or notifications are blocked for the site, the panel says so; allow them in the
+browser's site settings and press the icon again.
 
 ### Audio devices and phone checks
 
-Press the sliders icon at the top of the dialer, also during a call. Press it again to
+Press the sliders icon at the top of the panel, also during a call. Press it again to
 close the view.
 
 - **The phone's state**: "The phone is ready." or "The phone is not connected."
@@ -268,8 +267,8 @@ close the view.
 - **Microphone**: pick the microphone for your calls, or **Browser default**.
 - **Speaker** and **Ringtone**: pick where you hear calls and where the phone rings, or
   **Browser default**. They are shown where the browser can choose an audio output;
-  otherwise the dialer says "This browser plays calls on its default speaker."
-- **Test** next to the microphone: speak for three seconds. The dialer says whether it
+  otherwise the panel says "This browser plays calls on its default speaker."
+- **Test** next to the microphone: speak for three seconds. The panel says whether it
   heard you or, on Twilio, shows a bar that moves with your voice. Nothing is recorded
   or sent.
 - **Test the speaker** plays a short tone on the chosen speaker.
@@ -285,15 +284,15 @@ then. Your choices are remembered for you in this browser, and used for every ca
 chosen device that is not connected is replaced by the browser's default until it is
 back.
 
-If a microphone or speaker you are using is unplugged during a call, the dialer says "A
+If a microphone or speaker you are using is unplugged during a call, the panel says "A
 microphone or speaker in use was disconnected. The phone uses the browser's default
 device."
 
 ### If the connection drops during a call
 
-The dialer says "Connection lost. Reconnecting…" and brings the call back by itself.
-Stay on the line: you can still mute or hang up, and the other buttons return with the
-call. If the call cannot be saved, the dialer ends it and says why.
+The panel says "Connection lost. Reconnecting…" and brings the call back by itself. Stay
+on the line: you can still mute or hang up, and the other buttons return with the call.
+If the call cannot be saved, the panel ends it and says why.
 
 ### If a call fails
 
@@ -315,10 +314,10 @@ Press **Hold** during a call. What follows depends on your company's provider.
 the **Hold** button shows as pressed, with a play icon. Press it again to resume the
 same call. To take or place another call meanwhile, use
 [**Hold and answer** or **Hold and dial**](#a-second-call). If the hold cannot be
-changed, the dialer shows "The other party did not accept the hold change." and the call
+changed, the panel shows "The other party did not accept the hold change." and the call
 stays as it was.
 
-**On Twilio** the other person hears "Please hold." and the dialer shows "On hold:
+**On Twilio** the other person hears "Please hold." and the panel shows "On hold:
 _number_" with **Resume** and **End**. Your own line is free: you can place another call
 meanwhile. You can have one call on hold at a time.
 
@@ -335,25 +334,25 @@ meanwhile. You can have one call on hold at a time.
 
 ### A second call
 
-While you are on a call, a second call to you shows in the dialer as "Also calling:
-_name or number_", with **Hold and answer** and **Decline**. If desktop alerts are on
-and Odoo is not on screen, you also get the "Incoming call" alert. The dialer opens by
-itself for it, and so do your other tabs' dialers; while the call is in the
+While you are on a call, a second call to you shows in the panel as "Also calling: _name
+or number_", with **Hold and answer** and **Decline**. If desktop alerts are on and Odoo
+is not on screen, you also get the "Incoming call" alert. The panel opens by itself for
+it, and so do your other tabs' panels; while the call is in the
 [mini phone](#the-mini-phone), the mini phone shows the second call instead.
 
 - **Decline** turns the second call down; your call goes on.
 - **Hold and answer** puts your call on hold and answers the second one. On VoiceML your
-  first call stays in the dialer as "On hold: _name or number_". On Twilio the first
+  first call stays in the panel as "On hold: _name or number_". On Twilio the first
   person hears "Please hold." and waits in your hold queue, as with **Hold**: press
   **Resume** once the second call has ended. If you already have a call on hold there,
-  the dialer says "You already have a call on hold." and the second call keeps waiting.
+  the panel says "You already have a call on hold." and the second call keeps waiting.
 - If your call ends while the second one waits, the second call rings as a normal
   incoming call.
 - A third call does not show: it rings your **VoiceML Phone**, and the browser phone in
   another browser you are signed in to.
 
 **Hold and dial** (VoiceML): during a call, the plus button next to **Hold** puts the
-call on hold, shows it as "On hold: _name or number_", and frees the dialer to call
+call on hold, shows it as "On hold: _name or number_", and frees the panel to call
 someone else. On Twilio, press **Hold** and then dial.
 
 With a call shown as "On hold" on VoiceML:
@@ -369,7 +368,7 @@ With a call shown as "On hold" on VoiceML:
 
 **Mute**, the keypad, **Transfer** and **Record** act on the call you are on. On
 VoiceML, so do the mute and hang-up keys of your headset, when your browser supports
-them. You can have two calls in the dialer at most: the one you are on and one other.
+them. You can have two calls in the panel at most: the one you are on and one other.
 
 ### Video calls with a colleague
 
@@ -395,7 +394,7 @@ call: they disappear when it ends. Your colleague must be on the call in their b
 
 ### If the sound is bad
 
-When the network is poor, or your microphone sends no sound, the dialer says so during
+When the network is poor, or your microphone sends no sound, the panel says so during
 the call. After a call it asks how the sound was. Answering is up to you: press the
 thumb up, or the thumb down and what was wrong. Your answer goes to the phone provider,
 not to Odoo.
@@ -433,7 +432,7 @@ the transfer.
 ### Consulting before a transfer
 
 To speak to the other person before you hand the call over, consult them first. You can
-do this during a call when you have no other call in the dialer: no call on hold beside
+do this during a call when you have no other call in the panel: no call on hold beside
 it, nothing in your hold queue on Twilio, and no second call waiting.
 
 1. **Consult.** Type a phone number in the number field and press **Consult first, then
@@ -453,9 +452,9 @@ it, nothing in your hold queue on Twilio, and no second call waiting.
    press Resume."
 
 **Transfer** in the "On hold" banner also works for a call you put on hold yourself, for
-example with **Hold and answer**: it puts the call on hold through to the call you are
-on. A call you put on hold that way does not come back by itself when the other call
-ends.
+example with **Hold and answer**: it connects the call on hold to the person you are
+talking to. A call you put on hold that way does not come back by itself when the other
+call ends.
 
 If the transfer could not be completed, the person you consulted hears "The transfer
 could not be completed." and their call ends; your caller stays on hold, and you see
@@ -466,17 +465,17 @@ As with a blind transfer, the call record shows who transferred it and to whom, 
 contact's chatter gets the note. If the number you were called on records its calls, the
 conversation after the transfer is recorded too, as **Recording After Transfer**. A
 colleague you consulted and transferred the call to in their browser can then hold or
-transfer it themselves; their dialer still shows you as the caller.
+transfer it themselves; their panel still shows you as the caller.
 
 The call on hold and the consultation must be in the same Odoo tab.
 
 ### Conferencing
 
 During a normal call, with no second line, held call or call waiting, press **Start a
-conference** (the people icon). The other person is moved into a private room and your
-browser rejoins it with a new ticket. Your old browser leg ends; this is expected. If
-you hang up while the start is still being set up, the rejoin is cancelled and a room
-already created is ended.
+conference** (the people icon). The other person is moved into a private room, and your
+browser joins it with a fresh call of its own: your first browser call ends, which is
+expected. If you hang up while the conference is still being set up, your browser does
+not join, and a room already created is ended.
 
 The conference section lists the participants and their state. As host, you can:
 
@@ -493,9 +492,9 @@ A colleague who is invited sees **Conference invitation from _name_**, with **Ac
 and **Decline**. Accept joins as a guest; Decline, expiry or removal clears the
 invitation. A guest sees the participants read-only and leaves with **Hang up**, which
 does not end the room for the others. The host's **Leave conference** or hang-up ends it
-for everyone. If your rejoin fails, the panel keeps the room and offers **Refresh
-conference** and **Leave conference**; participant changes need the replacement call. A
-room whose host never joins is cleaned up after five minutes.
+for everyone. If your own call into the room fails, the panel keeps the room and offers
+**Refresh conference** and **Leave conference**; inviting or removing someone works once
+you are back in. A room whose host never joins is closed after five minutes.
 
 Conferencing works on VoiceML and Twilio. Ordinary hold, transfer, parking, second-line
 and recording controls are not available for a conference leg. The audio, keypad and
@@ -508,38 +507,34 @@ is kept as the host call's **Conference Recording**. See
 
 If you are an agent of a company queue, the **Queues** tab lists its waiting callers,
 their position and wait time, with a badge counting them. Press **Pick up** next to a
-caller. Odoo dequeues that exact caller and rings your browser with a **Client** call;
-you answer it as any incoming call. This is not a shared-queue dial, so picking the
-second waiter cannot connect you to the first. There is no pickup ticket to reuse.
+caller: your browser rings for that caller, and you answer it as for any incoming call.
+Each pick-up is for the caller you chose, never for whoever has waited longest.
 
-The entry shows **Ringing _agent_** while your browser is called. The first agent to
-pick up wins; another agent is refused. Retrying your own pickup uses the separate
-dequeue request, and a retry after a lost response is recognized only when Odoo has the
-agent document. A failed request leaves the entry for retry. The provider's Dial timeout
-owns the ringing result, and a late wait message does not tear down the call being
-established.
+While your browser rings, the entry shows **Ringing _your name_**, and no other agent
+can take that caller. The first agent to press **Pick up** gets the call. If the pick-up
+fails, the caller stays in the queue: press **Pick up** again. Pressing it twice, or
+again after a lost connection, does not connect you twice.
 
 When you answer, the call is assigned to you and appears in your recent calls. Hold,
-transfer, recording and the other usual controls work as they do for any browser call.
-Hold, park and conference redirects preserve those sessions. Ending your call finishes
-the queue entry. Queue changes refresh the tab automatically. Practice mode cannot pick
-up a real queue call, and the audio and Queues tab stay in the tab with the phone.
+transfer, recording and the other usual controls work as they do for any browser call,
+and the caller is still your call when you park it or start a conference. Hanging up
+ends the caller's wait. The tab refreshes itself as the queue changes. Practice mode
+cannot pick up a real caller, and the audio and the Queues tab stay in the tab with the
+phone.
 
-Callers wait with "Please hold." and, when available, their position. Hanging up marks
-the call abandoned. At the queue timeout, or when the queue is full, inactive, or has no
-reachable agent, the call takes its fallback: the optional fallback user, with the
-called number's schedule, screening, Do Not Disturb and voicemail. Without a fallback
-user the caller hears "No agent is available right now. Please try again later." and the
-call ends. A scheduled check also redirects waiting callers whose timeout message was
-lost and removes callers whose provider leg has ended. Initial requests and fallback
-retries replay the same TwiML without duplicating side effects. See
-[Browser phone](browser-phone.md#inbound-queues) for administration and security
-details.
+Callers hear "Please hold." and, when available, their position. A caller who hangs up
+leaves the queue. When the wait runs out, or the queue is full, switched off or has no
+agent who can be rung, the call goes to the queue's fallback user, with the called
+number's schedule, screening, Do Not Disturb and voicemail. Without a fallback user the
+caller hears "No agent is available right now. Please try again later." and the call
+ends. A check runs every minute to catch a caller whose timeout was missed, so someone
+can wait up to a minute past it. See [Browser phone](browser-phone.md#inbound-queues)
+for administration and security details.
 
 ### Parking a call
 
 Park a call to let any colleague of your company who uses the browser phone pick it up
-in their own dialer. Your company has a number of parking slots, six unless an
+in their own panel. Your company has a number of parking slots, six unless an
 administrator changed it; with none, there is no **Park** button and no **Parked** tab.
 It works the same on VoiceML and Twilio.
 
@@ -562,7 +557,7 @@ The contact's chatter gets "Call parked by _you_ in slot _N_." and, when a colle
 picks it up, "Parked call picked up by _colleague_."
 
 **When nobody picks it up.** After three minutes the call leaves the slot and rings the
-person who parked it, as any call to them: your phone and browser phone, with your
+person who parked it, like any call to you: your phone and browser phone, with your
 screening, and your voicemail when you do not answer, or at once while Do Not Disturb is
 on. If the other person hangs up while parked, the slot is free again.
 
@@ -589,14 +584,14 @@ company.
 - **During a call**, the **Messages** button (two speech bubbles) shows your
   conversations beside the call. A conversation open when the call ends stays open on
   the **Messages** tab.
-- **A new text** appears at once in the conversation you have open. Otherwise the dialer
+- **A new text** appears at once in the conversation you have open. Otherwise the panel
   says "New text." and the badges count it.
 
 Texts you send from a record's **Send SMS** join the conversation with that number too.
 Pictures and supported files you receive appear as attachments: images inline and other
 formats as download links, when you may read both the file and its record. To send
 pictures, press the paperclip beside the reply box and choose up to ten supported files
-totaling 5 MB; remove one with its cross before sending. A picture message can be sent
+totalling 5 MB; remove one with its cross before sending. A picture message can be sent
 with no text. It appears in the conversation at once and is delivered when the SMS queue
 sends it, provided the sending number supports picture messages. Practice mode uploads
 nothing. Texts from before version 19.0.2.8.0 are in the conversations when the update
@@ -629,12 +624,12 @@ email), the card shows the new counts.
 
 **Log a call** records a call you made or took elsewhere, for example on your mobile:
 choose **Outgoing** or **Incoming**, the result (**Answered**, **No answer**, **Busy**
-or **Voicemail**), the minutes (0 to 600) and a note, and press **Save**. The dialer
-says "The call is logged on the contact." The contact's chatter gets a note, "Outgoing
-call with _number_ logged by _you_: answered, 5 min.", with your note. When no contact
-has the number, a new contact named after the number is created for it; when several do,
-the card does not offer **Log a call**. A call logged this way is a note only: it is not
-in **Recent** or in **VoiceML › Calls**.
+or **Voicemail**), the minutes (0 to 600) and a note, and press **Save**. The panel says
+"The call is logged on the contact." The contact's chatter gets a note, "Outgoing call
+with _number_ logged by _you_: answered, 5 min.", with your note. When no contact has
+the number, a new contact named after the number is created for it; when several do, the
+card does not offer **Log a call**. A call logged this way is a note only: it is not in
+**Recent** or in **VoiceML › Calls**.
 
 ### Call activities
 
@@ -658,12 +653,12 @@ Twilio, and is not shown during a call.
 
 ### Practising
 
-Practice is a simulated phone for learning the dialer. Your calls reach nobody and are
+Practice is a simulated phone for learning the panel. Your calls reach nobody and are
 not logged. It works the same on VoiceML and Twilio, and needs no setup.
 
-- **Start it** with the graduation cap at the top of the dialer ("Practice with a
-  simulated phone"), or with **Practice** when the dialer says the browser phone is not
-  set up. The dialer shows "Practice: calls are simulated and reach nobody. Nothing is
+- **Start it** with the graduation cap at the top of the panel ("Practice with a
+  simulated phone"), or with **Practice** when the panel says the browser phone is not
+  set up. The panel shows "Practice: calls are simulated and reach nobody. Nothing is
   logged.", and the phone icon a **Practice** badge. While you practise, calls to you do
   not ring this browser. Practice is in the tab with the phone only; your other tabs say
   so, and their **Call** buttons call you back on your **VoiceML Phone** instead.
@@ -677,30 +672,30 @@ not logged. It works the same on VoiceML and Twilio, and needs no setup.
   after a consultation only say what would happen ("Practice: the call would be
   transferred now.") and end the practice call.
 - **Park**, **Record** and calls from your phone are not available in practice.
-- **Leave it** with **Leave practice**, or the graduation cap again: the dialer signs in
-  your real phone, if your company has one. You cannot switch during a call: the dialer
+- **Leave it** with **Leave practice**, or the graduation cap again: the panel signs in
+  your real phone, if your company has one. You cannot switch during a call: the panel
   says "Finish the current call before switching." A reload of the page also ends
   practice.
 
-Everything else in the dialer is real: an activity you mark done or reschedule, or a
-call you log by hand, is saved on its record, and your favourites are your own. Only a
-text is held back: in practice a reply in **Messages** is not sent.
+Everything else in the panel is real: an activity you mark done or reschedule, or a call
+you log by hand, is saved on its record, and your favourites are your own. Only a text
+is held back: in practice a reply in **Messages** is not sent.
 
 ### Several tabs
 
 With several Odoo tabs open in one browser, one tab has the phone: it rings, plays the
 call's sound and uses your microphone. The first tab you open takes it. In your other
-tabs the dialer says "The phone is in another tab."
+tabs the panel says "The phone is in another tab."
 
-- **When a call rings**, or a second call waits, the dialer of every other tab opens
-  too, and the phone icon shows the bell. These tabs show the caller, with **Answer**
-  and **Reject**, then the duration, with **Mute**, **Hold**, **Switch** (with a second
+- **When a call rings**, or a second call waits, the panel of every other tab opens too,
+  and the phone icon shows the bell. These tabs show the caller, with **Answer** and
+  **Reject**, then the duration, with **Mute**, **Hold**, **Switch** (with a second
   line), **Hold and answer** and **Decline** (for a second call) and **Hang up**: they
   act on the call in the tab with the phone, where you hear it. A call on hold on Twilio
   shows there too, with **Resume** and **End**, while you are on no other call.
 - **In the tab with the phone only**: the keypad and its tones, **Transfer**, **Consult
   first, then transfer**, **Park**, **Record**, the mini phone, and between calls the
-  dialer's tabs, Do Not Disturb, practice, desktop alerts and the audio devices.
+  panel's tabs, Do Not Disturb, practice, desktop alerts and the audio devices.
 - **The Call button** next to a phone number, in any tab, calls through the tab with the
   phone when it is ready, on no call, not practising, and your calls are placed from the
   browser; otherwise it calls you back on your **VoiceML Phone** first, as
@@ -708,7 +703,7 @@ tabs the dialer says "The phone is in another tab."
 - **While the tab with the phone practises**, the other tabs say "The tab with the phone
   is practising: calls to you do not ring in this browser." and show its practice calls.
 - **Use this tab**, between calls, moves the phone to the tab you are in, and ends the
-  other tab's practice. During a call, a practice call too, the dialer says "Finish the
+  other tab's practice. During a call, a practice call too, the panel says "Finish the
   current call before switching."
 - **Take the call here**, during a call, brings the call to the tab you are in, with its
   sound and your microphone. The other person hears "Please hold." for a moment. It is
@@ -842,16 +837,16 @@ through VoiceML:
 - If the number chosen in **Send From** cannot send for the company, the message fails
   with a reason saying so. It is never sent from another number instead.
 - **Attachments** in the composer attaches up to ten supported pictures or files
-  totaling 5 MB, as in the browser phone. The chosen sending number must support picture
-  messages (MMS); if it does not, the message fails with that reason and is not sent as
-  text-only. Picture messages are queued so their files can be served to the provider
-  before delivery. Text-only SMS is unchanged.
+  totalling 5 MB, as in the browser phone. The chosen sending number must support
+  picture messages (MMS); if it does not, the message fails with that reason and is not
+  sent as text-only. Picture messages are queued so their files can be served to the
+  provider before delivery. Text-only SMS is unchanged.
 - The message's status in the chatter follows the delivery receipts: sent, delivered, or
   failed with a reason.
 
 A failed message can be sent again with Odoo's normal resend action.
 
-With the browser phone you can also text from the dialer; see
+With the browser phone you can also text from the panel; see
 [Texting from the browser phone](#texting-from-the-browser-phone).
 
 ## Receive a text message
@@ -859,9 +854,9 @@ With the browser phone you can also text from the dialer; see
 A reply arrives in the chatter of the record you texted from. A message from someone you
 have not texted lands on the record your administrator configured for that number, or on
 the sender's contact; if the number is unknown, a contact is created with the number as
-its name. Up to ten picture or supported media files totaling 5 MB arrive as attachments
-on that record; other items remain links. With the browser phone the text and its
-readable attachments also appear in the conversation on the **Messages** tab.
+its name. Up to ten picture or supported media files totalling 5 MB arrive as
+attachments on that record; other items remain links. With the browser phone the text
+and its readable attachments also appear in the conversation on the **Messages** tab.
 
 ## Call a contact with an AI agent
 

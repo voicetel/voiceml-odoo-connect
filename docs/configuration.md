@@ -468,7 +468,7 @@ it, so the user's phone keeps ringing.
   caller's caller ID. The call is logged as an **Internal** call that both users may
   read. It is recorded only under the company's [recording policy](#recording). Nothing
   needs to be configured beyond **Route Browser Calls to Odoo**.
-- **Authorization.** Each call is authorized by Odoo with a single-use ticket that lives
+- **Authorisation.** Each call is authorised by Odoo with a single-use ticket that lives
   two minutes. The provider brings the ticket back to the TwiML App's Voice URL, and
   Odoo dials the number and caller ID the ticket names, not what the browser sent.
 - **The Call button.** With a registered phone, **Call** on a phone field dials from the
@@ -567,7 +567,7 @@ How each resource is set up is described in [SIP](sip.md).
 **Send From** in the SMS composer is shown only when the company sends through VoiceML,
 and lists only the company's numbers that are not ignored. Synced numbers also record
 the provider's SMS and MMS capabilities; outbound picture messages require an
-MMS-capable sending number, accept at most ten supported attachments totaling 5 MB, and
+MMS-capable sending number, accept at most ten supported attachments totalling 5 MB, and
 are queued so Odoo can serve signed media URLs to the provider. The composer shows
 **Attachments** and the browser phone reply box has a paperclip button when **Send SMS
 via VoiceML** is on.
@@ -653,7 +653,7 @@ the relay is not involved.
 
 It also uses three fields of **AI Voice Agent**: **LLM Base URL**, **LLM Model** (which
 writes the summary) and **LLM API Key**. The key is optional here: without one, requests
-are sent without an `Authorization` header. The API behind the base URL must offer both
+are sent without an `Authorisation` header. The API behind the base URL must offer both
 `/audio/transcriptions` and `/chat/completions`.
 
 A scheduled job runs every five minutes and handles two calls per run. For each call:
