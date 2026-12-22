@@ -333,6 +333,36 @@ the exception: the VoiceML RTC SDK holds a call in the call itself, and on Twili
 moves the other party to a hold queue. How it works is described in
 [Browser phone](browser-phone.md).
 
+### Setting it up, in order
+
+Before you start: Odoo answers on `https://` (see
+[Make Odoo reachable](installation.md#make-odoo-reachable)); on a Twilio company the
+`voiceml_twilio_phone` add-on is installed; and every user who will place calls has a
+caller ID, either their own validated **Outgoing Caller ID** or the company's default
+(see [Caller IDs](#5-caller-ids)). For the network, see below.
+
+1. **Give each user the group.** Under **Settings › Users**, open the user and set
+   **VoiceML** to **User**. Without it the phone icon does not appear for them, and they
+   have it by default only if an administrator put it there.
+2. **Create a signing key on the company's account** and copy its SID and secret. It is
+   a second key, not the account API key Odoo uses for REST calls and webhook
+   signatures.
+3. **Enter it and switch the phone on.** Under **Settings › VoiceML › Browser Phone**,
+   enter **Signing Key SID** and **Signing Key Secret**, switch on **Browser Phone** and
+   save. Only a system administrator can open that page.
+4. **Press Route Browser Calls to Odoo.** Check that **TwiML App SID** is filled and no
+   error is shown: with the field empty the button creates the application on the
+   account. It points the app's Voice URL and status callback at this Odoo.
+5. **Choose who rings in the browser.** On each user's **VoiceML** tab, tick **Ring
+   Browser Phone** in each company where the browser should ring, alongside or instead
+   of their **VoiceML Phone**. This takes a VoiceML administrator who may edit users.
+6. **The user reloads Odoo**, allows the microphone and opens the panel. Check that the
+   icon shows **Ready**, and that **Check calls** in the audio view passes.
+7. **Place two calls**: one to a colleague by name, one to an outside number. Check that
+   both appear under **VoiceML › Calls**, with a final status and a duration.
+
+After an upgrade rather than a fresh setup, see [Upgrading](upgrading.md).
+
 ### Settings
 
 **Settings › VoiceML › Browser Phone**, per company, for system administrators:
