@@ -61,8 +61,8 @@ The most important rules are:
   models need access rules and record rules. Never call `cr.commit()` in module code.
   Every outbound HTTP request needs a timeout.
 - **Markup is built with `tools/markup.py`.** Never concatenate XML strings.
-- **Keep provider paths shared.** Twilio and VoiceML differences are data in the
-  provider profile. Changes must work under both profiles.
+- **Keep provider paths shared.** Differences between VoiceTel and Twilio are data in
+  the provider profile. Changes must work under both profiles.
 - **The relay is typed and strict.** `mypy --strict` and the coverage floor are part of
   the checks.
 - **Tests never touch the network.** Provider APIs are mocked with `httpx.MockTransport`
@@ -98,7 +98,7 @@ The most important rules are:
 ## Checks before opening a pull request
 
 Run the checks relevant to your change and include the results in the pull request. CI
-runs them again, and a pull request is merged only when all required checks are green.
+runs them again, and a pull request is merged when its checks are green.
 
 ### 1. Pre-commit
 
@@ -181,9 +181,13 @@ Use the OCA form, with a module or component scope:
 4. **Make review easy.** Add screenshots for visible UI changes (with fictional data),
    note any deliberate omissions, and call out behaviour changes that need a second
    look. Keep review comments focused and resolve them with commits or an explanation.
-5. **Wait for green checks.** The repository's CI covers pre-commit, Odoo and OCB test
-   suites under both profiles, relay tests and types, production images, the bundled SDK
-   checks and CodeQL. Fix failed required checks before asking for a merge.
+5. **Wait for green checks.** On a pull request to `20.0`, CI runs pre-commit; the Odoo
+   suite on Odoo 20 under the VoiceML profile and under the Twilio profile, and on OCB
+   20 under the VoiceML profile with the oldest supported `voiceml` package; the
+   dependency and script checks; the production images, built and tested under both
+   profiles; and the bundled SDK checks. The relay workflow (tests on Python 3.10 and
+   3.12, types and the image health check) runs only when the relay changes. Fix a
+   failed check before asking for a merge.
 6. **Merging.** Maintainers squash-merge accepted pull requests into `19.0` (or `20.0`)
    and handle release versioning and tags. If you are asked to forward-port, open the
    `20.0` pull request after the `19.0` change is merged and verify it there too.

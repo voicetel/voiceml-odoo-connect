@@ -8,7 +8,7 @@ For the developer and the security reviewer. Before: the
 
 ```mermaid
 flowchart LR
-    caller([Caller]) <--> provider[VoiceML or Twilio]
+    caller([Caller]) <--> provider[VoiceTel or Twilio]
     provider -- "signed webhooks (HTTPS)" --> odoo[Odoo + voiceml_connector]
     odoo -- "REST API (voiceml SDK)" --> provider
     browser([Browser phone]) <-- "provider's RTC SDK (WSS + WebRTC audio)" --> provider

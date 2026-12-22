@@ -318,8 +318,8 @@ Twenty routes carry the calls of the browser phone, on both providers:
 
 The ticket is single-use, lives two minutes, and is accepted only from
 `client:<identity>` of the user it was issued to; the number the browser sent is
-ignored. The two hold routes serve the hold queue, which a Twilio company uses; on
-VoiceML the SDK holds a call in the call itself and no webhook is involved. The two
+ignored. The two hold routes serve the hold queue, which a Twilio company uses; the
+VoiceML RTC SDK holds a call in the call itself and no webhook is involved. The two
 parking routes serve [call parking](browser-phone.md#call-parking) on both providers:
 Odoo moves the other party into the slot's queue with a REST call update (`Twiml`,
 `<Enqueue waitUrl action>`), and a pick-up ticket at the TwiML App bridges it with
