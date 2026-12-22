@@ -1,5 +1,9 @@
 # Troubleshooting
 
+For the operator, and for the user with a problem. Setting up:
+[Configuration](configuration.md). What is simply not offered:
+[Known limitations](limitations.md).
+
 Start with the symptom. Each entry gives the likely causes in the order worth checking.
 
 ## Where to look
