@@ -39,6 +39,24 @@ class TestApps(VoiceMLHttpCase):
         root = self.render(From="</Say><Hangup/><Say>")
         self.assertEqual([e.tag for e in root], ["Say"])
 
+    def test_markup_escapes_xml_text_and_attributes(self):
+        self.app.markup = (
+            "<Response><Say>{{ params.Text }}</Say>"
+            '<Dial callerId="{{ params.From }}"><Number>1</Number></Dial></Response>'
+        )
+        text = "a < b & c > d \"quoted\" 'single'"
+        caller_id = "x\" y=1; <Hangup/> & '"
+        response = self.post(
+            f"/voiceml/webhook/app/{self.app.id}",
+            {"From": caller_id, "Text": text},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        root = ET.fromstring(response.content)
+        self.assertEqual([e.tag for e in root], ["Say", "Dial"])
+        self.assertEqual(root[0].text, text)
+        self.assertEqual(root[1].get("callerId"), caller_id)
+        self.assertNotIn(b"<Hangup/>", response.content)
+
     def test_markup_sandbox(self):
         for template in (
             "{{ params.__class__.__mro__ }}",
