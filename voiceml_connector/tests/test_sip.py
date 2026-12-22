@@ -347,7 +347,7 @@ class TestSipDomains(SipCase):
             self.assertTrue(Kind._voiceml_prefix and Kind._voiceml_items, name)
             linked = [*Kind._voiceml_map, *filter(None, [Kind._voiceml_parent])]
             for field in linked:
-                target = Kind._fields[field].comodel_name
+                target = getattr(Kind._fields[field], "comodel_name", None)
                 if target:
                     self.assertIn(target, kinds[:number], f"{name}.{field}")
         for provider in profile.PROFILES.values():
