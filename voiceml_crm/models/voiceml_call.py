@@ -1,7 +1,12 @@
 from odoo import api, models
 from odoo.exceptions import UserError
 
-TERMINAL_STATUSES = {"completed", "busy", "failed", "no-answer", "canceled"}
+from odoo.addons.voiceml_connector.models.voiceml_call import STATUS_RANK
+
+# Terminal statuses share the last rank in the connector's lifecycle ordering.
+TERMINAL_STATUSES = frozenset(
+    status for status, rank in STATUS_RANK.items() if rank == max(STATUS_RANK.values())
+)
 
 
 class VoiceMLCall(models.Model):
