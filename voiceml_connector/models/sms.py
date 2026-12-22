@@ -15,6 +15,7 @@ from ..tools.sms_api import SmsApiVoiceML
 
 _logger = logging.getLogger(__name__)
 
+
 # Twilio's MessageStatus values, to sms.sms states (as sms_twilio maps them)
 SMS_STATES = {
     "queued": "outgoing",
@@ -76,6 +77,19 @@ RECONCILE_UNTIL = timedelta(days=2)
 RECONCILE_EVERY = timedelta(hours=1)
 
 
+def _checked_company_id(env, value, user_company_ids):
+    """Company id the originating user belongs to, or raise."""
+    company_id = getattr(value, "id", value)
+    if (
+        isinstance(company_id, bool)
+        or not isinstance(company_id, int)
+        or company_id not in user_company_ids
+        or not env["res.company"].sudo().browse(company_id).exists()
+    ):
+        raise UserError(env._("Unknown company."))
+    return company_id
+
+
 class SmsSms(models.Model):
     _inherit = "sms.sms"
 
@@ -116,13 +130,30 @@ class SmsSms(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        user = self.env.user
+        # sudo() keeps uid; membership comes from the user record, never from
+        # allowed_company_ids in context (which sudo() no longer checks).
+        user_company_ids = set(user._get_company_ids())
         context_company = self.env.context.get("voiceml_company_id")
         ids = self.env.context.get("voiceml_attachment_ids")
-        if not context_company and ids:
-            context_company = self.env.company.id
+        if context_company:
+            context_company = _checked_company_id(
+                self.env, context_company, user_company_ids
+            )
+        elif ids:
+            env_company_id = self.env.company.id
+            context_company = (
+                env_company_id
+                if env_company_id in user_company_ids
+                else user.company_id.id
+            )
+        sender_id = self.env.context.get("voiceml_number_id")
+        has_sender = isinstance(sender_id, int) and not isinstance(sender_id, bool)
         prepared = []
         for vals in vals_list:
             vals = dict(vals)
+            if has_sender and not vals.get("voiceml_number_id"):
+                vals["voiceml_number_id"] = sender_id
             origin_company = context_company
             if vals.get("mail_message_id"):
                 message = (
@@ -130,8 +161,11 @@ class SmsSms(models.Model):
                 )
                 if message.exists() and message.record_company_id:
                     origin_company = message.record_company_id.id
-            if origin_company and not vals.get("voiceml_company_id"):
-                vals["voiceml_company_id"] = origin_company
+            company_id = vals.get("voiceml_company_id") or origin_company
+            if company_id:
+                vals["voiceml_company_id"] = _checked_company_id(
+                    self.env, company_id, user_company_ids
+                )
             prepared.append(vals)
         sms = super().create(prepared)
         if ids:
