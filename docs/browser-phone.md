@@ -161,7 +161,9 @@ the remaining contract:
   `state.entry` for **Transfer**.
 - Enter (`onEntryKeydown`) is ignored in a call. Else it picks the first `canRing`
   colleague/extension only if an extension or the field has a letter, else first contact
-  only if the field has a letter, else dials typed text as **Dial**.
+  only if the field has a letter, else dials typed text as **Dial**. The list is used
+  only when it was found for the field's current text (`searched`); otherwise Enter
+  dials the typed text. The keypad's Backspace searches again, as a key does.
 - **Text this number** (`textEntry`) renders only when
   `!state.phase and state.status === 'registered'`, formats to E.164 (company country)
   and opens the [conversation](#messages) on **Messages**; empty input says "Enter the
@@ -402,7 +404,7 @@ pass by ID and label, never SIP URI (which stays on the server). Wire sequence:
    caller ID as **From**, destination **To**, `user_id` and browser leg as parent);
    status and duration follow leg events (including hold/transfer) and the
    `/voiceml/webhook/phone/dial` `<Dial>` action closes it if an event was missed. A
-   `lead_id` outcome is written once. Logging for users is in
+   `lead_id` call is noted on the lead once. Logging for users is in
    [Which browser calls are logged](user-guide.md#which-browser-calls-are-logged); dial
    failures are [call errors](#call-errors).
 
@@ -1143,9 +1145,9 @@ and Odoo origin via a Web Lock and `BroadcastChannel` both named
   (`PhoneTabs.supported()` false) no channel opens and every tab becomes leader and
   registers its own `Device`.
 - **Acknowledged `ask`.** Only phone-field **Call** buttons use
-  `ask("dial", {number, leadId})` (call-control buttons use unacknowledged `command`
-  messages). Every message carries `from` (per-tab random id). With no known leader
-  (`this.phone`, learned from `state.from`) `ask` resolves `false` immediately.
+  `ask("dial", {number, leadId})` (call-control buttons use unacknowledged, addressed
+  `command` messages). Every message carries `from` (per-tab random id). With no known
+  leader (`this.phone`, learned from `state.from`) `ask` resolves `false` immediately.
   Otherwise it posts `{type: "ask", id, to, name: "dial", args, until}` with
   `until = now + ASK_WAIT` (`ASK_WAIT = 3000` ms, shared clock) and settles on the first
   of an `answer` or a 4 s timer (`ASK_WAIT + ANSWER_GRACE`, grace 1000 ms) with `false`.
@@ -1200,11 +1202,13 @@ Its systray shows the bell while ringing/waiting, and neither duration nor **Han
 It renders no header buttons or panel tabs; its hold-queue buttons, practice notice and
 layout are in [the guide](user-guide.md#several-tabs).
 
-- **Commands.** Buttons post `{type: "command", name, from}`. The leader's `runCommand`
-  executes `answer`, `reject`, `hangup`, `toggleMute`, `toggleHold`, `switchLines`,
-  `holdAndAnswer`, `declineWaiting`, `resume` (hold queue) and `hangupHeld` on its own
-  calls (others ignored); audio stays in the leader, so tones, transfer, consult, park,
-  record, Hold and dial and mini phone stay there too.
+- **Commands.** Buttons post `{type: "command", name, to, from}`, `to` being the tab
+  whose phone the sender shows (`tabs.phone`). `runCommand` ignores a command addressed
+  to another tab, so while the phone moves and two tabs hold it, only one acts. The
+  leader's `runCommand` executes `answer`, `reject`, `hangup`, `toggleMute`,
+  `toggleHold`, `switchLines`, `holdAndAnswer`, `declineWaiting`, `resume` (hold queue)
+  and `hangupHeld` on its own calls (others ignored); audio stays in the leader, so
+  tones, transfer, consult, park, record, Hold and dial and mini phone stay there too.
 - **Call button on phone fields.** Follower checks `canDialForTab(state.away)`
   (`status === "registered"`, `!busy`, `!practice`, `!callsFromPhone`), normalises via
   `res.users.voiceml_dial_number` and awaits `ask("dial", {number, leadId})`;
