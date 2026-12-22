@@ -448,8 +448,8 @@ rule that lets ring-group members see the calls that rang them.</p>
 installed). The old SIP tables and their passwords are dropped and
 <tt class="docutils literal">voiceml_twilio_inbound</tt> is retired; a VoiceML company then sets up
 the browser phone with a signing key and a TwiML App. From 19.0.2.38.0
-the account’s SIP configuration can be loaded again under <em>VoiceML ›
-Configuration › SIP</em>; passwords cannot be read back.</p>
+the account’s SIP configuration can be loaded again under <strong>VoiceML ›
+Configuration › SIP</strong>; passwords cannot be read back.</p>
 <p>When upgrading to 19.0.2.2.0, update with <tt class="docutils literal"><span class="pre">-u</span> voiceml_connector</tt>: a
 migration updates the record rule so that the colleague an internal call
 rang can see it. Then press <strong>Route Browser Calls to Odoo</strong> again, so
@@ -463,7 +463,7 @@ one company its texts belong to.</p>
 </div>
 <div class="section" id="configuration">
 <h1><a class="toc-backref" href="#toc-entry-2">Configuration</a></h1>
-<p>All settings are per company, under <em>Settings › VoiceML</em>.</p>
+<p>All settings are per company, under <strong>Settings › VoiceML</strong>.</p>
 <ul class="simple">
 <li><strong>Voice Provider</strong>: <tt class="docutils literal">VoiceML</tt> or <tt class="docutils literal">Twilio</tt>. This switches the API
 host and the provider-specific flags (which <tt class="docutils literal">&lt;ConversationRelay&gt;</tt>
@@ -515,15 +515,18 @@ Balance</strong> to refresh the cached balance. <strong>SIP Configuration</stron
 SIP configuration by itself every hour or every day; it is off at first.</p>
 <div class="section" id="sip">
 <h2><a class="toc-backref" href="#toc-entry-3">SIP</a></h2>
-<p><em>VoiceML › Configuration › SIP</em> (VoiceML administrators) shows the
+<p><strong>VoiceML › Configuration › SIP</strong> (VoiceML administrators) shows the
 account’s SIP domains, extensions, credential lists, IP access lists,
 trunking and BYOC, and changes them at the provider when saved. <strong>New
 Extension</strong> gives a user a desk phone or softphone line and shows its
-password once; Odoo does not keep it. See <tt class="docutils literal">docs/sip.md</tt>.</p>
+password once; Odoo does not keep it. On VoiceML an extension can be
+called from the browser phone, a user’s preferred extension rings with
+their phone and browser, and <strong>Route Calls to Odoo</strong> on a domain routes
+a desk phone’s own calls through Odoo. See <tt class="docutils literal">docs/sip.md</tt>.</p>
 </div>
 <div class="section" id="queues">
 <h2><a class="toc-backref" href="#toc-entry-4">Queues</a></h2>
-<p><em>VoiceML › Configuration › Queues</em>: a company queue with agents,
+<p><strong>VoiceML › Configuration › Queues</strong>: a company queue with agents,
 capacity (1 to 5000 callers), wait timeout (5 to 600 seconds) and a
 fallback user. A number routed to it puts callers in it; agents pick
 them up from the browser phone’s <strong>Queues</strong> tab.</p>
@@ -538,8 +541,8 @@ record.</p>
 </div>
 <div class="section" id="browser-phone">
 <h2><a class="toc-backref" href="#toc-entry-6">Browser phone</a></h2>
-<p>Under <em>Settings › VoiceML › Browser Phone</em> (system administrators, both
-providers):</p>
+<p>Under <strong>Settings › VoiceML › Browser Phone</strong> (system administrators,
+both providers):</p>
 <ul class="simple">
 <li><strong>Browser Phone</strong>: on or off.</li>
 <li><strong>Signing Key SID</strong> and <strong>Signing Key Secret</strong>: a signing key (API
@@ -637,7 +640,7 @@ field, a recent call or the caller card; during a call the
 and supported files appear as attachments, images inline and other
 formats as downloads, when both the file and its record are readable.
 The paperclip button attaches up to ten supported pictures or files
-totaling 5 MB to a reply, including a picture-only message, when the
+totalling 5 MB to a reply, including a picture-only message, when the
 sending number supports MMS. Users see only the texts on records they
 may read, and each user has their own unread counts.</li>
 <li><strong>Number card</strong>: the address-card icon on the caller card, a recent
@@ -701,12 +704,14 @@ from a call, automatically or with the <strong>Create Record</strong> button.</l
 <tt class="docutils literal"><span class="pre">E(...)</span></tt> elements, a model method named <tt class="docutils literal">voiceml_route_*</tt>, or a
 spoken menu of digit choices.</li>
 <li><strong>Caller IDs</strong>: verify external numbers by call, and pick one default.</li>
-<li><strong>SIP</strong>: under <em>VoiceML › Configuration › SIP</em>, <strong>New Extension</strong>
+<li><strong>SIP</strong>: under <strong>VoiceML › Configuration › SIP</strong>, <strong>New Extension</strong>
 gives a user a desk phone or softphone line in one step and shows its
 password once; domains, credential lists, IP access lists, trunking
 and BYOC are loaded from the account with <strong>Load SIP Configuration</strong>
 and changed at the provider when saved. A call to a user does not ring
-their extension, and a desk phone’s own calls are not logged.</li>
+On VoiceML a user’s preferred extension rings with their phone and
+browser, and a desk phone’s calls go through Odoo once its domain has
+<strong>Route Calls to Odoo</strong>.</li>
 <li><strong>Click-to-call</strong>: every phone field shows a call button. With a
 registered browser phone it dials from the browser; otherwise it rings
 your own phone first, then dials the number. With a <strong>VoiceML Phone</strong>
@@ -723,13 +728,13 @@ transfer, end call, press keys, switch language) and transfers the
 caller to a handoff target on request. Outbound agent calls need
 recorded, unrevoked AI-call consent on the contact.</li>
 <li><strong>SMS and picture messages</strong>: send text from the composer with the
-company’s VoiceML number, or attach up to ten supported files totaling
-5 MB from an MMS-capable sender; inbound SMS lands on the conversation
-that last messaged that number, or on the number’s configured record,
-or on the matched partner, with supported inbound media downloaded as
-access-checked attachments. Delivery receipts update the SMS state.
-Texts and pictures to and from a number also show in the browser
-phone’s conversation with that number.</li>
+company’s VoiceML number, or attach up to ten supported files
+totalling 5 MB from an MMS-capable sender; inbound SMS lands on the
+conversation that last messaged that number, or on the number’s
+configured record, or on the matched partner, with supported inbound
+media downloaded as access-checked attachments. Delivery receipts
+update the SMS state. Texts and pictures to and from a number also
+show in the browser phone’s conversation with that number.</li>
 <li><strong>Calls and recordings</strong>: every call is logged on the contact with its
 recording, voicemail, transcript, summary and price; a missed call
 notifies the user. Calls from the browser phone are logged from the

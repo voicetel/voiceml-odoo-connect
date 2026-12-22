@@ -249,8 +249,9 @@ that closes long-lived WebSocket connections or idle UDP flows.
    [The panel says "The phone is in another tab."](#the-panel-says-the-phone-is-in-another-tab)
 4. The browser is allowed to use the microphone.
 5. A panel that is on a call offers a new call as a call waiting; see
-   [A second call does not ring](#a-second-call-does-not-ring). A panel that is dialing,
-   or whose call is not connected yet, ignores it, so the user's phone keeps ringing.
+   [A second call does not ring](#a-second-call-does-not-ring). A panel that is
+   dialling, or whose call is not connected yet, ignores it, so the user's phone keeps
+   ringing.
 6. **Do Not Disturb** is not on: the minus-circle button in the panel's header is not
    red, the panel does not show "Do not disturb: nothing rings you.", and **Do Not
    Disturb Until** in the user's preferences is empty or past. While it is on, calls to
@@ -432,22 +433,19 @@ The messages are in [Hold and transfer](#hold-and-transfer).
   ordinary call with no other line, no call in the hold queue and no call waiting, and
   not in practice. Finish or resume the other call first. A following tab shows the
   conference label, but participant controls are in the tab with the phone.
-- **The old call ended when the conference started.** That is the intended rejoin: the
-  host receives a new ticket and a replacement browser leg. A late disconnect from the
-  old leg does not clear the replacement. If the replacement cannot connect, use
-  **Refresh conference** or **Leave conference** in the preserved room panel.
+- **The old call ended when the conference started.** That is expected: your browser
+  joins the room with a new call and the first one ends. If the new call cannot connect,
+  use **Refresh conference** or **Leave conference** in the room the panel has kept.
 - **A conference ended when somebody hung up.** The host's departure ends the room for
   everyone. A guest's **Hang up** leaves only that guest; it does not end the room.
 - **An invitation expired or a participant disappeared.** Browser invitations live for
   two minutes and are single-use. Finished participants leave the live list; ignored
   invitations release their place even if the invitee never opens the panel.
-- **The first party waited after a failed rejoin.** A scheduled check ends a room whose
-  host has not confirmed a join after five minutes. Established rooms are cleaned up by
-  provider events, not by that join deadline.
-- **Hold, transfer, parking or recording is unavailable.** These controls are
-  deliberately disabled for a conference leg, and the server refuses the corresponding
-  ordinary call-control request. Use the conference section's participant and leave
-  controls.
+- **The other person waited after your call into the room failed.** A room the host
+  never joins is closed after five minutes. A room you have already joined is not
+  touched by that deadline.
+- **Hold, transfer, parking or recording is unavailable.** These controls are off while
+  you are in a conference. Use the conference section's participant and leave controls.
 
 | Message                                                    | Cause                                                                                                         |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -468,20 +466,21 @@ The messages are in [Hold and transfer](#hold-and-transfer).
 - **Pick up is disabled.** Another call or pickup is in progress, the selected agent is
   already ringing, the phone is not ready, or the panel is in practice. A following tab
   leaves pickup and audio in the tab with the phone.
-- **Another agent received the call.** Pickup locks the entry and the first agent wins.
-  Retrying the same agent uses the separate dequeue RPC. A member 404 is accepted only
-  when the stored agent document proves an earlier dequeue; an unexplained 404 remains
-  an error and preserves any pending fallback.
+- **Another agent received the call.** The first agent to press **Pick up** gets the
+  caller, and the entry is locked while that agent's browser rings. If your own pick-up
+  failed, press **Pick up** again: a pick-up that already went through is not repeated.
 - **The caller left the queue.** The caller hung up (abandoned), the queue timeout
   elapsed, the queue filled, or no agent was reachable. Check the optional fallback user
   and the number's schedule, screening and voicemail settings.
-- **A caller waited after the timeout.** The one-minute cron reads provider status,
-  removes ended legs, and redirects waiting callers to the signed fallback URL without
-  holding their row lock across HTTP. Ringing callers are left to the provider Dial
-  action. Provider failures are retried rather than marking a possibly live caller done.
-- **A retry created a second entry or rang the fallback twice.** Initial number webhooks
-  and fallback callbacks replay their exact stored TwiML; they do not repeat entry
-  creation, fallback routing or call-log writes.
+- **A caller waited after the timeout.** A check runs every minute: it removes callers
+  who have hung up and sends the others to the fallback, so a caller can wait up to a
+  minute past the timeout. A caller whose agent is already ringing is left alone. If the
+  provider cannot be reached, the check tries again rather than ending a call that may
+  still be live.
+- **A retry seems to have created a second entry or rung the fallback twice.** When the
+  provider sends the same request again, Odoo returns the same answer and does not
+  create another queue entry, another fallback call or another log entry. Two entries
+  mean two calls: compare their times and callers in **VoiceML › Calls**.
 
 | Message                                                     | Cause                                                                                                                                                                                                         |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -573,9 +572,9 @@ in the hold queue or on the other line is brought back on screen first.
 - **There is no Number card button.** The caller card offers it only for a phone number
   in E.164 form, not on a call with a colleague; a line of the recent calls only when it
   has a number. The card itself shows only while the phone is ready.
-- **The card names nobody.** No contact the user may read, of the current company or of
-  none, has the number, or several do ("Several contacts have this number."). The card
-  names a contact only when exactly one has it, as the caller card does.
+- **The card names nobody.** The user can read no contact with this number, or several
+  do ("Several contacts have this number."); contacts of other companies do not count.
+  The card names a contact only when exactly one has it, as the caller card does.
 - **No related records are shown.** A model is listed only when its app is installed
   (CRM, Sales, Purchase, Helpdesk, Project, Repairs) and the user may read it. Without a
   contact on the card (none, or several sharing the number), only leads with the number
@@ -923,11 +922,11 @@ check read access to both the attachment and its target record.
 
 - **This number cannot send picture messages.** Its provider capabilities report MMS
   false. Sync numbers in Settings or choose an MMS-capable sender.
-- **A file is refused when composing.** Check the passive type, read access as the
-  sender, the company, at most ten files and 5 MB total. The messages are "A picture
-  message can carry at most 10 files.", "This file type cannot be sent as a picture
-  message.", "A picture message can carry at most 5 MB of media." and "An attached file
-  no longer exists."
+- **A file is refused when composing.** Check that the file type is supported, that the
+  sender may read the file and that it is in the same company, and that there are at
+  most ten files and 5 MB in total. The messages are "A picture message can carry at
+  most 10 files.", "This file type cannot be sent as a picture message.", "A picture
+  message can carry at most 5 MB of media." and "An attached file no longer exists."
 - **The message waits in Odoo's SMS queue.** MMS is queued so attachments commit before
   the provider fetches them; check Odoo's SMS scheduler and that the base URL is `https`
   and the API key is set. A signed media URL that expires after one hour or is altered

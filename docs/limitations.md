@@ -238,7 +238,7 @@ providers, under both provider profiles. Live provider verification is complete.
 ## SMS
 
 - **Outbound pictures are bounded and capability-checked.** A picture message (MMS)
-  carries at most ten supported files totaling 5 MB and needs a sending number whose
+  carries at most ten supported files totalling 5 MB and needs a sending number whose
   provider capabilities report MMS. Composer and panel MMS are queued so attachments and
   signed provider media URLs are committed before sending; text-only SMS keeps its usual
   immediate or queued flow. Sending pictures to a provider without MMS is refused
@@ -251,7 +251,7 @@ providers, under both provider profiles. Live provider verification is complete.
   record's name only.
 - **Unknown senders become contacts** when no other target applies; there is no spam
   filter.
-- **Inbound media is bounded.** At most ten files totaling 5 MB are downloaded into
+- **Inbound media is bounded.** At most ten files totalling 5 MB are downloaded into
   attachments on the conversation's record. Images and passive document/audio/video
   formats are allowed; active content is not. Out-of-scope, unsupported or oversized
   items remain links. Attachments are kept until deleted, independently of the
