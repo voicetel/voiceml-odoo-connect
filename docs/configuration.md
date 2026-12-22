@@ -338,15 +338,28 @@ moves the other party to a hold queue. How it works is described in
 
 ### Setting it up, in order
 
-Before you start: Odoo answers on `https://` (see
-[Make Odoo reachable](installation.md#make-odoo-reachable)); on a Twilio company the
-`voiceml_twilio_phone` add-on is installed; and every user who will place calls has a
-caller ID, either their own validated **Outgoing Caller ID** or the company's default
-(see [Caller IDs](#5-caller-ids)). For the network, see [Network](#network).
+Before you start: the provider credentials are entered under [Account](#1-account)
+(**Voice Provider** chosen, **VoiceML Account SID** and **API Key** filled in — the Auth
+Token on Twilio) and **Sync Account** has been pressed (see
+[Sync the account](#2-sync-the-account)) so the account's numbers and validated caller
+IDs are in Odoo; Odoo answers on public `https://` with `web.base.url` set to it (see
+[Make Odoo reachable](installation.md#make-odoo-reachable)); on a Twilio company
+`voiceml_twilio_phone` (**VoiceML Twilio Browser Phone**) is installed **before**
+switching on the browser phone, because it ships Twilio's Voice JavaScript SDK and
+enables the Twilio SDK profile in the panel — on VoiceML the connector ships the VoiceML
+RTC SDK itself (see
+[Provider profiles](provider-profiles.md#what-each-profile-changes)); and every user who
+will place calls has a caller ID, either their own validated **Outgoing Caller ID** or
+the company's default (see [Caller IDs](#5-caller-ids)). For the network, see
+[Network](#network).
 
 1. **Give each user the group.** Under **Settings › Users**, open the user and set
-   **VoiceML** to **User**. Without it the phone icon does not appear for them, and they
-   have it by default only if an administrator put it there.
+   **VoiceML** to **User** (or **Administrator**), which grants
+   `voiceml_connector.group_voiceml_user`. Ordinary internal users do not get this group
+   by default; **Settings** administrators already have it implicitly because the
+   Settings group implies **VoiceML / Administrator**, which implies **VoiceML / User**.
+   Without it a user has no browser phone registration and no phone icon in the systray.
+   The group is per user; **Ring Browser Phone** in step 5 is per company.
 2. **Create a signing key on the company's account** and copy its SID and secret. It is
    a second key, not the account API key Odoo uses for REST calls and webhook
    signatures.
