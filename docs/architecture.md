@@ -69,18 +69,21 @@ voiceml_connector/
 ├── controllers/
 │   ├── main.py                the webhook decorator and the voice, recording,
 │   │                          transcription, caller-ID, audio, SMS, menu and AMD routes
-│   └── phone.py               the browser phone's routes: app, status, dial, hold, held,
-│                              park, unparked, queue wait/left/agent/answered/agent-left/
-│                              fallback, conference, conference-recording, transfer,
-│                              transferred, joined, recording
+│   └── phone.py               the browser phone's routes: app, status, dial, message,
+│                              hold, held, park, unparked, queue wait/left/agent/
+│                              answered/agent-left/fallback, conference,
+│                              conference-recording, transfer, transferred, joined,
+│                              recording
 ├── models/
-│   ├── res_company.py         settings, signature check, sync, balance
+│   ├── res_company.py         settings, signature check, sync, balance, loading the
+│   │                          SIP configuration and the extensions, the browser
+│   │                          phone's settings and access token, signed MMS media URLs
 │   ├── res_config_settings.py the Settings screen
 │   ├── res_users.py           per-user phone, ring timeout, screening, greeting,
-│   │                          the browser phone's number format, the colleagues
-│   │                          a call can be transferred to, the panel's
-│   │                          conversations by text and texts sent from it, the
-│   │                          number card, calls logged by hand, call activities
+│   │                          the browser phone's registration and number format,
+│   │                          the colleagues a call can be transferred to, the
+│   │                          panel's conversations by text and texts sent from it,
+│   │                          the number card, calls logged by hand, call activities
 │   ├── res_partner.py         AI-call consent, outbound agent calls
 │   ├── voiceml_number.py      numbers, routing, business hours, inbound SMS and
 │   │                          the notice of a new text to the browser phones
@@ -88,23 +91,35 @@ voiceml_connector/
 │   ├── voiceml_app.py         call-flow apps
 │   ├── voiceml_caller_id.py   caller IDs and verification
 │   ├── voiceml_call.py        the call log, recordings, prices, click-to-call
+│   ├── voiceml_call_recording.py  the browser phone's recordings of a call
 │   ├── voiceml_queue.py       company queues, provider capacity, fallback and pickup
 │   ├── voiceml_queue_call.py  waiting callers, agent links and timeout dequeue
 │   ├── voiceml_conference.py  controlled rooms, invites, participant state and cleanup
 │   ├── voiceml_conference_participant.py  a room leg and its provider correlation label
-│   ├── voiceml_phone.py       the browser phone: settings, access token, registration,
-│   │                          tickets, the hold queue, resume and transfer, who
-│   │                          transferred a call, parking slots, voiceml.phone.call
+│   ├── voiceml_phone.py       the browser phone's calls: tickets, the hold queue,
+│   │                          resume and transfer, who transferred a call, parking
+│   │                          slots, voiceml.phone.call
 │   ├── voiceml_recording_analysis.py  transcripts and summaries of recorded calls
 │   ├── voiceml_agent.py       agents, tool definitions, <Connect> markup
 │   ├── voiceml_menu.py        spoken menus and their options
 │   ├── voiceml_relay.py       the four methods the relay may call, and the tools
 │   ├── voiceml_target_mixin.py  "create a record of this model with these defaults"
+│   ├── voiceml_sync_mixin.py  records that mirror a resource of the provider's account
+│   ├── voiceml_sip.py         SIP domains and the lists they accept
+│   ├── voiceml_sip_credential.py  credential lists, credentials and extensions
+│   ├── voiceml_sip_ip.py      IP access lists and their addresses
+│   ├── voiceml_sip_trunk.py   IP records and their domains, connection policies and
+│   │                          their targets, BYOC trunks
+│   ├── voiceml_sip_sync.py    the SIP sync report
 │   ├── voiceml_sms_read.py    how far each user has read each conversation
 │   ├── mail_message.py        a text's number, for the browser phone's conversations
+│   ├── ir_attachment.py       MMS snapshots: their SMS, and their cleanup once detached
 │   └── sms.py                 SMS provider hook, tracker, receipt reconciliation,
 │                              a sent text tagged with its number
-├── wizards/sms_composer.py    Send From in the SMS composer
+├── wizards/
+│   ├── sms_composer.py        Send From in the SMS composer
+│   ├── sip_credential.py      New Credential, and the dialog that shows a password once
+│   └── sip_extension.py       New Extension
 ├── migrations/                upgrade steps for existing databases
 ├── tools/
 │   ├── client.py              the one place a REST client is made
@@ -173,13 +188,16 @@ provider.
 
 ### Scheduled jobs
 
-| Job                                              | Interval                                       | What it does                                                                                                                                                                                                                    |
-| ------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VoiceML: download recordings and voicemail       | Hourly, and at once after a recording callback | Downloads the pending recordings, recordings after a transfer and voicemail of up to 20 calls into attachments. When a full batch stored something, the next batch starts at once.                                              |
-| VoiceML: read call prices                        | Every 5 minutes                                | For companies with **Fetch Call Prices** on: reads the price of up to 50 completed calls each, fewest polls first. A call is polled at most 12 times; one that ended more than seven days ago is given up.                      |
-| VoiceML: load SIP configurations                 | Hourly                                         | For companies with **SIP Configuration** set to load by itself: makes Odoo's copy the provider's, every hour or once a day. See [SIP](sip.md)                                                                                   |
-| VoiceML: ask for missing SMS delivery receipts   | Every 10 minutes                               | Asks the provider for the status of up to 50 sent messages that are still waiting for a receipt and are between 2 minutes and 2 days old. Each message is asked for at most once an hour.                                       |
-| VoiceML: transcribe and summarize recorded calls | Every 5 minutes                                | For companies with **Transcribe and Summarize Recorded Calls** on: processes 2 recorded calls per run; when both slots were used, the next run starts at once. See [Configuration](configuration.md#10-recorded-call-analysis). |
+| Job                                                      | Interval                                       | What it does                                                                                                                                                                                                                                    |
+| -------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VoiceML: download recordings and voicemail               | Hourly, and at once after a recording callback | Downloads the pending recordings, recordings after a transfer, conference recordings and voicemail of up to 20 calls, then the browser phone's recordings, into attachments. When a full batch stored something, the next batch starts at once. |
+| VoiceML: read call prices                                | Every 5 minutes                                | For companies with **Fetch Call Prices** on: reads the price of up to 50 completed calls each, fewest polls first. A call is polled at most 12 times; one that ended more than seven days ago is given up.                                      |
+| VoiceML: load SIP configurations                         | Hourly                                         | For companies with **SIP Configuration** set to load by itself: makes Odoo's copy the provider's, every hour or once a day. See [SIP](sip.md)                                                                                                   |
+| VoiceML: ask for missing SMS delivery receipts           | Every 10 minutes                               | Asks the provider for the status of up to 50 sent messages that are still waiting for a receipt and are between 2 minutes and 2 days old. Each message is asked for at most once an hour.                                                       |
+| VoiceML: transcribe and summarize recorded calls         | Every 5 minutes                                | For companies with **Transcribe and Summarize Recorded Calls** on: processes 2 recorded calls per run; when both slots were used, the next run starts at once. See [Configuration](configuration.md#11-recorded-call-analysis).                 |
+| VoiceML: end browser conferences whose host did not join | Every minute                                   | Expires the invitations of active rooms and asks the provider for their participants. Ends a room whose host has not joined within five minutes, and hangs up the other legs still connecting or ringing after five minutes.                    |
+| VoiceML: redirect queue callers whose wait timed out     | Every minute                                   | Asks the provider about each queue entry that is waiting, ringing or with an agent, and closes the entries whose leg has ended. Sends a caller who waited longer than the queue's **Wait Timeout** to the fallback.                             |
+| VoiceML: clean up expired detached SMS media             | Hourly                                         | Deletes up to 200 MMS snapshots whose SMS was deleted, once their one-hour media URL has expired.                                                                                                                                               |
 
 ## Inside `voiceml_crm`
 
@@ -203,6 +221,9 @@ voiceml_relay/src/voiceml_relay/
 ├── config.py       environment variables and structured JSON logging
 ├── server.py       the WebSocket endpoint: handshake check, session cap, /health
 ├── session.py      one live call: setup, turns, tools, limits, finish
+├── handshake_limits.py  admission limits for signature checks, before a call slot is taken
+├── health.py       the container image's health probe
+├── origin.py       whether a URL is an http(s) origin the HTTP client may be given
 ├── llm.py          streaming chat completions and the call summary
 ├── odoo.py         the JSON-2 client for the four Odoo methods
 └── jsonschema.py   the same schema subset as the connector
@@ -246,8 +267,10 @@ sequenceDiagram
 
 - One provider account (Account SID) belongs to exactly one company; the constraint is
   database-wide.
-- Numbers, apps, caller IDs, agents, calls, menus and browser phone calls carry
-  `company_id` and a multi-company record rule.
+- Numbers, apps, caller IDs, agents, calls, menus, browser phone calls, conferences,
+  inbound queues and their entries, SMS read marks, browser recordings and the SIP
+  models carry `company_id` and a multi-company record rule; holidays, menu options and
+  conference participants have one through their number, menu or room.
 - A browser phone identity names the database, the company and the user, so two
   databases on one account never ring each other's users.
 - A webhook finds its company from `AccountSid` and can only see that company's records.

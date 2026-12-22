@@ -5,9 +5,11 @@ browser phone. It ships
 [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) and registers
 it as the phone's SDK for a Twilio company. Everything else (the phone panel, the
 settings, the access token, the dial tickets, hold and transfer, the webhooks and the
-call log) is `voiceml_connector`'s, the same as on VoiceML. The one difference is hold:
-Twilio's SDK has no hold of its own, so on a Twilio company the connector holds a call
-by moving the other party to the user's hold queue through the REST API.
+call log) is `voiceml_connector`'s, the same as on VoiceML. The differences are hold,
+video and the recording tone. Twilio's SDK has no hold of its own, so on a Twilio
+company the connector holds a call by moving the other party to the user's hold queue
+through the REST API. Video calls between colleagues are VoiceML only, and no tone is
+played when a browser recording starts.
 
 Without this add-on a Twilio company has no browser phone, and the **Call** button on
 phone fields places a click-to-call by callback.
@@ -32,6 +34,8 @@ The whole setup, how calls flow, hold and blind transfer, and the webhooks are i
   phone registers. `static/lib/twilio-voice/VERSION` pins the npm release.
 - **The loader**, `static/src/sdk.esm.js`, which adds the SDK to the connector's phone
   SDKs for the provider `twilio`.
+- **The server side of it**, `models/res_company.py`, which adds `twilio` to the
+  providers that have a phone SDK. Without it a Twilio company's phone is never ready.
 - **One legacy route**, `POST /voiceml/webhook/twilio/app`: the TwiML App's Voice URL
   before 19.0.2.0.0. It answers like the connector's `/voiceml/webhook/phone/app`, so a
   TwiML App that still points at it keeps working. Pressing **Route Browser Calls to

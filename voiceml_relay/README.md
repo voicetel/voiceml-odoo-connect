@@ -60,12 +60,13 @@ print(key)
 - `GET /health` answers `200 ok` for liveness probes.
 - `GET /ws/<company_id>` upgrades a ConversationRelay session. Every handshake is
   refused (404 for any other path, 503 over the session cap, 403 on a missing, repeated
-  or bad signature or a repeated `Host` header) unless Odoo's `voiceml_relay_verify`
-  confirms the `X-Twilio-Signature` against the company's API key. The key never leaves
-  Odoo. Signature verification uses its own bounded, rate-limited pool: overload returns
-  429 or 503 without reserving a call slot, and only a verified handshake reserves one
-  before the upgrade. A verification that got no answer is tried once more, under the
-  same deadline, and is cancelled if the connection closes.
+  or bad signature or a missing or repeated `Host` header) unless Odoo's
+  `voiceml_relay_verify` confirms the `X-Twilio-Signature` against the company's API
+  key. The key never leaves Odoo. Signature verification uses its own bounded,
+  rate-limited pool: overload returns 429 or 503 without reserving a call slot, and only
+  a verified handshake reserves one before the upgrade. A verification that failed in
+  transport, other than by a timeout, is tried once more, under the same deadline, and
+  is cancelled if the connection closes.
 
   Put connection and request limits on `/ws/` at the TLS proxy as well. The proxy must
   set `Host` and pass `/ws/` through unchanged, and may send one `X-Real-IP` header; set
