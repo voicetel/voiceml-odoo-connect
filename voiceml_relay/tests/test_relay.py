@@ -31,7 +31,7 @@ from voiceml_relay.config import (
 )
 from voiceml_relay.llm import LLM
 from voiceml_relay.odoo import Odoo, OdooError
-from voiceml_relay.server import Relay
+from voiceml_relay.server import Relay, valid_host
 from voiceml_relay.session import MAX_CALLS, QUEUE, ROUNDS, SORRY, Session
 from websockets.asyncio.client import ClientConnection
 from websockets.asyncio.server import ServerConnection
@@ -1155,6 +1155,145 @@ async def test_repeated_headers_are_refused(rig: Rig) -> None:
     assert len(rig.odoo.named("voiceml_relay_verify")) == 1, (
         "an ambiguous request is never put to Odoo"
     )
+
+
+VALID_HOSTS = [
+    "relay.example.com",
+    "relay.example.com.",
+    "Relay.Example.COM",
+    "relay.example.com:443",
+    "relay.example.com:8443",
+    "relay",
+    "my_relay:8765",
+    "xn--bcher-kva.example",
+    "127.0.0.1",
+    "127.0.0.1:8765",
+    "[::1]",
+    "[::1]:8765",
+    "[2001:db8::1]",
+    "[::ffff:10.0.0.1]:443",
+    ".".join(["a" * 63, "a" * 63, "a" * 63, "a" * 61]) + ":65535",
+]
+INVALID_HOSTS = [
+    "",
+    ".",
+    " relay.example.com",
+    "relay.example.com ",
+    "relay .example.com",
+    "relay.example.com\t",
+    "relay.example.com\nX-Injected: 1",
+    "relay.example.com\x00",
+    "relay.example.com\x7f",
+    "relay.example.com\u200b",
+    "relay\u3002example.com",
+    "user@relay.example.com",
+    "user:pw@relay.example.com",
+    "relay.example.com@evil.example",
+    "relay.example.com:443@evil.example",
+    "relay.example.com/ws/1",
+    "relay.example.com?x=1",
+    "relay.example.com#frag",
+    "relay.example.com\\@evil.example",
+    "relay%2eexample.com",
+    "relay%40example.com",
+    "relay.example.com,evil.example",
+    "relay.example.com;evil=1",
+    "http://relay.example.com",
+    "//relay.example.com",
+    "-relay.example.com",
+    "relay-.example.com",
+    "relay..example.com",
+    ".relay.example.com",
+    "example.1",
+    "1.2.3",
+    "1.2.3.999",
+    "010.0.0.1",
+    "127.1",
+    "2130706433",
+    "relay.example.com:",
+    "relay.example.com:0",
+    "relay.example.com:65536",
+    "relay.example.com:999999",
+    "relay.example.com:-1",
+    "relay.example.com:abc",
+    "relay.example.com:+443",
+    "::1",
+    "::1:8765",
+    "[::1",
+    "[]",
+    "[::g]",
+    "[fe80::1%25eth0]",
+    "[1.2.3.4]:80",
+    "[::1]x",
+    "[::1]:",
+    "[::1]:0",
+    "[::1]:65536",
+    "[::1]:80:90",
+    "a" * 250 + ".example",  # within authority length, over the DNS name limit
+    "a" * 254 + ".example",
+]
+
+
+@pytest.mark.parametrize("value", VALID_HOSTS)
+def test_valid_host_authorities(value: str) -> None:
+    assert valid_host(value)
+
+
+@pytest.mark.parametrize("value", INVALID_HOSTS)
+def test_invalid_host_authorities(value: str) -> None:
+    assert not valid_host(value)
+
+
+async def test_malformed_host_headers_cost_no_limit_or_odoo_call(rig: Rig) -> None:
+    bad = [
+        "user:pw@relay.example.com",
+        "relay.example.com@evil.example",
+        "relay.example.com:443@evil.example",
+        "relay.example.com/ws/1",
+        "relay.example.com?x=1",
+        "relay.example.com#frag",
+        "relay.example.com%40evil.example",
+        "relay.example.com\\@evil.example",
+        "relay .example.com",
+        "",
+        "relay.example.com:0",
+        "relay.example.com:99999",
+        "::1",
+        "[::1]extra",
+        "relay.example.com:65536",
+    ]
+    signed = f"X-Twilio-Signature: {SIGNATURE}"
+    for authority in bad:
+        assert await raw_status(rig, [f"Host: {authority}", signed]) == 403
+    assert rig.odoo.named("voiceml_relay_verify") == []
+    assert not rig.relay.handshakes.sources, (
+        "a malformed Host is refused before handshake limits are touched"
+    )
+    assert rig.relay.handshakes.pending == 0
+
+
+@pytest.mark.parametrize(
+    "authority",
+    [
+        "relay.example.com",
+        "relay.example.com:8443",
+        "127.0.0.1:443",
+        "[::1]:8443",
+        "Relay.Example.com:443",
+    ],
+)
+async def test_valid_host_authority_reaches_verification(
+    rig: Rig, authority: str
+) -> None:
+    rig.odoo.url = f"wss://{authority}/ws/1"
+    status = await raw_status(
+        rig, [f"Host: {authority}", f"X-Twilio-Signature: {SIGNATURE}"]
+    )
+    assert status == 101
+    await idle(rig.relay)
+    verified = rig.odoo.named("voiceml_relay_verify")
+    assert len(verified) == 1
+    assert verified[0]["url"] == rig.odoo.url
 
 
 async def test_slots_are_reserved_and_released(rig: Rig) -> None:
