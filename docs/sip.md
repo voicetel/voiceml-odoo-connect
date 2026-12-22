@@ -51,12 +51,6 @@ register and call.
   The user's extensions are shown on the user's form.
 - **New Password** signs the phones out until they have the new one. Deleting an
   extension deletes its credential.
-- **Activation Code** on VoiceML asks the provider for a single-use code for the
-  extension's domain and shows it once with its expiry and the domain. In the phone or
-  app, choose to set up with an activation code and enter the code and the domain; the
-  device configures its own SIP settings. A code works once, for one device, for 30
-  days: if it is used, expired or lost, ask for a new one. Odoo does not keep it. Twilio
-  has no such API, so the button is not shown there.
 
 On VoiceML the list also says whether a device is **Registered** now, what it calls
 itself and when it last registered. That is read when the page is opened and with
