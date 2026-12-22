@@ -1,5 +1,8 @@
 # Provider profiles
 
+For the administrator choosing a provider, and for the developer adding a difference.
+The setting itself: [Configuration](configuration.md#1-account).
+
 The module and the relay are written to one contract: Twilio's documented TwiML, REST
 API and ConversationRelay protocol. VoiceML implements the same contract. Where the two
 providers differ today, the difference is a value in one file, not a branch in the call
