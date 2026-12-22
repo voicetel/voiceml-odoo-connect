@@ -50,7 +50,7 @@ class VoiceMLCallerId(models.Model):
     @api.constrains("phone")
     def _check_phone(self):
         for caller_id in self:
-            if not E164.match(caller_id.phone):
+            if not E164.fullmatch(caller_id.phone):
                 raise ValidationError(
                     self.env._("Use an E.164 number, such as +15005550006.")
                 )
@@ -102,6 +102,10 @@ class VoiceMLCallerId(models.Model):
     def write(self, vals):
         if "phone" in vals and self.filtered(lambda c: c.state != "new"):
             raise UserError(self.env._("Add a new caller ID to use another number."))
+        if vals.get("phone"):
+            # formatted as on creation, so that the same number is the same text
+            phone = self.browse()._phone_format(number=vals["phone"])
+            vals = {**vals, "phone": phone or vals["phone"]}
         if not ({"is_default", "company_id"} & set(vals)):
             return super().write(vals)
         try:

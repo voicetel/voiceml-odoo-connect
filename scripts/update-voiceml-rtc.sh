@@ -23,12 +23,14 @@ case "$provider" in
         bundle_dir="$root/voiceml_connector/static/lib/voiceml-rtc"
         bundle_path=dist/browser/voiceml-rtc.min.js
         license=LICENSE
+        loader="$root/voiceml_connector/static/src/webphone/sdk.esm.js"
         ;;
     twilio)
         package=@twilio/voice-sdk
         bundle_dir="$root/voiceml_twilio_phone/static/lib/twilio-voice"
         bundle_path=dist/twilio.min.js
         license=LICENSE.md
+        loader="$root/voiceml_twilio_phone/static/src/sdk.esm.js"
         ;;
     *)
         echo "Unknown SDK provider: $provider" >&2
@@ -51,6 +53,19 @@ fi
 if [[ $mode == --check && $version != "$(cat "$bundle_dir/VERSION")" ]]; then
     echo "npm latest is $package@$version; the bundled SDK is out of date." >&2
     echo "Run: bash scripts/update-voiceml-rtc.sh --update $provider" >&2
+    exit 1
+fi
+
+# The loader puts the version in the bundle's URL, so that browsers do not keep
+# the previous bundle after an upgrade: the two are pinned together.
+pin='^export const SDK_VERSION = "([^"]+)";$'
+pinned=$(sed -nE "s/$pin/\1/p" "$loader")
+if [[ -z $pinned ]]; then
+    echo "No SDK_VERSION to pin in ${loader#"$root/"}." >&2
+    exit 1
+fi
+if [[ $mode != --update && $pinned != "$version" ]]; then
+    echo "SDK_VERSION in ${loader#"$root/"} is $pinned; the bundled SDK is $version." >&2
     exit 1
 fi
 
@@ -82,4 +97,8 @@ for file in "$bundle" "$license" VERSION; do
         exit 1
     fi
 done
+if [[ $mode == --update && $pinned != "$version" ]]; then
+    sed -E "s/$pin/export const SDK_VERSION = \"$version\";/" "$loader" >"$scratch/loader"
+    cp -- "$scratch/loader" "$loader"
+fi
 echo "Bundled $package matches npm ($version)."
