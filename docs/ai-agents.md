@@ -1,5 +1,9 @@
 # AI voice agents
 
+For the administrator configuring AI voice agents, and the operator whose numbers route
+to them. Before: [Configuration](configuration.md) and [The relay service](relay.md).
+Next: [SMS](sms.md) or [Known limitations](limitations.md).
+
 An agent is a configured voice assistant. A caller reaches it by dialling a number
 routed to it, or it calls a contact. The provider turns speech into text and text into
 speech; the relay passes text between the provider and a language model; Odoo decides
