@@ -264,19 +264,31 @@ class VoiceMLCall(models.Model):
     def _voiceml_status(self, params):
         self.ensure_one()
         status = params.get("CallStatus")
-        if self.agent_id and params.get("AnsweredBy", "").startswith(MACHINE_ANSWERS):
-            self._voiceml_machine_answer()
-        if STATUS_RANK.get(status, -1) <= STATUS_RANK[self.status]:
+        rank = STATUS_RANK.get(status, -1)
+        if rank < 0:
             return
+        self.flush_recordset(["status"])
+        # Lock the call row and read its committed status in one query. A
+        # concurrent callback that waited on the lock sees the status that
+        # writer committed, so only one terminal update writes and posts notes.
+        self.env.cr.execute(
+            f'SELECT status, agent_id FROM "{self._table}" WHERE id = %s FOR UPDATE',
+            (self.id,),
+        )
+        row = self.env.cr.fetchone()
+        if not row or rank <= STATUS_RANK[row[0]]:
+            return
+        if row[1] and params.get("AnsweredBy", "").startswith(MACHINE_ANSWERS):
+            self._voiceml_machine_answer()
         values = {"status": status}
-        if STATUS_RANK[status] == 4:
+        if rank == 4:
             duration = params.get("CallDuration", "")
             values.update(
                 date_end=fields.Datetime.now(),
                 duration=int(duration) if DURATION.fullmatch(duration) else 0,
             )
         self.write(values)
-        if STATUS_RANK[status] == 4:
+        if rank == 4:
             self._voiceml_post_summary()
 
     def _voiceml_machine_answer(self):
