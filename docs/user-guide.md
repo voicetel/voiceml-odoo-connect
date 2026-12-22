@@ -1,7 +1,11 @@
 # User guide
 
-This page is for people who use the module day to day. You need the **VoiceML / User**
-group; ask an administrator if you do not see the **VoiceML** menu.
+For people who use the connector day to day. Before:
+[Getting started](getting-started.md) or ask an administrator to set up your user. Next:
+[Known limitations](limitations.md) or [Troubleshooting](troubleshooting.md).
+
+You need the **VoiceML / User** group; ask an administrator if you do not see the
+**VoiceML** menu.
 
 ## Set up your phone
 

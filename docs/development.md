@@ -1,8 +1,8 @@
 # Development
 
 For the developer changing the connector or the relay. Before:
-[Architecture](architecture.md); a running installation:
-[Installation](installation.md).
+[Architecture](architecture.md) and [Installation](installation.md). Next:
+[Call routing](call-routing.md).
 
 ## Repository layout
 
@@ -249,6 +249,9 @@ scenario its own model script and switch Odoo off while the session is idle.
 
 ## How the tests are built
 
+No automated test calls a provider: provider APIs are mocked and webhook payloads are
+signed locally, and the only sockets are loopback servers for the tests.
+
 ### Odoo
 
 `tests/common.py` provides the fixtures everything else uses:
@@ -456,9 +459,11 @@ those fails a test.
 `tests/test_relay.py` starts a real server on a loopback port. `FakeOdoo` and `FakeLLM`
 are `httpx.MockTransport` handlers with switches for every failure the relay must
 survive (Odoo down, a refused tool, a model error, a slow stream). Each test that uses
-the `rig` fixture runs once per provider profile. `tests/test_package.py` covers the
-command-line entry point, `tests/test_handshake_limits.py` the limits on signature
-checks, `tests/test_deadlines.py` the wall-clock limits and `SIGTERM`,
+the `rig` fixture runs once per provider profile. The suite covers full conversations
+with tool calls, interruptions, key presses, transfers, every limit, an Odoo outage, and
+malformed and oversized frames. `tests/test_package.py` covers the command-line entry
+point, `tests/test_handshake_limits.py` the limits on signature checks,
+`tests/test_deadlines.py` the wall-clock limits and `SIGTERM`,
 `tests/test_model_limits.py` the limits on the model's output, `tests/test_origin.py`
 the check of `RELAY_ODOO_URL`, `tests/test_health.py` the health check, and
 `tests/test_image.py` that both images install only hash-locked inputs.
@@ -584,3 +589,6 @@ the tested commit is still the tip of the branch.
 `voiceml_connector/README.rst` is generated from the fragments in
 `voiceml_connector/readme/` by a pre-commit hook. Edit the fragments, not the generated
 file. `voiceml_crm/README.md` and `voiceml_twilio_phone/README.md` are written by hand.
+Links in the `voiceml_connector/readme/` fragments to this repository's own pages use
+absolute `https://github.com/voicetel/voiceml-odoo-connect/tree/<branch>/...` URLs so
+they work on the Odoo Apps Store as well as on GitHub.
