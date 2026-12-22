@@ -161,7 +161,15 @@ class VoiceMLWebhooks(http.Controller):
                 company, sid, "inbound", params.get("From"), number.phone, **values
             )
             if call and number.call_record:
-                call._voiceml_link_record(number, sudo=True)
+                if number.target_model_id:
+                    call._voiceml_link_record(number, sudo=True)
+                else:
+                    # Existing configurations and a removed model can leave
+                    # a missing target. Keep routing the inbound call.
+                    _logger.warning(
+                        "Skipping call record for number %s: missing target model",
+                        number.id,
+                    )
             return call
 
         if number.queue_id:
