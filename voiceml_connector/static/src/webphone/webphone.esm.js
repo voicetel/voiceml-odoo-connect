@@ -2,10 +2,9 @@ import {
     Component,
     onMounted,
     onWillUnmount,
-    useEffect,
-    useExternalListener,
-    useRef,
-    useState,
+    proxy,
+    signal,
+    useListener,
 } from "@odoo/owl";
 import {useBus, useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
@@ -23,6 +22,7 @@ import {PhoneTabs} from "./tabs.esm";
 import {CallVideo, isVideoCall} from "./video.esm";
 import {phoneSDKs} from "./sdk.esm";
 import {registry} from "@web/core/registry";
+import {useLayoutEffect} from "@web/owl2/utils";
 import {user} from "@web/core/user";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "*", "#"];
@@ -158,7 +158,8 @@ export class Webphone extends Component {
         NumberCard,
         RecentCalls,
     };
-    static props = ["*"];
+
+    miniRef = signal.ref();
 
     setup() {
         this.orm = useService("orm");
@@ -166,7 +167,7 @@ export class Webphone extends Component {
         this.phone = useService("voiceml_webphone");
         this.bus = useService("bus_service");
         this.action = useService("action");
-        this.state = useState({
+        this.state = proxy({
             status: "loading",
             error: "",
             phase: null,
@@ -250,7 +251,6 @@ export class Webphone extends Component {
             parked: [],
             // Inbound queues of which this user is an agent
             queues: [],
-            queueElapsed: 0,
             parkOpen: false,
             // Texts: unread in all conversations, the list, the one open
             unread: 0,
@@ -311,39 +311,18 @@ export class Webphone extends Component {
                 detail.handled = this.dialFromField(detail.number, detail.leadId);
             }
         });
-        this.miniRef = useRef("mini");
         // The mini phone moves into its own window once it is rendered
-        useEffect(
+        useLayoutEffect(
             (el) => el && this.pipWindow && this.floatInWindow(el),
-            () => [this.miniRef.el]
+            () => [this.miniRef()]
         );
         this.onHeldChanged = () => this.refreshHeld();
         this.onParkedChanged = () => this.refreshParked();
         this.onQueueChanged = () => this.refreshQueues();
-        useBus(this.bus, "reconnect", this.onQueueChanged);
-        // One clock for the visible list, measured from the server's snapshot.
-        // A background tab can skip ticks, and the client clock may be skewed.
-        useEffect(
-            (visible) => {
-                if (visible) {
-                    const tick = () => {
-                        const elapsed = Date.now() - this.queueFetchedAt;
-                        this.state.queueElapsed = Math.max(
-                            0,
-                            Math.floor(elapsed / 1000)
-                        );
-                    };
-                    tick();
-                    const timer = setInterval(tick, 1000);
-                    return () => clearInterval(timer);
-                }
-            },
-            () => [this.showQueues && this.queueWaitingCount > 0, this.state.queues]
-        );
         this.onText = (payload) => this.onTextReceived(payload);
         this.messagesNeedRefresh = false;
         this.textThreadGeneration = 0;
-        useEffect(
+        useLayoutEffect(
             (visible) => {
                 if (visible && this.messagesNeedRefresh) {
                     this.refreshVisibleMessages().then(() => this.refreshUnread());
@@ -352,7 +331,7 @@ export class Webphone extends Component {
             () => [this.showMessages]
         );
         this.onConferenceChanged = (payload) => this.onConferenceEvent(payload);
-        useExternalListener(browser, "keydown", (ev) => this.onKeydown(ev));
+        useListener(browser, "keydown", (ev) => this.onKeydown(ev));
         // One tab holds the phone; the others show its call and control it
         this.tabs = new PhoneTabs(`voiceml.phone:${user.userId}`, {
             onLeader: () => this.becomePhone(),
@@ -361,7 +340,7 @@ export class Webphone extends Component {
             onAsk: (name, args) => name === "dial" && this.dialForTab(args),
         });
         // The tab with the phone tells the others what its call is doing
-        useEffect(
+        useLayoutEffect(
             () => this.tellTabs(),
             () => [
                 this.state.elsewhere,
@@ -386,11 +365,11 @@ export class Webphone extends Component {
         );
         // A headset's, or the system's, own mute and hang-up keys act on the
         // call on screen, in the tab that has its audio
-        useEffect(
+        useLayoutEffect(
             (active) => active && this.useHardwareKeys(),
             () => [this.hardwareCall]
         );
-        useEffect(
+        useLayoutEffect(
             (active, muted) => active && this.hardware?.setMuted?.(muted),
             () => [this.hardwareCall, this.state.muted]
         );
@@ -769,7 +748,7 @@ export class Webphone extends Component {
         this.state.conferenceInvite = registration.conference_invite || false;
         this.state.parkSlots = registration.park_slots || 0;
         this.state.ownPhone = Boolean(registration.own_phone);
-        this.setQueues(registration.queues);
+        this.state.queues = registration.queues || [];
         // The Parked tab's count, queues, and unread texts show from the start
         this.refreshParked();
         this.refreshQueues();
@@ -1024,11 +1003,9 @@ export class Webphone extends Component {
     }
 
     _isQueuePickupCall(call) {
-        // The same number can appear twice and withheld callers use the
-        // company's caller ID. Match the parameter from the selected Dial.
-        const entryId = call.customParameters?.get?.("QueueEntry");
+        const expected = this.queuePickup;
         return Boolean(
-            this.queuePickup && entryId === String(this.queuePickup.entryId)
+            expected && expected.remote && call.parameters?.From === expected.remote
         );
     }
 
@@ -3409,22 +3386,15 @@ export class Webphone extends Component {
 
     // Inbound queues: waiting callers and agent pickup
 
-    setQueues(queues) {
-        this.queueFetchedAt = Date.now();
-        this.state.queueElapsed = 0;
-        this.state.queues = queues || [];
-    }
-
     async refreshQueues() {
-        const request = (this.queueRequest = {});
         try {
             const queues = await this.orm.silent.call(
                 "res.users",
                 "voiceml_phone_queues",
                 []
             );
-            if (!this.stopped && this.queueRequest === request) {
-                this.setQueues(queues);
+            if (!this.stopped) {
+                this.state.queues = queues || [];
                 if (this.state.tab === "queues" && !this.state.queues.length) {
                     this.state.tab = "keypad";
                 }
@@ -3449,7 +3419,10 @@ export class Webphone extends Component {
         if (!this.canPickUpQueue(entry)) {
             return false;
         }
-        const expected = {entryId: entry.id};
+        const expected = {
+            entryId: entry.id,
+            remote: entry.remote || "",
+        };
         this.queuePickup = expected;
         this.dialing = true;
         try {

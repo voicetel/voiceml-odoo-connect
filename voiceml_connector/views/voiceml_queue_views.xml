@@ -24,11 +24,7 @@
                         <field name="name" />
                     </h1>
                     <group>
-                        <field
-                            name="company_id"
-                            groups="base.group_multi_company"
-                            readonly="id"
-                        />
+                        <field name="company_id" groups="base.group_multi_company" />
                         <field name="active" />
                         <field name="agent_ids" widget="many2many_tags" />
                         <field name="max_size" />
