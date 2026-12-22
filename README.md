@@ -403,11 +403,24 @@ docker run -d --name vml-db --network vml-test \
   -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres postgres:16
 docker build -t voiceml-odoo:test docker/odoo
 docker build -t voiceml-odoo:chrome docker/odoo-test
+# VoiceML profile, on its own test database
+docker exec vml-db dropdb -U odoo --if-exists test_voiceml
 docker run --rm --network vml-test \
   -e HOST=vml-db -e USER=odoo -e PASSWORD=odoo \
   -e VOICEML_TEST_PROVIDER=voiceml \
   -v "$PWD":/mnt/extra-addons:ro voiceml-odoo:chrome \
-  odoo -d test -i voiceml_connector,voiceml_crm,voiceml_twilio_phone \
+  odoo -d test_voiceml -i voiceml_connector,voiceml_crm,voiceml_twilio_phone \
+       --test-enable \
+       --test-tags /voiceml_connector,/voiceml_crm,/voiceml_twilio_phone \
+       --stop-after-init
+
+# Twilio profile, on a separate test database
+docker exec vml-db dropdb -U odoo --if-exists test_twilio
+docker run --rm --network vml-test \
+  -e HOST=vml-db -e USER=odoo -e PASSWORD=odoo \
+  -e VOICEML_TEST_PROVIDER=twilio \
+  -v "$PWD":/mnt/extra-addons:ro voiceml-odoo:chrome \
+  odoo -d test_twilio -i voiceml_connector,voiceml_crm,voiceml_twilio_phone \
        --test-enable \
        --test-tags /voiceml_connector,/voiceml_crm,/voiceml_twilio_phone \
        --stop-after-init
@@ -416,7 +429,16 @@ docker run --rm --network vml-test \
 cd voiceml_relay && pip install -e '.[test]' && pytest --cov --cov-fail-under=95 && mypy
 ```
 
-Run step 2 a second time with `VOICEML_TEST_PROVIDER=twilio`: the variable selects the provider profile the whole suite runs under. The relay suite is independent of `VOICEML_TEST_PROVIDER`: one `pytest` run covers both provider profiles, parametrizing the tests that use the `rig` fixture once per profile (`voiceml` and `twilio`) while the other relay tests run once.
+Step 2 runs each profile with its own explicit `-e VOICEML_TEST_PROVIDER` flag (`voiceml` on database `test_voiceml`, `twilio` on database `test_twilio`); setting `VOICEML_TEST_PROVIDER` in the calling shell would not override the container's explicit `-e` argument. Each profile has its own database on `vml-db`, dropped and recreated by exact name with `dropdb --if-exists` before its run so profiles never share database state and re-runs start clean. The relay suite is independent of `VOICEML_TEST_PROVIDER`: one `pytest` run covers both provider profiles, parametrizing the tests that use the `rig` fixture once per profile (`voiceml` and `twilio`) while the other relay tests run once.
+
+The Odoo test containers use `--rm` and remove themselves on exit. Once you no longer need the test databases on `vml-db`, drop the two named test databases and remove the temporary database container and network:
+
+```bash
+docker exec vml-db dropdb -U odoo --if-exists test_voiceml
+docker exec vml-db dropdb -U odoo --if-exists test_twilio
+docker rm -f vml-db
+docker network rm vml-test
+```
 
 No test calls a provider; the only sockets are a test server on a loopback port. The SDK runs through an `httpx.MockTransport`, webhook tests sign real HTTP requests with the SDK's own signature function, and the relay tests start a real server on a loopback port against a fake Odoo and a fake language model. The Odoo suite covers the routing matrix, signature failures, sandbox escape attempts, consent and calling-window refusals, the relay methods, SMS in both directions, access rights for every group, query counts on the hot routes, the browser phone's tokens, tickets, hold, resume and transfer to a number and to a colleague, call parking and pick-up, conferencing and its participant callbacks, inbound queues and agent pickup, the panel's conversations by text, unread counts and replies, the number card and its related records, calls logged by hand, call activities, calls to a colleague, Do Not Disturb, recording from the browser phone, the panel's recent calls and the **Missed** mark, SIP management (loads, changes and refusals at the provider, companies kept apart), and, in a real browser, the phone panel against a stand-in for the SDK (contact and colleague search, favourites, recent calls, caller card, Do Not Disturb, keyboard tones, the systray hang-up, the ringer, desktop alerts, call errors, a second call and two lines, conferencing and its reconnect and invitation flows, inbound queues and agent pickup, parking and the **Parked** tab, the **Messages** tab and texting from the panel, the number card and the **Activities** tab, practice mode, the mini phone and its window against a stand-in for Document Picture-in-Picture, several tabs sharing one phone as two panels in one page against a stand-in for Web Locks, the record button, the audio view and video calls) and the two bundled SDKs' `Device` API. The relay suite covers the handshake and its limits, the health check, the check of `RELAY_ODOO_URL`, full conversations with tool calls, interruptions, key presses, transfers, every limit, an Odoo outage, and malformed and oversized frames.
 
