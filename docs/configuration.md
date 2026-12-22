@@ -338,14 +338,14 @@ caller ID, either their own validated **Outgoing Caller ID** or the company's de
 (see [Caller IDs](#5-caller-ids)). For the network, see below.
 
 1. **Give each user the group.** Under **Settings › Users**, open the user and set
-   **VoiceML** to **User**. Without it the phone icon does not appear for them, and
-   they have it by default only if an administrator put it there.
+   **VoiceML** to **User**. Without it the phone icon does not appear for them, and they
+   have it by default only if an administrator put it there.
 2. **Create a signing key on the company's account** and copy its SID and secret. It is
    a second key, not the account API key Odoo uses for REST calls and webhook
    signatures.
 3. **Enter it and switch the phone on.** Under **Settings › VoiceML › Browser Phone**,
-   enter **Signing Key SID** and **Signing Key Secret**, switch on **Browser Phone**
-   and save. Only a system administrator can open that page.
+   enter **Signing Key SID** and **Signing Key Secret**, switch on **Browser Phone** and
+   save. Only a system administrator can open that page.
 4. **Press Route Browser Calls to Odoo.** Check that **TwiML App SID** is filled and no
    error is shown: with the field empty the button creates the application on the
    account. It points the app's Voice URL and status callback at this Odoo.
