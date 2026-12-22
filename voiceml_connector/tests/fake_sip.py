@@ -31,6 +31,15 @@ COLLECTIONS = {
 class FakeSip:
     """Collections of resources by path; a parent's own are under its path."""
 
+    @staticmethod
+    def _code(number):
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        chars = []
+        for _digit in range(8):
+            chars.append(alphabet[number % len(alphabet)])
+            number //= len(alphabet)
+        return "".join(chars[:4]) + "-" + "".join(chars[4:])
+
     def __init__(self, page_size=2):
         self.page_size = page_size
         self.count = 0
@@ -80,6 +89,20 @@ class FakeSip:
             return json_response(body, status)
         if path == "SIP/Registrations":
             return json_response({"registrations": self.registrations})
+        if path.endswith("/ProvisionCodes") and request.method == "POST":
+            parent, _slash, _key = path.rpartition("/")
+            collection, _slash, credential_sid = parent.rpartition("/")
+            if credential_sid not in self.items.get(collection, {}):
+                return json_response({"message": "not found", "code": 20404}, 404)
+            self.count += 1
+            return json_response(
+                {
+                    "sid": sid("PG", self.count),
+                    "code": self._code(self.count),
+                    "expires_at": "2027-01-21T10:00:00Z",
+                },
+                201,
+            )
         if self._collection(path):
             if request.method == "GET":
                 return self._list(request, path)

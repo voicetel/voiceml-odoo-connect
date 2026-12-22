@@ -312,6 +312,61 @@
             </form>
         </field>
     </record>
+    <record id="voiceml_sip_activation_wizard_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.activation.wizard.form</field>
+        <field name="model">voiceml.sip.activation.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="company_id" invisible="1" />
+                <group>
+                    <field name="credential_id" readonly="1" />
+                    <field name="domain_id" options="{'no_create': True}" />
+                </group>
+                <p class="text-muted">
+                    Choose the domain the device signs in to. The provider makes the
+                    code and Odoo shows it once.
+                </p>
+                <footer>
+                    <button
+                        name="action_create"
+                        type="object"
+                        string="Create"
+                        class="btn-primary"
+                        data-hotkey="q"
+                    />
+                    <button string="Cancel" special="cancel" data-hotkey="x" />
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="voiceml_sip_activation_code_view_form" model="ir.ui.view">
+        <field name="name">voiceml.sip.activation.code.form</field>
+        <field name="model">voiceml.sip.activation.code</field>
+        <field name="arch" type="xml">
+            <form edit="0">
+                <group>
+                    <field name="username" />
+                    <field name="server" />
+                    <field name="code" widget="CopyClipboardChar" />
+                    <field name="expires_at" />
+                </group>
+                <p class="text-muted">
+                    In the phone or app, choose to set up with an activation code and
+                    enter the code and the server. It works once, for one device,
+                    until the date shown. Odoo does not keep it: if it is used,
+                    expired or lost, ask for a new one.
+                </p>
+                <footer>
+                    <button
+                        string="Close"
+                        class="btn-primary"
+                        special="cancel"
+                        data-hotkey="x"
+                    />
+                </footer>
+            </form>
+        </field>
+    </record>
     <record id="action_voiceml_sip_credential_list" model="ir.actions.act_window">
         <field name="name">SIP Credential Lists</field>
         <field name="res_model">voiceml.sip.credential.list</field>
@@ -414,6 +469,13 @@
                     column_invisible="not context.get('voiceml_registrations')"
                 />
                 <field name="company_id" column_invisible="1" />
+                <field name="has_activation_codes" column_invisible="1" />
+                <button
+                    name="action_activation_code"
+                    type="object"
+                    string="Activation Code"
+                    invisible="not has_activation_codes"
+                />
                 <button
                     name="action_set_password"
                     type="object"
@@ -430,6 +492,12 @@
             <form create="0">
                 <header>
                     <button
+                        name="action_activation_code"
+                        type="object"
+                        string="Activation Code"
+                        invisible="not has_activation_codes"
+                    />
+                    <button
                         name="action_set_password"
                         type="object"
                         string="New Password"
@@ -437,6 +505,7 @@
                     />
                 </header>
                 <sheet>
+                    <field name="has_activation_codes" invisible="1" />
                     <label for="username" string="Extension" />
                     <h1>
                         <field name="username" readonly="1" />

@@ -43,6 +43,32 @@ class SipCase(VoiceMLCase):
             call(*args)
         self.env.invalidate_all()
 
+    def _stored(self, text):
+        """The columns of this module's tables, and the messages, that hold ``text``."""
+        self.env.flush_all()
+        self.env.cr.execute(
+            """
+            SELECT table_name, column_name FROM information_schema.columns
+             WHERE table_schema = current_schema()
+               AND (table_name LIKE 'voiceml%%' OR table_name IN
+                    ('mail_message', 'mail_tracking_value', 'ir_logging'))
+               AND data_type IN ('character varying', 'text', 'jsonb')
+            """
+        )
+        found = []
+        for table, column in self.env.cr.fetchall():
+            self.env.cr.execute(
+                SQL(
+                    "SELECT 1 FROM %s WHERE strpos(%s::text, %s) > 0 LIMIT 1",
+                    SQL.identifier(table),
+                    SQL.identifier(column),
+                    text,
+                )
+            )
+            if self.env.cr.fetchone():
+                found.append((table, column))
+        return found
+
 
 @tagged("post_install", "-at_install")
 class TestSipDomains(SipCase):
@@ -335,32 +361,6 @@ class TestSipCredentials(SipCase):
     def _list(self, name="Office"):
         item = self.env["voiceml.sip.credential.list"].create({"friendly_name": name})
         return item, f"{self.LISTS}/{item.sid}"
-
-    def _stored(self, text):
-        """The columns of this module's tables, and the messages, that hold ``text``."""
-        self.env.flush_all()
-        self.env.cr.execute(
-            """
-            SELECT table_name, column_name FROM information_schema.columns
-             WHERE table_schema = current_schema()
-               AND (table_name LIKE 'voiceml%%' OR table_name IN
-                    ('mail_message', 'mail_tracking_value', 'ir_logging'))
-               AND data_type IN ('character varying', 'text', 'jsonb')
-            """
-        )
-        found = []
-        for table, column in self.env.cr.fetchall():
-            self.env.cr.execute(
-                SQL(
-                    "SELECT 1 FROM %s WHERE strpos(%s::text, %s) > 0 LIMIT 1",
-                    SQL.identifier(table),
-                    SQL.identifier(column),
-                    text,
-                )
-            )
-            if self.env.cr.fetchone():
-                found.append((table, column))
-        return found
 
     def test_load(self):
         for number in range(3):
@@ -804,6 +804,96 @@ class TestSipExtensions(SipCase):
         )
         self.refused("not this", self._new, "101")
         self.assertFalse(self.api.items["SIP/CredentialLists"])
+
+    def test_activation_code(self):
+        self._new("101")
+        extension = self.extensions
+        self.assertEqual(extension.has_activation_codes, PROVIDER == "voiceml")
+        self.api.sent.clear()
+        if PROVIDER == "twilio":
+            self.refused("VoiceML only", extension.action_activation_code)
+            self.assertFalse(self.api.sent)
+            return
+        action = extension.action_activation_code()
+        list_sid = extension.credential_list_id.sid
+        path = (
+            f"SIP/CredentialLists/{list_sid}/Credentials/{extension.sid}/ProvisionCodes"
+        )
+        self.assertEqual(
+            self.api.sent,
+            [("POST", path, {"domain": "a.example.com"})],
+        )
+        self.assertEqual(action["res_model"], "voiceml.sip.activation.code")
+        context = action["context"]
+        self.assertEqual(context["default_username"], "101")
+        self.assertEqual(context["default_server"], "a.example.com")
+        self.assertRegex(
+            context["default_code"], r"^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$"
+        )
+        self.assertEqual(context["default_expires_at"], "2027-01-21 10:00:00")
+        dialog = Form(self.env[action["res_model"]].with_context(**context))
+        self.assertEqual(
+            (dialog.username, dialog.server, dialog.code),
+            ("101", "a.example.com", context["default_code"]),
+        )
+        self.assertEqual(dialog.expires_at, datetime(2027, 1, 21, 10))
+        dialog.save()
+        self.assertEqual(self._stored(context["default_code"]), [])
+
+        # Asking again makes a new code: a used or expired code is not reused.
+        again = extension.action_activation_code()
+        self.assertNotEqual(again["context"]["default_code"], context["default_code"])
+        self.assertEqual(len(self.api.sent), 2)
+
+    def test_activation_code_is_refused(self):
+        self._new("101")
+        extension = self.extensions
+        if PROVIDER == "twilio":
+            return
+        path = (
+            f"SIP/CredentialLists/{extension.credential_list_id.sid}"
+            f"/Credentials/{extension.sid}/ProvisionCodes"
+        )
+        self.api.refuse("POST", path, "No such domain.")
+        self.refused("No such domain", extension.action_activation_code)
+
+        other = self.env["voiceml.sip.credential.list"].create({"friendly_name": "X"})
+        loose = self.env["voiceml.sip.credential"].create(
+            {"credential_list_id": other.id, "username": "201"}
+        )
+        self.refused("not on a domain", loose.action_activation_code)
+
+    def test_activation_code_chooses_the_domain(self):
+        self._new("101")
+        extension = self.extensions
+        if PROVIDER == "twilio":
+            return
+        second = self.env["voiceml.sip.domain"].create(
+            {"domain_name": "b.example.com", "sip_registration": True}
+        )
+        second.register_credential_list_ids = [
+            Command.link(extension.credential_list_id.id)
+        ]
+        self.api.sent.clear()
+        action = extension.action_activation_code()
+        self.assertEqual(action["res_model"], "voiceml.sip.activation.wizard")
+        self.assertEqual(action["context"]["default_credential_id"], extension.id)
+        wizard = Form(self.env[action["res_model"]].with_context(**action["context"]))
+        self.assertEqual(wizard.domain_id, self.domain)
+        wizard.domain_id = second
+        shown = wizard.save().action_create()
+        self.assertEqual(self.api.sent[-1][2], {"domain": "b.example.com"})
+        self.assertEqual(shown["context"]["default_server"], "b.example.com")
+
+        third = self.env["voiceml.sip.domain"].create(
+            {"domain_name": "c.example.com", "sip_registration": True}
+        )
+        other = self.env["voiceml.sip.activation.wizard"].create(
+            {"credential_id": extension.id, "domain_id": third.id}
+        )
+        self.refused(
+            "do not register with this extension on that domain", other.action_create
+        )
 
     def test_a_user_of_another_company(self):
         self._new("101")

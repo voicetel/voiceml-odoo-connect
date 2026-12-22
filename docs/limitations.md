@@ -18,8 +18,10 @@ providers, under both provider profiles. Live provider verification is complete.
   extension from the browser phone, ringing a user's preferred extension and routing a
   desk phone's own calls through Odoo need VoiceML, whose provider profile has SIP
   devices. Odoo's calls do not go out over a BYOC trunk.
-- **No desk-phone provisioning.** Enter the extension, the domain and the password in
-  the phone. VoiceML's activation codes are made in its portal.
+- **Desk-phone provisioning needs VoiceML, and activation codes expire.** On VoiceML,
+  **Activation Code** on an extension makes a single-use code valid for 30 days; the
+  device configures itself with it, and Odoo keeps no code. On Twilio, enter the
+  extension, the domain and the password in the phone. See [SIP](sip.md).
 - **The provider is the source of truth for SIP.** A change made at the provider reaches
   Odoo only with **Load SIP Configuration**, **Sync Account** or the schedule, which
   loads at most every hour and is off at first. An extension of digits has at most six.
