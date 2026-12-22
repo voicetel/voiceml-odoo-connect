@@ -37,6 +37,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # OCA's pinned Odoo 19 images run Python 3.10 (EOL 2026-10-01): legacy
+        # CI runtime kept as shipped by OCA, not an unpinned substitute.
         include:
           - container: ghcr.io/oca/oca-ci/py3.10-odoo19.0@sha256:b080a8b8e787a4fc2b9f45740ff0ff772269deb47181d874d73ea6c53123fc14
             name: test with Odoo

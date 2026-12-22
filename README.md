@@ -212,6 +212,7 @@ Read these before deploying. The full list is in [`docs/limitations.md`](docs/li
 ### Odoo
 
 - Odoo **19.0 Community** on PostgreSQL, with the standard modules `base`, `bus`, `mail`, `phone_validation`, `rpc`, `sms` and `web` (and `crm` for the CRM add-on).
+- Python **3.12** in Odoo's environment, recommended for local development and production. `docker/odoo/Dockerfile` builds on the official `odoo:19.0` image, which runs Python 3.12 (3.12.3 on the pinned image). On the `19.0` branch, Odoo CI runs on OCA's pinned `py3.10` images (Python 3.10, end-of-life 2026-10-01 and treated as legacy / best-effort) because OCA's Odoo 19 test images use that interpreter.
 - The [`voiceml`](https://github.com/voicetel/voiceml-python-sdk) Python package in Odoo's environment; **0.9.9** or later: Odoo refuses to install or upgrade the module with an older one. It brings `httpx`; Odoo compares the version with the `packaging` package; `phonenumbers` comes with Odoo's `phone_validation`.
 - A public `https://` URL for Odoo, with `web.base.url` set to it and frozen. Webhooks are signed against that URL.
 
@@ -225,7 +226,7 @@ Read these before deploying. The full list is in [`docs/limitations.md`](docs/li
 
 ### AI agents
 
-- `voiceml_relay` (Python **3.10 or newer**) reachable on a public `wss://` URL behind a TLS-terminating proxy that preserves the `Host` header and the path.
+- `voiceml_relay` reachable on a public `wss://` URL behind a TLS-terminating proxy that preserves the `Host` header and the path. Production runs **Python 3.12** (`python:3.12-slim` in `voiceml_relay/Dockerfile`), and local development should use Python 3.12. The package declares Python 3.10 or newer, but **Python 3.10** (end-of-life 2026-10-01) is **legacy / best-effort** only; relay CI keeps testing it to cover the `websockets` 16 resolution while Python 3.12 covers `websockets` 17.
 - An OpenAI-compatible chat completions endpoint, its model name and its key.
 
 <a id="quickstart-local-development"></a>
