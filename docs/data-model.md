@@ -546,7 +546,7 @@ values are plain: text, numbers, booleans or `None`.
 | `voiceml_fetch_prices`         | Boolean                          |                                                                                               |
 | `voiceml_balance`              | Char                             | Read-only                                                                                     |
 | `voiceml_transcribe_voicemail` | Boolean                          | Transcribe Voicemail                                                                          |
-| `voiceml_sms`                  | Boolean                          | Send SMS via VoiceML                                                                          |
+| `voiceml_sms`                  | Boolean                          | Send SMS via the Voice Provider                                                               |
 | `voiceml_sms_number_id`        | Many2one voiceml.number          | Default SMS Number                                                                            |
 | `voiceml_sip_sync`             | Selection, required              | Load SIP Configuration: `off`, `hourly` or `daily`. Default `off`                             |
 | `voiceml_sip_synced_at`        | Datetime                         | When it was last loaded without a general failure. Read-only                                  |
@@ -668,7 +668,7 @@ Public methods: `action_voiceml_calls()` opens the lead's calls;
 | `sms.tracker`       | `voiceml_status_rank`    | VoiceML Status Rank: how far that status is; a status of a lower or equal rank is ignored, so a late callback never moves the message back                                                               |
 | `sms.composer`      | `voiceml_number_id`      | **Send From**: one of the company's numbers that is not ignored                                                                                                                                          |
 | `sms.composer`      | `voiceml_attachment_ids` | **Attachments**: validated files queued for outbound MMS                                                                                                                                                 |
-| `sms.composer`      | `voiceml_sms`            | Computed: the current company has **Send SMS via VoiceML** on. Hides **Send From** otherwise.                                                                                                            |
+| `sms.composer`      | `voiceml_sms`            | Computed: the current company has **Send SMS via the Voice Provider** on. Hides **Send From** otherwise.                                                                                                 |
 | `mail.notification` | `sms_number`             | A standard field; the module adds an index, because inbound SMS looks the last conversation up by the sender's number                                                                                    |
 | `mail.message`      | `voiceml_sms_number`     | SMS Number: the number of a text to or from one number, for the browser phone's conversations; indexed, read-only                                                                                        |
 | `mail.message`      | `voiceml_sms_inbound`    | Received SMS: the text was received, not sent; read-only                                                                                                                                                 |

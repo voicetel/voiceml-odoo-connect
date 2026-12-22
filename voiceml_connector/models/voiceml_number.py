@@ -206,7 +206,7 @@ class VoiceMLNumber(models.Model):
             }
             if not all(urls.values()):
                 raise UserError(
-                    self.env._("Odoo's base URL must use https for VoiceML.")
+                    self.env._("Odoo's base URL must use https for the voice provider.")
                 )
             with client.client(company) as sdk:
                 for number in numbers:

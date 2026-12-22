@@ -68,7 +68,7 @@ class SmsApiVoiceML(SmsApiBase):
     def _refused_sender(self, uuid):
         reason = self.env._(
             "The number chosen in Send From cannot send for this company; "
-            "choose one of the company's own VoiceML numbers that is not ignored."
+            "choose one of the company's own numbers that is not ignored."
         )
         return {"uuid": uuid, "state": "unknown", "failure_reason": reason}
 
@@ -77,7 +77,7 @@ class SmsApiVoiceML(SmsApiBase):
         callback = company._voiceml_signed_url(f"/voiceml/webhook/sms-status/{uuid}")
         if not sender or not callback:
             reason = self.env._(
-                "Choose a default VoiceML number and use an https base URL."
+                "Choose a Default SMS Number and use an https base URL."
             )
             return {"uuid": uuid, "state": "unknown", "failure_reason": reason}
         media_urls = []
@@ -88,7 +88,8 @@ class SmsApiVoiceML(SmsApiBase):
                         "uuid": uuid,
                         "state": "unknown",
                         "failure_reason": self.env._(
-                            "Attachments require VoiceML SMS for this company."
+                            "Attachments need Send SMS via the Voice Provider for this "
+                            "company."
                         ),
                     }
                 attachments = self.env["sms.sms"]._voiceml_checked_media(

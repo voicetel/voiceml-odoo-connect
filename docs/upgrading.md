@@ -236,3 +236,28 @@ Phone** is now **VoiceML/TwiML Phone** (`voiceml_crm` 19.0.1.2.0 and
 `voiceml_twilio_phone` 19.0.2.2.0 change their store pages only). The technical names
 (`voiceml_connector`, `voiceml_crm`, `voiceml_twilio_phone`), menus, groups, settings
 and data are unchanged.
+
+### Upgrading to 19.0.2.46.0
+
+No migration and nothing to do after the upgrade. Some labels and messages no longer say
+VoiceML where the company's voice provider, VoiceTel or Twilio, is meant:
+
+| Before                                               | Now                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------ |
+| **Voice Provider**: VoiceML                          | **Voice Provider**: VoiceTel                                       |
+| **VoiceML Account SID**                              | **Account SID**                                                    |
+| **Send SMS via VoiceML**                             | **Send SMS via the Voice Provider**                                |
+| Set the VoiceML Account SID and API key first.       | Set the Account SID and API key first.                             |
+| Odoo's base URL must use https for VoiceML.          | Odoo's base URL must use https for the voice provider.             |
+| Choose a default VoiceML number and use an https …   | Choose a Default SMS Number and use an https base URL.             |
+| Attachments require VoiceML SMS for this company.    | Attachments need Send SMS via the Voice Provider for this company. |
+| VoiceML client error.                                | Voice provider client error.                                       |
+| Activation codes are available on VoiceML only.      | Activation codes are available with VoiceTel only.                 |
+| **Call** beside a phone number: Call through VoiceML | Call with the browser phone or your phone                          |
+
+The help texts of **Video Calls Between Colleagues** and of an extension's credential
+list say VoiceTel in the same way. The stored values (`voiceml` and `twilio` for the
+provider), the field names, the menus, the groups and all data are unchanged. An export
+or import template that names a company field by its label needs the new one: **Voice
+Provider Account SID** (shown as **Account SID** in the settings) and **Send SMS via the
+Voice Provider**.

@@ -138,8 +138,8 @@ whose wait timed out, clean up expired detached SMS media, and load SIP configur
 see [Architecture](architecture.md#scheduled-jobs).
 
 If you also use Odoo's `sms_twilio` module, both can be installed together. Companies
-with **Send SMS via VoiceML** switched on use this module; every other company keeps its
-existing SMS provider.
+with **Send SMS via the Voice Provider** switched on use this module; every other
+company keeps its existing SMS provider.
 
 ## Make Odoo reachable
 
@@ -153,7 +153,7 @@ from the company's base URL, so:
    Odoo configuration.
 
 If the base URL is not `https://`, every webhook is refused and saving a number's
-routing raises "Odoo's base URL must use https for VoiceML".
+routing raises "Odoo's base URL must use https for the voice provider".
 
 The proxy must pass the path and query string through unchanged. The signature covers
 them exactly.
@@ -463,8 +463,8 @@ number's webhooks at the copy, and a change under **SIP** is made at the provide
 Neutralize every copy before it starts: run `odoo neutralize -d <database>`. For the
 connector, neutralizing forgets the three keys and switches off the browser phone,
 recorded-call analysis, price fetching and the scheduled SIP load. Every request to the
-provider is then refused with "Set the VoiceML Account SID and API key first.", and no
-webhook is accepted. To try the copy against a provider, enter the credentials of a test
+provider is then refused with "Set the Account SID and API key first.", and no webhook
+is accepted. To try the copy against a provider, enter the credentials of a test
 account.
 
 ## Upgrading
