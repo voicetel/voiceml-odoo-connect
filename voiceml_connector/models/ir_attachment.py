@@ -44,7 +44,11 @@ class IrAttachment(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        self._voiceml_check_snapshot_values(vals_list)
+        # a default in the context sets a field as a value does
+        defaults = {
+            name: self.env.context.get(f"default_{name}") for name in SNAPSHOT_FIELDS
+        }
+        self._voiceml_check_snapshot_values([*vals_list, defaults])
         return super().create(vals_list)
 
     def write(self, vals):
