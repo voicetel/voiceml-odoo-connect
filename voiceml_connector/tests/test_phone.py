@@ -263,6 +263,63 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 )
         self.assertEqual(self.env["ir.attachment"].search_count([]), before)
 
+    def test_pick_up_of_a_locked_parked_call_is_refused_plainly(self):
+        row = self._connected()
+        row.write(
+            {"state": "parked", "park_slot": 1, "held_since": fields.Datetime.now()}
+        )
+        with patch.object(
+            type(self.Phone), "try_lock_for_update", return_value=self.Phone.browse()
+        ):
+            with self.assertRaises(UserError) as refused:
+                self.Phone._pick_up(self.company, self.user, 1)
+        self.assertIs(type(refused.exception), UserError, "not a lock error")
+        self.assertEqual(row.state, "parked")
+
+    def test_cleanup_spares_calls_in_progress(self):
+        def row(state, **values):
+            return self.Phone.create(
+                {
+                    "company_id": self.company.id,
+                    "user_id": self.user.id,
+                    "direction": "outbound",
+                    "state": state,
+                    **values,
+                }
+            )
+
+        def issue():
+            return self.Phone._issue(
+                self.company, self.user, DESTINATION, self.caller_id, None
+            )
+
+        live = self.Phone.browse()
+        for state in ("active", "held", "parked", "conference"):
+            live |= row(state, park_slot=1)
+        finished, unused = row("done"), row("ticket", ticket="t" * 32)
+        issue()
+        self.assertEqual((finished | unused).exists(), finished | unused, "kept a day")
+        # create_date cannot be written: every row is older than this
+        with patch(f"{PHONE}.KEEP", timedelta(minutes=-1)):
+            ticket = issue()
+            self.assertFalse((finished | unused).exists())
+            self.assertEqual(live.exists(), live)
+            finished = row("done")
+            self.Phone._issue_check(self.company, self.user)
+            self.assertFalse(finished.exists())
+            self.assertFalse(self.Phone._for_ticket(self.company, ticket), "never used")
+            self.assertEqual(live.exists(), live)
+            self.assertEqual(
+                live.mapped("state"), ["active", "held", "parked", "conference"]
+            )
+            # no call lasts as long as this: its last event never came
+            with patch(f"{PHONE}.KEEP_LIVE", timedelta(minutes=-1)):
+                issue()
+                self.assertFalse(live.exists())
+                stuck = row("active") | row("conference")
+                self.Phone._issue_check(self.company, self.user)
+                self.assertFalse(stuck.exists())
+
     def test_ticket_authorizes_one_destination(self):
         ticket = self._ticket("+1 631-353-0000")
         self.assertEqual(ticket["to"], DESTINATION)
@@ -640,6 +697,53 @@ class TestPhoneCalls(VoiceMLHttpCase):
         # a party that hung up is gone
         self.post(held, {"CallSid": LEG, "QueueResult": "hangup"})
         self.assertEqual(row.state, "done")
+
+    def test_hold_locks_every_live_call_of_the_user(self):
+        row = self._connected()
+        values = {
+            "company_id": self.company.id,
+            "direction": "inbound",
+            "state": "active",
+        }
+        second = self.Phone.create(
+            {
+                **values,
+                "user_id": self.user.id,
+                "browser_sid": CONSULT,
+                "other_sid": CONSULTED,
+            }
+        )
+        colleague = self._colleague("vml_hold_other")
+        self.Phone.create({**values, "user_id": colleague.id})
+        calls = self.Call.with_user(self.user)
+        locked = []
+
+        def busy(records, **_kwargs):
+            locked.append(records)
+            return records.browse()
+
+        api, updates = self._api()
+        # the other tab is putting the second call on hold right now
+        with (
+            api,
+            patch.object(
+                type(self.Phone), "try_lock_for_update", autospec=True, side_effect=busy
+            ),
+            self.assertRaisesRegex(UserError, "calls are busy") as refused,
+        ):
+            calls.action_browser_hold(BROWSER)
+        # the panel's own request: the web client shows a UserError as it is
+        self.assertIs(type(refused.exception), UserError)
+        self.assertEqual(locked, [row | second], "the user's live calls, no other")
+        self.assertFalse(updates, "the provider is not asked")
+        self.assertEqual((row.state, second.state), ("active", "active"))
+        api, updates = self._api()
+        with api:
+            calls.action_browser_hold(BROWSER)
+            with self.assertRaisesRegex(UserError, "already have a call on hold"):
+                calls.action_browser_hold(CONSULT)
+        self.assertEqual([leg for leg, _body in updates], [LEG])
+        self.assertEqual((row.state, second.state), ("held", "active"))
 
     def test_no_control_of_a_held_call_in_a_company_the_user_left(self):
         other = self.env["res.company"].create({"name": "Left"})
@@ -2482,6 +2586,39 @@ class TestPhoneCalls(VoiceMLHttpCase):
         )
         self.assertEqual(
             (log.recording_sid, log.transfer_recording_sid), (first, second)
+        )
+
+    def test_access_by_implication_is_access(self):
+        """A system administrator has the VoiceML groups through implication."""
+        boss = new_test_user(
+            self.env,
+            "vml_implied",
+            name="Ida",
+            groups="base.group_system",
+            voiceml_phone=OTHER_NUMBER,
+        )
+        group = self.env.ref("voiceml_connector.group_voiceml_user")
+        self.assertNotIn(group, boss.group_ids)
+        self.assertTrue(boss.has_group("voiceml_connector.group_voiceml_user"))
+        users = self.env["res.users"].with_user(self.user)
+        self.assertEqual(
+            [
+                (line["id"], line["status"])
+                for line in users.voiceml_phone_colleagues("ida")
+            ],
+            [(boss.id, "available")],
+        )
+        self.assertEqual(
+            [line["id"] for line in users.voiceml_phone_colleagues("", [boss.id])],
+            [boss.id],
+        )
+        self._connected()
+        api, _updates = self._api()
+        with api, patch.object(type(self.env["bus.bus"]), "_sendone") as sent:
+            self.Call.with_user(self.user).action_browser_park(BROWSER, 1)
+        self.assertIn(
+            (boss, "voiceml_phone/parked", {}),
+            [call.args for call in sent.call_args_list],
         )
 
     def test_who_can_take_a_transfer(self):
