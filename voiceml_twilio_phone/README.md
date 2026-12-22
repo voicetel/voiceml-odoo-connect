@@ -1,6 +1,6 @@
 # Twilio Browser Phone
 
-Optional Odoo 19 add-on for Twilio companies: it supplies Twilio's Voice SDK for the
+Optional Odoo 20 add-on for Twilio companies: it supplies Twilio's Voice SDK for the
 connector's browser phone. Install it beside `voiceml_connector`; see
 [Browser phone setup](../docs/configuration.md#setting-it-up-in-order). Calls and limits
 are in the [user guide](../docs/user-guide.md) and

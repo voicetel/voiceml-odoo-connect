@@ -2,18 +2,18 @@
 
 For everyone evaluating, installing or using the connector. Before: none — start here. Next: the [documentation index](docs/README.md) or [Getting started](docs/getting-started.md).
 
-**A free, community-maintained telephony connector for Odoo 19: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on [VoiceTel](https://voicetel.com) [VoiceML](https://voicetel.com/voiceml/).**
+**A free, community-maintained telephony connector for Odoo 20: inbound call routing, a WebRTC browser phone, click-to-call, call logging, recordings and voicemail, SMS, CRM linking, and AI voice agents on [VoiceTel](https://voicetel.com) [VoiceML](https://voicetel.com/voiceml/).**
+
+It connects Odoo 20.0 Community to VoiceML or Twilio over Twilio's documented TwiML, REST API and ConversationRelay contract; provider differences live in one [provider profile](docs/provider-profiles.md). The browser phone runs the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js).
 
 It is free and community maintained: there are no licence fees and no required continued development or consulting fees. It just works.
 
-It connects Odoo 19.0 Community to VoiceML or Twilio over Twilio's documented TwiML, REST API and ConversationRelay contract; provider differences live in one [provider profile](docs/provider-profiles.md). The browser phone runs the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) or [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js).
-
 > **Trademark notice:** VoiceML/TwiML Connector is an independent product by VoiceTel. Twilio is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.
 
-Branches: [`19.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) for Odoo 19 and [`20.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) for Odoo 20.
+Branches: [`20.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) for Odoo 20 and [`19.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) for Odoo 19.
 
-[![Odoo 19.0](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0)
-[![Odoo 20.0](https://img.shields.io/badge/also%20for-Odoo%2020.0-lightgrey)](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0)
+[![Odoo 20.0](https://img.shields.io/badge/Odoo-20.0%20Community-875A7B)](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0)
+[![Odoo 19.0](https://img.shields.io/badge/also%20for-Odoo%2019.0-lightgrey)](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
 ![Providers](https://img.shields.io/badge/providers-VoiceML%20%7C%20Twilio-blue)
 
@@ -46,7 +46,7 @@ Signed webhooks carry routing and call events to Odoo (signature checked first, 
 | Inbound routing | Users, ring groups, queues, spoken menus, apps or AI agents; screening and voicemail | [Call routing](docs/call-routing.md) |
 | Business hours | Weekly schedules and holidays; closed message or voicemail outside them | [Configuration](docs/configuration.md#4-numbers) |
 | Browser phone | RTC SDK in Odoo: hold, transfers, conferencing, parking, queue pickup, colleagues, video on VoiceML, practice, mini phone | [Browser phone](docs/browser-phone.md) |
-| Click-to-call | Call buttons dial from the browser or ring the user's phone first | [User guide](docs/user-guide.md) |
+| Click-to-call | Odoo's Call buttons dial from the browser phone or ring the user's phone first | [User guide](docs/user-guide.md) |
 | Call log | `voiceml.call` history, chatter notes, recordings, voicemail, prices | [User guide](docs/user-guide.md) |
 | Call analysis | Optional voicemail transcription and recorded-call summaries via model API | [Configuration](docs/configuration.md#11-recorded-call-analysis) |
 | SMS & MMS | Composer, mass SMS, delivery receipts, picture messages, panel conversations | [SMS](docs/sms.md) |
