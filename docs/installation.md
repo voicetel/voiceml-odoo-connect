@@ -439,13 +439,20 @@ After the upgrade:
 2. **On a Twilio company** the phone keeps working: `voiceml_twilio_phone` still answers
    the TwiML App's old address, `/voiceml/webhook/twilio/app`. Press **Route Browser
    Calls to Odoo** to move the app to the new address, `/voiceml/webhook/phone/app`.
-3. The upgrade changes nothing on the provider. A SIP domain that **Route Calls**
-   pointed at `/voiceml/webhook/sip` keeps that voice URL, which Odoo no longer answers,
-   and the SIP credentials stay on the account. From 19.0.2.38.0, load them with **Load
-   SIP Configuration** and change or delete them under **VoiceML › Configuration › SIP ›
-   Domains** and **Credential Lists** (see [SIP](sip.md)), or do so in the provider's
-   console. Their passwords cannot be read back: give a phone a new one with **New
-   Password**.
+3. The upgrade changes nothing on the provider, and the SIP credentials stay on the
+   account. 19.0.2.0.0 itself dropped the SIP tables and did not answer
+   `/voiceml/webhook/sip`, but current versions answer that route. On VoiceML, a SIP
+   domain whose Voice URL points at `/voiceml/webhook/sip` routes calls from a
+   registered extension with an assigned **User** through Odoo and logs them (unknown,
+   unregistered or unassigned callers are refused). To point a domain at Odoo or set
+   this routing after the upgrade, open **VoiceML › Configuration › SIP › Domains**,
+   open the domain and press **Route Calls to Odoo**: it sets the domain's Voice URL to
+   `/voiceml/webhook/sip` and its status callback to `/voiceml/webhook/call-status` (the
+   company's base URL must start with `https://`). From 19.0.2.38.0, load credentials
+   with **Load SIP Configuration** and change or delete them under **VoiceML ›
+   Configuration › SIP › Domains** and **Credential Lists** (see [SIP](sip.md)), or do
+   so in the provider's console. Their passwords cannot be read back: give a phone a new
+   one with **New Password**.
 
 Phone favorites that the SIP phone stored in the browser move to the browser phone: the
 upgrade records where they were, and each browser moves its own the first time it signs
