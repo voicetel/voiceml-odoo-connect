@@ -1,5 +1,9 @@
 # Installation and deployment
 
+For the administrator installing the connector. Next:
+[Getting started](getting-started.md) for a first call, then
+[Configuration](configuration.md).
+
 ## What you need
 
 | Item                             | Detail                                                                                                                                                               |
