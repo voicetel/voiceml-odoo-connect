@@ -14,6 +14,9 @@ import {user} from "@web/core/user";
 
 // How long the microphone test listens, in milliseconds.
 const MIC_TEST = 3000;
+// Local file for the fallback speaker test instead of the SDK's CDN default.
+const SPEAKER_TEST_SOUND =
+    "/voiceml_twilio_phone/static/lib/twilio-voice/sounds/outgoing.mp3";
 const DENIED = _t(
     "The browser blocks the microphone for this site. Allow it in the browser's site settings, then try again."
 );
@@ -299,7 +302,7 @@ export class AudioSettings extends Component {
         }
         try {
             if (this.canChooseOutput) {
-                await this.audio.speakerDevices.test();
+                await this.audio.speakerDevices.test(SPEAKER_TEST_SOUND);
                 return;
             }
             await this.beep();
