@@ -260,12 +260,12 @@ matching lead, and logs the call's one-line note on the linked lead.
 authorises it to the end of the call. `voiceml.call.action_browser_call` writes the row
 of an outbound call; the first hold in the hold queue or transfer of an inbound call
 writes its row, and so does a park. The **On Hold** state and the hold fields are used
-by the hold queue (Twilio); a call held in the call by the VoiceML RTC SDK changes
-nothing here, since Odoo's server is not involved. The **Parked** state and the parking
-fields are used by [call parking](browser-phone.md#call-parking), on both providers; a
-unique index keeps one parked call per company and slot. The ticket is all the browser
-receives. Only system administrators have access to the model, within their companies.
-See [Browser phone](browser-phone.md).
+by the hold queue (Twilio); a call held in the call on VoiceML changes nothing here,
+since Odoo's server is not involved. The **Parked** state and the parking fields are
+used by [call parking](browser-phone.md#call-parking), on both providers; a unique index
+keeps one parked call per company and slot. The ticket is all the browser receives. Only
+system administrators have access to the model, within their companies. See
+[Browser phone](browser-phone.md).
 
 | Field               | Type                              | Notes                                                                                                                    |
 | ------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -466,7 +466,7 @@ creation only, and its list. No field holds a password: `action_set_password` an
 credential by other means works, but nobody learns its password.
 
 A credential of a list in some domain's `register_credential_list_ids` is an extension.
-With VoiceTel it is callable when that domain also accepts its list for calls. The
+On VoiceML it is callable when that domain also accepts its list for calls. The
 `voiceml_phone_extensions(query)` method returns unassigned extensions for the panel;
 `_voiceml_sip_uri(company)` builds the server-side address and never exposes it to the
 browser. The domain's `action_push` sets its Voice URL and status callback to the signed
@@ -668,7 +668,7 @@ Public methods: `action_voiceml_calls()` opens the lead's calls;
 | `sms.tracker`       | `voiceml_status_rank`    | VoiceML Status Rank: how far that status is; a status of a lower or equal rank is ignored, so a late callback never moves the message back                                                               |
 | `sms.composer`      | `voiceml_number_id`      | **Send From**: one of the company's numbers that is not ignored                                                                                                                                          |
 | `sms.composer`      | `voiceml_attachment_ids` | **Attachments**: validated files queued for outbound MMS                                                                                                                                                 |
-| `sms.composer`      | `voiceml_sms`            | Computed: the current company has **Send SMS via VoiceML** on. Hides **Send From** otherwise.                                                                                                            |
+| `sms.composer`      | `voiceml_sms`            | Computed: the current company sends through VoiceML. Hides **Send From** otherwise.                                                                                                                      |
 | `mail.notification` | `sms_number`             | A standard field; the module adds an index, because inbound SMS looks the last conversation up by the sender's number                                                                                    |
 | `mail.message`      | `voiceml_sms_number`     | SMS Number: the number of a text to or from one number, for the browser phone's conversations; indexed, read-only                                                                                        |
 | `mail.message`      | `voiceml_sms_inbound`    | Received SMS: the text was received, not sent; read-only                                                                                                                                                 |

@@ -5,10 +5,10 @@ For everyone deciding whether to deploy, and for anyone who hits a limit. Before
 numbers are below.
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.44.0 on the
-[19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.43.0
-on the [20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch, for
-Odoo 20).
+page describes the current version, 20.0.2.44.0 on the
+[20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch (19.0.2.44.0
+on the [19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch, for
+Odoo 19).
 
 ## Status
 
@@ -62,25 +62,25 @@ prose below explains how the behaviour works.
 
 ## Out of scope by design
 
-- **SIP calling is VoiceTel only.** Domains, credentials, extensions, trunking and BYOC
+- **SIP calling is VoiceML only.** Domains, credentials, extensions, trunking and BYOC
   are loaded and changed in Odoo on both providers (see [SIP](sip.md)). Calling an
   extension from the browser phone, ringing a user's preferred extension and routing a
-  desk phone's own calls through Odoo need VoiceTel, whose provider profile has SIP
+  desk phone's own calls through Odoo need VoiceML, whose provider profile has SIP
   devices. Odoo's calls do not go out over a BYOC trunk.
-- **Desk-phone provisioning needs VoiceTel, and activation codes expire.** With
-  VoiceTel, **Activation Code** on an extension makes a single-use code valid for 30
-  days; the device configures itself with it, and Odoo keeps no code. With Twilio, enter
-  the extension, the domain and the password in the phone. See [SIP](sip.md).
+- **Desk-phone provisioning needs VoiceML, and activation codes expire.** On VoiceML,
+  **Activation Code** on an extension makes a single-use code valid for 30 days; the
+  device configures itself with it, and Odoo keeps no code. On Twilio, enter the
+  extension, the domain and the password in the phone. See [SIP](sip.md).
 - **The provider is the source of truth for SIP.** A change made at the provider reaches
   Odoo only with **Load SIP Configuration**, **Sync Account** or the schedule, which
   loads at most every hour and is off at first. An extension of digits has at most six.
-  Whether a device is registered is shown with VoiceTel only; Twilio does not say it.
-  See [SIP](sip.md).
+  Whether a device is registered is shown on VoiceML only; Twilio does not say it. See
+  [SIP](sip.md).
 - **No feature codes.** The browser phone dials phone numbers, formatted to E.164 from
-  the company's country, colleagues by name and, with VoiceTel, extensions. A user is
+  the company's country, colleagues by name and, on VoiceML, extensions. A user is
   reached through a number routed to them, a menu option, a ring group, an agent's
-  transfer, or a colleague's call or transfer from the browser phone; with VoiceTel
-  their preferred extension rings too.
+  transfer, or a colleague's call or transfer from the browser phone; on VoiceML their
+  preferred extension rings too.
 - **Inbound queues are bounded.** A queue holds 1 to 5,000 callers and waits 5 to 600
   seconds. Full queues, inactive queues and queues with no reachable agent take the
   optional fallback user or a goodbye. An agent picks up the caller they chose from the
@@ -147,8 +147,8 @@ prose below explains how the behaviour works.
   when the provider reports the leg to the destination, on both providers; nothing is
   logged before. See [Browser phone](browser-phone.md).
 - **Two calls at most in the panel.** The panel holds the call on screen and one other:
-  a call waiting, or, with VoiceTel, a call held beside it. A third call is ignored by
-  the panel and rings the user's phone, and their browser phone in another browser.
+  a call waiting, or on VoiceML a call held beside it. A third call is ignored by the
+  panel and rings the user's phone, and their browser phone in another browser.
 - **On Twilio, one call on hold per user** and company, and no switching between two
   live calls. The second line is the hold queue: the user may take or place another call
   meanwhile, but cannot hold it too, and resumes the held call once the line is free. A
@@ -211,10 +211,9 @@ prose below explains how the behaviour works.
   park, recording and messages are in the panel. Its window has been tested with a
   stand-in, not in a browser's own Picture-in-Picture window. See
   [Browser phone](browser-phone.md#mini-phone).
-- **The browser needs outbound UDP with VoiceTel.** VoiceTel provides no TURN relay, so
-  the audio goes straight to the platform's media servers, and a browser on a network
-  that blocks outbound UDP has no audio. With Twilio, Twilio's SDK uses Twilio's own
-  endpoints.
+- **The browser needs outbound UDP on VoiceML.** VoiceML hosts no TURN relay, so the
+  audio goes straight to the platform's media servers, and a browser on a network that
+  blocks outbound UDP has no audio. On Twilio, Twilio's SDK uses Twilio's own endpoints.
 - **The browser rings only in an open tab.** A user is rung in the browser only while an
   Odoo tab is open, the microphone is allowed and the phone shows **Ready**.
 - **One tab of a browser holds the phone.** It alone rings and has the audio; the user's
@@ -255,12 +254,12 @@ prose below explains how the behaviour works.
 - **Internal calls need the TwiML App's status callback.** After the upgrade to
   19.0.2.2.0, press **Route Browser Calls to Odoo** again; until then an internal call
   may keep a status short of its final one.
-- **Video calls are between colleagues, with VoiceTel only.** They need the company's
+- **Video calls are between colleagues, on VoiceML only.** They need the company's
   **Video Calls Between Colleagues** switch. The two browsers exchange picture and sound
   directly, so a video call is not recorded, and a company whose **Record Browser
   Calls** is **Always** is not offered video calls. Video is chosen when the call
   starts; there is no screen sharing, and no choice of camera in the panel: the
-  browser's own setting decides. VoiceTel's VoiceML service must act on `BypassMedia`.
+  browser's own setting decides. The VoiceML service must act on `BypassMedia`.
 - **Older calls are not marked Missed.** A call logged before the **Missed** field
   existed, that nobody answered, whose caller left no voicemail and whose leg completed,
   shows as Answered in the panel's recent calls.
@@ -387,9 +386,9 @@ Under the VoiceML profile, `press_keys`, `switch_language`, per-agent speech pro
 tone when a browser recording starts is not sent. The browser phone works the same on
 both providers except for hold and video: on Twilio hold is a hold queue, which is also
 the second line during a call, with no switching and no **Hold and dial**, and video
-calls between colleagues are VoiceTel only. A company using Twilio needs the optional
-`voiceml_twilio_phone` add-on, which ships Twilio's SDK; without it that company has no
-browser phone and **Call** places a click-to-call by callback. See
+calls between colleagues are VoiceML only. A Twilio company needs the optional
+`voiceml_twilio_phone` add-on, which ships Twilio's SDK; without it a Twilio company has
+no browser phone and **Call** places a click-to-call by callback. See
 [Provider profiles](provider-profiles.md) and [Browser phone](browser-phone.md).
 
 ## Administration
@@ -399,10 +398,9 @@ browser phone and **Call** places a click-to-call by callback. See
   Application on the account.
 - **The browser phone's signing key is created at the provider.** Odoo creates the TwiML
   App if there is none, but not the signing key.
-- **After the upgrade to 19.0.2.0.0, a company using VoiceTel has no browser phone**
-  until a signing key and a TwiML App are entered, **Browser Phone** is switched on and
-  **Route Browser Calls to Odoo** is pressed; until then users have click-to-call by
-  callback.
+- **After the upgrade to 19.0.2.0.0, a VoiceML company has no browser phone** until a
+  signing key and a TwiML App are entered, **Browser Phone** is switched on and **Route
+  Browser Calls to Odoo** is pressed; until then users have click-to-call by callback.
 - **One account per company**, and one company per account.
 - **Webhook bodies and fields are bounded.** A body over 64 KiB (65,536 bytes) is
   refused with `413` before its signature is checked. After signature verification,
