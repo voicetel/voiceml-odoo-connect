@@ -1096,6 +1096,18 @@ class TestWebhooks(VoiceMLHttpCase):
         caller_id.sudo().state = "pending"
         self.post(
             path,
+            {
+                "VerificationStatus": "success",
+                "OutgoingCallerIdSid": sid("PN", 7) + "\n",
+            },
+            query,
+        )
+        self.assertEqual((caller_id.state, caller_id.sid), ("failed", False))
+        caller_id.sudo().state = "pending"
+        self.post(path, {"VerificationStatus": "success"}, query + "%0A")
+        self.assertEqual(caller_id.state, "pending", "not this record's number")
+        self.post(
+            path,
             {"VerificationStatus": "success", "OutgoingCallerIdSid": sid("PN", 7)},
             query,
         )

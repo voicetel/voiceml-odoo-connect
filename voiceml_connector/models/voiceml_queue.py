@@ -365,7 +365,7 @@ class VoiceMLQueue(models.Model):
             entry._finish("timeout", "timeout")
             return self._fallback(env, company, entry)
         caller_id = (
-            entry.remote if E164.match(entry.remote or "") else self._caller_id()
+            entry.remote if E164.fullmatch(entry.remote or "") else self._caller_id()
         )
         left = company._voiceml_signed_url(
             f"/voiceml/webhook/queue/agent-left/{entry.id}"
