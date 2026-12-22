@@ -39,41 +39,12 @@ providers.
 
 ## Setup
 
-**Settings › VoiceML › Browser Phone** (system administrators, per company, both
-providers):
-
-1. Switch on **Browser Phone**.
-2. Enter a **Signing Key SID** (`SK` and 32 hexadecimal digits) and its **Signing Key
-   Secret**: a signing key (an API key resource) of the company's account. It is not the
-   account API key Odoo uses for REST calls and webhook signatures. The secret is
-   readable by system administrators only.
-3. Enter the **TwiML App SID** (`AP` and 32 hexadecimal digits) and press **Route
-   Browser Calls to Odoo**. It sets the application's Voice URL to this Odoo's
-   `/voiceml/webhook/phone/app`, and its status callback to
-   `/voiceml/webhook/call-status`, both requested with `POST`. With the field empty, the
-   button creates an application on the account, named "Odoo browser phone: _company_",
-   and fills the field in. Odoo's base URL must be `https://`.
-4. Give each user a caller ID the destination recognises: their own **Outgoing Caller
-   ID**, validated and belonging to the company, or the company's default caller ID.
-   Odoo checks it again on every call.
-
-The same block holds **Record Browser Calls** and **Tone When Recording Starts** (see
-[Recording](#recording)), **Video Calls Between Colleagues** (see
-[Video calls](#video-calls)) and **Call Parking** (see [Call parking](#call-parking)).
-
-On a Twilio company, install `voiceml_twilio_phone` as well; see
-[On a Twilio company](#on-a-twilio-company).
-
-**Settings › Users › VoiceML** on a user's record (a VoiceML administrator who may edit
-users): select **Ring Browser Phone** for calls to the user to ring the browser. It is
-specific to the company; see [Calls to a user](#calls-to-a-user).
-
-The user needs an open Odoo tab and browser microphone permission. The phone icon
-appears in the top-right corner for every VoiceML user, and shows **Ready** once the
-browser is registered. With several Odoo tabs open, one of them holds the phone and the
-others follow it; see [Several tabs](#several-tabs). In a company whose browser phone is
-not set up, the panel says "The browser phone is not set up. Ask an administrator to
-turn it on." and offers [practice](#practice-mode), which needs no setup.
+The one setup procedure, in order and with a check after each step, is in
+[Configuration](configuration.md#setting-it-up-in-order): the users' VoiceML group, the
+signing key, the **Browser Phone** switch, **Route Browser Calls to Odoo**, **Ring
+Browser Phone** on each user, and two test calls. The fields are in
+[Settings](configuration.md#settings) and the network requirements in
+[Network](#network).
 
 ## Registration
 
