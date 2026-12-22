@@ -6,7 +6,9 @@ import {
 } from "@web/../tests/web_test_helpers";
 import {defineMailModels, startServer} from "@mail/../tests/mail_test_helpers";
 import {describe, expect, test} from "@odoo/hoot";
+import {EventBus} from "@odoo/owl";
 import {browser} from "@web/core/browser/browser";
+import {voicemlCallHandler} from "@voiceml_connector/phone_field/call_button.esm";
 
 describe.current.tags("desktop");
 defineMailModels();
@@ -101,4 +103,75 @@ test("a VoiceML user without a phone calls from the device's", async () => {
     await mountPartner();
     await contains(CALL).click();
     await expect.waitForSteps(["tel:+16313530000"]);
+});
+
+function mockHandlerEnv({
+    registration = {token: "tok", own_phone: true},
+    handle = false,
+} = {}) {
+    const calls = [];
+    const bus = new EventBus();
+    if (handle) {
+        bus.addEventListener("voiceml:dial", (ev) => {
+            ev.detail.handled = Promise.resolve(true);
+        });
+    }
+    const env = {
+        bus,
+        services: {
+            voiceml_webphone: {getRegistration: async () => registration},
+            orm: {
+                call: async (model, method, args) => {
+                    calls.push([model, method, args]);
+                    return {type: "ir.actions.act_window_close"};
+                },
+            },
+            action: {doAction: async (action) => action},
+        },
+    };
+    return {env, calls};
+}
+
+test("VoiceML handler fallback passes the lead ID from a CRM lead", async () => {
+    await startServer();
+    onRpc("has_group", () => true);
+    const {env, calls} = mockHandlerEnv();
+    const fallback = () => "fallback";
+    const result = await voicemlCallHandler.execute(
+        env,
+        {phoneNumber: "+16313530000", resModel: "crm.lead", resId: 42},
+        {fallback}
+    );
+    expect(result).toBe(true);
+    expect(calls).toEqual([
+        ["voiceml.call", "action_click_to_call", ["+16313530000", 42]],
+    ]);
+});
+
+test("VoiceML handler fallback passes false for a non-lead record", async () => {
+    await startServer();
+    onRpc("has_group", () => true);
+    const {env, calls} = mockHandlerEnv();
+    const result = await voicemlCallHandler.execute(
+        env,
+        {phoneNumber: "+16313530000", resModel: "res.partner", resId: 7},
+        {fallback: () => "fallback"}
+    );
+    expect(result).toBe(true);
+    expect(calls).toEqual([
+        ["voiceml.call", "action_click_to_call", ["+16313530000", false]],
+    ]);
+});
+
+test("VoiceML handler skips fallback RPC when the browser phone handles", async () => {
+    await startServer();
+    onRpc("has_group", () => true);
+    const {env, calls} = mockHandlerEnv({handle: true});
+    const result = await voicemlCallHandler.execute(
+        env,
+        {phoneNumber: "+16313530000", resModel: "crm.lead", resId: 42},
+        {fallback: () => "fallback"}
+    );
+    expect(result).toBe(true);
+    expect(calls).toEqual([]);
 });

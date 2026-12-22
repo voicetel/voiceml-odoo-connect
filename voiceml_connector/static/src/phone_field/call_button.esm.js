@@ -42,7 +42,7 @@ export const voicemlCallHandler = {
             const result = await env.services.orm.call(
                 "voiceml.call",
                 "action_click_to_call",
-                [phoneNumber]
+                [phoneNumber, request.leadId || false]
             );
             env.services.action.doAction(result);
             return true;
