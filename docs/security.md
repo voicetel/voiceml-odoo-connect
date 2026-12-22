@@ -259,6 +259,16 @@ token, and for each call a ticket.
   to name its devices, and closes it at once. The chosen devices' ids are kept in the
   browser's local storage (`voiceml.phone.audio:<user id>`), never in Odoo; the panel
   hands them only to the SDK. A chosen microphone is opened only for calls.
+- **STUN address discovery (VoiceML).** Both SDK bundles are served locally by Odoo as
+  static files; loading the browser phone does not download an SDK from a CDN. On
+  VoiceML, the bundled VoiceML RTC SDK (0.6.0) sends STUN binding requests directly from
+  the user's browser over UDP to Google (`stun.l.google.com`, UDP `19302`) and
+  Cloudflare (`stun.cloudflare.com`, UDP `3478`) to discover the browser's public
+  network address for NAT traversal. Those requests reveal the browser's IP address to
+  Google and Cloudflare; they carry no call audio and do not pass through Odoo. Egress
+  firewalls must allow `stun.l.google.com:19302/udp` and `stun.cloudflare.com:3478/udp`
+  for VoiceML browser calls (see [Network](browser-phone.md#network)); on Twilio,
+  Twilio's SDK and access token supply ICE configuration instead.
 - **Recording.** Only a system administrator chooses the company's **Record Browser
   Calls**; the setting asks to check the law where you and your callers are before you
   record. `voiceml.call.action_browser_recording` and `action_browser_record` answer

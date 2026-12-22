@@ -2086,6 +2086,19 @@ VoiceML hosts no TURN relay. A browser on VoiceML needs:
 - Outbound UDP to the platform's media servers, for the audio. On a network that blocks
   UDP, calls have no audio.
 
+**Default STUN servers.** On VoiceML, the bundled VoiceML RTC SDK (0.6.0) configures
+`RTCPeerConnection` with two default STUN servers because Odoo passes no `iceServers`
+override: `stun:stun.l.google.com:19302` (Google, `stun.l.google.com` UDP port `19302`)
+and `stun:stun.cloudflare.com:3478` (Cloudflare, `stun.cloudflare.com` UDP port `3478`).
+From the user's browser, WebRTC sends STUN binding requests over UDP to these servers to
+discover its public (server-reflexive) address for NAT traversal. Those requests expose
+the browser's IP address to Google and Cloudflare; STUN packets carry no call audio and
+neither server relays media. Allow `stun.l.google.com:19302/udp` and
+`stun.cloudflare.com:3478/udp` in egress firewall rules alongside the outbound UDP media
+traffic above: blocking them can stop VoiceML browser calls from establishing media. On
+Twilio, Twilio's SDK and access token supply ICE configuration instead of these
+defaults.
+
 Odoo itself needs no WebSocket port: it serves only the `https` webhooks and the panel's
 RPCs. On Twilio, Twilio's SDK uses Twilio's own endpoints; see Twilio's
 [network connectivity requirements](https://www.twilio.com/docs/voice/sdks/network-connectivity-requirements).
