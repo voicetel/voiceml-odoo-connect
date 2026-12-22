@@ -1,4 +1,4 @@
-All settings are per company, under *Settings › VoiceML*.
+All settings are per company, under **Settings › VoiceML**.
 
 - **Voice Provider**: `VoiceML` or `Twilio`. This switches the API host and the
   provider-specific flags (which `<ConversationRelay>` attributes are per-call, which
@@ -43,7 +43,7 @@ day; it is off at first.
 
 ## SIP
 
-*VoiceML › Configuration › SIP* (VoiceML administrators) shows the account's SIP
+**VoiceML › Configuration › SIP** (VoiceML administrators) shows the account's SIP
 domains, extensions, credential lists, IP access lists, trunking and BYOC, and changes
 them at the provider when saved. **New Extension** gives a user a desk phone or
 softphone line and shows its password once; Odoo does not keep it. On VoiceML an
@@ -53,7 +53,7 @@ own calls through Odoo. See `docs/sip.md`.
 
 ## Queues
 
-*VoiceML › Configuration › Queues*: a company queue with agents, capacity (1 to 5000
+**VoiceML › Configuration › Queues**: a company queue with agents, capacity (1 to 5000
 callers), wait timeout (5 to 600 seconds) and a fallback user. A number routed to it
 puts callers in it; agents pick them up from the browser phone's **Queues** tab.
 
@@ -66,7 +66,7 @@ into a configured record.
 
 ## Browser phone
 
-Under *Settings › VoiceML › Browser Phone* (system administrators, both providers):
+Under **Settings › VoiceML › Browser Phone** (system administrators, both providers):
 
 - **Browser Phone**: on or off.
 - **Signing Key SID** and **Signing Key Secret**: a signing key (API key) of the

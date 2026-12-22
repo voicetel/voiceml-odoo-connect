@@ -29,8 +29,8 @@ When upgrading to 19.0.2.0.0, update with
 `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the modules installed). The
 old SIP tables and their passwords are dropped and `voiceml_twilio_inbound` is retired;
 a VoiceML company then sets up the browser phone with a signing key and a TwiML App.
-From 19.0.2.38.0 the account's SIP configuration can be loaded again under *VoiceML ›
-Configuration › SIP*; passwords cannot be read back.
+From 19.0.2.38.0 the account's SIP configuration can be loaded again under **VoiceML ›
+Configuration › SIP**; passwords cannot be read back.
 
 When upgrading to 19.0.2.2.0, update with `-u voiceml_connector`: a migration updates
 the record rule so that the colleague an internal call rang can see it. Then press

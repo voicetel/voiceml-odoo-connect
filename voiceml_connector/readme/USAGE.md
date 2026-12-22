@@ -47,7 +47,7 @@
   button shows the conversations beside it. Received images and supported files appear
   as attachments, images inline and other formats as downloads, when both the file and
   its record are readable. The paperclip button attaches up to ten supported pictures or
-  files totaling 5 MB to a reply, including a picture-only message, when the sending
+  files totalling 5 MB to a reply, including a picture-only message, when the sending
   number supports MMS. Users see only the texts on records they may read, and each user
   has their own unread counts.
 - **Number card**: the address-card icon on the caller card, a recent call, a contact
@@ -100,7 +100,7 @@
 - **Apps and menus**: a TwiML template, a Python snippet returning `E(...)` elements, a
   model method named `voiceml_route_*`, or a spoken menu of digit choices.
 - **Caller IDs**: verify external numbers by call, and pick one default.
-- **SIP**: under *VoiceML › Configuration › SIP*, **New Extension** gives a user a desk
+- **SIP**: under **VoiceML › Configuration › SIP**, **New Extension** gives a user a desk
   phone or softphone line in one step and shows its password once; domains, credential
   lists, IP access lists, trunking and BYOC are loaded from the account with **Load SIP
   Configuration** and changed at the provider when saved. A call to a user does not ring
@@ -119,7 +119,7 @@
   call, press keys, switch language) and transfers the caller to a handoff target on
   request. Outbound agent calls need recorded, unrevoked AI-call consent on the contact.
 - **SMS and picture messages**: send text from the composer with the company's VoiceML
-  number, or attach up to ten supported files totaling 5 MB from an MMS-capable sender;
+  number, or attach up to ten supported files totalling 5 MB from an MMS-capable sender;
   inbound SMS lands on the conversation that last messaged that number, or on the
   number's configured record, or on the matched partner, with supported inbound media
   downloaded as access-checked attachments. Delivery receipts update the SMS state.

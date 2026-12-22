@@ -14,7 +14,7 @@ separate provider setup. Users need access to both CRM and VoiceML.
   permissions. A linked call's status and duration appear in the lead's chatter.
 
 Calls placed from the browser phone are added to history when the provider reports them,
-on both providers, and their status follows the call to its end. Dialing a phone field
+on both providers, and their status follows the call to its end. Dialling a phone field
 on a lead from the browser phone links the call to that lead, ahead of automatic
 matching, provided the lead has that number and is accessible when the call is placed.
 The outcome is written to the lead once. **Call via Callback** offers record-linked
