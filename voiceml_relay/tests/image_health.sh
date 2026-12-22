@@ -51,8 +51,9 @@ check healthy 0.0.0.0:8765
 check healthy 127.0.0.1:9000
 check healthy '[::1]:8765' "${ipv6[@]}"
 check healthy '[::]:8765' "${ipv6[@]}"
-docker network create --subnet 10.213.7.0/24 "$name" >/dev/null
-check healthy 10.213.7.9:8765 --network "$name" --ip 10.213.7.9
+# Docker DNS resolves the container name to its automatically assigned address.
+docker network create "$name" >/dev/null
+check healthy "$name:8765" --network "$name"
 check healthy 0.0.0.0:8765 -e http_proxy=http://127.0.0.1:9
 check unhealthy 0.0.0.0:8765 -- sleep 60
 exit "$failed"
