@@ -2,9 +2,8 @@
 
 import re
 import secrets
-from datetime import datetime, timezone
+from datetime import timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import quote
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -22,18 +21,6 @@ def _moment(value):
     try:
         return (
             parsedate_to_datetime(value).astimezone(timezone.utc).replace(tzinfo=None)
-        )
-    except (TypeError, ValueError):
-        return False
-
-
-def _iso_moment(value):
-    """The naive UTC time of an ISO 8601 date, or False."""
-    try:
-        return (
-            datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-            .astimezone(timezone.utc)
-            .replace(tzinfo=None)
         )
     except (TypeError, ValueError):
         return False
@@ -157,14 +144,6 @@ class VoiceMLSipCredential(models.Model):
         readonly=True, copy=False, help="What the device calls itself."
     )
     last_registered = fields.Datetime(readonly=True, copy=False)
-    has_activation_codes = fields.Boolean(compute="_compute_has_activation_codes")
-
-    @api.depends("company_id")
-    def _compute_has_activation_codes(self):
-        for credential in self:
-            credential.has_activation_codes = credential._voiceml_profile()[
-                "sip_devices"
-            ]
 
     @api.constrains("user_id", "credential_list_id")
     def _check_user(self):
@@ -296,101 +275,6 @@ class VoiceMLSipCredential(models.Model):
     def action_refresh_registrations(self):
         """The other one."""
         return self.env.company.action_voiceml_extensions(quiet=False)
-
-    def _voiceml_activation_domains(self):
-        """The domains on which this extension can be provisioned."""
-        self.ensure_one()
-        if not self._voiceml_profile()["sip_devices"]:
-            return self.env["voiceml.sip.domain"]
-        return self.register_domain_ids.filtered(
-            lambda domain: domain.company_id == self.company_id
-            and domain.sip_registration
-        ).sorted(key=lambda domain: (domain.domain_name, domain.id))
-
-    def _voiceml_activation_code(self, domain):
-        """Ask the provider for a single-use activation code for ``domain``."""
-        self.ensure_one()
-        if not self.sid:
-            raise UserError(self.env._("Load the extension from the provider first."))
-        answer = {}
-
-        def job(sdk):
-            resources = self._voiceml_resource(sdk, self._voiceml_parent_sid())
-            provision = getattr(resources, "provision_code", None)
-            if provision:
-                result = provision(self.sid, domain=domain.domain_name)
-                if hasattr(result, "model_dump"):
-                    result = result.model_dump()
-            else:
-                # an SDK older than the method: same endpoint through its transport
-                path = (
-                    f"/2010-04-01/Accounts/{quote(sdk.account_sid, safe='')}"
-                    f"/SIP/CredentialLists/"
-                    f"{quote(self.credential_list_id.sid, safe='')}"
-                    f"/Credentials/{quote(self.sid, safe='')}/ProvisionCodes.json"
-                )
-                result = sdk._transport.request(
-                    "POST", path, data={"Domain": domain.domain_name}
-                )
-            answer.update(result or {})
-            yield
-
-        self._voiceml_push([(self.company_id, job)])
-        if not answer.get("code") or not answer.get("expires_at"):
-            raise UserError(self.env._("The provider returned no activation code."))
-        return answer
-
-    def action_activation_code(self):
-        """Make an activation code for a phone or app, and show it once."""
-        self.ensure_one()
-        self.check_access("write")
-        if not self._voiceml_profile()["sip_devices"]:
-            raise UserError(
-                self.env._("Activation codes are available on VoiceML only.")
-            )
-        domains = self._voiceml_activation_domains()
-        if not domains:
-            raise UserError(
-                self.env._(
-                    "This extension is not on a domain that devices register with."
-                )
-            )
-        preferred = self._voiceml_call_domain(self.company_id)
-        domain = preferred if preferred in domains else domains[0]
-        if len(domains) > 1:
-            return {
-                "type": "ir.actions.act_window",
-                "name": self.env._("Activation Code for %s", self.username),
-                "res_model": "voiceml.sip.activation.wizard",
-                "view_mode": "form",
-                "target": "new",
-                "context": {
-                    "default_credential_id": self.id,
-                    "default_domain_id": domain.id,
-                },
-            }
-        return self._voiceml_show_activation_code(domain)
-
-    def _voiceml_show_activation_code(self, domain):
-        self.ensure_one()
-        self.check_access("write")
-        answer = self._voiceml_activation_code(domain)
-        context = {
-            "default_username": self.username,
-            "default_server": domain.domain_name,
-            "default_code": answer["code"],
-        }
-        expires = _iso_moment(answer["expires_at"])
-        if expires:
-            context["default_expires_at"] = expires.strftime("%Y-%m-%d %H:%M:%S")
-        return {
-            "type": "ir.actions.act_window",
-            "name": self.env._("Activation Code"),
-            "res_model": "voiceml.sip.activation.code",
-            "view_mode": "form",
-            "target": "new",
-            "context": context,
-        }
 
     @api.model
     def _voiceml_refresh(self, company, sdk):
