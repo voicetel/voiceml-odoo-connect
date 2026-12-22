@@ -1,5 +1,8 @@
 # Architecture
 
+For the developer and the security reviewer. Next: [Data model](data-model.md) and
+[Webhooks](webhooks.md).
+
 ## Components
 
 ```mermaid

@@ -1,5 +1,9 @@
 # Development
 
+For the developer changing the connector or the relay. Before:
+[Architecture](architecture.md); a running installation:
+[Installation](installation.md).
+
 ## Repository layout
 
 ```

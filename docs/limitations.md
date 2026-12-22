@@ -1,5 +1,8 @@
 # Known limitations
 
+For everyone deciding whether to deploy, and for anyone who hits a limit. The numbers
+are below; what to do about a symptom is in [Troubleshooting](troubleshooting.md).
+
 What the software does not do, and behaviour worth knowing before you depend on it. This
 page describes the current version, 20.0.2.43.0 on the
 [20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch (19.0.2.43.0
