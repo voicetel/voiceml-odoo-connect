@@ -5,19 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>VoiceML/TwiML Phone</title>
     <link rel="stylesheet" href="listing.css">
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-        .hero { background: linear-gradient(135deg, #F22F46 0%, #c41230 100%); color: white; padding: 60px 0; }
-        .feature-icon { font-size: 2.5rem; color: #F22F46; margin-bottom: 1rem; }
-        .screenshot { border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0; }
-        .section { padding: 40px 0; }
-        .bg-light-custom { background-color: #fdf2f4; }
-    </style>
 </head>
 <body>
 
 <!-- Hero Section -->
-<div class="hero text-center">
+<div class="hero text-center bg-danger text-white" style="padding: 60px 0; background-image: linear-gradient(135deg, #F22F46 0%, #c41230 100%);">
     <div class="container">
         <h1 class="display-4 font-weight-bold">VoiceML/TwiML Phone</h1>
         <p class="lead">Twilio's Voice JavaScript SDK for the connector's browser phone</p>
@@ -26,39 +18,39 @@
 </div>
 
 <!-- Features Section -->
-<div class="section">
+<div class="section" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-5">Key Features</h2>
         <div class="row">
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128242;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #F22F46; margin-bottom: 1rem;">&#128242;</div>
                 <h4>Browser-Based Calling</h4>
                 <p>Make and receive calls directly in your web browser using Twilio's official Voice JavaScript SDK. No desk phone required.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#9742;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #F22F46; margin-bottom: 1rem;">&#9742;</div>
                 <h4>Full Call Controls</h4>
                 <p>Mute, hold, transfer, and send DTMF tones during calls. Blind and attended transfers to numbers or colleagues.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128276;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #F22F46; margin-bottom: 1rem;">&#128274;</div>
                 <h4>Secure Access Tokens</h4>
                 <p>Short-lived access tokens signed with your Twilio API key. The signing secret remains in Odoo.</p>
             </div>
         </div>
         <div class="row">
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128229;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #F22F46; margin-bottom: 1rem;">&#128229;</div>
                 <h4>Automatic Call Logging</h4>
                 <p>Calls the provider reports are logged in Odoo with duration, status, and recordings when enabled.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128100;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #F22F46; margin-bottom: 1rem;">&#128100;</div>
                 <h4>Click-to-Call</h4>
                 <p>Supported phone fields in Odoo show a call button. One click dials from your browser phone.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="feature-icon">&#128276;</div>
+                <div class="feature-icon" style="font-size: 2.5rem; color: #F22F46; margin-bottom: 1rem;">&#128276;</div>
                 <h4>Do Not Disturb</h4>
                 <p>Set DND for an hour or until a specific time. Calls route to voicemail while you're unavailable.</p>
             </div>
@@ -67,7 +59,7 @@
 </div>
 
 <!-- Screenshot Section -->
-<div class="section bg-light-custom">
+<div class="section bg-light-custom bg-light" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-5">See It In Action</h2>
         
@@ -83,7 +75,7 @@
                 </ul>
             </div>
             <div class="col-md-6">
-                <img src="images/phone-active-call.png" class="img-fluid screenshot" alt="Active call in browser phone">
+                <img src="images/phone-active-call.png" class="img-fluid screenshot" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0;" alt="Active call in browser phone">
             </div>
         </div>
         
@@ -98,7 +90,7 @@
                 </ul>
             </div>
             <div class="col-md-6 order-md-1">
-                <img src="images/phone-keypad.png" class="img-fluid screenshot" alt="Phone keypad and dialer">
+                <img src="images/phone-keypad.png" class="img-fluid screenshot" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0;" alt="Phone keypad and dialer">
             </div>
         </div>
         
@@ -113,29 +105,29 @@
                 </ul>
             </div>
             <div class="col-md-6">
-                <img src="images/incoming-call.png" class="img-fluid screenshot" alt="Incoming call notification">
+                <img src="images/incoming-call.png" class="img-fluid screenshot" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin: 20px 0;" alt="Incoming call notification">
             </div>
         </div>
     </div>
 </div>
 
 <!-- How It Works Section -->
-<div class="section">
+<div class="section" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-5">How It Works</h2>
         <div class="row">
             <div class="col-md-4 text-center mb-4">
-                <div class="rounded-circle bg-danger text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">1</div>
+                <div class="rounded-circle bg-danger text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; padding: 12px 22px; font-size: 1.5rem;">1</div>
                 <h5 class="mt-3">Install the Add-on</h5>
                 <p>Install VoiceML/TwiML Phone alongside VoiceML/TwiML connector on your Odoo instance.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="rounded-circle bg-danger text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">2</div>
+                <div class="rounded-circle bg-danger text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; padding: 12px 22px; font-size: 1.5rem;">2</div>
                 <h5 class="mt-3">Configure Twilio</h5>
-                <p>Enter your Twilio Account SID, API key, and TwiML App SID in Settings &rsaquo; VoiceML &rsaquo; Browser Phone.</p>
+                <p>In Settings &rsaquo; VoiceML, enter your Twilio Account SID and API key under <strong>Account</strong>, then the signing key SID, its secret and the TwiML App SID under <strong>Browser Phone</strong>.</p>
             </div>
             <div class="col-md-4 text-center mb-4">
-                <div class="rounded-circle bg-danger text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.5rem;">3</div>
+                <div class="rounded-circle bg-danger text-white d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; padding: 12px 22px; font-size: 1.5rem;">3</div>
                 <h5 class="mt-3">Start Calling</h5>
                 <p>The phone icon appears in your Odoo header. Click to open the phone and start making or receiving calls.</p>
             </div>
@@ -144,7 +136,7 @@
 </div>
 
 <!-- Twilio vs VoiceTel Section -->
-<div class="section bg-light-custom">
+<div class="section bg-light-custom bg-light" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-4">Twilio vs VoiceTel</h2>
         <div class="row justify-content-center">
@@ -197,7 +189,7 @@
 </div>
 
 <!-- Requirements Section -->
-<div class="section">
+<div class="section" style="padding: 40px 0;">
     <div class="container">
         <h2 class="text-center mb-4">Requirements</h2>
         <div class="row justify-content-center">
@@ -214,25 +206,26 @@
 </div>
 
 <!-- Support Section -->
-<div class="section text-center bg-light-custom">
+<div class="section text-center bg-light-custom bg-light" style="padding: 40px 0;">
     <div class="container">
         <h2>Support</h2>
-        <p>For connector or add-on issues, open a ticket through <a href="https://github.com/voicetel/voiceml-odoo-connect/issues">GitHub Issues</a> with the module name and version, steps to reproduce, and the expected and actual behavior. Please use GitHub rather than support email for these issues.</p>
+        <p>For connector or add-on issues, open a ticket in GitHub Issues at <a href="https://github.com/voicetel/voiceml-odoo-connect/issues">github.com/voicetel/voiceml-odoo-connect/issues</a>, with the module name and version, steps to reproduce, and the expected and actual behavior. Please use GitHub rather than support email for these issues.</p>
         <p>For VoiceTel service or account issues, email <a href="mailto:support@voicetel.com">support@voicetel.com</a>.</p>
-        <p>VoiceTel does not support Twilio's products or TwiML itself. For Twilio account, API, TwiML or service issues, contact <a href="https://help.twilio.com">Twilio Support</a>.</p>
+        <p>VoiceTel does not support Twilio's products or TwiML itself. For Twilio account, API, TwiML or service issues, contact Twilio Support at <a href="https://help.twilio.com">help.twilio.com</a>.</p>
     </div>
 </div>
 
 <!-- Project and Provider Section -->
-<div class="section text-center">
+<div class="section text-center" style="padding: 40px 0;">
     <div class="container">
         <h2>Project and provider</h2>
-        <p><strong>Project:</strong> <a href="https://github.com/voicetel/voiceml-odoo-connect">GitHub repository</a><br>
-        <strong>Provider:</strong> <a href="https://voicetel.com">VoiceTel website</a><br>
-        <strong>VoiceML:</strong> <a href="https://voicetel.com/voiceml/">VoiceTel VoiceML</a><br>
-        <strong>Privacy:</strong> <a href="https://voicetel.com/legal/#privacy">VoiceTel privacy policy</a></p>
-        <p>This project is community-driven and source-available. We welcome <a href="https://github.com/voicetel/voiceml-odoo-connect/issues">issues</a> and <a href="https://github.com/voicetel/voiceml-odoo-connect/pulls">pull requests</a>.</p>
+        <p><strong>Project on GitHub:</strong> <a href="https://github.com/voicetel/voiceml-odoo-connect">github.com/voicetel/voiceml-odoo-connect</a><br>
+        <strong>VoiceTel:</strong> <a href="https://voicetel.com">voicetel.com</a><br>
+        <strong>VoiceML:</strong> <a href="https://voicetel.com/voiceml/">voicetel.com/voiceml/</a><br>
+        <strong>Privacy policy:</strong> <a href="https://voicetel.com/legal/#privacy">voicetel.com/legal/#privacy</a></p>
+        <p>This project is community-driven and source-available. We welcome issues and pull requests in the GitHub project.</p>
         <p class="text-muted">Part of the VoiceML/TwiML connector suite by VoiceTel Communications.</p>
+        <p class="text-muted">VoiceML/TwiML connector is an independent product by VoiceTel. Twilio is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio. Odoo is a trademark of Odoo S.A.</p>
     </div>
 </div>
 
