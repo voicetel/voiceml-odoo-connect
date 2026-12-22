@@ -11,6 +11,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import html2plaintext
 
 from ..tools import media as media_tools
+from ..tools.sms_api import VOICEML_SMS_CONTEXT_KEYS
 from .voiceml_number import E164
 from .voiceml_phone import CHECK
 
@@ -435,7 +436,7 @@ class ResUsers(models.Model):
         total = 0
         for item in attachments:
             if isinstance(item, int) and not isinstance(item, bool):
-                existing |= self.env["ir.attachment"].browse(item)
+                existing |= self.env["ir.attachment"].with_user(user).browse(item)
                 continue
             if not isinstance(item, dict):
                 raise UserError(self.env._("An attached file is invalid."))
@@ -485,6 +486,8 @@ class ResUsers(models.Model):
         if not user.has_group("voiceml_connector.group_voiceml_user"):
             raise UserError(self.env._("Only VoiceML users can send texts."))
         company = self.env.company
+        if company.id not in user._get_company_ids():
+            raise UserError(self.env._("Unknown company."))
         number = self.env["voiceml.call"]._voiceml_destination(number)
         body = body.strip() if isinstance(body, str) else ""
         if attachments and not company.sudo().voiceml_sms:
@@ -501,16 +504,24 @@ class ResUsers(models.Model):
                 self.env._("A text has at most %s characters.", MAX_SMS_BODY)
             )
         target = self._voiceml_sms_target(number)
-        context = (
-            {
-                "voiceml_attachment_ids": media.ids,
-                "voiceml_defer_mms": True,
-                "voiceml_company_id": company.id,
-            }
-            if media
-            else {}
-        )
-        message = target.with_context(**context)._message_sms(
+        # Strip any caller-supplied media or defer flags even when this send
+        # carries no media of its own.
+        context = {
+            key: value
+            for key, value in self.env.context.items()
+            if key not in VOICEML_SMS_CONTEXT_KEYS
+            and key != "default_voiceml_number_id"
+        }
+        if media:
+            context.update(
+                {
+                    "voiceml_attachment_ids": media.ids,
+                    "voiceml_defer_mms": True,
+                    "voiceml_company_id": company.id,
+                }
+            )
+        sender_env = target.with_env(target.env(context=context))
+        message = sender_env._message_sms(
             body,
             subtype_id=self.env["ir.model.data"]._xmlid_to_res_id("mail.mt_comment"),
             partner_ids=[],
