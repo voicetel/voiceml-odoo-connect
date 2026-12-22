@@ -102,6 +102,7 @@
                                 type="object"
                                 string="Route Calls to Odoo"
                                 class="btn-link"
+                                colspan="2"
                                 help="Point the domain's Voice URL and status callback at this Odoo"
                             />
                             <field name="voice_url" widget="url" />
