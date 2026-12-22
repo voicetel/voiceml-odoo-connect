@@ -1,7 +1,9 @@
 import base64
+from datetime import timedelta
 from unittest.mock import patch
 
 import httpx
+from freezegun import freeze_time
 
 from odoo.exceptions import AccessError, UserError
 from odoo.service.model import call_kw
@@ -9,6 +11,7 @@ from odoo.tests import Command, new_test_user, tagged
 
 from odoo.addons.sms.tools.sms_api import SmsApi
 
+from ..models.res_company import MMS_MEDIA_TTL
 from .common import ACCOUNT_SID, API_KEY, PROVIDER, VoiceMLCase, json_response, sid
 
 CUSTOMER_NUMBER = "+15005559150"
@@ -740,6 +743,120 @@ class TestSmsMediaContextSecurity(VoiceMLCase):
             for row in queued
         ]
         self.assertIn([b"panel-upload"], raw_contents)
+
+    def queued_snapshot(self):
+        """The snapshot of a picture message the test user queued."""
+        data = base64.b64encode(b"snapshot-bytes").decode()
+        _items, handler = self.capture_media_posts()
+        with self.mock_api(handler):
+            self.env["res.users"].with_user(self.user).voiceml_phone_text(
+                CUSTOMER_NUMBER,
+                "",
+                [{"name": "snap.jpg", "mimetype": "image/jpeg", "data": data}],
+            )
+        sms = (
+            self.env["sms.sms"]
+            .sudo()
+            .search([("voiceml_attachment_ids", "!=", False)], order="id desc", limit=1)
+        )
+        snapshot = sms.voiceml_attachment_ids
+        self.assertEqual(len(snapshot), 1)
+        self.assertEqual(snapshot.create_uid, self.user, "sudo() keeps the sender")
+        return sms, snapshot
+
+    def assert_snapshot_refuses(self, snapshot):
+        """The sender may neither change nor delete what the provider fetches."""
+        self.assertFalse(snapshot.has_access("write"))
+        self.assertFalse(snapshot.has_access("unlink"))
+        changes = [
+            {"raw": b"forged-bytes"},
+            {"mimetype": "image/png"},
+            {"name": "forged.png"},
+            {"voiceml_sms_uuid": False},
+            {"voiceml_detached_at": False},
+        ]
+        if "datas" in snapshot._fields:
+            changes.append({"datas": base64.b64encode(b"forged-bytes")})
+        for vals in changes:
+            with self.assertRaises(AccessError), self.cr.savepoint():
+                snapshot.write(vals)
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            snapshot.unlink()
+        self.env.invalidate_all()
+        intact = snapshot.sudo()
+        self.assertTrue(intact.exists())
+        self.assertEqual(
+            (self.att_bytes(intact), intact.mimetype, intact.name),
+            (b"snapshot-bytes", "image/jpeg", "snap.jpg"),
+        )
+
+    def test_sender_cannot_alter_or_delete_snapshot(self):
+        sms, snapshot = self.queued_snapshot()
+        mine = snapshot.with_user(self.user)
+        self.assert_snapshot_refuses(mine)
+        # once the message is deleted its media is still fetched for an hour
+        sms.unlink()
+        self.env.invalidate_all()
+        self.assertEqual((snapshot.res_model, snapshot.res_id), (False, 0))
+        self.assert_snapshot_refuses(mine)
+        self.assertTrue(mine.has_access("read"), "reading is as Odoo has it")
+        self.assertEqual(self.att_bytes(mine), b"snapshot-bytes")
+
+    def test_sender_cannot_mark_a_file_as_snapshot(self):
+        Attachment = self.env["ir.attachment"].with_user(self.user)
+        own = Attachment.create(
+            self._own_file_vals("mine.jpg", b"user-image", "image/jpeg")
+        )
+        for vals in (
+            {"voiceml_sms_uuid": "0" * 32},
+            {"voiceml_detached_at": "2026-01-01 00:00:00"},
+        ):
+            with self.assertRaises(AccessError), self.cr.savepoint():
+                own.write(vals)
+            with self.assertRaises(AccessError), self.cr.savepoint():
+                Attachment.create(
+                    dict(self._own_file_vals("fake.jpg", b"fake", "image/jpeg"), **vals)
+                )
+        own.write({"name": "renamed.jpg"})
+        own.unlink()
+
+    def test_snapshot_detach_and_cleanup_still_work(self):
+        sms, snapshot = self.queued_snapshot()
+        admin = new_test_user(
+            self.env,
+            "vml_media_sec_admin",
+            groups="base.group_user,base.group_system",
+            company_id=self.company.id,
+            company_ids=[Command.set([self.company.id])],
+        )
+        sms.with_user(admin).unlink()
+        self.env.invalidate_all()
+        self.assertTrue(snapshot.exists())
+        self.assertEqual((snapshot.res_model, snapshot.res_id), (False, 0))
+        detached = snapshot.voiceml_detached_at
+        self.assertTrue(detached)
+        # the scheduled action is not held back by the sender's missing rights
+        cleanup = (
+            self.env["ir.attachment"].with_user(self.user)._voiceml_cleanup_detached_mms
+        )
+        self.assertEqual(cleanup(), 0)
+        with freeze_time(detached + timedelta(seconds=MMS_MEDIA_TTL + 1)):
+            self.assertEqual(cleanup(), 1)
+        self.assertFalse(snapshot.exists())
+
+    def test_administrator_may_delete_a_snapshot(self):
+        sms, snapshot = self.queued_snapshot()
+        admin = new_test_user(
+            self.env,
+            "vml_media_sec_admin",
+            groups="base.group_user,base.group_system",
+            company_id=self.company.id,
+            company_ids=[Command.set([self.company.id])],
+        )
+        sms.unlink()
+        self.env.invalidate_all()
+        snapshot.with_user(admin).unlink()
+        self.assertFalse(snapshot.exists())
 
     @classmethod
     def _own_file_vals(cls, name, content, mimetype):
