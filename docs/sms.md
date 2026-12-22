@@ -182,6 +182,8 @@ The message is posted on the first of these that exists:
 
 Followers of the record are notified as for any chatter comment.
 
+![A contact whose messages include texts and logged calls](images/contact.png)
+
 ## Conversations on the browser phone
 
 The browser phone's **Messages** tab groups texts by number; see
@@ -193,6 +195,11 @@ message with its number (`voiceml_sms_number` on `mail.message`):
 - a sent message with the recipient's number, when its SMS notification is made, from
   the composer, a record's **Send SMS** or the panel alike. A message sent to several
   numbers is tagged with one of them.
+
+<p>
+  <img src="images/phone-messages.png" width="300" alt="The list of text conversations, one of them with unread texts">
+  <img src="images/phone-conversation.png" width="300" alt="A text conversation with a contact">
+</p>
 
 A text sent from the panel is an ordinary SMS of the company, sent as described under
 [Sending](#sending) with no **Send From**: through VoiceML, from the Default SMS Number,

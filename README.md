@@ -109,6 +109,12 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 
 ### Browser phone and click-to-call
 
+<p>
+  <img src="docs/images/phone-active-call.png" width="260" alt="The phone during a call: the caller, the time, the keypad, and buttons to hang up, mute, hold, transfer and record">
+  <img src="docs/images/phone-keypad.png" width="260" alt="The keypad with part of a name typed: a colleague who is on a call, and a contact">
+  <img src="docs/images/phone-recent.png" width="260" alt="Recent calls by day, with answered and missed calls and a voicemail">
+</p>
+
 - A **browser phone** in the Odoo web client, on both providers, built on the provider's official RTC SDK: the [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) on VoiceML, [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) on Twilio (with the optional `voiceml_twilio_phone` add-on). Dial phone numbers, answer, reject, mute and send DTMF, also from the computer keyboard.
 - **In the panel:** a dial field that searches colleagues by name and contacts by name or number, a **Recent** tab with the user's latest calls and what became of each (answered, missed, voicemail, no answer, busy), favourites of numbers and colleagues, and a caller card with the contact's photo and name, **Open contact** or **Create contact**, or the colleague's name and photo. During a call the systray shows its duration and a **Hang up** button. The ringer can be muted, and optional desktop alerts announce a call to a hidden page without naming the caller. Call errors say what to check: the microphone, the network or the firewall.
 - **Audio devices and phone checks:** in the panel's audio view, open during a call too, the user chooses the microphone, and the speaker and ringtone where the browser can choose an output; the choices are remembered per user in each browser. It tests the microphone's level and plays a test tone, both in the browser with nothing recorded or sent, shows whether the phone is connected, and signs it in again with **Reconnect**. A device unplugged during a call is reported.
@@ -145,6 +151,8 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 
 ### Call log, recordings and transcripts
 
+![The call log: calls with their contact, user, status and duration](docs/images/call-log.png)
+
 - Every call is a `voiceml.call` record: direction, numbers, contact, user, status, duration and price, with a one-line note in the contact's chatter when it ends and a notification for missed calls.
 - **Recordings and voicemail** are downloaded into Odoo attachments by a scheduled job, with a live playback fallback while the provider still holds the file.
 - **Optional transcription and summary of recorded calls** through an OpenAI-compatible `/audio/transcriptions` and `/chat/completions` endpoint.
@@ -152,6 +160,8 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 - **Call prices and account balance** read from the provider.
 
 ### CRM add-on
+
+![An opportunity with the VoiceML Calls button and the summary of the latest recorded call](docs/images/crm-lead.png)
 
 - Call history and call count on leads and opportunities, respecting company and call-owner rules.
 - **Call via Callback** from a lead links the call to that exact record, even when several leads share a number.
@@ -168,6 +178,8 @@ Calls, the browser phone, click-to-call, voicemail and SMS work without the rela
 - Every text to or from a number is tagged with it, so the browser phone's **Messages** tab shows it in that number's conversation, whether it was sent from the panel, the composer or a record's **Send SMS**.
 
 ### AI voice agents
+
+![A call answered by an AI voice agent, with the outcome, the transcript and the summary](docs/images/ai-agent-call.png)
 
 - An agent answers a number or calls a contact, speaks through the provider's speech services, and reasons through any OpenAI-compatible chat completions endpoint.
 - A **fixed list of nine tools**, enabled per agent: `find_contact`, `update_contact`, `create_record`, `schedule_callback`, `log_note`, `transfer`, `end_call`, `press_keys` and `switch_language`. Arguments are schema-validated twice, in the relay and again in Odoo, and a tool can only touch the caller's own contact and the agent's configured scope.
