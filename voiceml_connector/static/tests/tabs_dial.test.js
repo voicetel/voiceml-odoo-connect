@@ -1,35 +1,20 @@
 import {NUMBER, mountPanel, until} from "./rtc_panel.esm";
 import {advanceTime, describe, expect, test} from "@odoo/hoot";
-import {contains, onRpc, patchWithCleanup} from "@web/../tests/web_test_helpers";
+import {contains, onRpc} from "@web/../tests/web_test_helpers";
 import {EventBus} from "@odoo/owl";
 import {PhoneTabs} from "@voiceml_connector/webphone/tabs.esm";
 import {VoiceMLCallButton} from "@voiceml_connector/phone_field/call_button.esm";
 import {Webphone} from "@voiceml_connector/webphone/webphone.esm";
 import {defineMailModels} from "@mail/../tests/mail_test_helpers";
+import {mockLocks} from "./locks.esm";
 import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
 
 describe.current.tags("desktop");
 defineMailModels();
 
-/** Web Locks with one holder; the others wait. */
-function fakeLocks() {
-    let held = false;
-    return {
-        request(name, options, callback) {
-            if (!held) {
-                held = true;
-                return Promise.resolve(callback({name}));
-            }
-            return options.ifAvailable
-                ? Promise.resolve(callback(null))
-                : new Promise(() => undefined);
-        },
-    };
-}
-
 /** Two tabs over one channel: the first has the phone and answers `accept`. */
 function twoTabs(accept) {
-    patchWithCleanup(navigator, {locks: fakeLocks()});
+    mockLocks();
     const ignore = () => undefined;
     const callbacks = {onLeader: ignore, onFollower: ignore, onMessage: ignore};
     const name = `voiceml.test:${Math.random()}`;
@@ -103,7 +88,6 @@ test("only the tab that was asked acts, and its answer outlives its phone", asyn
 
 /** Two Odoo tabs, each with its own page: the first has the phone. */
 async function twoPhones() {
-    patchWithCleanup(navigator, {locks: fakeLocks()});
     onRpc("has_group", () => true);
     onRpc("voiceml.call", "action_click_to_call", ({args}) => {
         expect.step(`callback:${args[0]}`);
@@ -114,12 +98,13 @@ async function twoPhones() {
         expect.step(`browser:${args[0]}`);
         return {ticket: "t".repeat(32), to: args[0], colleague_id: false};
     });
-    const env = Object.assign(Object.create(first.env), {bus: new EventBus()});
-    const second = await mountWithCleanup(Webphone, {env});
+    // A page of its own: its Call button does not reach the first tab's phone
+    const componentEnv = {bus: new EventBus()};
+    const second = await mountWithCleanup(Webphone, {componentEnv});
     await until(() => second.state.away?.status === "registered");
     await mountWithCleanup(VoiceMLCallButton, {
-        env,
-        props: {name: "phone", record: {data: {phone: NUMBER}, resModel: "x"}},
+        componentEnv,
+        props: {number: NUMBER, resModel: "x"},
     });
     return {first, second, transport};
 }
