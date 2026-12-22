@@ -3,7 +3,7 @@ name: Publish translation templates
 on:
   workflow_run:
     workflows: [tests]
-    branches: ["19.0"]
+    branches: ["19.0", "20.0"]
     types: [completed]
 
 permissions:
@@ -16,6 +16,8 @@ jobs:
       github.repository == 'voicetel/voiceml-odoo-connect' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.head_branch == '19.0' ||
+        github.event.workflow_run.head_branch == '20.0') &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
@@ -37,7 +39,12 @@ jobs:
           GIT_PUSH_TOKEN: ${{ secrets.GIT_PUSH_TOKEN }}
           GIT_AUTHOR_NAME: ${{ vars.TRANSLATION_GIT_NAME }}
           GIT_AUTHOR_EMAIL: ${{ vars.TRANSLATION_GIT_EMAIL }}
+          TARGET_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
+          case "$TARGET_BRANCH" in
+            19.0|20.0) ;;
+            *) echo "Refusing unexpected branch: $TARGET_BRANCH" >&2; exit 1 ;;
+          esac
           if git diff --cached --quiet || [[ -z $GIT_PUSH_TOKEN ]]; then
             exit 0
           fi
@@ -48,7 +55,7 @@ jobs:
           echo "::add-mask::$auth"
           url="https://github.com/${GITHUB_REPOSITORY}.git"
           auth_config="http.${url}.extraheader=Authorization: Basic $auth"
-          branch=refs/heads/19.0
+          branch="refs/heads/$TARGET_BRANCH"
           tip=$(git -c "$auth_config" ls-remote --exit-code "$url" "$branch")
           if [[ ${tip%%$'\t'*} != "$(git rev-parse HEAD)" ]]; then
             echo "The branch advanced; a newer run will publish its templates."
