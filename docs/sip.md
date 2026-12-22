@@ -1,5 +1,9 @@
 # SIP
 
+For the VoiceML administrator managing SIP from Odoo, and the integrator using SIP
+domains and extensions. Before: [Configuration](configuration.md). Next:
+[Provider profiles](provider-profiles.md) or [Known limitations](limitations.md).
+
 **VoiceML › Configuration › SIP** shows the account's SIP configuration and changes it
 from Odoo. It is for VoiceML administrators.
 

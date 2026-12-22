@@ -28,6 +28,8 @@ jobs:
         run: python3 scripts/test_stage_translation_templates.py
       - name: Test the unreleased dependency checks
         run: python3 scripts/test_check_unreleased_deps.py
+      - name: Test the documentation single-home checks
+        run: python3 scripts/test_check_docs_single_home.py
       - name: Check unreleased dependencies
         run: python3 scripts/check_unreleased_deps.py requirements.txt test-requirements.txt
   test:
@@ -61,6 +63,9 @@ jobs:
           - 5432:5432
     env:
       "OCA_ENABLE_CHECKLOG_ODOO": "1"
+      # OCA's image points pip at wheelhouse.odoo-community.org, which was unreachable
+      # for hours on 2026-12-22 and failed every test job. Install from PyPI directly.
+      PIP_INDEX_URL: "https://pypi.org/simple"
       # the provider profile the whole suite runs under
       VOICEML_TEST_PROVIDER: ${{ matrix.provider || 'voiceml' }}
     steps:

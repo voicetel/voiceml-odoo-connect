@@ -142,3 +142,11 @@ repos:
         args:
           - --rcfile=.pylintrc-mandatory
         exclude: ^voiceml_relay/
+  - repo: local
+    hooks:
+      - id: docs-single-home
+        name: "Documentation: release notes and test totals have one home"
+        entry: python3 scripts/check_docs_single_home.py
+        language: system
+        always_run: true
+        pass_filenames: false

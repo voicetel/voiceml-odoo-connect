@@ -1,5 +1,8 @@
 # Troubleshooting
 
+For the operator, and for the user with a problem. Before:
+[Configuration](configuration.md). Next: [Known limitations](limitations.md).
+
 Start with the symptom. Each entry gives the likely causes in the order worth checking.
 
 ## Where to look
@@ -994,6 +997,16 @@ The provider spoke the greeting but the relay session failed. In order:
 4. **Session refused.** `start_refused` with any other status: the company's language
    model settings are incomplete, the agent is archived, or the call already has an
    outcome.
+
+### The relay answers 503 on /ws/<id>
+
+The relay refused the WebSocket upgrade on `/ws/<company id>` for one of three reasons:
+it could not reach Odoo (check `RELAY_ODOO_URL`, `RELAY_ODOO_DB` and the network path),
+its session cap (`RELAY_MAX_SESSIONS`) is reached, or too many signature checks are
+waiting. A `429` instead means signature checks came too fast, from one source or in
+total. The probe requests under
+[Check the deployment](installation.md#check-the-deployment) show the expected `403`,
+`404` and `200` answers alongside these codes.
 
 ### The agent answers "I am sorry, something went wrong."
 

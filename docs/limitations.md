@@ -1,5 +1,9 @@
 # Known limitations
 
+For everyone deciding whether to deploy, and for anyone who hits a limit. Before:
+[Configuration](configuration.md). Next: [Troubleshooting](troubleshooting.md). The
+numbers are below.
+
 What the software does not do, and behaviour worth knowing before you depend on it. This
 page describes the current version, 19.0.2.43.0 on the
 [19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.43.0
@@ -13,30 +17,48 @@ providers, under both provider profiles. Live provider verification is complete.
 
 ## The numbers
 
-Every number and timer, each once. Where it is described is linked.
+The limits and timers to plan around, each with a link to where it is described. The
+prose below explains how the behaviour works.
 
-| What                                  | Value                                                                                                                  |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Queue capacity, and the wait          | 1 to 5,000 callers; 5 to 600 seconds                                                                                   |
-| Queue timeout check                   | Every minute                                                                                                           |
-| Parking slots                         | 0 to 20 per company, six by default                                                                                    |
-| A parked call rings its parker back   | Three minutes                                                                                                          |
-| A parking pick-up ticket              | Two minutes                                                                                                            |
-| Conference participants               | Ten, including the host                                                                                                |
-| A room whose host never joins         | Closed after five minutes                                                                                              |
-| A browser invitation to a conference  | Two minutes                                                                                                            |
-| Calls in the panel                    | Two: the call on screen and one other                                                                                  |
-| Hold on Twilio                        | One call per user and company, 15 minutes                                                                              |
-| Colleagues listed, and contacts found | 15; eight                                                                                                              |
-| The number card's history             | Twelve calls and texts, six related models                                                                             |
-| The Activities tab                    | 50 activities                                                                                                          |
-| Conversations                         | 30, of 50 texts each, from the latest 500 texts                                                                        |
-| A text                                | 1,600 characters                                                                                                       |
-| Pictures and files in a message       | Ten files, 5 MB in total, either direction                                                                             |
-| Recorded-call analysis                | Seven days old at most; 25 MB; four attempts; 100,000-character transcript; 8,000-character summary; two calls per run |
-| An agent's turn                       | 120 seconds; the summary 15 seconds, then 60 seconds to deliver                                                        |
-| The browser phone's access token      | One hour                                                                                                               |
-| The relay's stop                      | 120 seconds to stop, with transcripts delivered                                                                        |
+| What                                            | Value                                                                                                                  | Where described                                                    |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Queue capacity, and the wait                    | 1 to 5,000 callers; 5 to 600 seconds                                                                                   | [Out of scope by design](#out-of-scope-by-design)                  |
+| Queue timeout check                             | Every minute                                                                                                           | [Out of scope by design](#out-of-scope-by-design)                  |
+| Ring group members                              | At most ten                                                                                                            | [Out of scope by design](#out-of-scope-by-design)                  |
+| Business hours in a number's schedule           | Seven open/close pairs (one per weekday), in one timezone                                                              | [Out of scope by design](#out-of-scope-by-design)                  |
+| An extension of digits                          | At most 6 digits                                                                                                       | [Out of scope by design](#out-of-scope-by-design)                  |
+| A SIP user name                                 | 1 to 32 characters                                                                                                     | [Credential lists](sip.md#credential-lists)                        |
+| Scheduled SIP configuration load                | Off by default; every hour or every day (checked hourly)                                                               | [SIP schedule](sip.md#how-it-stays-in-step-with-the-provider)      |
+| Parking slots                                   | 0 to 20 per company, six by default                                                                                    | [Calls](#calls)                                                    |
+| A parked call rings its parker back             | Three minutes                                                                                                          | [Calls](#calls)                                                    |
+| A parking pick-up ticket                        | Two minutes                                                                                                            | [Calls](#calls)                                                    |
+| Conference participants                         | Ten, including the host                                                                                                | [Calls](#calls)                                                    |
+| A room whose host never joins                   | Closed after five minutes, by a check that runs every minute                                                           | [Calls](#calls)                                                    |
+| A browser invitation to a conference            | Two minutes                                                                                                            | [Calls](#calls)                                                    |
+| Calls in the panel                              | Two: the call on screen and one other                                                                                  | [Calls](#calls)                                                    |
+| Hold on Twilio                                  | One call per user and company, 15 minutes                                                                              | [Calls](#calls)                                                    |
+| Colleagues listed, and contacts found           | 15 colleagues; eight contacts                                                                                          | [The dial field](browser-phone.md#the-dial-field)                  |
+| Favourites per browser                          | Up to 50 stored                                                                                                        | [Calls](#calls)                                                    |
+| On a call presence window                       | Four hours since the call was logged                                                                                   | [Calls](#calls)                                                    |
+| Do Not Disturb from the button, and by RPC      | One hour from the button; 1 to 1,440 minutes by RPC                                                                    | [Do Not Disturb](browser-phone.md#do-not-disturb)                  |
+| The number card's history                       | Twelve calls and texts, six related models                                                                             | [Calls](#calls)                                                    |
+| The Activities tab                              | 50 activities                                                                                                          | [Calls](#calls)                                                    |
+| Conversations                                   | 30, of 50 texts each, from the latest 500 texts                                                                        | [SMS](#sms)                                                        |
+| A text sent from the panel                      | 1,600 characters                                                                                                       | [SMS](#sms)                                                        |
+| Pictures and files in a message                 | Ten files, 5 MB in total, either direction                                                                             | [SMS](#sms)                                                        |
+| In-call message between two browsers            | At most 1,000 characters; longer ones not passed on                                                                    | [In-call messages](browser-phone.md#in-call-messages-and-pictures) |
+| A call logged by hand                           | 0 to 600 minutes; note cut to 2,000 characters                                                                         | [Logging a call by hand](browser-phone.md#logging-a-call-by-hand)  |
+| Recorded-call analysis                          | Seven days old at most; 25 MB; four attempts; 100,000-character transcript; 8,000-character summary; two calls per run | [Calls](#calls)                                                    |
+| Recording and Listen size limit                 | 50 MiB (52,428,800 bytes) by default                                                                                   | [Recordings and prices](#recordings-and-prices)                    |
+| An agent's turn                                 | 120 seconds                                                                                                            | [AI agents](#ai-agents)                                            |
+| Agent tool calls and rounds                     | Four tool calls per reply; three tool rounds per turn                                                                  | [AI agents](#ai-agents)                                            |
+| An agent's summary and delivery to Odoo         | 15 seconds for the summary, then 60 seconds to deliver                                                                 | [Relay](#relay)                                                    |
+| The browser phone's access token                | One hour                                                                                                               | [Registration](browser-phone.md#registration)                      |
+| Webhook request body                            | At most 64 KiB (65,536 bytes); a larger body gets `413`                                                                | [Administration](#administration)                                  |
+| Webhook form fields                             | First 100 fields; values cut to 1,600 characters (20,000 for `TranscriptionText`)                                      | [Administration](#administration)                                  |
+| Relay queued caller events per session          | 64 waiting; further ones dropped and logged                                                                            | [Relay](#relay)                                                    |
+| The relay's drain and Odoo client close on stop | Up to 100 seconds to drain (transcripts best effort), then up to 5 seconds to close Odoo                               | [Operating it](relay.md#operating-it)                              |
+| The relay's recommended container stop timeout  | 120 seconds                                                                                                            | [Operating it](relay.md#operating-it)                              |
 
 ## Out of scope by design
 
@@ -59,7 +81,7 @@ Every number and timer, each once. Where it is described is linked.
   reached through a number routed to them, a menu option, a ring group, an agent's
   transfer, or a colleague's call or transfer from the browser phone; on VoiceML their
   preferred extension rings too.
-- **Inbound queues are bounded.** A queue holds 1 to 5000 callers and waits 5 to 600
+- **Inbound queues are bounded.** A queue holds 1 to 5,000 callers and waits 5 to 600
   seconds. Full queues, inactive queues and queues with no reachable agent take the
   optional fallback user or a goodbye. An agent picks up the caller they chose from the
   **Queues** tab, and the first agent to pick up gets the call; a pick-up needs a free
@@ -144,9 +166,9 @@ Every number and timer, each once. Where it is described is linked.
   a redirected call. A blind transfer of a held call does the same.
 - **Conferencing is host-controlled.** A room holds at most ten participants. The host's
   departure ends it; a guest's does not. Participant controls and audio stay in the tab
-  with the phone. A host who never confirms a join is cleaned up after five minutes, and
-  an ignored browser invitation expires after two minutes. See
-  [Conferencing](browser-phone.md#conferencing).
+  with the phone. A host who never confirms a join is cleaned up by a check that runs
+  every minute once five minutes have passed, and an ignored browser invitation expires
+  after two minutes. See [Conferencing](browser-phone.md#conferencing).
 - **Call parking.** A company has at most 20 slots, six by default. Only the call on
   screen can be parked, and a call is picked up only while no call is on screen. A
   parked call waits three minutes, then rings the user who parked it as any call to
@@ -260,8 +282,11 @@ Every number and timer, each once. Where it is described is linked.
   are counted separately. The call then offers **Listen**, which works only while the
   provider keeps the file.
 - **The size limit is checked after downloading**, so a very large file is fetched
-  before it is discarded. **Listen** has the same limit and the same order: the file is
-  fetched whole, then refused with `413` if it is too large.
+  before it is discarded. It defaults to 50 MiB (52,428,800 bytes), set by the
+  `voiceml_connector.max_recording_bytes` system parameter (see
+  [System parameters](configuration.md#13-system-parameters)). **Listen** has the same
+  limit and the same order: the file is fetched whole, then refused with `413` if it is
+  too large.
 - **Listen does not stream.** Odoo holds the whole file in memory before it sends it.
 - **Prices are polled at most 12 times** per call, and a call that ended more than seven
   days ago without a price is given up.
@@ -269,6 +294,10 @@ Every number and timer, each once. Where it is described is linked.
 
 ## SMS
 
+- **A text from the panel has at most 1,600 characters.** A longer text is refused. This
+  cap applies to texts sent from the browser panel, not to Odoo's SMS composer: composer
+  texts follow Odoo's SMS framework and go as one REST request per recipient (see
+  [Sending](sms.md#sending)).
 - **Outbound pictures are bounded and capability-checked.** A picture message (MMS)
   carries at most ten supported files totalling 5 MB and needs a sending number whose
   provider capabilities report MMS. Composer and panel MMS are queued so attachments and
@@ -373,3 +402,8 @@ no browser phone and **Call** places a click-to-call by callback. See
   signing key and a TwiML App are entered, **Browser Phone** is switched on and **Route
   Browser Calls to Odoo** is pressed; until then users have click-to-call by callback.
 - **One account per company**, and one company per account.
+- **Webhook bodies and fields are bounded.** A body over 64 KiB (65,536 bytes) is
+  refused with `413` before its signature is checked. After signature verification,
+  handlers receive at most the first 100 fields whose names match
+  `^[A-Za-z][A-Za-z0-9]{0,40}$`, with each value cut to 1,600 characters (20,000 for
+  `TranscriptionText`).

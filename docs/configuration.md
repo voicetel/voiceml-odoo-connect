@@ -1,5 +1,9 @@
 # Configuration
 
+For the administrator setting up a company. Before: [Installation](installation.md) or
+[Getting started](getting-started.md). Next: [Upgrading](upgrading.md) or
+[Security model](security.md).
+
 Everything is configured per company. The order below is the order that works on a new
 installation.
 
@@ -335,7 +339,7 @@ Before you start: Odoo answers on `https://` (see
 [Make Odoo reachable](installation.md#make-odoo-reachable)); on a Twilio company the
 `voiceml_twilio_phone` add-on is installed; and every user who will place calls has a
 caller ID, either their own validated **Outgoing Caller ID** or the company's default
-(see [Caller IDs](#5-caller-ids)). For the network, see below.
+(see [Caller IDs](#5-caller-ids)). For the network, see [Network](#network).
 
 1. **Give each user the group.** Under **Settings › Users**, open the user and set
    **VoiceML** to **User**. Without it the phone icon does not appear for them, and they
@@ -353,7 +357,10 @@ caller ID, either their own validated **Outgoing Caller ID** or the company's de
    Browser Phone** in each company where the browser should ring, alongside or instead
    of their **VoiceML Phone**. This takes a VoiceML administrator who may edit users.
 6. **The user reloads Odoo**, allows the microphone and opens the panel. Check that the
-   icon shows **Ready**, and that **Check calls** in the audio view passes.
+   panel's status line shows **Ready**. Open the audio view (sliders button, tooltip
+   "Audio devices and phone checks"), and under **Call check** press **Check calls** to
+   run it and see it pass. **Check calls** is shown on both providers once the phone is
+   signed in and not in Practice.
 7. **Place two calls**: one to a colleague by name, one to an outside number. Check that
    both appear under **VoiceML › Calls**, with a final status and a duration.
 
@@ -381,19 +388,11 @@ browser phone: _company_" on the account and fills the field. It needs an `https
 base URL ("Odoo's base URL must use https."). Press it again after the base URL changes,
 and after upgrading to 19.0.2.2.0.
 
-To set up the browser phone for a company:
-
-1. Create a signing key on the company's account and copy its SID and secret.
-2. Enter them, switch on **Browser Phone**, and enter the **TwiML App SID**, or leave it
-   empty to have one created.
-3. Press **Route Browser Calls to Odoo**.
-4. Give users a caller ID: their own validated **Outgoing Caller ID** of the company, or
-   the company's default caller ID (see [Caller IDs](#5-caller-ids)). Odoo checks it on
-   every call. Without one, a call is refused with "Sync a number, choose a caller ID
-   and use an https base URL first."
-5. On a Twilio company, install **VoiceML Twilio Browser Phone**
-   (`voiceml_twilio_phone`) as well. Without it the panel says "The browser phone is not
-   set up." and **Call** places a click-to-call by callback.
+To set up the browser phone for a company, follow
+[Setting it up, in order](#setting-it-up-in-order). Without a caller ID a call is
+refused with "Sync a number, choose a caller ID and use an https base URL first." On a
+Twilio company, without `voiceml_twilio_phone` the panel says "The browser phone is not
+set up." and **Call** places a click-to-call by callback.
 
 The phone icon appears for every internal user with the VoiceML / User group. The phone
 signs in once the company's browser phone is switched on and complete and Odoo's base
@@ -547,6 +546,12 @@ it, so the user's phone keeps ringing.
   hosts no TURN relay: a network that blocks outbound UDP has signalling but no audio.
 - **On Twilio**, Twilio's SDK uses Twilio's own endpoints; see Twilio's network
   connectivity documentation.
+- **STUN on VoiceML.** Browsers discover their public address through two default STUN
+  servers, `stun.l.google.com` (UDP port `19302`) and `stun.cloudflare.com` (UDP port
+  `3478`), which egress firewalls must allow alongside outbound UDP media. Odoo passes
+  no `iceServers` override, so they are the SDK's own defaults. See
+  [Browser phone network](browser-phone.md#network) for what they reveal and how they
+  behave.
 
 ### After an upgrade
 

@@ -1,5 +1,9 @@
 # Call routing
 
+For the administrator designing a number's route, and the developer tracing a call.
+Before: [Configuration](configuration.md). Next: [Webhook reference](webhooks.md) and
+[Data model](data-model.md).
+
 This page follows each kind of call from the first webhook to the last. The exact inputs
 and outputs of every route are in the [Webhook reference](webhooks.md).
 
