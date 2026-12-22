@@ -58,6 +58,7 @@ class _Resources(HTMLParser):
         self.resources = []
         self.links = []
         self.styles = []
+        self.text = []
         self._in_style = False
 
     def handle_starttag(self, tag, attrs):
@@ -84,6 +85,8 @@ class _Resources(HTMLParser):
     def handle_data(self, data):
         if self._in_style:
             self.styles.append(data)
+        else:
+            self.text.append(data)
 
 
 def _check_css(test, base, text, targets):
@@ -137,6 +140,34 @@ def _check_description(test, module):
     return targets
 
 
+def _check_sanitised(test, module):
+    """The store keeps the body: no style block, and it invalidates outside links."""
+    with open(
+        os.path.join(_description(module), "index.html"), encoding="utf-8"
+    ) as stream:
+        parser = _Resources()
+        parser.feed(stream.read())
+    test.assertFalse(
+        "".join(parser.styles).strip(),
+        f"{module}: the store drops <style>; use classes and style attributes",
+    )
+    text = " ".join("".join(parser.text).split())
+    for link in parser.links:
+        parts = urlsplit(link)
+        if parts.scheme not in ("http", "https"):
+            continue
+        address = link.split("://", 1)[1]
+        test.assertIn(
+            address, text, f"{module}: {link} is not written out beside its link"
+        )
+    packages = (_manifest(module).get("external_dependencies") or {}).get("python")
+    for package in packages or ():
+        test.assertIn(
+            package, text, f"{module}: the page does not name the package {package}"
+        )
+    test.assertNotIn("requirements.txt", text, f"{module}: not in a store download")
+
+
 def _check_manifest(test, module):
     manifest = _manifest(module)
     root = _root(module)
@@ -176,6 +207,10 @@ class TestStoreMetadata(TransactionCase):
     def test_static_description_resources(self):
         for module in MODULES:
             _check_description(self, module)
+
+    def test_description_survives_the_store(self):
+        for module in MODULES:
+            _check_sanitised(self, module)
 
 
 @tagged("post_install", "-at_install")
