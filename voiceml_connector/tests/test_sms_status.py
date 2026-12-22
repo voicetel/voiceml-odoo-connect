@@ -78,6 +78,18 @@ class TestSmsStatus(VoiceMLHttpCase):
         tracker = self.env["sms.tracker"].search([("sms_uuid", "=", uuid)])
         return f"/voiceml/webhook/sms-status/{uuid}", notification, tracker
 
+    def test_status_rejects_sid_trailing_newline(self):
+        path, notification, tracker = self.send()
+        message_sid, tracker.voiceml_sid = tracker.voiceml_sid, False
+        receipt = {"MessageSid": message_sid + "\n", "MessageStatus": "delivered"}
+        self.post(path, receipt)
+        self.assertFalse(tracker.voiceml_sid, "not stored as the message's SID")
+        self.assertNotEqual(tracker.voiceml_status, "delivered")
+        self.post(path, {**receipt, "MessageSid": message_sid})
+        self.assertEqual(
+            (tracker.voiceml_sid, tracker.voiceml_status), (message_sid, "delivered")
+        )
+
     def test_status_state_machine_is_monotonic(self):
         # Cancellation overrides every nonterminal state, not delivered.
         for initial in ("ready", "process", "pending"):

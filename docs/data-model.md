@@ -298,7 +298,10 @@ system administrators have access to the model, within their companies. See
 | `is_check`          | Boolean                           | Call Check: a test call that plays Odoo's own message and rings nobody                                                   |
 | `video`             | Boolean                           | Video Call: the two browsers exchange the media directly                                                                 |
 
-Rows older than a day are deleted when a new ticket is issued.
+Tickets that were never used and the rows of finished calls are deleted a day after they
+were made, when a new ticket is issued. A call in progress keeps its row; a row still in
+a live state after two days was left by a final event that never arrived, and is deleted
+too.
 
 ## `voiceml.queue`: inbound queues
 

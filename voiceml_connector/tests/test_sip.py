@@ -221,6 +221,7 @@ class TestSipDomains(SipCase):
         Domain = self.env["voiceml.sip.domain"]
         for values in (
             {"domain_name": "Not A Host"},
+            {"domain_name": "a.example.com\n"},
             {"domain_name": "a.example.com", "voice_url": "ftp://example.com"},
         ):
             with self.assertRaises(ValidationError), self.env.cr.savepoint():

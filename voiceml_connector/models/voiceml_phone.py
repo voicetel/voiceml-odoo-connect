@@ -33,6 +33,8 @@ _logger = logging.getLogger(__name__)
 
 TICKET_TTL = timedelta(minutes=2)
 KEEP = timedelta(days=1)
+# longer than any call can last: a row whose final event never came goes then
+KEEP_LIVE = timedelta(days=2)
 # how long a held party waits before it is let go
 MAX_HOLD = timedelta(minutes=15)
 # how long a parked party waits before it rings the user who parked it
@@ -134,6 +136,26 @@ class VoiceMLPhoneCall(models.Model):
     # tickets
 
     @api.model
+    def _drop_stale(self):
+        """Drop the tickets that were never used and the rows of finished calls.
+
+        A call that is still going on keeps its row beyond ``KEEP``: hold,
+        transfer, parking and the conference all look it up. Past ``KEEP_LIVE``
+        no call is still going on, and its row was left behind by a final
+        event that never came.
+        """
+        now = fields.Datetime.now()
+        self.search(
+            [
+                "|",
+                ("create_date", "<", now - KEEP_LIVE),
+                "&",
+                ("create_date", "<", now - KEEP),
+                ("state", "in", ("ticket", "done")),
+            ]
+        ).unlink()
+
+    @api.model
     def _issue(
         self,
         company,
@@ -145,8 +167,7 @@ class VoiceMLPhoneCall(models.Model):
         video=False,
         extension=None,
     ):
-        # tickets that were never used, and rows of finished calls, go first
-        self.search([("create_date", "<", fields.Datetime.now() - KEEP)]).unlink()
+        self._drop_stale()
         ticket = secrets.token_urlsafe(24)
         if extension:
             remote = extension.username
@@ -178,7 +199,7 @@ class VoiceMLPhoneCall(models.Model):
     @api.model
     def _issue_check(self, company, user):
         """A ticket for the call check. It names no number and nobody to ring."""
-        self.search([("create_date", "<", fields.Datetime.now() - KEEP)]).unlink()
+        self._drop_stale()
         ticket = secrets.token_urlsafe(24)
         self.create(
             {
@@ -785,6 +806,21 @@ class VoiceMLPhoneCall(models.Model):
 
     def _hold(self, sdk):
         self.ensure_one()
+        # One call on hold per user. Two of their live calls put on hold at
+        # once, from two tabs, would each find none: every live call of the
+        # user is locked first. The second request then fails here, or meets
+        # the first one's change and starts again, and finds the call on hold.
+        live = self | self.search(
+            [
+                ("user_id", "=", self.user_id.id),
+                ("company_id", "=", self.company_id.id),
+                ("state", "=", "active"),
+            ]
+        )
+        if live.try_lock_for_update() != live:
+            # the user's own action, not a webhook the provider sends again:
+            # an error the panel shows as it is
+            raise UserError(self.env._("Your calls are busy. Try again in a moment."))
         if self._held_for(self.user_id, self.company_id):
             raise UserError(self.env._("You already have a call on hold."))
         signed = self.company_id._voiceml_signed_url
@@ -941,7 +977,9 @@ class VoiceMLPhoneCall(models.Model):
             raise UserError(self.env._("Nobody is parked in this slot."))
         locked = row.try_lock_for_update()
         if not locked:
-            raise LockError("The parked call is busy; retry the pickup.")
+            # asked from the panel, not by the provider: a plain refusal, for
+            # the web client shows a lock error as a server error
+            raise UserError(self.env._("Someone else is picking up this call."))
         if locked.ticket and locked._fresh() and locked.user_id != user:
             raise UserError(self.env._("Someone else is picking up this call."))
         locked.user_id = user
@@ -983,8 +1021,9 @@ class VoiceMLPhoneCall(models.Model):
                     [
                         ("share", "=", False),
                         ("company_ids", "in", company.id),
+                        # an administrator has the group by implication
                         (
-                            "group_ids",
+                            "all_group_ids",
                             "in",
                             self.env.ref("voiceml_connector.group_voiceml_user").id,
                         ),

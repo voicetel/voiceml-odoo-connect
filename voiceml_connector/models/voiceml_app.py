@@ -55,7 +55,7 @@ class VoiceMLApp(models.Model):
             model = app.method_model_id.model
             if (
                 not model
-                or not ROUTE_METHOD.match(name)
+                or not ROUTE_METHOD.fullmatch(name)
                 or not callable(getattr(self.env[model], name, None))
             ):
                 raise ValidationError(
