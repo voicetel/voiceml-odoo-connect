@@ -1,6 +1,6 @@
 import json
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -8,11 +8,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import httpx
 from voiceml.webhooks import compute_signature
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import mute_logger, new_test_user, tagged
 
 from ..models.voiceml_agent import TOOL_SCHEMAS
+from ..models.voiceml_relay import LEASE_GRACE, SESSION_KEY
 from ..tools import profile
 from .common import (
     API_KEY,
@@ -28,6 +29,7 @@ ACTIVE = profile.PROFILES[PROVIDER]
 CALLER = "+15005550100"
 LINE = "+15005550006"
 RELAY = "wss://relay.example.com"
+FIRST, SECOND = "a" * 32, "b" * 32  # two relay sessions
 DUE = f"{datetime.now().year + 1}-12-25"  # always in the future
 UTC = ZoneInfo("UTC")
 TOOLS = (
@@ -114,8 +116,12 @@ class AgentSetup:
         )
         cls.relay_user = cls.env.ref("voiceml_connector.user_voiceml_relay")
 
-    def relay(self):
-        return self.env["voiceml.call"].with_user(self.relay_user)
+    def relay(self, session=None):
+        """The relay's calls: of the session it names, or of a relay naming none."""
+        relay = self.env["voiceml.call"].with_user(self.relay_user)
+        if session is None:
+            return relay
+        return relay.with_context(**{SESSION_KEY: session})
 
     def agent_call(self, n=1, **values):
         return self.env["voiceml.call"].create(
@@ -128,9 +134,10 @@ class AgentSetup:
             }
         )
 
-    def tool(self, name, args, call_sid=None):
+    def tool(self, name, args, call_sid=None, session=None):
         """Run one tool as the relay on the agent call ``n``."""
-        return self.relay().voiceml_relay_tool(call_sid or sid("CA", 1), name, args)
+        relay = self.relay(session)
+        return relay.voiceml_relay_tool(call_sid or sid("CA", 1), name, args)
 
     def consent(self, **values):
         self.partner.write({**CONSENT, "voiceml_ai_consent_revoked": False, **values})
@@ -519,6 +526,15 @@ class TestAgents(AgentSetup, VoiceMLCase):
             )
         self.assertFalse(requests, "a person and a non-agent call are left alone")
         self.assertFalse(human.agent_outcome)
+        # a session that was only disconnected has not said how the call ended
+        dropped = self.agent_call(
+            25, direction="outbound", agent_outcome="disconnected"
+        )
+        with self.mock_api(handler) as requests:
+            dropped._voiceml_status(
+                {"CallStatus": "in-progress", "AnsweredBy": "machine_start"}
+            )
+        self.assertEqual((dropped.agent_outcome, len(requests)), ("machine", 1))
         broken = self.agent_call(24, direction="outbound")
         with (
             self.mock_api(lambda request: json_response({"message": "down"}, 500)),
@@ -726,6 +742,18 @@ class TestAgentWebhooks(AgentSetup, VoiceMLHttpCase):
         self.assertEqual(call.agent_outcome, "error", "a failed session is logged")
         self.call(path, **{**handoff, "HandoffData": ""})
         self.assertEqual(call.agent_outcome, "error", "set once")
+        # the relay saw its socket go; the provider then says the session failed
+        call.agent_outcome = "disconnected"
+        self.call(path, **{**handoff, "HandoffData": ""})
+        self.assertEqual(call.agent_outcome, "disconnected", "ended is no verdict")
+        with self.assertLogs(
+            "odoo.addons.voiceml_connector.controllers.main", "WARNING"
+        ):
+            self.call(path, **failed)
+        self.assertEqual(call.agent_outcome, "error")
+        call.agent_outcome = "hangup"
+        self.call(path, **failed)
+        self.assertEqual(call.agent_outcome, "hangup", "a final outcome stands")
 
     def test_agent_done_for_another_agents_call(self):
         """A done webhook touches only a call of its own, active agent."""
@@ -870,6 +898,7 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
             },
         )
         self.assertEqual(start["profile"], ACTIVE)
+        self.assertNotIn("session", start, "a relay that names none holds no lease")
         self.agent.record_call = True
         recordings = []
 
@@ -1224,11 +1253,267 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         self.assertFalse(silent.transcript or silent.summary)
         self.assertEqual(silent.agent_outcome, "error")
 
+    def start(self, session=None, n=1):
+        return self.relay(session).voiceml_relay_start(sid("CA", n), self.company.id)
+
+    def finish(self, session, transcript, summary, outcome, n=1):
+        return self.relay(session).voiceml_relay_finish(
+            sid("CA", n), transcript, summary, outcome
+        )
+
+    def result(self, call):
+        return (call.transcript, call.summary, call.agent_outcome)
+
+    @contextmanager
+    def meanwhile(self, call, **columns):
+        """What another request commits while this one waits for the call's row.
+
+        Two connections cannot race inside one test transaction. The wait is
+        played instead: once the row lock is taken, the row is changed in SQL,
+        behind the cache, as a request that held the lock before would have
+        left it. The relay method must then decide on those values.
+        """
+        model = type(self.env["voiceml.call"])
+        lock = model._voiceml_relay_lock
+        names = ", ".join(f"{name} = %s" for name in columns)
+
+        def locked(record):
+            lock(record)
+            record.env.cr.execute(  # pylint: disable=sql-injection
+                f"UPDATE voiceml_call SET {names} WHERE id = %s",
+                [*columns.values(), call.id],
+            )
+
+        self.env.flush_all()  # each request is a transaction: nothing is pending
+        # the values a request would have read before it waited
+        stale = {name: call[name] for name in columns}
+        self.assertNotEqual(stale, columns)
+        with patch.object(model, "_voiceml_relay_lock", locked):
+            yield
+
+    def test_one_session_holds_the_call(self):
+        call = self.agent_call()
+        self.agent.max_duration = 60
+        with self.mock_api(no_provider_call):
+            start = self.start(FIRST)
+        self.assertEqual(start["session"], FIRST)
+        self.assertEqual(call.relay_session, FIRST)
+        life = timedelta(seconds=60 + LEASE_GRACE)
+        self.assertAlmostEqual(
+            call.relay_lease_until,
+            fields.Datetime.now() + life,
+            delta=timedelta(seconds=10),
+        )
+        # no other session while that one lives, named or not
+        for other in (SECOND, None):
+            with self.subTest(other=other):
+                with self.assertRaisesRegex(UserError, "Another relay session"):
+                    self.start(other)
+                with self.assertRaisesRegex(UserError, "does not hold"):
+                    self.relay(other).voiceml_relay_tool(sid("CA", 1), "end_call", {})
+        self.assertEqual(call.relay_session, FIRST)
+        # the same session asking again is given the same answer
+        self.assertEqual(self.start(FIRST), start)
+        self.assertEqual(
+            self.relay(FIRST).voiceml_relay_tool(sid("CA", 1), "end_call", {}),
+            {"action": "hangup"},
+        )
+        for bad in ("", "short", 5, ["a" * 32], "a" * 65, "a" * 31 + "!"):
+            relay = self.relay(bad)
+            for method, args in (
+                ("voiceml_relay_start", (sid("CA", 1), self.company.id)),
+                ("voiceml_relay_tool", (sid("CA", 1), "end_call", {})),
+                ("voiceml_relay_finish", (sid("CA", 1), "", "", "completed")),
+            ):
+                with self.subTest(bad=bad, method=method):
+                    with self.assertRaisesRegex(UserError, "Invalid relay session"):
+                        getattr(relay, method)(*args)
+        self.assertFalse(call.relay_finished_at)
+
+    def test_first_finish_of_the_holder_wins(self):
+        call = self.agent_call()
+        self.start(FIRST)
+        # neither another session nor a relay naming none delivers for this one
+        for other in (SECOND, None):
+            self.assertTrue(self.finish(other, "theirs", "theirs", "error"))
+            self.assertEqual(self.result(call), (False, False, False))
+        self.assertTrue(call.relay_lease_until and not call.relay_finished_at)
+        self.assertTrue(self.finish(FIRST, "Caller: hello", "Short.", "completed"))
+        self.assertEqual(self.result(call), ("Caller: hello", "Short.", "completed"))
+        self.assertTrue(call.relay_finished_at)
+        self.assertEqual((call.relay_session, call.relay_lease_until), (FIRST, False))
+        # a repeated delivery, even with other words, changes nothing
+        finished = call.relay_finished_at
+        for session in (FIRST, SECOND, None):
+            self.assertTrue(self.finish(session, "other", "other", "error"))
+        self.assertEqual(self.result(call), ("Caller: hello", "Short.", "completed"))
+        self.assertEqual(call.relay_finished_at, finished)
+        with self.assertRaisesRegex(UserError, "Unknown agent call"):
+            self.start(SECOND)
+
+    def test_disconnected_session_can_be_followed(self):
+        call = self.agent_call(status="in-progress")
+        self.start(FIRST)
+        self.finish(FIRST, "Caller: one", "First part.", "disconnected")
+        self.assertEqual(call.agent_outcome, "disconnected")
+        self.assertFalse(call.relay_lease_until)
+        # its result is in: that session neither starts again nor runs a tool
+        with self.assertRaisesRegex(UserError, "cannot start"):
+            self.start(FIRST)
+        with self.assertRaisesRegex(UserError, "does not hold"):
+            self.relay(FIRST).voiceml_relay_tool(sid("CA", 1), "end_call", {})
+        # the provider connects again while the call goes on
+        self.assertEqual(self.start(SECOND)["session"], SECOND)
+        self.assertEqual(call.relay_session, SECOND)
+        self.tool("find_contact", {}, session=SECOND)
+        self.finish(FIRST, "late", "late", "error")
+        self.assertEqual(
+            self.result(call), ("Caller: one", "First part.", "disconnected")
+        )
+        self.finish(SECOND, "Caller: two", "Second part.", "hangup")
+        self.assertEqual(
+            self.result(call),
+            ("Caller: one\nCaller: two", "First part.\nSecond part.", "hangup"),
+        )
+        with self.assertRaisesRegex(UserError, "Unknown agent call"):
+            self.start("c" * 32)
+        # what is added to stays within what one delivery may be
+        long = self.agent_call(2)
+        self.start(FIRST, 2)
+        self.finish(FIRST, "x" * 200000, "y" * 10000, "disconnected", 2)
+        self.start(SECOND, 2)
+        self.finish(SECOND, "end", "end", "disconnected", 2)
+        self.assertEqual((len(long.transcript), len(long.summary)), (200000, 10000))
+        self.assertTrue(long.transcript.endswith("x\nend"))
+        self.assertEqual(long.agent_outcome, "disconnected")
+        # no session follows on a call that has ended meanwhile
+        long.status = "completed"
+        with self.assertRaisesRegex(UserError, "Unknown agent call"):
+            self.start("c" * 32, 2)
+        # an outcome the provider reported stands over a disconnected session's
+        machine = self.agent_call(3)
+        self.start(FIRST, 3)
+        machine.agent_outcome = "machine"
+        self.finish(FIRST, "t", "s", "disconnected", 3)
+        self.assertEqual(self.result(machine), ("t", "s", "machine"))
+
+    def test_lease_runs_out(self):
+        call = self.agent_call()
+        self.start(FIRST)
+        past = fields.Datetime.now() - timedelta(seconds=1)
+        call.relay_lease_until = past  # the relay died with the call
+        self.assertEqual(self.start(SECOND)["session"], SECOND)
+        self.assertEqual(call.relay_session, SECOND)
+        self.assertGreater(call.relay_lease_until, fields.Datetime.now())
+        # the session that lost the call runs no tool and delivers nothing
+        with self.assertRaisesRegex(UserError, "does not hold"):
+            self.tool("end_call", {}, session=FIRST)
+        self.assertTrue(self.finish(FIRST, "late", "late", "error"))
+        self.assertEqual(self.result(call), (False, False, False))
+        # nobody took the call from the second: it acts past its lease
+        call.relay_lease_until = past
+        self.assertEqual(
+            self.tool("end_call", {}, session=SECOND), {"action": "hangup"}
+        )
+        self.finish(SECOND, "Caller: hello", "", "idle")
+        self.assertEqual(
+            (call.transcript, call.agent_outcome), ("Caller: hello", "idle")
+        )
+
+    def test_relay_without_sessions_beside_one_with(self):
+        """Relays of both kinds behind one address, while they are replaced."""
+        call = self.agent_call(status="in-progress")
+        self.start(FIRST)
+        call.relay_lease_until = fields.Datetime.now() - timedelta(seconds=1)
+        # the call is free again: a relay naming no session takes it, as it did
+        self.assertNotIn("session", self.start())
+        self.assertFalse(call.relay_session or call.relay_lease_until)
+        with self.assertRaisesRegex(UserError, "does not hold"):
+            self.tool("end_call", {}, session=FIRST)
+        self.assertEqual(self.tool("end_call", {}), {"action": "hangup"})
+        self.start()  # and starts again, as it could
+        self.finish(None, "Caller: hello", "Short.", "completed")
+        self.assertEqual(self.result(call), ("Caller: hello", "Short.", "completed"))
+        # after a named session was disconnected, an unnamed one may follow
+        other = self.agent_call(2, status="in-progress")
+        self.start(FIRST, 2)
+        self.finish(FIRST, "Caller: one", "", "disconnected", 2)
+        self.start(None, 2)
+        self.assertFalse(other.relay_session)
+        self.assertEqual(self.tool("end_call", {}, sid("CA", 2)), {"action": "hangup"})
+
+    def test_start_decides_on_what_the_lock_waited_for(self):
+        call = self.agent_call()
+        self.agent.record_call = True
+        until = fields.Datetime.now() + timedelta(minutes=5)
+        # another session was given the call while this start waited
+        with (
+            self.meanwhile(call, relay_session=FIRST, relay_lease_until=until),
+            self.mock_api(no_provider_call),
+            self.assertRaisesRegex(UserError, "Another relay session"),
+        ):
+            self.start(SECOND)
+        call.invalidate_recordset()
+        self.assertEqual(call.relay_session, FIRST)
+        self.assertFalse(call.recording_requested)
+
+    def test_recording_is_asked_for_once(self):
+        self.agent.record_call = True
+        # two starts of a relay naming no session: the first asked meanwhile
+        call = self.agent_call()
+        with (
+            self.meanwhile(call, recording_requested=True),
+            self.mock_api(no_provider_call),
+        ):
+            self.start()
+        # and the same session starting twice
+        named = self.agent_call(2)
+
+        def handler(request):
+            return json_response({"sid": sid("RE", 5), "status": "in-progress"})
+
+        with self.mock_api(handler) as requests:
+            self.start(FIRST, 2)
+            self.start(FIRST, 2)
+        self.assertEqual(len(requests), 1)
+        self.assertTrue(named.recording_requested)
+
+    def test_finish_decides_on_what_the_lock_waited_for(self):
+        now = fields.Datetime.now()
+        # a relay naming no session: its first delivery came in meanwhile
+        call = self.agent_call(status="completed")
+        first = {"transcript": "first", "summary": "first", "agent_outcome": "hangup"}
+        with self.meanwhile(call, relay_finished_at=now, **first):
+            self.assertTrue(self.finish(None, "second", "second", "error"))
+        call.invalidate_recordset()
+        self.assertEqual(self.result(call), ("first", "first", "hangup"))
+        # the session that holds the call: its first delivery came in meanwhile
+        held = self.agent_call(2)
+        self.start(FIRST, 2)
+        with self.meanwhile(
+            held, relay_finished_at=now, relay_lease_until=None, **first
+        ):
+            self.assertTrue(self.finish(FIRST, "second", "second", "error", 2))
+        held.invalidate_recordset()
+        self.assertEqual(self.result(held), ("first", "first", "hangup"))
+
+    def test_session_fields_are_the_system_administrators(self):
+        admin = new_test_user(
+            self.env,
+            "vml_lease_admin",
+            groups="base.group_user,voiceml_connector.group_voiceml_admin",
+        )
+        for user in (self.user, admin):
+            known = self.env["voiceml.call"].with_user(user).fields_get()
+            self.assertIn("agent_outcome", known)
+            self.assertFalse({"relay_session", "relay_lease_until"} & set(known))
+
     def test_tool_query_count(self):
         self.agent_call()
         self.tool("find_contact", {})
-        # one search for the call; the contact itself comes from cached relations
-        with self.assertQueryCount(1):
+        # the search for the call, its row lock and its fields read again after
+        # the lock; the contact itself comes from cached relations
+        with self.assertQueryCount(3):
             self.tool("find_contact", {})
 
     def test_access_rights(self):
@@ -1373,6 +1658,42 @@ class TestRelayJson2(AgentSetup, VoiceMLHttpCase):
         )
         self.assertEqual((finish.status_code, finish.json()), (200, True))
         self.assertEqual(self.env["voiceml.call"].search([]).agent_outcome, "completed")
+
+    def test_json2_names_the_session_in_the_context(self):
+        """The id travels in the request's context, as the relay sends it."""
+        call = self.agent_call()
+        call_sid = sid("CA", 1)
+        named = {"context": {SESSION_KEY: FIRST}}
+        start = {"call_sid": call_sid, "company_id": self.company.id}
+        tool = {"call_sid": call_sid, "name": "end_call", "args": {}}
+        answer = self.rpc("voiceml.call", "voiceml_relay_start", {**start, **named})
+        self.assertEqual((answer.status_code, answer.json()["session"]), (200, FIRST))
+        with mute_logger("odoo.http"):
+            for other in ({}, {"context": {SESSION_KEY: SECOND}}):
+                refused = self.rpc(
+                    "voiceml.call", "voiceml_relay_start", {**start, **other}
+                )
+                self.assertEqual(refused.status_code, 422)
+                self.assertIn("Another relay session", refused.json()["message"])
+                refused = self.rpc(
+                    "voiceml.call", "voiceml_relay_tool", {**tool, **other}
+                )
+                self.assertEqual(refused.status_code, 422)
+                self.assertIn("does not hold", refused.json()["message"])
+        answer = self.rpc("voiceml.call", "voiceml_relay_tool", {**tool, **named})
+        self.assertEqual(answer.json(), {"action": "hangup"})
+        finish = {
+            "call_sid": call_sid,
+            "transcript": "hello",
+            "summary": "Hi",
+            "outcome": "disconnected",
+        }
+        answer = self.rpc("voiceml.call", "voiceml_relay_finish", {**finish, **named})
+        self.assertEqual((answer.status_code, answer.json()), (200, True))
+        self.assertEqual(
+            (call.transcript, call.agent_outcome, call.relay_lease_until),
+            ("hello", "disconnected", False),
+        )
 
     def test_json2_refusals(self):
         self.agent_call()

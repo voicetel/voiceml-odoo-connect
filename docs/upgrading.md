@@ -235,3 +235,25 @@ Phone** is now **VoiceML/TwiML Phone** (`voiceml_crm` 19.0.1.2.0 and
 `voiceml_twilio_phone` 19.0.2.2.0 change their store pages only). The technical names
 (`voiceml_connector`, `voiceml_crm`, `voiceml_twilio_phone`), menus, groups, settings
 and data are unchanged.
+
+### Upgrading to 19.0.2.45.0
+
+No migration. The call log gets two fields for system administrators, and agent calls a
+new outcome, `disconnected`: the relay lost the session's connection while the call was
+not over. Until now such a session was stored as `completed` when the provider or the
+relay closed the connection as going away (code 1001), and as `error` when the
+connection dropped.
+
+From this release a call has one relay session at a time; see
+[One session per call](relay.md#one-session-per-call). This needs both the connector and
+the relay of this release, but they can be upgraded in either order, and the runbook's
+order (Odoo, then the relay) is fine:
+
+| Connector | Relay | What happens                                                                                                                                |
+| --------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| new       | new   | One session per call. A lost connection is stored as `disconnected`, and the provider may connect again                                     |
+| new       | old   | As before the upgrade: the old relay names no session, so its calls are not held, and it reports a lost connection as it did                |
+| old       | new   | As before the upgrade: the old connector skips the session's id. The relay reports a lost connection as `error`, which that connector knows |
+
+While relays of both kinds run side by side, a relay that names no session is refused a
+call that a named session holds.

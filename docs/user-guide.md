@@ -927,7 +927,8 @@ section shows the outcome, a transcript and a short summary.
 
 | Outcome      | Meaning                                               |
 | ------------ | ----------------------------------------------------- |
-| completed    | The caller hung up                                    |
+| completed    | The call ended in the ordinary way, as when the caller hung up |
+| disconnected | The relay lost the connection before the call ended; the transcript may be partial |
 | hangup       | The agent ended the call                              |
 | transfer     | The agent transferred the caller to a person          |
 | machine      | An answering machine or fax answered an outbound call |
