@@ -2,4 +2,4 @@ Connects Odoo to [VoiceTel](https://voicetel.com) [VoiceML](https://voicetel.com
 A WebRTC browser phone runs the provider's RTC SDK (the VoiceML RTC SDK is bundled on VoiceML; `voiceml_twilio_phone` brings Twilio's on a Twilio company), with click-to-call, hold, transfer, conferencing and parking.
 SMS and picture messages work in Odoo's composer and in the panel; AI voice agents run through the separate `voiceml_relay` service, and `voiceml_crm` optionally links calls to leads and opportunities.
 SIP domains, extensions, credential lists, IP access, trunking and BYOC can be loaded from the provider account and managed in Odoo.
-Read the [documentation index](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/README.md) or the [feature overview](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) in the repository.
+Read the [documentation index](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/README.md) or the [feature overview](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) in the repository.

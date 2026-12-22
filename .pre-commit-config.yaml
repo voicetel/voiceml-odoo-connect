@@ -57,7 +57,7 @@ repos:
       - id: oca-gen-addon-readme
         args:
           - --addons-dir=.
-          - --branch=20.0
+          - --branch=19.0
           - --org-name=voicetel
           - --repo-name=voiceml-odoo-connect
           - --if-source-changed
@@ -148,4 +148,5 @@ repos:
         name: "Documentation: release notes and test totals have one home"
         entry: python3 scripts/check_docs_single_home.py
         language: system
-        files: '^(README\.md$|docs/.*\.md$|voiceml_[^/]+/README\.md$|voiceml_connector/readme/.*\.md$)'
+        always_run: true
+        pass_filenames: false

@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo noupdate="1">
+    <record id="rule_number_company" model="ir.rule">
+        <field name="name">VoiceML number: multi-company</field>
+        <field name="model_id" ref="model_voiceml_number" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_holiday_company" model="ir.rule">
+        <field name="name">VoiceML holiday: multi-company</field>
+        <field name="model_id" ref="model_voiceml_holiday" />
+        <field name="domain_force">[('number_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_app_company" model="ir.rule">
+        <field name="name">VoiceML app: multi-company</field>
+        <field name="model_id" ref="model_voiceml_app" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_caller_id_company" model="ir.rule">
+        <field name="name">VoiceML caller ID: multi-company</field>
+        <field name="model_id" ref="model_voiceml_caller_id" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_agent_company" model="ir.rule">
+        <field name="name">VoiceML agent: multi-company</field>
+        <field name="model_id" ref="model_voiceml_agent" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_call_company" model="ir.rule">
+        <field name="name">VoiceML call: multi-company</field>
+        <field name="model_id" ref="model_voiceml_call" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_call_own" model="ir.rule">
+        <field name="name">VoiceML call: own calls</field>
+        <field name="model_id" ref="model_voiceml_call" />
+        <field
+            name="domain_force"
+        >['|', '|', '|', ('user_id', '=', user.id), ('handoff_target_id', '=', user.id), ('peer_user_id', '=', user.id), ('ring_user_ids', 'in', user.ids)]</field>
+        <field name="groups" eval="[Command.link(ref('group_voiceml_user'))]" />
+    </record>
+    <record id="rule_call_all" model="ir.rule">
+        <field name="name">VoiceML call: all calls</field>
+        <field name="model_id" ref="model_voiceml_call" />
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[Command.link(ref('group_voiceml_admin'))]" />
+    </record>
+    <record id="rule_call_recording_company" model="ir.rule">
+        <field name="name">VoiceML call recording: multi-company</field>
+        <field name="model_id" ref="model_voiceml_call_recording" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_call_recording_own" model="ir.rule">
+        <field name="name">VoiceML call recording: own calls</field>
+        <field name="model_id" ref="model_voiceml_call_recording" />
+        <field
+            name="domain_force"
+        >['|', '|', '|', ('call_id.user_id', '=', user.id), ('call_id.handoff_target_id', '=', user.id), ('call_id.peer_user_id', '=', user.id), ('call_id.ring_user_ids', 'in', user.ids)]</field>
+        <field name="groups" eval="[Command.link(ref('group_voiceml_user'))]" />
+    </record>
+    <record id="rule_call_recording_all" model="ir.rule">
+        <field name="name">VoiceML call recording: all calls</field>
+        <field name="model_id" ref="model_voiceml_call_recording" />
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[Command.link(ref('group_voiceml_admin'))]" />
+    </record>
+    <record id="rule_menu_company" model="ir.rule">
+        <field name="name">VoiceML menu: multi-company</field>
+        <field name="model_id" ref="model_voiceml_menu" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_menu_option_company" model="ir.rule">
+        <field name="name">VoiceML menu option: multi-company</field>
+        <field name="model_id" ref="model_voiceml_menu_option" />
+        <field name="domain_force">[('menu_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_phone_call_company" model="ir.rule">
+        <field name="name">VoiceML browser phone call: multi-company</field>
+        <field name="model_id" ref="model_voiceml_phone_call" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_phone_conference_company" model="ir.rule">
+        <field name="name">VoiceML browser phone conference: multi-company</field>
+        <field name="model_id" ref="model_voiceml_phone_conference" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_phone_conference_participant_company" model="ir.rule">
+        <field name="name">VoiceML browser phone participant: multi-company</field>
+        <field name="model_id" ref="model_voiceml_phone_conference_participant" />
+        <field
+            name="domain_force"
+        >[('conference_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sms_read_company" model="ir.rule">
+        <field name="name">VoiceML SMS read position: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sms_read" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_queue_company" model="ir.rule">
+        <field name="name">VoiceML queue: multi-company</field>
+        <field name="model_id" ref="model_voiceml_queue" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_queue_call_company" model="ir.rule">
+        <field name="name">VoiceML queue call: multi-company</field>
+        <field name="model_id" ref="model_voiceml_queue_call" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_domain_company" model="ir.rule">
+        <field name="name">VoiceML SIP domain: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_domain" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_credential_list_company" model="ir.rule">
+        <field name="name">VoiceML SIP credential list: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_credential_list" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_credential_company" model="ir.rule">
+        <field name="name">VoiceML SIP credential: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_credential" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_ip_list_company" model="ir.rule">
+        <field name="name">VoiceML SIP IP list: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_ip_list" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_ip_address_company" model="ir.rule">
+        <field name="name">VoiceML SIP IP address: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_ip_address" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_ip_record_company" model="ir.rule">
+        <field name="name">VoiceML SIP IP record: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_ip_record" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_source_mapping_company" model="ir.rule">
+        <field name="name">VoiceML SIP source mapping: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_source_mapping" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_connection_policy_company" model="ir.rule">
+        <field name="name">VoiceML connection policy: multi-company</field>
+        <field name="model_id" ref="model_voiceml_connection_policy" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_connection_policy_target_company" model="ir.rule">
+        <field name="name">VoiceML connection policy target: multi-company</field>
+        <field name="model_id" ref="model_voiceml_connection_policy_target" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_byoc_trunk_company" model="ir.rule">
+        <field name="name">VoiceML BYOC trunk: multi-company</field>
+        <field name="model_id" ref="model_voiceml_byoc_trunk" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_sip_sync_company" model="ir.rule">
+        <field name="name">VoiceML SIP sync report: multi-company</field>
+        <field name="model_id" ref="model_voiceml_sip_sync" />
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

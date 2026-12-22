@@ -1,6 +1,6 @@
 # Twilio Browser Phone
 
-This optional Odoo 20 add-on gives a company whose provider is Twilio the VoiceML
+This optional Odoo 19 add-on gives a company whose provider is Twilio the VoiceML
 browser phone. It ships
 [Twilio's Voice JavaScript SDK](https://github.com/twilio/twilio-voice.js) and registers
 it as the phone's SDK for a Twilio company. Everything else (the phone panel, the
