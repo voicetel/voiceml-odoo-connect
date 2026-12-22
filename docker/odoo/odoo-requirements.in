@@ -1,4 +1,4 @@
 typing_extensions>=4.16
 packaging
-setuptools==68.2.2
+setuptools==84.1.0
 voiceml==0.9.9

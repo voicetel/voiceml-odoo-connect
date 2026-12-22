@@ -35,7 +35,7 @@ idna==3.22 \
 packaging==26.4 \
     --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
     --hash=sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a
-    # via -r docker/odoo/odoo-requirements.in
+    # via -r odoo-requirements.in
 pydantic==2.14.4 \
     --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc \
     --hash=sha256:7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba
@@ -182,16 +182,11 @@ pydantic-core==2.50.5 \
     --hash=sha256:fa66340c6d3e08a276803812e7665312dfc75dd24eedfa8e09f18a0f8e3e0e8f \
     --hash=sha256:feb8c87dbc4684777ddafbf37c922d9e2748272ba61e362ebf85db73ebda6234
     # via pydantic
-setuptools==68.2.2 \
-    --hash=sha256:4ac1475276d2f1c48684874089fefcd83bd7162ddaafb81fac866ba0db282a87 \
-    --hash=sha256:b454a35605876da60632df1a60f736524eb73cc47bbc9f3f1ef1b644de74fd2a
-    # via -r docker/odoo/odoo-requirements.in
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
     # via
-    #   -r docker/odoo/odoo-requirements.in
-    #   anyio
+    #   -r odoo-requirements.in
     #   pydantic
     #   pydantic-core
     #   typing-inspection
@@ -202,4 +197,4 @@ typing-inspection==0.4.5 \
 voiceml==0.9.9 \
     --hash=sha256:cac5c0ae5da44f1ba174e5e2e3ed2014b8858127ae2676cc3d7358ac6bb5458b \
     --hash=sha256:f59e1ed8de16f433751d55d1daf1e6d60bbe92cc5b11e4fd267ad423ad0ee779
-    # via -r docker/odoo/odoo-requirements.in
+    # via -r odoo-requirements.in
