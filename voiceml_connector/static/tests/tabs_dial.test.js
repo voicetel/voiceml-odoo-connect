@@ -1,6 +1,6 @@
 import {NUMBER, mountPanel, until} from "./rtc_panel.esm";
-import {advanceTime, describe, expect, test} from "@odoo/hoot";
-import {contains, onRpc} from "@web/../tests/web_test_helpers";
+import {advanceTime, describe, expect, test, waitFor} from "@odoo/hoot";
+import {contains, makeServerError, onRpc} from "@web/../tests/web_test_helpers";
 import {EventBus} from "@odoo/owl";
 import {PhoneTabs} from "@voiceml_connector/webphone/tabs.esm";
 import {VoiceMLCallButton} from "@voiceml_connector/phone_field/call_button.esm";
@@ -87,15 +87,18 @@ test("only the tab that was asked acts, and its answer outlives its phone", asyn
 });
 
 /** Two Odoo tabs, each with its own page: the first has the phone. */
-async function twoPhones() {
+async function twoPhones({refusal = false} = {}) {
     onRpc("has_group", () => true);
     onRpc("voiceml.call", "action_click_to_call", ({args}) => {
         expect.step(`callback:${args[0]}`);
         return {type: "ir.actions.act_window_close"};
     });
-    const {phone: first, transport} = await mountPanel();
+    const {phone: first, transport, notices} = await mountPanel();
     onRpc("voiceml.call", "action_browser_call", ({args}) => {
         expect.step(`browser:${args[0]}`);
+        if (refusal) {
+            throw makeServerError({message: refusal});
+        }
         return {ticket: "t".repeat(32), to: args[0], colleague_id: false};
     });
     // A page of its own: its Call button does not reach the first tab's phone
@@ -106,7 +109,7 @@ async function twoPhones() {
         componentEnv,
         props: {number: NUMBER, resModel: "x"},
     });
-    return {first, second, transport};
+    return {first, second, transport, notices};
 }
 
 const CALL = ".o_field_phone_voiceml";
@@ -137,6 +140,34 @@ test("a phone that became busy meanwhile leaves the call to the callback", async
     await until(() => !second.tabs.asked.size && transport.calls.length === 1);
     await expect.waitForSteps(["browser:+12165285911", `callback:${NUMBER}`]);
     expect(transport.calls).toHaveLength(1);
+});
+
+test("a call Odoo refuses the tab with the phone is not placed as a callback", async () => {
+    const refusal = "This number may not be called.";
+    const {first, second, transport, notices} = await twoPhones({refusal});
+    // The phone took the call on: what Odoo answers it is told where it is
+    expect.errors(1);
+    await contains(CALL).click();
+    await waitFor(`.modal:contains(${refusal})`);
+    await until(() => !first.dialing && !second.tabs.asked.size);
+    expect(".modal").toHaveCount(1);
+    expect(first.session).toBe(null);
+    expect(transport.calls).toHaveLength(0);
+    expect(notices).toEqual([]);
+    expect.verifyErrors([refusal]);
+    expect.verifySteps([`browser:${NUMBER}`]);
+});
+
+test("a call the phone's device cannot start is not placed as a callback", async () => {
+    const {first, second, transport, notices} = await twoPhones();
+    transport.refusal = new Error("no microphone");
+    await contains(CALL).click();
+    await until(() => notices.length === 1);
+    await until(() => !first.dialing && !second.tabs.asked.size);
+    expect(notices).toEqual(["The phone could not complete the call."]);
+    expect(first.session).toBe(null);
+    expect(".modal").toHaveCount(0);
+    expect.verifySteps([`browser:${NUMBER}`]);
 });
 
 test("a phone that lost its registration refuses", async () => {
