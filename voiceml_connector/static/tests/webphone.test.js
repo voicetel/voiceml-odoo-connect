@@ -322,6 +322,60 @@ test("the phone registers with the token and dials through the device", async ()
     ]);
 });
 
+test("Twilio devices load every default sound locally, never from Twilio's CDN", async () => {
+    const getSDK = phoneSDKs.get.bind(phoneSDKs);
+    patchWithCleanup(phoneSDKs, {
+        get: (key) =>
+            key === "twilio" ? async () => ({Device: FakeDevice}) : getSDK(key),
+    });
+    mockPhone({token: "twilio-token", sdk: "twilio", practice: true});
+    const phone = await mountRegistered();
+    const device = created[0];
+    expect(device.token).toBe("twilio-token");
+    expect(device.options.logLevel).toBe("error");
+    expect(device.options.closeProtection).toBe(true);
+    expect(device.options.allowIncomingWhileBusy).toBe(true);
+    const base = "/voiceml_twilio_phone/static/lib/twilio-voice/sounds";
+    const files = {
+        incoming: "incoming.mp3",
+        outgoing: "outgoing.mp3",
+        disconnect: "disconnect.mp3",
+        dtmf0: "dtmf-0.mp3",
+        dtmf1: "dtmf-1.mp3",
+        dtmf2: "dtmf-2.mp3",
+        dtmf3: "dtmf-3.mp3",
+        dtmf4: "dtmf-4.mp3",
+        dtmf5: "dtmf-5.mp3",
+        dtmf6: "dtmf-6.mp3",
+        dtmf7: "dtmf-7.mp3",
+        dtmf8: "dtmf-8.mp3",
+        dtmf9: "dtmf-9.mp3",
+        dtmfs: "dtmf-star.mp3",
+        dtmfh: "dtmf-hash.mp3",
+    };
+    const expected = {};
+    for (const [key, name] of Object.entries(files)) {
+        expected[key] = `${base}/${name}`;
+    }
+    expect(device.options.sounds).toEqual(expected);
+    for (const url of Object.values(device.options.sounds)) {
+        expect(url.startsWith(`${base}/`)).toBe(true);
+        expect(url).not.toInclude("sdk.twilio.com");
+    }
+
+    // Practice on a Twilio account uses the simulated Device, with no SDK sounds
+    phone.togglePractice();
+    await until(
+        () =>
+            phone.state.practice &&
+            phone.state.status === "registered" &&
+            phone.device?.token === "practice"
+    );
+    expect(phone.device.options.sounds).toBe(undefined);
+    expect(device.destroyed).toBe(true);
+    expect.verifySteps([]);
+});
+
 test("with a registered device the Call button dials from the browser", async () => {
     mockPhone();
     onRpc("has_group", () => true);
