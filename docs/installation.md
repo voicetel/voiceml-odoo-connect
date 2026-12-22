@@ -219,6 +219,20 @@ are waiting. A `429` means signature checks came too fast, from one source or in
 Continue with [Configuration](configuration.md): enter the account, press **Sync
 Account**, route the numbers, set each user's phone, and set up the browser phone.
 
+## Copies of the database
+
+A copy of a production database holds the provider's API key, the browser phone's
+signing key and the language model's key. Started as it is, the copy acts on the real
+account: it can send texts and place calls, saving a number's destination points that
+number's webhooks at the copy, and a change under **SIP** is made at the provider.
+
+Neutralize every copy before it starts. Odoo.sh does it for its staging and development
+builds; elsewhere run `odoo neutralize -d <database>`. For the connector, neutralizing
+forgets the three keys and switches off the browser phone, recorded-call analysis, price
+fetching and the scheduled SIP load. Every request to the provider is then refused with
+"Set the VoiceML Account SID and API key first.", and no webhook is accepted. To try the
+copy against a provider, enter the credentials of a test account.
+
 ## Upgrading
 
 A module update is not safely reversible by putting the old code back. Migrations can
