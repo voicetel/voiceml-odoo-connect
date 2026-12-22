@@ -1,5 +1,9 @@
 # Configuration
 
+For the administrator setting up a company. Before: [Installation](installation.md), or
+[Getting started](getting-started.md) for a first call. Users read the
+[User guide](user-guide.md).
+
 Everything is configured per company. The order below is the order that works on a new
 installation.
 
