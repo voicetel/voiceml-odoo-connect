@@ -74,6 +74,9 @@ ul:last-child {
 .bg-white {
     background-color: #fff !important;
 }
+.bg-light {
+    background-color: #f8f9fa;
+}
 
 .display-4 {
     font-size: 3.5rem;
