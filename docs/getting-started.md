@@ -1,6 +1,6 @@
 # Getting started
 
-For a new administrator with a fresh Odoo and a VoiceTel or Twilio account. Before:
+For a new administrator with a fresh Odoo and a VoiceML or Twilio account. Before:
 [Installation](installation.md). Next: [Configuration](configuration.md), or
 [Upgrading](upgrading.md) for an existing installation.
 
@@ -12,7 +12,7 @@ browser, with a check after each step. When a check fails, stop and look at
 
 - Odoo 19 or 20 Community, with the connector installed (see
   [Installation](installation.md)).
-- An account with VoiceTel or Twilio, with at least one phone number on it.
+- An account on VoiceML, or on Twilio, with at least one phone number on it.
 - A phone you can answer, and about fifteen minutes.
 
 ## 1. Install, and see the icon

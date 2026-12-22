@@ -2,202 +2,210 @@
 <templates xml:space="preserve">
     <t t-name="voiceml_connector.Webphone">
         <span class="o_voiceml_webphone position-relative d-flex align-items-center">
-            <button class="btn btn-sm btn-light" t-on-click="toggle" title="Phone">
-                <i class="fa fa-phone" />
+            <button class="btn btn-sm btn-light" t-on-click="this.toggle" title="Phone">
+                <i class="oi oi-filled" data-icon="phone" />
                 <i
-                    t-if="state.phase === 'incoming' or state.waiting or state.away.phase === 'incoming' or state.away.waiting"
-                    class="fa fa-bell text-warning"
+                    t-if="this.state.phase === 'incoming' or this.state.waiting or this.state.away.phase === 'incoming' or this.state.away.waiting"
+                    class="oi text-warning"
+                    data-icon="notifications"
                 />
-                <i t-elif="state.held" class="fa fa-pause text-info" />
-                <i t-if="state.conferenceInvite" class="fa fa-users text-info" />
+                <i t-elif="this.state.held" class="oi text-info" data-icon="pause" />
+                <i
+                    t-if="this.state.conferenceInvite"
+                    class="oi text-info"
+                    data-icon="group"
+                />
                 <span
-                    t-if="state.practice"
+                    t-if="this.state.practice"
                     class="o_voiceml_practice_badge badge text-bg-warning ms-1"
                 >Practice</span>
                 <span
-                    t-if="state.unread"
+                    t-if="this.state.unread"
                     class="o_voiceml_unread badge rounded-pill text-bg-danger ms-1"
-                    t-esc="state.unread"
+                    t-out="this.state.unread"
                 />
                 <span
-                    t-if="state.phase === 'active' and !state.open"
+                    t-if="this.state.phase === 'active' and !this.state.open"
                     class="o_voiceml_systray_timer small ms-1"
-                    t-esc="elapsedLabel"
+                    t-out="this.elapsedLabel"
                 />
             </button>
             <button
-                t-if="hasCall and !state.open"
+                t-if="this.hasCall and !this.state.open"
                 class="o_voiceml_systray_hangup btn btn-sm btn-danger ms-1"
-                t-on-click="hangup"
-                t-att-disabled="state.phase === 'ending'"
+                t-on-click="this.hangup"
+                t-att-disabled="this.state.phase === 'ending'"
                 title="Hang up the call in progress"
             >
-                <i class="fa fa-phone" />
+                <i class="oi oi-filled" data-icon="phone" />
             </button>
             <div
-                t-if="state.open"
+                t-if="this.state.open"
                 class="o_voiceml_webphone_menu dropdown-menu dropdown-menu-end end-0 show p-3"
             >
-                <div t-if="state.status === 'unconfigured'" class="text-muted small">
+                <div
+                    t-if="this.state.status === 'unconfigured'"
+                    class="text-muted small"
+                >
                     The browser phone is not set up. Ask an administrator to turn it on.
                     <button
-                    t-if="state.canPractice"
+                    t-if="this.state.canPractice"
                     type="button"
                     class="btn btn-sm btn-outline-primary d-block mt-2"
-                    t-on-click="togglePractice"
+                    t-on-click="this.togglePractice"
                     title="Practice with a simulated phone"
                 >Practice</button>
                 </div>
-                <div t-elif="state.elsewhere" class="o_voiceml_elsewhere small">
+                <div t-elif="this.state.elsewhere" class="o_voiceml_elsewhere small">
                     <div class="d-flex align-items-center gap-2 mb-2">
                         <span
-                            t-attf-class="o_voiceml_status_dot {{ state.away.status === 'registered' ? 'registered' : '' }}"
+                            t-attf-class="o_voiceml_status_dot {{ this.state.away.status === 'registered' ? 'registered' : '' }}"
                         />
                         <span
                             class="fw-bold flex-grow-1"
                         >The phone is in another tab.</span>
                     </div>
                     <div
-                        t-if="state.away.practice"
+                        t-if="this.state.away.practice"
                         class="text-warning mb-2"
                     >The tab with the phone is practising: calls to you do not ring in this browser.</div>
                     <div
-                        t-if="state.away.held and !state.away.phase"
+                        t-if="this.state.away.held and !this.state.away.phase"
                         class="d-flex align-items-center gap-2 mb-2"
                     >
-                        <i class="fa fa-pause text-info" />
+                        <i class="oi text-info" data-icon="pause" />
                         <span class="flex-grow-1">On hold: <t
-                            t-esc="state.away.held.remote"
+                            t-out="this.state.away.held.remote"
                         /></span>
                         <button
                             class="btn btn-sm btn-primary"
-                            t-on-click="remote"
+                            t-on-click="this.remote"
                             data-command="resume"
                             title="Resume the call on hold"
                         >Resume</button>
                         <button
                             class="btn btn-sm btn-danger"
-                            t-on-click="remote"
+                            t-on-click="this.remote"
                             data-command="hangupHeld"
                             title="End the call on hold"
                         >End</button>
                     </div>
-                    <t t-if="state.away.phase">
+                    <t t-if="this.state.away.phase">
                         <div class="d-flex align-items-center gap-2 mb-2">
                             <span
                                 class="fw-bold text-truncate flex-grow-1"
-                                t-esc="awayLabel"
+                                t-out="this.awayLabel"
                             />
                             <span
-                                t-if="state.away.phase === 'active'"
+                                t-if="this.state.away.phase === 'active'"
                                 class="text-muted"
-                                t-esc="awayElapsed"
+                                t-out="this.awayElapsed"
                             />
                         </div>
                         <div
-                            t-if="state.away.onHold"
+                            t-if="this.state.away.onHold"
                             class="text-info mb-1"
                         >On hold</div>
                         <div
-                            t-if="state.away.reconnecting"
+                            t-if="this.state.away.reconnecting"
                             class="o_voiceml_away_reconnecting text-warning mb-1"
                             role="status"
                         >Connection lost. Reconnecting…</div>
                         <div
-                            t-if="state.away.conference"
+                            t-if="this.state.away.conference"
                             class="o_voiceml_away_conference text-info mb-1"
                         >
-                            <i class="fa fa-users me-1" />Conference<t
-                            t-if="state.away.conferenceHost"
+                            <i class="oi me-1" data-icon="group" />Conference<t
+                            t-if="this.state.away.conferenceHost"
                         > (host)</t>
                         </div>
                         <div
-                            t-if="state.away.otherLine"
+                            t-if="this.state.away.otherLine"
                             class="text-info mb-1"
-                        >On hold: <t t-esc="state.away.otherLine.label" /></div>
-                        <div t-if="state.away.waiting" class="mb-2">
-                            Also calling: <t t-esc="state.away.waiting.label" />
+                        >On hold: <t t-out="this.state.away.otherLine.label" /></div>
+                        <div t-if="this.state.away.waiting" class="mb-2">
+                            Also calling: <t t-out="this.state.away.waiting.label" />
                             <div class="btn-group btn-group-sm w-100 mt-1">
                             <button
                                 class="btn btn-success"
-                                t-on-click="remote"
+                                t-on-click="this.remote"
                                 data-command="holdAndAnswer"
-                                t-att-disabled="state.away.secondLineDisabled"
+                                t-att-disabled="this.state.away.secondLineDisabled"
                                 title="Hold this call and answer the other"
                             >Hold and answer</button>
                             <button
                                 class="btn btn-danger"
-                                t-on-click="remote"
+                                t-on-click="this.remote"
                                 data-command="declineWaiting"
                                 title="Decline the other call"
                             >Decline</button>
                         </div>
                         </div>
                         <div
-                            t-if="state.away.phase === 'incoming'"
+                            t-if="this.state.away.phase === 'incoming'"
                             class="btn-group w-100"
                         >
                             <button
                                 class="btn btn-success"
-                                t-on-click="remote"
+                                t-on-click="this.remote"
                                 data-command="answer"
                                 title="Answer"
                             >Answer</button>
                             <button
                                 class="btn btn-danger"
-                                t-on-click="remote"
+                                t-on-click="this.remote"
                                 data-command="reject"
                                 title="Reject"
                             >Reject</button>
                         </div>
                         <div t-else="" class="btn-group btn-group-sm w-100">
                             <button
-                                t-attf-class="btn btn-outline-secondary {{ state.away.muted ? 'active' : '' }}"
-                                t-on-click="remote"
+                                t-attf-class="btn btn-outline-secondary {{ this.state.away.muted ? 'active' : '' }}"
+                                t-on-click="this.remote"
                                 data-command="toggleMute"
-                                t-att-disabled="state.away.phase !== 'active'"
+                                t-att-disabled="this.state.away.phase !== 'active'"
                                 title="Mute"
                             >
-                                <i class="fa fa-microphone-slash" />
+                                <i class="oi" data-icon="mic_off" />
                             </button>
                             <button
-                                t-attf-class="btn btn-outline-secondary {{ state.away.onHold ? 'active' : '' }}"
-                                t-on-click="remote"
+                                t-attf-class="btn btn-outline-secondary {{ this.state.away.onHold ? 'active' : '' }}"
+                                t-on-click="this.remote"
                                 data-command="toggleHold"
-                                t-att-disabled="!state.away.canControl"
+                                t-att-disabled="!this.state.away.canControl"
                                 title="Hold"
                             >
-                                <i class="fa fa-pause" />
+                                <i class="oi" data-icon="pause" />
                             </button>
                             <button
-                                t-if="state.away.otherLine"
+                                t-if="this.state.away.otherLine"
                                 class="btn btn-outline-secondary"
-                                t-on-click="remote"
+                                t-on-click="this.remote"
                                 data-command="switchLines"
-                                t-att-disabled="!state.away.canControl"
+                                t-att-disabled="!this.state.away.canControl"
                                 title="Hold this call and go back to the other"
                             >Switch</button>
                             <button
                                 class="btn btn-danger"
-                                t-on-click="remote"
+                                t-on-click="this.remote"
                                 data-command="hangup"
                                 title="Hang up"
                             >
-                                <i class="fa fa-phone" />
+                                <i class="oi oi-filled" data-icon="phone" />
                             </button>
                         </div>
                         <div
                             class="text-muted mt-1"
                         >The audio, transfers and the keypad are in the other tab.</div>
                         <button
-                            t-if="state.away.canHandOver or state.taking"
+                            t-if="this.state.away.canHandOver or this.state.taking"
                             type="button"
                             class="btn btn-sm btn-outline-primary mt-1"
-                            t-on-click="takeCall"
-                            t-att-disabled="state.taking"
+                            t-on-click="this.takeCall"
+                            t-att-disabled="this.state.taking"
                             title="Continue this call in this tab"
                         >
-                            <t t-if="state.taking">Moving the call…</t>
+                            <t t-if="this.state.taking">Moving the call…</t>
                             <t t-else="">Take the call here</t>
                         </button>
                     </t>
@@ -208,96 +216,102 @@
                         <button
                             type="button"
                             class="btn btn-sm btn-outline-primary"
-                            t-on-click="takeOverPhone"
-                            t-att-disabled="state.away.busy or state.taking"
+                            t-on-click="this.takeOverPhone"
+                            t-att-disabled="this.state.away.busy or this.state.taking"
                             title="Use this tab for the phone"
                         >Use this tab</button>
                     </t>
                 </div>
                 <t t-else="">
                     <div class="d-flex align-items-center gap-2 mb-2">
-                        <span t-attf-class="o_voiceml_status_dot {{ state.status }}" />
+                        <span
+                            t-attf-class="o_voiceml_status_dot {{ this.state.status }}"
+                        />
                         <span class="fw-bold small flex-grow-1">
-                            <t t-if="state.status === 'registered'">Ready</t>
-                            <t t-elif="state.status === 'registering'">Connecting…</t>
-                            <t t-elif="state.error">Sign-in refused</t>
-                            <t t-elif="state.status === 'failed'">Offline</t>
+                            <t t-if="this.state.status === 'registered'">Ready</t>
+                            <t
+                                t-elif="this.state.status === 'registering'"
+                            >Connecting…</t>
+                            <t t-elif="this.state.error">Sign-in refused</t>
+                            <t t-elif="this.state.status === 'failed'">Offline</t>
                             <t t-else="">…</t>
                         </span>
                         <button
-                            t-attf-class="btn btn-sm btn-link p-0 {{ state.ringerMuted ? 'text-danger' : 'text-muted' }}"
-                            t-on-click="toggleRinger"
-                            t-att-aria-pressed="state.ringerMuted ? 'true' : 'false'"
+                            t-attf-class="btn btn-sm btn-link p-0 {{ this.state.ringerMuted ? 'text-danger' : 'text-muted' }}"
+                            t-on-click="this.toggleRinger"
+                            t-att-aria-pressed="this.state.ringerMuted ? 'true' : 'false'"
                             title="Mute the ringer"
                         >
                             <i
-                                t-attf-class="fa {{ state.ringerMuted ? 'fa-bell-slash' : 'fa-bell' }}"
+                                class="oi"
+                                t-att-data-icon="this.state.ringerMuted ? 'notifications_off' : 'notifications'"
                             />
                         </button>
                         <button
-                            t-if="state.canPractice"
-                            t-attf-class="btn btn-sm btn-link p-0 {{ state.practice ? 'text-warning' : 'text-muted' }}"
-                            t-on-click="togglePractice"
-                            t-att-aria-pressed="state.practice ? 'true' : 'false'"
+                            t-if="this.state.canPractice"
+                            t-attf-class="btn btn-sm btn-link p-0 {{ this.state.practice ? 'text-warning' : 'text-muted' }}"
+                            t-on-click="this.togglePractice"
+                            t-att-aria-pressed="this.state.practice ? 'true' : 'false'"
                             title="Practice with a simulated phone"
                         >
-                            <i class="fa fa-graduation-cap" />
+                            <i class="oi" data-icon="school" />
                         </button>
                         <button
-                            t-if="state.ownPhone"
-                            t-attf-class="btn btn-sm btn-link p-0 {{ callsFromPhone ? 'text-primary' : 'text-muted' }}"
-                            t-on-click="toggleCallFrom"
-                            t-att-aria-pressed="callsFromPhone ? 'true' : 'false'"
+                            t-if="this.state.ownPhone"
+                            t-attf-class="btn btn-sm btn-link p-0 {{ this.callsFromPhone ? 'text-primary' : 'text-muted' }}"
+                            t-on-click="this.toggleCallFrom"
+                            t-att-aria-pressed="this.callsFromPhone ? 'true' : 'false'"
                             title="Place calls from your phone"
                         >
                             <i
-                                t-attf-class="fa {{ callsFromPhone ? 'fa-mobile' : 'fa-laptop' }}"
+                                class="oi"
+                                t-att-data-icon="this.callsFromPhone ? 'smartphone' : 'laptop'"
                             />
                         </button>
                         <button
-                            t-attf-class="btn btn-sm btn-link p-0 {{ state.alerts ? 'text-primary' : 'text-muted' }}"
-                            t-on-click="toggleAlerts"
-                            t-att-aria-pressed="state.alerts ? 'true' : 'false'"
+                            t-attf-class="btn btn-sm btn-link p-0 {{ this.state.alerts ? 'text-primary' : 'text-muted' }}"
+                            t-on-click="this.toggleAlerts"
+                            t-att-aria-pressed="this.state.alerts ? 'true' : 'false'"
                             title="Desktop alerts for incoming calls"
                         >
-                            <i class="fa fa-desktop" />
+                            <i class="oi" data-icon="desktop_windows" />
                         </button>
                         <button
-                            t-attf-class="btn btn-sm btn-link p-0 {{ dndActive ? 'text-danger' : 'text-muted' }}"
-                            t-on-click="toggleDnd"
-                            t-att-aria-pressed="dndActive ? 'true' : 'false'"
+                            t-attf-class="btn btn-sm btn-link p-0 {{ this.dndActive ? 'text-danger' : 'text-muted' }}"
+                            t-on-click="this.toggleDnd"
+                            t-att-aria-pressed="this.dndActive ? 'true' : 'false'"
                             title="Do not disturb for an hour"
                         >
-                            <i class="fa fa-minus-circle" />
+                            <i class="oi" data-icon="remove_circle" />
                         </button>
                         <button
-                            t-attf-class="btn btn-sm btn-link p-0 {{ state.audioOpen ? 'text-primary' : 'text-muted' }}"
-                            t-on-click="toggleAudio"
-                            t-att-aria-expanded="state.audioOpen ? 'true' : 'false'"
+                            t-attf-class="btn btn-sm btn-link p-0 {{ this.state.audioOpen ? 'text-primary' : 'text-muted' }}"
+                            t-on-click="this.toggleAudio"
+                            t-att-aria-expanded="this.state.audioOpen ? 'true' : 'false'"
                             title="Audio devices and phone checks"
                         >
-                            <i class="fa fa-sliders" />
+                            <i class="oi" data-icon="tune" />
                         </button>
                     </div>
                     <AudioSettings
-                        t-if="state.audioOpen"
-                        device="device"
-                        status="state.status"
-                        inCall="phoneBusy"
-                        onReconnect.bind="reconnect"
-                        testSound="testSound"
+                        t-if="this.state.audioOpen"
+                        device="this.device"
+                        status="this.state.status"
+                        inCall="this.phoneBusy"
+                        onReconnect.bind="this.reconnect"
+                        testSound="this.testSound"
                     />
                     <CallCheck
-                        t-if="state.audioOpen and canCheckCalls"
-                        Device="SDK.Device"
-                        inCall="phoneBusy"
+                        t-if="this.state.audioOpen and this.canCheckCalls"
+                        Device="this.SDK.Device"
+                        inCall="this.phoneBusy"
                     />
                     <div
-                        t-if="dndActive"
+                        t-if="this.dndActive"
                         class="o_voiceml_dnd small text-danger mb-2"
                     >Do not disturb: nothing rings you.</div>
                     <div
-                        t-if="state.practice"
+                        t-if="this.state.practice"
                         class="o_voiceml_practice alert alert-warning small p-2 mb-2"
                     >
                         <div
@@ -307,167 +321,174 @@
                             <button
                                 type="button"
                                 class="btn btn-warning"
-                                t-on-click="simulateIncoming"
+                                t-on-click="this.simulateIncoming"
                                 title="Simulate an incoming call"
                             >Incoming call</button>
                             <button
                                 type="button"
                                 class="btn btn-outline-secondary"
-                                t-on-click="togglePractice"
+                                t-on-click="this.togglePractice"
                                 title="Leave practice"
                             >Leave practice</button>
                         </div>
                     </div>
                     <div
-                        t-if="callsFromPhone"
+                        t-if="this.callsFromPhone"
                         class="o_voiceml_calls_from small text-primary mb-2"
                     >Your calls are placed from your phone: it rings first, then the number.</div>
 
-                    <div t-if="state.error" class="alert alert-danger small p-2 mb-2">
-                        <div t-esc="state.error" />
+                    <div
+                        t-if="this.state.error"
+                        class="alert alert-danger small p-2 mb-2"
+                    >
+                        <div t-out="this.state.error" />
                         <button
                             type="button"
                             class="btn btn-sm btn-danger mt-2"
-                            t-on-click="retry"
+                            t-on-click="this.retry"
                         >Retry</button>
                     </div>
 
                     <div
-                        t-if="state.conferenceInvite"
+                        t-if="this.state.conferenceInvite"
                         class="o_voiceml_conference_invite alert alert-info small p-2 mb-2"
                     >
                         <div class="mb-2">
-                            <i class="fa fa-users me-1" />
+                            <i class="oi me-1" data-icon="group" />
                             Conference invitation from <strong
-                            t-esc="conferenceInviteHost"
+                            t-out="this.conferenceInviteHost"
                         />
                         </div>
                         <div class="btn-group btn-group-sm w-100">
                             <button
                                 class="btn btn-success"
-                                t-on-click="acceptConference"
-                                t-att-disabled="!canAcceptConference"
+                                t-on-click="this.acceptConference"
+                                t-att-disabled="!this.canAcceptConference"
                                 title="Accept conference invitation"
                             >Accept</button>
                             <button
                                 class="btn btn-danger"
-                                t-on-click="declineConference"
-                                t-att-disabled="state.conferencePending or state.practice"
+                                t-on-click="this.declineConference"
+                                t-att-disabled="this.state.conferencePending or this.state.practice"
                                 title="Decline conference invitation"
                             >Decline</button>
                         </div>
                     </div>
 
                     <div
-                        t-if="state.phase"
+                        t-if="this.state.phase"
                         class="o_voiceml_caller d-flex align-items-center gap-2 mb-2"
                     >
                         <img
-                            t-if="state.callerId or state.callerColleague"
+                            t-if="this.state.callerId or this.state.callerColleague"
                             class="rounded"
                             width="32"
                             height="32"
                             alt=""
-                            t-att-src="callerAvatar"
+                            t-att-src="this.callerAvatar"
                         />
                         <div class="flex-grow-1 text-truncate">
                             <div class="fw-bold text-truncate">
-                                <t t-esc="callerLabel" />
+                                <t t-out="this.callerLabel" />
                             </div>
                             <div class="small text-muted">
                                 <t
-                                    t-if="state.callerName and !state.callerColleague"
-                                    t-esc="state.remote"
+                                    t-if="this.state.callerName and !this.state.callerColleague"
+                                    t-out="this.state.remote"
                                 />
-                                <t t-if="state.callerColleague">Colleague</t>
-                                <t t-if="state.video"> · <i
-                                    class="fa fa-video-camera me-1"
+                                <t t-if="this.state.callerColleague">Colleague</t>
+                                <t t-if="this.state.video"> · <i
+                                    class="oi me-1"
+                                    data-icon="videocam"
                                 />Video call</t>
-                                <t t-if="state.phase === 'active'">· <t
-                                    t-esc="elapsedLabel"
+                                <t t-if="this.state.phase === 'active'">· <t
+                                    t-out="this.elapsedLabel"
                                 /></t>
                             </div>
                         </div>
                         <button
-                            t-if="canTextCaller"
+                            t-if="this.canTextCaller"
                             class="btn btn-sm btn-outline-secondary"
-                            t-on-click="cardCaller"
+                            t-on-click="this.cardCaller"
                             title="Number card"
                         >
-                            <i class="fa fa-id-card-o" />
+                            <i class="oi" data-icon="badge" />
                         </button>
                         <button
-                            t-if="canChat"
-                            t-attf-class="btn btn-sm btn-outline-secondary {{ state.chatOpen ? 'active' : '' }}"
-                            t-on-click="toggleChat"
-                            t-att-aria-expanded="state.chatOpen ? 'true' : 'false'"
+                            t-if="this.canChat"
+                            t-attf-class="btn btn-sm btn-outline-secondary {{ this.state.chatOpen ? 'active' : '' }}"
+                            t-on-click="this.toggleChat"
+                            t-att-aria-expanded="this.state.chatOpen ? 'true' : 'false'"
                             title="Messages on this call"
                         >
-                            <i class="fa fa-commenting-o" />
+                            <i class="oi" data-icon="mode_comment" />
                             <span
-                                t-if="state.chatUnread"
+                                t-if="this.state.chatUnread"
                                 class="o_voiceml_chat_unread badge text-bg-danger ms-1"
-                                t-esc="state.chatUnread"
+                                t-out="this.state.chatUnread"
                             />
                         </button>
                         <button
-                            t-if="canTextCaller"
+                            t-if="this.canTextCaller"
                             class="btn btn-sm btn-outline-secondary"
-                            t-on-click="textCaller"
+                            t-on-click="this.textCaller"
                             title="Text the caller"
                         >
-                            <i class="fa fa-comment-o" />
+                            <i class="oi" data-icon="chat_bubble" />
                         </button>
                         <button
-                            t-if="state.callerId"
+                            t-if="this.state.callerId"
                             class="btn btn-sm btn-outline-secondary"
-                            t-on-click="openCaller"
+                            t-on-click="this.openCaller"
                             title="Open contact"
                         >
-                            <i class="fa fa-user" />
+                            <i class="oi" data-icon="person" />
                         </button>
                         <button
-                            t-elif="canCreateCaller"
+                            t-elif="this.canCreateCaller"
                             class="btn btn-sm btn-outline-secondary"
-                            t-on-click="createCaller"
+                            t-on-click="this.createCaller"
                             title="Create contact"
                         >
-                            <i class="fa fa-user-plus" />
+                            <i class="oi" data-icon="person_add" />
                         </button>
                     </div>
                     <div
-                        t-if="state.reconnecting"
+                        t-if="this.state.reconnecting"
                         class="o_voiceml_reconnecting small text-warning mb-2"
                         role="status"
                     >
-                        <i class="fa fa-refresh me-1" />Connection lost. Reconnecting…
+                        <i
+                        class="oi me-1"
+                        data-icon="refresh"
+                    />Connection lost. Reconnecting…
                     </div>
                     <CallVideo
-                        t-if="showVideo"
-                        call="session"
-                        meeting="device.meeting"
-                        camera="state.camera"
+                        t-if="this.showVideo"
+                        call="this.session"
+                        meeting="this.device.meeting"
+                        camera="this.state.camera"
                     />
                     <button
-                        t-if="showVideo"
-                        t-attf-class="o_voiceml_camera btn btn-sm btn-outline-secondary w-100 mb-2 {{ state.camera === 'on' ? 'active' : '' }}"
-                        t-on-click="toggleCamera"
-                        t-att-disabled="cameraDisabled"
-                        t-att-aria-pressed="state.camera === 'on' ? 'true' : 'false'"
+                        t-if="this.showVideo"
+                        t-attf-class="o_voiceml_camera btn btn-sm btn-outline-secondary w-100 mb-2 {{ this.state.camera === 'on' ? 'active' : '' }}"
+                        t-on-click="this.toggleCamera"
+                        t-att-disabled="this.cameraDisabled"
+                        t-att-aria-pressed="this.state.camera === 'on' ? 'true' : 'false'"
                     >
-                        <i class="fa fa-video-camera me-1" />
-                        <t t-if="state.camera === 'on'">Turn off your camera</t>
+                        <i class="oi me-1" data-icon="videocam" />
+                        <t t-if="this.state.camera === 'on'">Turn off your camera</t>
                         <t
-                            t-elif="state.camera === 'starting'"
+                            t-elif="this.state.camera === 'starting'"
                         >Starting your camera…</t>
                         <t t-else="">Turn on your camera</t>
                     </button>
                     <section
-                        t-if="canChat and state.chatOpen"
+                        t-if="this.canChat and this.state.chatOpen"
                         class="o_voiceml_chat border rounded p-2 mb-2 small"
                     >
                         <div
-                            t-if="!state.chat.length"
+                            t-if="!this.state.chat.length"
                             class="text-muted mb-1"
                         >Only for this call: messages are not kept.</div>
                         <ul
@@ -475,12 +496,12 @@
                             aria-live="polite"
                         >
                             <li
-                                t-foreach="state.chat"
+                                t-foreach="this.state.chat"
                                 t-as="item"
                                 t-key="item.id"
                                 t-attf-class="mb-1 {{ item.mine ? 'text-end' : '' }}"
                             >
-                                <span class="text-break" t-esc="item.text" />
+                                <span class="text-break" t-out="item.text" />
                                 <span
                                     t-if="item.status === 'failed'"
                                     class="text-danger ms-1"
@@ -497,35 +518,35 @@
                         </ul>
                         <form
                             class="input-group input-group-sm"
-                            t-on-submit.prevent="sendCallMessage"
+                            t-on-submit.prevent="this.sendCallMessage"
                         >
                             <input
                                 class="form-control"
                                 maxlength="1000"
-                                t-model="state.chatDraft"
+                                t-model.proxy="this.state.chatDraft"
                                 placeholder="Message your colleague"
                                 aria-label="Message your colleague"
                             />
                             <button
                                 class="btn btn-outline-primary"
                                 type="submit"
-                                t-att-disabled="chatDisabled"
+                                t-att-disabled="this.chatDisabled"
                                 title="Send the message"
                             >
-                                <i class="fa fa-paper-plane-o" />
+                                <i class="oi" data-icon="send" />
                             </button>
                         </form>
                     </section>
                     <div
-                        t-if="qualityNotice"
+                        t-if="this.qualityNotice"
                         class="o_voiceml_quality small text-warning mb-2"
                         role="status"
                     >
-                        <i class="fa fa-signal me-1" />
-                        <t t-esc="qualityNotice" />
+                        <i class="oi me-1" data-icon="signal_cellular_4_bar" />
+                        <t t-out="this.qualityNotice" />
                     </div>
                     <div
-                        t-if="state.feedback and !state.phase"
+                        t-if="this.state.feedback and !this.state.phase"
                         class="o_voiceml_feedback small mb-2"
                     >
                         <div class="d-flex align-items-center gap-1">
@@ -535,84 +556,84 @@
                             <button
                                 type="button"
                                 class="btn btn-sm btn-outline-secondary"
-                                t-on-click="sendFeedback"
+                                t-on-click="this.sendFeedback"
                                 title="The sound was good"
                             >
-                                <i class="fa fa-thumbs-o-up" />
+                                <i class="oi" data-icon="thumb_up" />
                             </button>
                             <button
                                 type="button"
                                 class="btn btn-sm btn-outline-secondary"
-                                t-on-click="askProblem"
-                                t-att-aria-expanded="state.feedback === 'problem' ? 'true' : 'false'"
+                                t-on-click="this.askProblem"
+                                t-att-aria-expanded="this.state.feedback === 'problem' ? 'true' : 'false'"
                                 title="There was a sound problem"
                             >
-                                <i class="fa fa-thumbs-o-down" />
+                                <i class="oi" data-icon="thumb_down" />
                             </button>
                             <button
                                 type="button"
                                 class="btn btn-sm btn-link text-muted"
-                                t-on-click="forgetFeedback"
+                                t-on-click="this.forgetFeedback"
                                 title="Do not rate the call"
                             >
-                                <i class="fa fa-times" />
+                                <i class="oi" data-icon="close" />
                             </button>
                         </div>
                         <div
-                            t-if="state.feedback === 'problem'"
+                            t-if="this.state.feedback === 'problem'"
                             class="d-flex flex-wrap gap-1 mt-1"
                         >
                             <button
-                                t-foreach="soundProblems"
+                                t-foreach="this.soundProblems"
                                 t-as="problem"
                                 t-key="problem.issue"
                                 type="button"
                                 class="btn btn-sm btn-outline-secondary"
-                                t-on-click="sendFeedback"
+                                t-on-click="this.sendFeedback"
                                 t-att-data-issue="problem.issue"
-                                t-esc="problem.label"
+                                t-out="problem.label"
                             />
                         </div>
                     </div>
                     <div
-                        t-if="state.tones"
+                        t-if="this.state.tones"
                         class="o_voiceml_tones small text-muted mb-2"
-                    >Tones: <t t-esc="state.tones" /></div>
+                    >Tones: <t t-out="this.state.tones" /></div>
 
                     <section
-                        t-if="state.conference"
+                        t-if="this.state.conference"
                         class="o_voiceml_conference border rounded p-2 mb-2 small"
                     >
                         <div class="d-flex align-items-center gap-2 mb-2">
-                            <i class="fa fa-users" />
+                            <i class="oi" data-icon="group" />
                             <span class="fw-bold flex-grow-1">Conference</span>
                             <span
                                 class="text-muted text-truncate"
-                                t-esc="state.conference.name"
+                                t-out="this.state.conference.name"
                             />
                         </div>
                         <div
-                            t-if="!state.conferenceHost"
+                            t-if="!this.state.conferenceHost"
                             class="o_voiceml_conference_guest text-muted mb-2"
                         >Joined as a guest.</div>
                         <div
-                            t-if="showConferenceDisconnected"
+                            t-if="this.showConferenceDisconnected"
                             class="o_voiceml_conference_disconnected text-warning mb-2"
                         >The browser leg is disconnected. Refresh the room state or end the conference.</div>
                         <ul class="list-unstyled mb-2">
                             <li
-                                t-foreach="state.conference.participants"
+                                t-foreach="this.state.conference.participants"
                                 t-as="participant"
                                 t-key="participant.id"
                                 class="o_voiceml_conference_participant d-flex align-items-center gap-2 mb-1"
                             >
                                 <span class="flex-grow-1 text-truncate">
                                     <t
-                                        t-esc="participant.label or participant.number"
+                                        t-out="participant.label or participant.number"
                                     />
                                     <span
                                         class="badge text-bg-secondary ms-1"
-                                        t-esc="participant.status"
+                                        t-out="participant.status"
                                     />
                                     <span
                                         t-if="participant.muted"
@@ -624,59 +645,59 @@
                                     >On hold</span>
                                 </span>
                                 <button
-                                    t-if="showParticipantRemove(participant)"
+                                    t-if="this.showParticipantRemove(participant)"
                                     class="btn btn-sm btn-outline-danger"
-                                    t-on-click="removeConferenceParticipant"
+                                    t-on-click="this.removeConferenceParticipant"
                                     t-att-data-participant-id="participant.id"
-                                    t-att-disabled="!canChangeParticipants"
+                                    t-att-disabled="!this.canChangeParticipants"
                                     title="Remove participant"
                                 >Remove</button>
                             </li>
                         </ul>
-                        <t t-if="state.conferenceHost">
+                        <t t-if="this.state.conferenceHost">
                             <form
-                                t-if="conferenceLegActive"
+                                t-if="this.conferenceLegActive"
                                 class="input-group input-group-sm mb-1"
-                                t-on-submit.prevent="inviteConferenceNumber"
+                                t-on-submit.prevent="this.inviteConferenceNumber"
                             >
                                 <input
                                     class="form-control"
-                                    t-model="state.conferenceNumber"
+                                    t-model.proxy="this.state.conferenceNumber"
                                     placeholder="Number to invite"
                                     aria-label="Number to invite"
                                 />
                                 <button
                                     class="btn btn-outline-primary"
                                     type="submit"
-                                    t-att-disabled="!canChangeParticipants"
+                                    t-att-disabled="!this.canChangeParticipants"
                                     title="Invite number"
                                 >Invite</button>
                             </form>
                             <button
-                                t-if="conferenceLegActive"
+                                t-if="this.conferenceLegActive"
                                 type="button"
                                 class="btn btn-sm btn-outline-secondary mb-1"
-                                t-on-click="toggleColleagues"
-                                t-att-disabled="!canChangeParticipants"
-                                t-att-aria-expanded="state.colleaguesOpen ? 'true' : 'false'"
+                                t-on-click="this.toggleColleagues"
+                                t-att-disabled="!this.canChangeParticipants"
+                                t-att-aria-expanded="this.state.colleaguesOpen ? 'true' : 'false'"
                                 title="Invite a colleague"
                             >
-                                <i class="fa fa-user-plus me-1" />Colleague
+                                <i class="oi me-1" data-icon="person_add" />Colleague
                             </button>
                             <section
-                                t-if="state.colleaguesOpen and conferenceLegActive"
+                                t-if="this.state.colleaguesOpen and this.conferenceLegActive"
                                 class="o_voiceml_conference_colleagues mb-1"
                             >
                                 <form
                                     class="input-group input-group-sm"
-                                    t-on-submit.prevent="searchColleagues"
+                                    t-on-submit.prevent="this.searchColleagues"
                                 >
                                     <input
                                         type="search"
                                         class="form-control"
                                         placeholder="Colleague's name"
                                         aria-label="Find a colleague"
-                                        t-model="state.colleagueQuery"
+                                        t-model.proxy="this.state.colleagueQuery"
                                     />
                                     <button
                                         class="btn btn-secondary"
@@ -685,27 +706,27 @@
                                 </form>
                                 <ul class="list-unstyled mb-0 mt-1">
                                     <li
-                                        t-foreach="state.colleagues"
+                                        t-foreach="this.state.colleagues"
                                         t-as="colleague"
                                         t-key="colleague.id"
                                         class="d-flex justify-content-between align-items-center gap-2"
                                     >
                                         <span>
-                                            <t t-esc="colleague.name" />
+                                            <t t-out="colleague.name" />
                                             <t
                                                 t-call="voiceml_connector.ColleagueStatus"
                                             />
                                         </span>
                                         <button
                                             class="btn btn-sm btn-outline-primary"
-                                            t-on-click="inviteConferenceColleague"
+                                            t-on-click="this.inviteConferenceColleague"
                                             t-att-data-user-id="colleague.id"
-                                            t-att-disabled="!canInviteColleague(colleague)"
+                                            t-att-disabled="!this.canInviteColleague(colleague)"
                                             title="Invite to conference"
                                         >Invite</button>
                                     </li>
                                     <li
-                                        t-if="!state.colleagues.length"
+                                        t-if="!this.state.colleagues.length"
                                         class="text-muted small"
                                     >No colleague found.</li>
                                 </ul>
@@ -713,14 +734,14 @@
                             <div class="btn-group btn-group-sm w-100 mt-1">
                                 <button
                                     class="btn btn-outline-secondary"
-                                    t-on-click="refreshConference"
-                                    t-att-disabled="!canControlConference"
+                                    t-on-click="this.refreshConference"
+                                    t-att-disabled="!this.canControlConference"
                                     title="Refresh conference"
                                 >Refresh</button>
                                 <button
                                     class="btn btn-outline-danger"
-                                    t-on-click="leaveConference"
-                                    t-att-disabled="!canControlConference"
+                                    t-on-click="this.leaveConference"
+                                    t-att-disabled="!this.canControlConference"
                                     title="Leave conference"
                                 >Leave conference</button>
                             </div>
@@ -728,188 +749,191 @@
                     </section>
 
                     <div
-                        t-if="state.held"
+                        t-if="this.state.held"
                         class="o_voiceml_held alert alert-info small p-2 mb-2 d-flex align-items-center gap-2"
                     >
-                        <i class="fa fa-pause" />
+                        <i class="oi" data-icon="pause" />
                         <span class="flex-grow-1">On hold: <t
-                            t-esc="state.held.remote"
+                            t-out="this.state.held.remote"
                         /></span>
                         <button
                             type="button"
                             class="btn btn-sm btn-primary"
-                            t-on-click="resume"
-                            t-att-disabled="state.phase or state.pending or conferencing"
+                            t-on-click="this.resume"
+                            t-att-disabled="this.state.phase or this.state.pending or this.conferencing"
                             title="Resume the call on hold"
                         >Resume</button>
                         <button
-                            t-if="canJoin"
+                            t-if="this.canJoin"
                             type="button"
                             class="btn btn-sm btn-success"
-                            t-on-click="completeTransfer"
+                            t-on-click="this.completeTransfer"
                             title="Transfer the call on hold to this call"
                         >Transfer</button>
                         <button
                             type="button"
                             class="btn btn-sm btn-danger"
-                            t-on-click="hangupHeld"
-                            t-att-disabled="state.pending"
+                            t-on-click="this.hangupHeld"
+                            t-att-disabled="this.state.pending"
                             title="End the call on hold"
                         >End</button>
                     </div>
 
                     <div
-                        t-if="state.waiting"
+                        t-if="this.state.waiting"
                         class="o_voiceml_waiting alert alert-warning small p-2 mb-2"
                     >
                         <div class="mb-1">
-                            <i class="fa fa-bell me-1" />
-                            Also calling: <t t-esc="state.waiting.label" />
+                            <i class="oi me-1" data-icon="notifications" />
+                            Also calling: <t t-out="this.state.waiting.label" />
                         </div>
                         <div class="btn-group w-100">
                             <button
                                 type="button"
                                 class="btn btn-sm btn-success"
-                                t-on-click="holdAndAnswer"
-                                t-att-disabled="secondLineDisabled"
+                                t-on-click="this.holdAndAnswer"
+                                t-att-disabled="this.secondLineDisabled"
                                 title="Hold this call and answer the other"
                             >Hold and answer</button>
                             <button
                                 type="button"
                                 class="btn btn-sm btn-danger"
-                                t-on-click="declineWaiting"
+                                t-on-click="this.declineWaiting"
                                 title="Decline the other call"
                             >Decline</button>
                         </div>
                     </div>
 
                     <div
-                        t-if="state.otherLine"
+                        t-if="this.state.otherLine"
                         class="o_voiceml_other_line alert alert-info small p-2 mb-2 d-flex align-items-center gap-2"
                     >
-                        <i class="fa fa-pause" />
+                        <i class="oi" data-icon="pause" />
                         <span class="flex-grow-1">On hold: <t
-                            t-esc="state.otherLine.label"
+                            t-out="this.state.otherLine.label"
                         />
                             <span
-                            t-if="state.otherLine.reconnecting"
+                            t-if="this.state.otherLine.reconnecting"
                             class="o_voiceml_other_reconnecting text-warning"
                             role="status"
                         >Reconnecting…</span>
                         </span>
                         <button
-                            t-if="state.phase"
+                            t-if="this.state.phase"
                             type="button"
                             class="btn btn-sm btn-primary"
-                            t-on-click="switchLines"
-                            t-att-disabled="switchLinesDisabled"
+                            t-on-click="this.switchLines"
+                            t-att-disabled="this.switchLinesDisabled"
                             title="Hold this call and go back to the other"
                         >Switch</button>
                         <button
                             t-else=""
                             type="button"
                             class="btn btn-sm btn-primary"
-                            t-on-click="resumeLine"
-                            t-att-disabled="secondLineDisabled"
+                            t-on-click="this.resumeLine"
+                            t-att-disabled="this.secondLineDisabled"
                             title="Take the call off hold"
                         >Resume</button>
                         <button
-                            t-if="canJoin"
+                            t-if="this.canJoin"
                             type="button"
                             class="btn btn-sm btn-success"
-                            t-on-click="completeTransfer"
+                            t-on-click="this.completeTransfer"
                             title="Transfer the call on hold to this call"
                         >Transfer</button>
                         <button
                             type="button"
                             class="btn btn-sm btn-danger"
-                            t-on-click="endOtherLine"
+                            t-on-click="this.endOtherLine"
                             title="End the other call"
                         >End</button>
                     </div>
 
-                    <div t-if="state.phase === 'incoming'" class="btn-group w-100 mb-2">
+                    <div
+                        t-if="this.state.phase === 'incoming'"
+                        class="btn-group w-100 mb-2"
+                    >
                         <button
                             class="btn btn-success"
-                            t-on-click="answer"
+                            t-on-click="this.answer"
                         >Answer</button>
                         <button
                             class="btn btn-danger"
-                            t-on-click="reject"
+                            t-on-click="this.reject"
                         >Reject</button>
                     </div>
 
                     <ul
-                        t-if="!state.phase and state.status === 'registered'"
+                        t-if="!this.state.phase and this.state.status === 'registered'"
                         class="nav nav-tabs nav-fill small mb-2"
                     >
                         <li class="nav-item">
                             <button
-                                t-attf-class="nav-link {{ state.tab === 'keypad' ? 'active' : '' }}"
-                                t-on-click="setTab"
+                                t-attf-class="nav-link {{ this.state.tab === 'keypad' ? 'active' : '' }}"
+                                t-on-click="this.setTab"
                                 data-tab="keypad"
                             >Keypad</button>
                         </li>
                         <li class="nav-item">
                             <button
-                                t-attf-class="nav-link {{ state.tab === 'recent' ? 'active' : '' }}"
-                                t-on-click="setTab"
+                                t-attf-class="nav-link {{ this.state.tab === 'recent' ? 'active' : '' }}"
+                                t-on-click="this.setTab"
                                 data-tab="recent"
                             >Recent</button>
                         </li>
                         <li class="nav-item">
                             <button
-                                t-attf-class="nav-link {{ state.tab === 'favorites' ? 'active' : '' }}"
-                                t-on-click="setTab"
+                                t-attf-class="nav-link {{ this.state.tab === 'favorites' ? 'active' : '' }}"
+                                t-on-click="this.setTab"
                                 data-tab="favorites"
                             >Favorites</button>
                         </li>
                         <li class="nav-item">
                             <button
-                                t-attf-class="nav-link {{ state.tab === 'messages' ? 'active' : '' }}"
-                                t-on-click="setTab"
+                                t-attf-class="nav-link {{ this.state.tab === 'messages' ? 'active' : '' }}"
+                                t-on-click="this.setTab"
                                 data-tab="messages"
                             >Messages <span
-                                t-if="state.unread"
+                                t-if="this.state.unread"
                                 class="badge text-bg-danger"
-                                t-esc="state.unread"
+                                t-out="this.state.unread"
                             /></button>
                         </li>
                         <li class="nav-item">
                             <button
-                                t-attf-class="nav-link {{ state.tab === 'activities' ? 'active' : '' }}"
-                                t-on-click="setTab"
+                                t-attf-class="nav-link {{ this.state.tab === 'activities' ? 'active' : '' }}"
+                                t-on-click="this.setTab"
                                 data-tab="activities"
                             >Activities</button>
                         </li>
-                        <li t-if="state.queues.length" class="nav-item">
+                        <li t-if="this.state.queues.length" class="nav-item">
                             <button
-                                t-attf-class="nav-link {{ state.tab === 'queues' ? 'active' : '' }}"
-                                t-on-click="setTab"
+                                t-attf-class="nav-link {{ this.state.tab === 'queues' ? 'active' : '' }}"
+                                t-on-click="this.setTab"
                                 data-tab="queues"
                             >Queues <span
-                                t-if="queueWaitingCount"
+                                t-if="this.queueWaitingCount"
                                 class="badge text-bg-warning"
-                                t-esc="queueWaitingCount"
+                                t-out="this.queueWaitingCount"
                             /></button>
                         </li>
-                        <li t-if="state.parkSlots" class="nav-item">
+                        <li t-if="this.state.parkSlots" class="nav-item">
                             <button
-                                t-attf-class="nav-link {{ state.tab === 'parked' ? 'active' : '' }}"
-                                t-on-click="setTab"
+                                t-attf-class="nav-link {{ this.state.tab === 'parked' ? 'active' : '' }}"
+                                t-on-click="this.setTab"
                                 data-tab="parked"
                             >Parked <span
-                                t-if="parkedCount"
+                                t-if="this.parkedCount"
                                 class="badge text-bg-warning"
-                                t-esc="parkedCount"
+                                t-out="this.parkedCount"
                             /></button>
                         </li>
                     </ul>
 
-                    <section t-if="showParking" class="o_voiceml_parking mb-2">
+                    <section t-if="this.showParking" class="o_voiceml_parking mb-2">
                         <ul class="list-unstyled mb-0">
                             <li
-                                t-foreach="state.parked"
+                                t-foreach="this.state.parked"
                                 t-as="slot"
                                 t-key="slot.slot"
                                 class="d-flex justify-content-between align-items-center gap-2"
@@ -917,44 +941,44 @@
                                 <span class="text-truncate">
                                     <span
                                         class="badge text-bg-secondary me-1"
-                                        t-esc="slot.slot"
+                                        t-out="slot.slot"
                                     />
                                     <t t-if="slot.remote">
-                                        <t t-esc="slot.name or slot.remote" />
+                                        <t t-out="slot.name or slot.remote" />
                                         <span class="text-muted small ms-1">by <t
-                                            t-esc="slot.parked_by"
+                                            t-out="slot.parked_by"
                                         /></span>
                                     </t>
                                     <span t-else="" class="text-muted">Free</span>
                                 </span>
                                 <button
-                                    t-if="!slot.remote and state.phase"
+                                    t-if="!slot.remote and this.state.phase"
                                     class="btn btn-sm btn-outline-primary"
-                                    t-on-click="park"
+                                    t-on-click="this.park"
                                     t-att-data-slot="slot.slot"
-                                    t-att-disabled="!canControl"
+                                    t-att-disabled="!this.canControl"
                                     t-attf-title="Park the call in slot {{ slot.slot }}"
                                 >Park</button>
                                 <button
-                                    t-if="slot.remote and !state.phase"
+                                    t-if="slot.remote and !this.state.phase"
                                     class="btn btn-sm btn-success"
-                                    t-on-click="pickUp"
+                                    t-on-click="this.pickUp"
                                     t-att-data-slot="slot.slot"
-                                    t-att-disabled="secondLineDisabled"
+                                    t-att-disabled="this.secondLineDisabled"
                                     t-attf-title="Pick up the call in slot {{ slot.slot }}"
                                 >Pick up</button>
                             </li>
                         </ul>
                     </section>
 
-                    <section t-if="showQueues" class="o_voiceml_queues mb-2">
+                    <section t-if="this.showQueues" class="o_voiceml_queues mb-2">
                         <div
-                            t-foreach="state.queues"
+                            t-foreach="this.state.queues"
                             t-as="queue"
                             t-key="queue.id"
                             class="o_voiceml_queue mb-2"
                         >
-                            <div class="fw-bold small" t-esc="queue.name" />
+                            <div class="fw-bold small" t-out="queue.name" />
                             <div
                                 t-if="!queue.waiting.length"
                                 class="text-muted small"
@@ -968,191 +992,193 @@
                                 >
                                     <span
                                         class="badge text-bg-secondary"
-                                        t-esc="entry.position"
+                                        t-out="entry.position"
                                     />
                                     <span class="flex-grow-1 text-truncate">
-                                        <t t-esc="entry.name or entry.remote" />
+                                        <t t-out="entry.name or entry.remote" />
                                         <span class="text-muted ms-1">
-                                            <t t-esc="entry.wait_time" />s
+                                            <t t-out="entry.wait_time" />s
                                         </span>
                                         <span
                                             t-if="entry.state === 'ringing'"
                                             class="text-info ms-1"
-                                        >Ringing <t t-esc="entry.agent_name" /></span>
+                                        >Ringing <t t-out="entry.agent_name" /></span>
                                     </span>
                                     <button
                                         class="btn btn-sm btn-success"
-                                        t-on-click="pickUpQueue"
+                                        t-on-click="this.pickUpQueue"
                                         t-att-data-entry-id="entry.id"
-                                        t-att-disabled="!canPickUpQueue(entry)"
+                                        t-att-disabled="!this.canPickUpQueue(entry)"
                                         t-attf-title="Pick up queue call {{ entry.id }}"
                                     >
-                                        <t t-esc="queuePickupLabel(entry)" />
+                                        <t t-out="this.queuePickupLabel(entry)" />
                                     </button>
                                 </li>
                             </ul>
                         </div>
                     </section>
 
-                    <t t-if="showKeypad">
+                    <t t-if="this.showKeypad">
                         <div class="input-group mb-1">
                             <input
                                 class="form-control"
-                                t-att-value="state.entry"
+                                t-att-value="this.state.entry"
                                 placeholder="Name or number"
                                 aria-label="Name or number to call"
-                                t-on-input="onEntry"
-                                t-on-keydown="onEntryKeydown"
+                                t-on-input="this.onEntry"
+                                t-on-keydown="this.onEntryKeydown"
                             />
                             <button
-                                t-if="!state.phase and state.status === 'registered'"
+                                t-if="!this.state.phase and this.state.status === 'registered'"
                                 class="btn btn-outline-secondary"
-                                t-on-click="textEntry"
+                                t-on-click="this.textEntry"
                                 title="Text this number"
                             >
-                                <i class="fa fa-comment-o" />
+                                <i class="oi" data-icon="chat_bubble" />
                             </button>
                             <button
-                                t-if="canTransfer"
+                                t-if="this.canTransfer"
                                 class="btn btn-outline-secondary"
-                                t-on-click="transfer"
-                                t-att-disabled="state.pending"
+                                t-on-click="this.transfer"
+                                t-att-disabled="this.state.pending"
                                 title="Transfer"
                             >
-                                <i class="fa fa-random" />
+                                <i class="oi" data-icon="phone_forwarded" />
                             </button>
                             <button
-                                t-if="canConsult"
+                                t-if="this.canConsult"
                                 class="btn btn-outline-secondary"
-                                t-on-click="consult"
+                                t-on-click="this.consult"
                                 title="Consult first, then transfer"
                             >
-                                <i class="fa fa-comments" />
+                                <i class="oi" data-icon="forum" />
                             </button>
                             <button
-                                t-if="canTransfer"
+                                t-if="this.canTransfer"
                                 class="btn btn-outline-secondary"
-                                t-on-click="toggleColleagues"
-                                t-att-aria-expanded="state.colleaguesOpen ? 'true' : 'false'"
+                                t-on-click="this.toggleColleagues"
+                                t-att-aria-expanded="this.state.colleaguesOpen ? 'true' : 'false'"
                                 title="Transfer to a colleague"
                             >
-                                <i class="fa fa-users" />
+                                <i class="oi" data-icon="group" />
                             </button>
                         </div>
                         <ul
-                            t-if="state.colleagueMatches.length"
+                            t-if="this.state.colleagueMatches.length"
                             class="o_voiceml_colleague_matches list-unstyled mb-1"
                         >
                             <li
-                                t-foreach="state.colleagueMatches"
+                                t-foreach="this.state.colleagueMatches"
                                 t-as="colleague"
                                 t-key="colleague.key ? colleague.key : colleague.id"
                                 class="d-flex justify-content-between align-items-center"
                             >
                                 <button
-                                    t-if="state.phase"
+                                    t-if="this.state.phase"
                                     class="btn btn-link btn-sm text-start text-truncate"
-                                    t-on-click="pickColleague"
+                                    t-on-click="this.pickColleague"
                                     t-att-data-user-id="colleague.id"
                                     t-att-data-extension-id="colleague.extensionId ? colleague.extensionId : false"
-                                    t-att-disabled="!canRing(colleague) or !canTransfer"
+                                    t-att-disabled="!this.canRing(colleague) or !this.canTransfer"
                                     title="Transfer to this colleague"
                                 >
-                                    <i class="fa fa-user-circle-o me-1" />
-                                    <t t-esc="colleague.name" />
+                                    <i class="oi me-1" data-icon="account_circle" />
+                                    <t t-out="colleague.name" />
                                     <t t-call="voiceml_connector.ColleagueStatus" />
                                 </button>
                                 <button
                                     t-else=""
                                     class="btn btn-link btn-sm text-start text-truncate"
-                                    t-on-click="pickColleague"
+                                    t-on-click="this.pickColleague"
                                     t-att-data-user-id="colleague.id"
                                     t-att-data-extension-id="colleague.extensionId ? colleague.extensionId : false"
-                                    t-att-disabled="!canRing(colleague)"
+                                    t-att-disabled="!this.canRing(colleague)"
                                     t-att-title="colleague.extensionId ? 'Call this extension' : 'Call this colleague'"
                                 >
-                                    <i class="fa fa-user-circle-o me-1" />
-                                    <t t-esc="colleague.name" />
+                                    <i class="oi me-1" data-icon="account_circle" />
+                                    <t t-out="colleague.name" />
                                     <t t-call="voiceml_connector.ColleagueStatus" />
                                 </button>
                                 <button
-                                    t-if="canVideoCall(colleague)"
+                                    t-if="this.canVideoCall(colleague)"
                                     class="btn btn-sm"
-                                    t-on-click="videoCallColleague"
+                                    t-on-click="this.videoCallColleague"
                                     t-att-data-user-id="colleague.id"
                                     title="Video call"
                                 >
-                                    <i class="fa fa-video-camera" />
+                                    <i class="oi" data-icon="videocam" />
                                 </button>
                                 <button
                                     t-if="!colleague.extensionId"
                                     class="btn btn-sm"
-                                    t-on-click="toggleFavoriteColleague"
+                                    t-on-click="this.toggleFavoriteColleague"
                                     t-att-data-user-id="colleague.id"
                                     title="Toggle favorite"
                                 >
                                     <i
-                                        t-attf-class="fa {{ isFavoriteColleague(colleague.id) ? 'fa-star' : 'fa-star-o' }}"
+                                        t-attf-class="oi {{ this.isFavoriteColleague(colleague.id) ? 'oi-filled' : '' }}"
+                                        t-att-data-icon="this.isFavoriteColleague(colleague.id) ? 'star' : 'star'"
                                     />
                                 </button>
                             </li>
                         </ul>
                         <ul
-                            t-if="state.matches.length"
+                            t-if="this.state.matches.length"
                             class="o_voiceml_matches list-unstyled mb-2"
                         >
                             <li
-                                t-foreach="state.matches"
+                                t-foreach="this.state.matches"
                                 t-as="match"
                                 t-key="match.id"
                                 class="d-flex justify-content-between align-items-center"
                             >
                                 <button
                                     class="btn btn-link btn-sm text-start text-truncate"
-                                    t-on-click="pickMatch"
+                                    t-on-click="this.pickMatch"
                                     t-att-data-number="match.phone_sanitized"
                                 >
-                                    <t t-esc="match.display_name" />
+                                    <t t-out="match.display_name" />
                                     <span
                                         class="text-muted"
-                                        t-esc="match.phone_sanitized"
+                                        t-out="match.phone_sanitized"
                                     />
                                 </button>
                                 <button
                                     class="btn btn-sm"
-                                    t-on-click="cardMatch"
+                                    t-on-click="this.cardMatch"
                                     t-att-data-number="match.phone_sanitized"
                                     title="Number card"
                                 >
-                                    <i class="fa fa-id-card-o" />
+                                    <i class="oi" data-icon="badge" />
                                 </button>
                                 <button
                                     class="btn btn-sm"
-                                    t-on-click="toggleFavorite"
+                                    t-on-click="this.toggleFavorite"
                                     t-att-data-number="match.phone_sanitized"
                                     title="Toggle favorite"
                                 >
                                     <i
-                                        t-attf-class="fa {{ state.favorites.includes(match.phone_sanitized) ? 'fa-star' : 'fa-star-o' }}"
+                                        t-attf-class="oi {{ this.state.favorites.includes(match.phone_sanitized) ? 'oi-filled' : '' }}"
+                                        t-att-data-icon="this.state.favorites.includes(match.phone_sanitized) ? 'star' : 'star'"
                                     />
                                 </button>
                             </li>
                         </ul>
 
                         <section
-                            t-if="canTransfer and state.colleaguesOpen"
+                            t-if="this.canTransfer and this.state.colleaguesOpen"
                             class="o_voiceml_colleagues mb-2"
                         >
                             <form
                                 class="input-group input-group-sm"
-                                t-on-submit.prevent="searchColleagues"
+                                t-on-submit.prevent="this.searchColleagues"
                             >
                                 <input
                                     type="search"
                                     class="form-control"
                                     placeholder="Colleague's name"
                                     aria-label="Find a colleague"
-                                    t-model="state.colleagueQuery"
+                                    t-model.proxy="this.state.colleagueQuery"
                                 />
                                 <button
                                     class="btn btn-secondary"
@@ -1161,35 +1187,35 @@
                             </form>
                             <ul class="list-unstyled mb-0 mt-2">
                                 <li
-                                    t-foreach="state.colleagues"
+                                    t-foreach="this.state.colleagues"
                                     t-as="colleague"
                                     t-key="colleague.id"
                                     class="d-flex justify-content-between align-items-center"
                                 >
                                     <span>
-                                        <t t-esc="colleague.name" />
+                                        <t t-out="colleague.name" />
                                         <t t-call="voiceml_connector.ColleagueStatus" />
                                     </span>
                                     <span class="text-nowrap">
                                         <button
-                                            t-if="canConsult"
+                                            t-if="this.canConsult"
                                             class="btn btn-sm btn-outline-secondary me-1"
-                                            t-on-click="consultColleague"
+                                            t-on-click="this.consultColleague"
                                             t-att-data-user-id="colleague.id"
-                                            t-att-disabled="state.pending or !canRing(colleague)"
+                                            t-att-disabled="this.state.pending or !this.canRing(colleague)"
                                             title="Consult this colleague first"
                                         >Consult</button>
                                         <button
                                             class="btn btn-sm btn-outline-primary"
-                                            t-on-click="transferToColleague"
+                                            t-on-click="this.transferToColleague"
                                             t-att-data-user-id="colleague.id"
-                                            t-att-disabled="state.pending or !canRing(colleague)"
+                                            t-att-disabled="this.state.pending or !this.canRing(colleague)"
                                             title="Transfer to this colleague"
                                         >Transfer</button>
                                     </span>
                                 </li>
                                 <li
-                                    t-if="!state.colleagues.length"
+                                    t-if="!this.state.colleagues.length"
                                     class="text-muted small"
                                 >No colleague found.</li>
                             </ul>
@@ -1197,74 +1223,74 @@
 
                         <div class="o_voiceml_keypad">
                             <button
-                                t-foreach="keys"
+                                t-foreach="this.keys"
                                 t-as="digit"
                                 t-key="digit"
                                 class="btn btn-light"
-                                t-on-click="press"
+                                t-on-click="this.press"
                                 t-att-data-digit="digit"
                             >
-                                <t t-esc="digit" />
+                                <t t-out="digit" />
                             </button>
-                            <button class="btn btn-light" t-on-click="backspace">
-                                <i class="fa fa-long-arrow-left" />
+                            <button class="btn btn-light" t-on-click="this.backspace">
+                                <i class="oi" data-icon="arrow_back" />
                             </button>
                         </div>
                     </t>
 
                     <NumberCard
-                        t-if="state.cardNumber and state.status === 'registered'"
-                        number="state.cardNumber"
-                        inCall="!!state.phase"
-                        onClose.bind="closeCard"
-                        onCall.bind="callFromCard"
-                        onText.bind="openThread"
+                        t-if="this.state.cardNumber and this.state.status === 'registered'"
+                        number="this.state.cardNumber"
+                        inCall="!!this.state.phase"
+                        onClose.bind="this.closeCard"
+                        onCall.bind="this.callFromCard"
+                        onText.bind="this.openThread"
                     />
 
                     <CallActivities
-                        t-if="!state.phase and state.status === 'registered' and state.tab === 'activities'"
-                        onCall.bind="callActivity"
+                        t-if="!this.state.phase and this.state.status === 'registered' and this.state.tab === 'activities'"
+                        onCall.bind="this.callActivity"
                     />
 
-                    <section t-if="showMessages" class="o_voiceml_messages mb-2">
-                        <t t-if="state.thread">
+                    <section t-if="this.showMessages" class="o_voiceml_messages mb-2">
+                        <t t-if="this.state.thread">
                             <div class="d-flex align-items-center gap-2 mb-1">
                                 <button
                                     class="btn btn-sm btn-link px-0"
-                                    t-on-click="closeThread"
+                                    t-on-click="this.closeThread"
                                     title="All conversations"
                                 >
-                                    <i class="fa fa-chevron-left" />
+                                    <i class="oi" data-icon="chevron_left" />
                                 </button>
                                 <span class="fw-bold text-truncate flex-grow-1">
                                     <t
-                                        t-esc="state.thread.name or state.thread.number"
+                                        t-out="this.state.thread.name or this.state.thread.number"
                                     />
                                 </span>
                                 <button
                                     class="btn btn-sm btn-outline-secondary"
-                                    t-on-click="cardThread"
+                                    t-on-click="this.cardThread"
                                     title="Number card"
                                 >
-                                    <i class="fa fa-id-card-o" />
+                                    <i class="oi" data-icon="badge" />
                                 </button>
                                 <button
-                                    t-if="!state.phase"
+                                    t-if="!this.state.phase"
                                     class="btn btn-sm btn-outline-success"
-                                    t-on-click="callThread"
+                                    t-on-click="this.callThread"
                                     title="Call this number"
                                 >
-                                    <i class="fa fa-phone" />
+                                    <i class="oi oi-filled" data-icon="phone" />
                                 </button>
                             </div>
                             <ul class="o_voiceml_thread list-unstyled mb-1">
                                 <li
-                                    t-foreach="state.thread.messages"
+                                    t-foreach="this.state.thread.messages"
                                     t-as="message"
                                     t-key="message.id"
                                     t-attf-class="o_voiceml_text small p-1 mb-1 rounded {{ message.inbound ? 'bg-light me-4' : 'bg-primary-subtle ms-4 text-end' }}"
                                 >
-                                    <div class="text-break" t-esc="message.body" />
+                                    <div class="text-break" t-out="message.body" />
                                     <div
                                         t-foreach="message.attachments"
                                         t-as="attachment"
@@ -1284,35 +1310,36 @@
                                                 style="max-height: 16rem;"
                                             />
                                             <span t-if="!attachment.image">
-                                                <i class="fa fa-paperclip" />
-                                                <t t-esc="attachment.name" />
+                                                <i class="oi" data-icon="attach_file" />
+                                                <t t-out="attachment.name" />
                                             </span>
                                         </a>
                                     </div>
-                                    <div class="text-muted" t-esc="message.when" />
+                                    <div class="text-muted" t-out="message.when" />
                                 </li>
                                 <li
-                                    t-if="!state.thread.messages.length"
+                                    t-if="!this.state.thread.messages.length"
                                     class="text-muted small"
                                 >No texts yet.</li>
                             </ul>
                             <div
-                                t-if="state.attachments.length"
+                                t-if="this.state.attachments.length"
                                 class="o_voiceml_pending_attachments d-flex flex-wrap gap-1 mb-1"
                             >
                                 <span
-                                    t-foreach="state.attachments"
+                                    t-foreach="this.state.attachments"
                                     t-as="attachment"
                                     t-key="attachment.id"
                                     class="badge text-bg-light d-inline-flex align-items-center gap-1"
                                 >
                                     <i
-                                        t-attf-class="fa {{ attachment.image ? 'fa-file-image-o' : 'fa-paperclip' }}"
+                                        class="oi"
+                                        t-att-data-icon="attachment.image ? 'image' : 'attach_file'"
                                     />
                                     <span
                                         class="text-truncate"
                                         style="max-width: 10rem;"
-                                        t-esc="attachment.name"
+                                        t-out="attachment.name"
                                     />
                                     <button
                                         type="button"
@@ -1320,25 +1347,25 @@
                                         style="font-size: 0.6rem;"
                                         t-att-data-id="attachment.id"
                                         t-att-title="'Remove ' + attachment.name"
-                                        t-on-click="removeAttachment"
+                                        t-on-click="this.removeAttachment"
                                     />
                                 </span>
                             </div>
                             <form
                                 class="input-group input-group-sm"
-                                t-on-submit.prevent="sendText"
+                                t-on-submit.prevent="this.sendText"
                             >
                                 <label
                                     class="btn btn-outline-secondary"
                                     title="Attach pictures or files"
                                 >
-                                    <i class="fa fa-paperclip" />
+                                    <i class="oi" data-icon="attach_file" />
                                     <input
                                         class="d-none"
                                         type="file"
                                         multiple="multiple"
                                         accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,audio/mpeg,audio/ogg,audio/wav,video/mp4,video/webm"
-                                        t-on-change="attachFiles"
+                                        t-on-change="this.attachFiles"
                                     />
                                 </label>
                                 <textarea
@@ -1347,49 +1374,49 @@
                                     maxlength="1600"
                                     placeholder="Text"
                                     aria-label="Text to send"
-                                    t-model="state.draft"
+                                    t-model.proxy="this.state.draft"
                                 />
                                 <button
                                     class="btn btn-primary"
                                     type="submit"
-                                    t-att-disabled="state.sending"
+                                    t-att-disabled="this.state.sending"
                                     title="Send the text"
                                 >
-                                    <i class="fa fa-paper-plane" />
+                                    <i class="oi" data-icon="send" />
                                 </button>
                             </form>
                         </t>
                         <t t-else="">
                             <div
-                                t-if="!state.threads.length"
+                                t-if="!this.state.threads.length"
                                 class="text-muted small"
                             >No texts yet. Type a number and press the speech bubble to send one.</div>
                             <ul class="list-unstyled mb-0">
                                 <li
-                                    t-foreach="state.threads"
+                                    t-foreach="this.state.threads"
                                     t-as="thread"
                                     t-key="thread.number"
                                 >
                                     <button
                                         class="o_voiceml_thread_line btn btn-link btn-sm text-start w-100 d-flex gap-2"
-                                        t-on-click="pickThread"
+                                        t-on-click="this.pickThread"
                                         t-att-data-number="thread.number"
                                         title="Open the conversation"
                                     >
                                         <span class="flex-grow-1 text-truncate">
                                             <span
                                                 class="fw-bold"
-                                                t-esc="thread.name or thread.number"
+                                                t-out="thread.name or thread.number"
                                             />
                                             <div
                                                 class="small text-muted text-truncate"
-                                                t-esc="thread.last"
+                                                t-out="thread.last"
                                             />
                                         </span>
                                         <span
                                             t-if="thread.unread"
                                             class="badge text-bg-danger align-self-center"
-                                            t-esc="thread.unread"
+                                            t-out="thread.unread"
                                         />
                                     </button>
                                 </li>
@@ -1398,26 +1425,26 @@
                     </section>
 
                     <RecentCalls
-                        t-if="!state.phase and state.status === 'registered' and state.tab === 'recent'"
-                        favorites="state.favorites"
-                        onCall.bind="dial"
-                        onCallColleague.bind="callColleague"
-                        onToggleFavorite.bind="toggleFavoriteNumber"
-                        onText.bind="openThread"
-                        onCard.bind="openCard"
+                        t-if="!this.state.phase and this.state.status === 'registered' and this.state.tab === 'recent'"
+                        favorites="this.state.favorites"
+                        onCall.bind="this.dial"
+                        onCallColleague.bind="this.callColleague"
+                        onToggleFavorite.bind="this.toggleFavoriteNumber"
+                        onText.bind="this.openThread"
+                        onCard.bind="this.openCard"
                     />
 
                     <section
-                        t-if="!state.phase and state.status === 'registered' and state.tab === 'favorites'"
+                        t-if="!this.state.phase and this.state.status === 'registered' and this.state.tab === 'favorites'"
                         class="o_voiceml_favorites"
                     >
                         <div
-                            t-if="!state.favorites.length"
+                            t-if="!this.state.favorites.length"
                             class="text-muted small"
                         >Star a number or a colleague in search or in recent calls to keep them here.</div>
                         <ul class="list-unstyled mb-0">
                             <li
-                                t-foreach="favoriteEntries"
+                                t-foreach="this.favoriteEntries"
                                 t-as="entry"
                                 t-key="entry.key"
                                 class="d-flex justify-content-between"
@@ -1425,138 +1452,137 @@
                                 <button
                                     t-if="entry.colleagueId"
                                     class="btn btn-link btn-sm text-start"
-                                    t-on-click="callFavoriteColleague"
+                                    t-on-click="this.callFavoriteColleague"
                                     t-att-data-user-id="entry.colleagueId"
                                     t-att-disabled="!entry.callable"
                                     title="Call this colleague"
                                 >
-                                    <i class="fa fa-user-circle-o me-1" />
-                                    <t t-esc="entry.label" />
+                                    <i class="oi me-1" data-icon="account_circle" />
+                                    <t t-out="entry.label" />
                                     <t
                                         t-if="entry.colleague"
                                         t-call="voiceml_connector.ColleagueStatus"
-                                    >
-                                        <t
-                                            t-set="colleague"
-                                            t-value="entry.colleague"
-                                        />
-                                    </t>
+                                        colleague="entry.colleague"
+                                    />
                                 </button>
                                 <button
                                     t-else=""
                                     class="btn btn-link btn-sm"
-                                    t-on-click="dialDirectoryNumber"
+                                    t-on-click="this.dialDirectoryNumber"
                                     t-att-data-number="entry.number"
                                 >
-                                    <t t-esc="entry.label" />
+                                    <t t-out="entry.label" />
                                 </button>
                                 <button
-                                    t-if="canVideoCall(entry.colleague)"
+                                    t-if="this.canVideoCall(entry.colleague)"
                                     class="btn btn-sm"
-                                    t-on-click="videoCallColleague"
+                                    t-on-click="this.videoCallColleague"
                                     t-att-data-user-id="entry.colleagueId"
                                     title="Video call"
                                 >
-                                    <i class="fa fa-video-camera" />
+                                    <i class="oi" data-icon="videocam" />
                                 </button>
                                 <button
                                     class="btn btn-sm"
-                                    t-on-click="toggleFavorite"
+                                    t-on-click="this.toggleFavorite"
                                     t-att-data-number="entry.key"
                                     title="Remove favorite"
                                 >
-                                    <i class="fa fa-star" />
+                                    <i class="oi oi-filled" data-icon="star" />
                                 </button>
                             </li>
                         </ul>
                     </section>
 
-                    <div t-if="showKeypad" class="btn-group w-100 mt-2">
+                    <div t-if="this.showKeypad" class="btn-group w-100 mt-2">
                         <button
-                            t-if="state.phase and state.phase !== 'incoming'"
+                            t-if="this.state.phase and this.state.phase !== 'incoming'"
                             class="btn btn-danger"
-                            t-on-click="hangup"
-                            t-att-disabled="state.phase === 'ending'"
+                            t-on-click="this.hangup"
+                            t-att-disabled="this.state.phase === 'ending'"
                             title="Hang up"
                         >
-                            <i class="fa fa-phone" />
+                            <i class="oi oi-filled" data-icon="phone" />
                         </button>
                         <button
-                            t-elif="!state.phase"
+                            t-elif="!this.state.phase"
                             class="btn btn-success"
-                            t-att-disabled="dialDisabled"
-                            t-on-click="dialEntry"
+                            t-att-disabled="this.dialDisabled"
+                            t-on-click="this.dialEntry"
                             title="Dial"
                         >
-                            <i class="fa fa-phone" />
+                            <i class="oi oi-filled" data-icon="phone" />
                         </button>
                         <button
-                            t-attf-class="btn btn-outline-secondary {{ state.muted ? 'active' : '' }}"
-                            t-on-click="toggleMute"
-                            t-att-disabled="state.phase !== 'active'"
+                            t-attf-class="btn btn-outline-secondary {{ this.state.muted ? 'active' : '' }}"
+                            t-on-click="this.toggleMute"
+                            t-att-disabled="this.state.phase !== 'active'"
                             title="Mute"
                         >
-                            <i class="fa fa-microphone-slash" />
+                            <i class="oi" data-icon="mic_off" />
                         </button>
                         <button
-                            t-attf-class="btn btn-outline-secondary {{ state.onHold ? 'active' : '' }}"
-                            t-on-click="toggleHold"
-                            t-att-disabled="!canControl"
-                            t-att-aria-pressed="state.onHold ? 'true' : 'false'"
+                            t-attf-class="btn btn-outline-secondary {{ this.state.onHold ? 'active' : '' }}"
+                            t-on-click="this.toggleHold"
+                            t-att-disabled="!this.canControl"
+                            t-att-aria-pressed="this.state.onHold ? 'true' : 'false'"
                             title="Hold"
                         >
                             <i
-                                t-attf-class="fa {{ state.onHold ? 'fa-play' : 'fa-pause' }}"
+                                class="oi"
+                                t-att-data-icon="this.state.onHold ? 'play_arrow' : 'pause'"
                             />
                         </button>
                         <button
-                            t-if="showConferenceButton"
+                            t-if="this.showConferenceButton"
                             class="o_voiceml_conference_start btn btn-outline-secondary"
-                            t-on-click="startConference"
-                            t-att-disabled="!canStartConference"
+                            t-on-click="this.startConference"
+                            t-att-disabled="!this.canStartConference"
                             title="Start a conference"
                         >
-                            <i class="fa fa-users" />
+                            <i class="oi" data-icon="group" />
                         </button>
                         <button
-                            t-if="state.canHoldInCall and !state.otherLine and state.phase === 'active'"
+                            t-if="this.state.canHoldInCall and !this.state.otherLine and this.state.phase === 'active'"
                             class="btn btn-outline-secondary"
-                            t-on-click="holdAndDial"
-                            t-att-disabled="!canControl"
+                            t-on-click="this.holdAndDial"
+                            t-att-disabled="!this.canControl"
                             title="Hold and dial another call"
                         >
-                            <i class="fa fa-plus" />
+                            <i class="oi" data-icon="add" />
                         </button>
                         <button
-                            t-if="state.phase === 'active'"
+                            t-if="this.state.phase === 'active'"
                             class="btn btn-outline-secondary"
-                            t-on-click="shrinkToMini"
+                            t-on-click="this.shrinkToMini"
                             title="Shrink to a mini phone"
                         >
-                            <i class="fa fa-compress" />
+                            <i class="oi" data-icon="close_fullscreen" />
                         </button>
                         <button
-                            t-if="state.phase"
-                            t-attf-class="btn btn-outline-secondary {{ state.messagesOpen ? 'active' : '' }}"
-                            t-on-click="toggleMessages"
-                            t-att-aria-expanded="state.messagesOpen ? 'true' : 'false'"
+                            t-if="this.state.phase"
+                            t-attf-class="btn btn-outline-secondary {{ this.state.messagesOpen ? 'active' : '' }}"
+                            t-on-click="this.toggleMessages"
+                            t-att-aria-expanded="this.state.messagesOpen ? 'true' : 'false'"
                             title="Messages"
                         >
-                            <i class="fa fa-comments-o" />
+                            <i class="oi" data-icon="forum" />
                         </button>
                         <button
-                            t-if="state.parkSlots and state.phase"
-                            t-attf-class="btn btn-outline-secondary {{ state.parkOpen ? 'active' : '' }}"
-                            t-on-click="toggleParking"
-                            t-att-disabled="!canControl"
-                            t-att-aria-expanded="state.parkOpen ? 'true' : 'false'"
+                            t-if="this.state.parkSlots and this.state.phase"
+                            t-attf-class="btn btn-outline-secondary {{ this.state.parkOpen ? 'active' : '' }}"
+                            t-on-click="this.toggleParking"
+                            t-att-disabled="!this.canControl"
+                            t-att-aria-expanded="this.state.parkOpen ? 'true' : 'false'"
                             title="Park"
                         >
-                            <i class="fa fa-car" />
+                            <i class="oi" data-icon="directions_car" />
                         </button>
-                        <t t-if="state.recordingPolicy !== 'off' and state.phase">
+                        <t
+                            t-if="this.state.recordingPolicy !== 'off' and this.state.phase"
+                        >
                             <button
-                                t-if="state.recording.automatic"
+                                t-if="this.state.recording.automatic"
                                 class="btn btn-outline-danger active"
                                 disabled="disabled"
                                 title="Recorded by the company"
@@ -1564,13 +1590,13 @@
                                 <span class="o_voiceml_rec small fw-bold">REC</span>
                             </button>
                             <button
-                                t-elif="state.recording.recording"
+                                t-elif="this.state.recording.recording"
                                 class="btn btn-danger"
-                                t-on-click="toggleRecording"
-                                t-att-disabled="!canRecord"
+                                t-on-click="this.toggleRecording"
+                                t-att-disabled="!this.canRecord"
                                 title="Stop recording"
                             >
-                                <i class="fa fa-stop" />
+                                <i class="oi" data-icon="stop" />
                                 <span
                                     class="o_voiceml_rec small fw-bold ms-1"
                                 >REC</span>
@@ -1578,123 +1604,132 @@
                             <button
                                 t-else=""
                                 class="btn btn-outline-secondary"
-                                t-on-click="toggleRecording"
-                                t-att-disabled="!canRecord"
+                                t-on-click="this.toggleRecording"
+                                t-att-disabled="!this.canRecord"
                                 title="Record"
                             >
                                 <i
-                                    t-if="state.recordingPending"
-                                    class="fa fa-spinner fa-spin"
+                                    t-if="this.state.recordingPending"
+                                    class="oi oi-spin"
+                                    data-icon="autorenew"
                                 />
-                                <i t-else="" class="fa fa-circle text-danger" />
+                                <i
+                                    t-else=""
+                                    class="oi oi-filled text-danger"
+                                    data-icon="circle"
+                                />
                             </button>
                         </t>
                     </div>
                 </t>
             </div>
             <div
-                t-if="state.mini and hasCall"
-                t-ref="mini"
+                t-if="this.state.mini and this.hasCall"
+                t-ref="this.miniRef"
                 class="o_voiceml_mini card shadow p-2"
             >
                 <div class="d-flex align-items-center gap-2 mb-1">
                     <span
                         class="fw-bold text-truncate flex-grow-1"
-                        t-esc="callerLabel"
+                        t-out="this.callerLabel"
                     />
                     <span
-                        t-if="state.phase === 'active'"
+                        t-if="this.state.phase === 'active'"
                         class="small text-muted"
-                        t-esc="elapsedLabel"
+                        t-out="this.elapsedLabel"
                     />
                 </div>
-                <div t-if="state.onHold" class="small text-info mb-1">On hold</div>
+                <div t-if="this.state.onHold" class="small text-info mb-1">On hold</div>
                 <div
-                    t-if="state.reconnecting"
+                    t-if="this.state.reconnecting"
                     class="o_voiceml_mini_reconnecting small text-warning mb-1"
                     role="status"
                 >Reconnecting…</div>
                 <div
-                    t-if="qualityNotice"
+                    t-if="this.qualityNotice"
                     class="o_voiceml_mini_quality small text-warning mb-1"
                     role="status"
-                    t-esc="qualityNotice"
+                    t-out="this.qualityNotice"
                 />
                 <div
-                    t-if="state.conference"
+                    t-if="this.state.conference"
                     class="o_voiceml_mini_conference small text-info mb-1"
                 >
-                    <i class="fa fa-users me-1" />Conference
+                    <i class="oi me-1" data-icon="group" />Conference
                 </div>
-                <div t-if="state.waiting" class="o_voiceml_mini_waiting small mb-1">
-                    <i class="fa fa-bell text-warning me-1" />
-                    Also calling: <t t-esc="state.waiting.label" />
+                <div
+                    t-if="this.state.waiting"
+                    class="o_voiceml_mini_waiting small mb-1"
+                >
+                    <i class="oi text-warning me-1" data-icon="notifications" />
+                    Also calling: <t t-out="this.state.waiting.label" />
                     <div class="btn-group btn-group-sm w-100 mt-1">
                     <button
                         class="btn btn-success"
-                        t-on-click="holdAndAnswer"
-                        t-att-disabled="secondLineDisabled"
+                        t-on-click="this.holdAndAnswer"
+                        t-att-disabled="this.secondLineDisabled"
                         title="Hold this call and answer the other"
                     >Hold and answer</button>
                     <button
                         class="btn btn-danger"
-                        t-on-click="declineWaiting"
+                        t-on-click="this.declineWaiting"
                         title="Decline the other call"
                     >Decline</button>
                 </div>
                 </div>
                 <div class="btn-group btn-group-sm w-100">
                     <button
-                        t-attf-class="btn btn-outline-secondary {{ state.muted ? 'active' : '' }}"
-                        t-on-click="toggleMute"
-                        t-att-disabled="state.phase !== 'active'"
+                        t-attf-class="btn btn-outline-secondary {{ this.state.muted ? 'active' : '' }}"
+                        t-on-click="this.toggleMute"
+                        t-att-disabled="this.state.phase !== 'active'"
                         title="Mute"
                     >
-                        <i class="fa fa-microphone-slash" />
+                        <i class="oi" data-icon="mic_off" />
                     </button>
                     <button
-                        t-attf-class="btn btn-outline-secondary {{ state.onHold ? 'active' : '' }}"
-                        t-on-click="toggleHold"
-                        t-att-disabled="!canControl"
+                        t-attf-class="btn btn-outline-secondary {{ this.state.onHold ? 'active' : '' }}"
+                        t-on-click="this.toggleHold"
+                        t-att-disabled="!this.canControl"
                         title="Hold"
                     >
                         <i
-                            t-attf-class="fa {{ state.onHold ? 'fa-play' : 'fa-pause' }}"
+                            class="oi"
+                            t-att-data-icon="this.state.onHold ? 'play_arrow' : 'pause'"
                         />
                     </button>
                     <button
-                        t-attf-class="btn btn-outline-secondary {{ state.miniKeys ? 'active' : '' }}"
-                        t-on-click="toggleMiniKeys"
-                        t-att-disabled="state.phase !== 'active'"
+                        t-attf-class="btn btn-outline-secondary {{ this.state.miniKeys ? 'active' : '' }}"
+                        t-on-click="this.toggleMiniKeys"
+                        t-att-disabled="this.state.phase !== 'active'"
                         title="Keypad"
                     >
-                        <i class="fa fa-th" />
+                        <i class="oi" data-icon="dialpad" />
                     </button>
                     <button
                         class="btn btn-outline-secondary"
-                        t-on-click="expandMini"
+                        t-on-click="this.expandMini"
                         title="Back to the panel"
                     >
-                        <i class="fa fa-expand" />
+                        <i class="oi" data-icon="expand_content" />
                     </button>
                     <button
                         class="btn btn-danger"
-                        t-on-click="hangup"
-                        t-att-disabled="state.phase === 'ending'"
+                        t-on-click="this.hangup"
+                        t-att-disabled="this.state.phase === 'ending'"
                         title="Hang up"
                     >
-                        <i class="fa fa-phone" />
+                        <i class="oi oi-filled" data-icon="phone" />
                     </button>
                 </div>
-                <div t-if="state.miniKeys" class="o_voiceml_keypad mt-1">
+                <div t-if="this.state.miniKeys" class="o_voiceml_keypad mt-1">
                     <button
-                        t-foreach="keys"
+                        t-foreach="this.keys"
                         t-as="key"
                         t-key="key"
                         class="btn btn-sm btn-light"
-                        t-on-click="press"
+                        t-on-click="this.press"
                         t-att-data-digit="key"
-                        t-esc="key"
+                        t-out="key"
                     />
                 </div>
             </div>
@@ -1728,28 +1763,28 @@
         <section class="o_voiceml_audio border rounded p-2 mb-2 small">
             <div class="d-flex align-items-center gap-2 mb-2">
                 <span class="flex-grow-1">
-                    <t t-if="props.status === 'registered'">The phone is ready.</t>
+                    <t t-if="this.props.status === 'registered'">The phone is ready.</t>
                     <t t-else="">The phone is not connected.</t>
                 </span>
                 <button
                     class="btn btn-sm btn-outline-secondary"
-                    t-on-click="props.onReconnect"
-                    t-att-disabled="props.inCall"
+                    t-on-click="this.props.onReconnect"
+                    t-att-disabled="this.props.inCall"
                     title="Sign the phone in again"
                 >Reconnect</button>
             </div>
             <div
-                t-if="state.denied and !state.result"
+                t-if="this.state.denied and !this.state.result"
                 class="o_voiceml_mic_denied text-danger mb-2"
                 role="status"
             >The browser blocks the microphone for this site. Allow it in the browser's site settings.</div>
-            <div t-if="!state.named" class="mb-2">
+            <div t-if="!this.state.named" class="mb-2">
                 <span
                     class="text-muted"
                 >The browser names its devices once the microphone is allowed.</span>
                 <button
                     class="btn btn-sm btn-link p-0 ms-1"
-                    t-on-click="allow"
+                    t-on-click="this.allow"
                 >Allow the microphone</button>
             </div>
             <label class="form-label mb-1" for="o_voiceml_input">Microphone</label>
@@ -1758,70 +1793,70 @@
                     id="o_voiceml_input"
                     class="form-select"
                     data-kind="input"
-                    t-on-change="choose"
+                    t-on-change="this.choose"
                 >
                     <option
                         value=""
-                        t-att-selected="!state.choices.input"
+                        t-att-selected="!this.state.choices.input"
                     >Browser default</option>
                     <option
-                        t-foreach="state.inputs"
+                        t-foreach="this.state.inputs"
                         t-as="device"
                         t-key="device.id"
                         t-att-value="device.id"
-                        t-att-selected="state.choices.input === device.id"
-                        t-esc="device.label"
+                        t-att-selected="this.state.choices.input === device.id"
+                        t-out="device.label"
                     />
                 </select>
                 <button
                     class="btn btn-outline-secondary"
-                    t-on-click="testMicrophone"
-                    t-att-disabled="state.testing"
+                    t-on-click="this.testMicrophone"
+                    t-att-disabled="this.state.testing"
                     title="Test the microphone"
                 >Test</button>
             </div>
             <div
-                t-if="inputMissing"
+                t-if="this.inputMissing"
                 class="o_voiceml_input_missing text-warning mb-2"
             >The chosen microphone is not connected: the browser's default is used.</div>
             <div
-                t-if="state.testing and sdkChecks"
+                t-if="this.state.testing and this.sdkChecks"
                 class="o_voiceml_listening text-info mb-2"
                 role="status"
             >Listening: say something…</div>
-            <div t-elif="state.testing" class="o_voiceml_level progress mb-2">
+            <div t-elif="this.state.testing" class="o_voiceml_level progress mb-2">
                 <div
                     class="progress-bar"
                     role="progressbar"
-                    t-att-aria-valuenow="levelPercent"
+                    t-att-aria-valuenow="this.levelPercent"
                     aria-valuemin="0"
                     aria-valuemax="100"
-                    t-attf-style="width: {{ levelPercent }}%"
+                    t-attf-style="width: {{ this.levelPercent }}%"
                 />
             </div>
-            <t t-if="canChooseOutput">
+            <t t-if="this.canChooseOutput">
                 <label class="form-label mb-1" for="o_voiceml_speaker">Speaker</label>
                 <select
                     id="o_voiceml_speaker"
                     class="form-select form-select-sm mb-2"
                     data-kind="speaker"
-                    t-on-change="choose"
+                    t-on-change="this.choose"
                 >
                     <option
                         value=""
-                        t-att-selected="!state.choices.speaker"
+                        t-att-selected="!this.state.choices.speaker"
                     >Browser default</option>
                     <option
-                        t-foreach="state.outputs"
+                        t-foreach="this.state.outputs"
                         t-as="device"
                         t-key="device.id"
                         t-att-value="device.id"
-                        t-att-selected="state.choices.speaker === device.id"
-                        t-esc="device.label"
+                        t-att-selected="this.state.choices.speaker === device.id"
+                        t-out="device.label"
                     />
                 </select>
                 <div
-                    t-if="speakerMissing"
+                    t-if="this.speakerMissing"
                     class="o_voiceml_speaker_missing text-warning mb-2"
                 >The chosen speaker is not connected: the browser's default is used.</div>
                 <label class="form-label mb-1" for="o_voiceml_ringtone">Ringtone</label>
@@ -1829,23 +1864,23 @@
                     id="o_voiceml_ringtone"
                     class="form-select form-select-sm mb-2"
                     data-kind="ringtone"
-                    t-on-change="choose"
+                    t-on-change="this.choose"
                 >
                     <option
                         value=""
-                        t-att-selected="!state.choices.ringtone"
+                        t-att-selected="!this.state.choices.ringtone"
                     >Browser default</option>
                     <option
-                        t-foreach="state.outputs"
+                        t-foreach="this.state.outputs"
                         t-as="device"
                         t-key="device.id"
                         t-att-value="device.id"
-                        t-att-selected="state.choices.ringtone === device.id"
-                        t-esc="device.label"
+                        t-att-selected="this.state.choices.ringtone === device.id"
+                        t-out="device.label"
                     />
                 </select>
                 <div
-                    t-if="ringtoneMissing"
+                    t-if="this.ringtoneMissing"
                     class="o_voiceml_ringtone_missing text-warning mb-2"
                 >The chosen ringtone speaker is not connected: the browser's default is used.</div>
             </t>
@@ -1854,34 +1889,34 @@
                 class="text-muted mb-2"
             >This browser plays calls on its default speaker.</div>
             <div
-                t-if="state.result"
-                t-attf-class="o_voiceml_audio_result mb-2 {{ state.result.ok ? 'text-success' : 'text-danger' }}"
+                t-if="this.state.result"
+                t-attf-class="o_voiceml_audio_result mb-2 {{ this.state.result.ok ? 'text-success' : 'text-danger' }}"
                 role="status"
-                t-esc="state.result.text"
+                t-out="this.state.result.text"
             />
             <button
                 class="btn btn-sm btn-outline-secondary w-100"
-                t-on-click="testSpeaker"
+                t-on-click="this.testSpeaker"
                 title="Play a test sound"
             >Test the speaker</button>
             <button
-                t-if="canCheck"
+                t-if="this.canCheck"
                 class="btn btn-sm btn-link w-100"
-                t-on-click="toggleChecks"
-                t-att-aria-expanded="state.checks ? 'true' : 'false'"
+                t-on-click="this.toggleChecks"
+                t-att-aria-expanded="this.state.checks ? 'true' : 'false'"
                 title="What this browser lets the phone do"
             >Audio details</button>
-            <ul t-if="state.checks" class="o_voiceml_checks list-unstyled mb-0">
+            <ul t-if="this.state.checks" class="o_voiceml_checks list-unstyled mb-0">
                 <li
-                    t-foreach="state.checks"
+                    t-foreach="this.state.checks"
                     t-as="check"
                     t-key="check.name"
                     class="d-flex gap-2"
                 >
-                    <span class="flex-grow-1" t-esc="check.name" />
+                    <span class="flex-grow-1" t-out="check.name" />
                     <span
                         t-att-class="{'text-danger': !check.ok}"
-                        t-esc="check.value"
+                        t-out="check.value"
                     />
                 </li>
             </ul>
@@ -1890,12 +1925,22 @@
 
     <t t-name="voiceml_connector.CallVideo">
         <div
-            t-attf-class="o_voiceml_video rounded mb-2 {{ state.remote ? 'o_voiceml_video_remote' : '' }} {{ props.camera === 'on' ? 'o_voiceml_video_local' : '' }}"
+            t-attf-class="o_voiceml_video rounded mb-2 {{ this.state.remote ? 'o_voiceml_video_remote' : '' }} {{ this.props.camera === 'on' ? 'o_voiceml_video_local' : '' }}"
         >
-            <video t-ref="remote" class="o_voiceml_remote" autoplay="" playsinline="" />
-            <video t-ref="local" class="o_voiceml_local" autoplay="" playsinline="" />
+            <video
+                t-ref="this.remoteRef"
+                class="o_voiceml_remote"
+                autoplay=""
+                playsinline=""
+            />
+            <video
+                t-ref="this.localRef"
+                class="o_voiceml_local"
+                autoplay=""
+                playsinline=""
+            />
             <span
-                t-if="!state.remote"
+                t-if="!this.state.remote"
                 class="o_voiceml_no_picture small"
             >Your colleague's camera is off</span>
         </div>
@@ -1906,51 +1951,51 @@
             <div class="d-flex align-items-center gap-2">
                 <span class="flex-grow-1">Call check</span>
                 <button
-                    t-if="!state.running"
+                    t-if="!this.state.running"
                     class="btn btn-sm btn-outline-secondary"
-                    t-on-click="start"
-                    t-att-disabled="props.inCall"
+                    t-on-click="this.start"
+                    t-att-disabled="this.props.inCall"
                     title="Place a test call and measure it"
                 >Check calls</button>
                 <button
                     t-else=""
                     class="btn btn-sm btn-outline-secondary"
-                    t-on-click="cancel"
+                    t-on-click="this.cancel"
                     title="Stop the test call"
                 >Stop</button>
             </div>
             <div
-                t-if="state.running"
+                t-if="this.state.running"
                 class="o_voiceml_check_progress text-info mt-1"
                 role="status"
             >
                 <t
-                    t-if="state.connected"
+                    t-if="this.state.connected"
                 >Connected: you should hear a message. Measuring the sound…</t>
                 <t t-else="">Placing a test call…</t>
             </div>
             <div
-                t-elif="state.result"
-                t-attf-class="o_voiceml_check_result mt-1 {{ state.result.ok ? 'text-success' : 'text-danger' }}"
+                t-elif="this.state.result"
+                t-attf-class="o_voiceml_check_result mt-1 {{ this.state.result.ok ? 'text-success' : 'text-danger' }}"
                 role="status"
-                t-esc="state.result.text"
+                t-out="this.state.result.text"
             />
             <div
                 t-else=""
                 class="text-muted mt-1"
             >Rings nobody and does not use your microphone. It takes about 20 seconds.</div>
             <ul
-                t-if="state.result and state.result.details.length"
+                t-if="this.state.result and this.state.result.details.length"
                 class="list-unstyled mb-0 mt-1"
             >
                 <li
-                    t-foreach="state.result.details"
+                    t-foreach="this.state.result.details"
                     t-as="detail"
                     t-key="detail.name"
                     class="d-flex gap-2"
                 >
-                    <span class="flex-grow-1" t-esc="detail.name" />
-                    <span t-esc="detail.value" />
+                    <span class="flex-grow-1" t-out="detail.name" />
+                    <span t-out="detail.value" />
                 </li>
             </ul>
         </section>
@@ -1958,13 +2003,13 @@
 
     <t t-name="voiceml_connector.RecentCalls">
         <section class="o_voiceml_recent">
-            <div t-if="state.loading" class="text-muted small">Loading…</div>
+            <div t-if="this.state.loading" class="text-muted small">Loading…</div>
             <div
-                t-elif="!state.groups.length"
+                t-elif="!this.state.groups.length"
                 class="text-muted small"
             >No calls yet.</div>
-            <t t-foreach="state.groups" t-as="group" t-key="group.label">
-                <div class="fw-bold small mt-2" t-esc="group.label" />
+            <t t-foreach="this.state.groups" t-as="group" t-key="group.label">
+                <div class="fw-bold small mt-2" t-out="group.label" />
                 <ul class="list-unstyled mb-0">
                     <li
                         t-foreach="group.lines"
@@ -1973,58 +2018,60 @@
                         class="o_voiceml_recent_line d-flex align-items-center gap-1"
                     >
                         <i
-                            t-attf-class="fa {{ line.direction === 'inbound' ? 'fa-arrow-down' : 'fa-arrow-up' }} {{ line.unanswered ? 'text-danger' : 'text-muted' }}"
+                            t-attf-class="oi {{ line.unanswered ? 'text-danger' : 'text-muted' }}"
+                            t-att-data-icon="line.direction === 'inbound' ? 'arrow_downward' : 'arrow_upward'"
                         />
                         <button
                             class="btn btn-link btn-sm text-start text-truncate flex-grow-1"
-                            t-on-click="call"
+                            t-on-click="this.call"
                             t-att-data-number="line.number"
                             t-att-data-colleague-id="line.colleague_id"
                             t-att-disabled="!line.number and !line.colleague_id"
                             title="Call back"
                         >
-                            <t t-esc="line.name or line.number" />
+                            <t t-out="line.name or line.number" />
                             <div class="small text-muted">
-                                <t t-esc="line.outcomeLabel" /> · <t
-                                t-esc="line.time"
+                                <t t-out="line.outcomeLabel" /> · <t
+                                t-out="line.time"
                             />
                             </div>
                         </button>
                         <button
-                            t-if="props.onCard and line.number"
+                            t-if="this.props.onCard and line.number"
                             class="btn btn-sm"
-                            t-on-click="card"
+                            t-on-click="this.card"
                             t-att-data-number="line.number"
                             title="Number card"
                         >
-                            <i class="fa fa-id-card-o" />
+                            <i class="oi" data-icon="badge" />
                         </button>
                         <button
-                            t-if="props.onText and line.number"
+                            t-if="this.props.onText and line.number"
                             class="btn btn-sm"
-                            t-on-click="text"
+                            t-on-click="this.text"
                             t-att-data-number="line.number"
                             title="Text this number"
                         >
-                            <i class="fa fa-comment-o" />
+                            <i class="oi" data-icon="chat_bubble" />
                         </button>
                         <button
                             class="btn btn-sm"
-                            t-on-click="open"
+                            t-on-click="this.open"
                             t-att-data-id="line.id"
                             title="Open the call"
                         >
-                            <i class="fa fa-external-link" />
+                            <i class="oi" data-icon="open_in_new" />
                         </button>
                         <button
                             t-if="line.key"
                             class="btn btn-sm"
-                            t-on-click="toggleFavorite"
+                            t-on-click="this.toggleFavorite"
                             t-att-data-key="line.key"
                             title="Toggle favorite"
                         >
                             <i
-                                t-attf-class="fa {{ props.favorites.includes(line.key) ? 'fa-star' : 'fa-star-o' }}"
+                                t-attf-class="oi {{ this.props.favorites.includes(line.key) ? 'oi-filled' : '' }}"
+                                t-att-data-icon="this.props.favorites.includes(line.key) ? 'star' : 'star'"
                             />
                         </button>
                     </li>
