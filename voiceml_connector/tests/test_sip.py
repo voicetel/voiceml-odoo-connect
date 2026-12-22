@@ -12,7 +12,7 @@ from odoo.tools import SQL, mute_logger
 
 from ..models import voiceml_sync_mixin
 from ..tools import profile
-from .common import PROVIDER, FakeApi, VoiceMLCase, sid
+from .common import BASE_URL, PROVIDER, FakeApi, VoiceMLCase, sid
 from .fake_sip import FakeSip
 
 DOMAINS = "SIP/Domains"
@@ -714,6 +714,23 @@ class TestSipExtensions(SipCase):
             action["context"]["voiceml_registrations"], PROVIDER == "voiceml"
         )
         return self.env[action["res_model"]].search(literal_eval(action["domain"]))
+
+    def test_route_calls_action(self):
+        self.domain.action_push()
+        update = next(
+            item for item in self.api.sent if item[0] == "POST" and item[1] == self.path
+        )
+        self.assertEqual(update[2]["voice_url"], f"{BASE_URL}/voiceml/webhook/sip")
+        self.assertEqual(update[2]["voice_method"], "POST")
+        self.assertEqual(
+            update[2]["voice_status_callback_url"],
+            f"{BASE_URL}/voiceml/webhook/call-status",
+        )
+        self.assertEqual(update[2]["voice_status_callback_method"], "POST")
+        self.assertEqual(self.domain.voice_url, f"{BASE_URL}/voiceml/webhook/sip")
+        self.assertEqual(
+            self.domain.status_callback_url, f"{BASE_URL}/voiceml/webhook/call-status"
+        )
 
     def test_a_phone_for_a_user_in_one_step(self):
         shown = self._new("101", self.boss)

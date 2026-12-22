@@ -97,6 +97,13 @@
                             />
                         </group>
                         <group string="Calls Into the Domain" name="calls">
+                            <button
+                                name="action_push"
+                                type="object"
+                                string="Route Calls to Odoo"
+                                class="btn-link"
+                                help="Point the domain's Voice URL and status callback at this Odoo"
+                            />
                             <field name="voice_url" widget="url" />
                             <field name="voice_method" invisible="not voice_url" />
                             <field name="voice_fallback_url" widget="url" />
