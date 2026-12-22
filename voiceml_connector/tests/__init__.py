@@ -18,4 +18,5 @@ from . import test_js
 from . import test_menus
 from . import test_phone
 from . import test_queue
+from . import test_identifiers
 from . import test_sip
