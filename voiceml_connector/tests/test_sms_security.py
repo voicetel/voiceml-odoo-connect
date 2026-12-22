@@ -395,3 +395,364 @@ class TestSmsCompanyContextSecurity(VoiceMLCase):
             .search([("body", "=", "Legitimate B text")], limit=1)
         )
         self.assertEqual(row_b.voiceml_company_id, self.company_b)
+
+
+@tagged("post_install", "-at_install")
+class TestSmsMediaContextSecurity(VoiceMLCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        Number = cls.env["voiceml.number"].with_context(voiceml_sync=True)
+        cls.line_a = Number.create(
+            {
+                "phone": "+15005559201",
+                "sid": sid("PN", 9101),
+                "company_id": cls.company.id,
+            }
+        )
+        cls.line_a.write(
+            {
+                "voiceml_sms_capable": True,
+                "voiceml_mms_capable": True,
+                "voiceml_capabilities_synced": True,
+            }
+        )
+        cls.company.write({"voiceml_sms": True, "voiceml_sms_number_id": cls.line_a.id})
+        cls.partner = cls.env["res.partner"].create(
+            {
+                "name": "MMS Security Customer",
+                "phone": "+15005559250",
+                "company_id": cls.company.id,
+            }
+        )
+        cls.user = new_test_user(
+            cls.env,
+            "vml_media_sec_user",
+            groups="base.group_user,base.group_partner_manager,"
+            "voiceml_connector.group_voiceml_user",
+            company_id=cls.company.id,
+            company_ids=[Command.set([cls.company.id])],
+        )
+        cls.private_call = cls.env["voiceml.call"].create(
+            {
+                "sid": sid("CA", 9101),
+                "company_id": cls.company.id,
+                "direction": "inbound",
+                "user_id": cls.env.user.id,
+            }
+        )
+        cls.secret_on_call = cls._make_file(
+            "secret-call.jpg",
+            b"SECRET-CALL-BYTES",
+            "image/jpeg",
+            res_model="voiceml.call",
+            res_id=cls.private_call.id,
+            company_id=cls.company.id,
+        )
+        cls.orphan_secret = cls._make_file(
+            "orphan.jpg",
+            b"SECRET-ORPHAN-BYTES",
+            "image/jpeg",
+            company_id=cls.company.id,
+        )
+
+    @classmethod
+    def _make_file(cls, name, content, mimetype, **extra):
+        vals = {"name": name, "mimetype": mimetype, "type": "binary"}
+        vals.update(extra)
+        if "datas" in cls.env["ir.attachment"]._fields:
+            vals["datas"] = base64.b64encode(content)
+        else:
+            vals["raw"] = content
+        return cls.env["ir.attachment"].create(vals)
+
+    def att_bytes(self, attachment):
+        raw = attachment.raw
+        return raw if isinstance(raw, bytes) else (raw.content if raw else b"")
+
+    def capture_media_posts(self):
+        items = []
+
+        def handler(request):
+            query = httpx.QueryParams(request.content.decode())
+            items.append(query)
+            return message_response(query, len(items))
+
+        return items, handler
+
+    def spy_snapshots(self):
+        Attachment = type(self.env["ir.attachment"])
+        orig_create = Attachment.create
+        calls = []
+
+        def spy_create(model_self, vals_list):
+            items = vals_list if isinstance(vals_list, list) else [vals_list]
+            for vals in items:
+                if isinstance(vals, dict) and vals.get("res_model") == "sms.sms":
+                    calls.append(vals)
+            return orig_create(model_self, vals_list)
+
+        return calls, patch.object(Attachment, "create", spy_create)
+
+    def assert_unreadable_preconditions(self):
+        Attachment = self.env["ir.attachment"]
+        for secret in (self.secret_on_call, self.orphan_secret):
+            self.assertFalse(
+                Attachment.with_user(self.user).browse(secret.id).has_access("read"),
+                f"{secret.name} must not be readable by the test user",
+            )
+
+    def test_unreadable_composer_field_rejected(self):
+        self.assert_unreadable_preconditions()
+        snapshot_calls, spy = self.spy_snapshots()
+        items, handler = self.capture_media_posts()
+        Composer = (
+            self.env["sms.composer"]
+            .with_user(self.user)
+            .with_context(active_model="res.partner", active_id=self.partner.id)
+        )
+        with self.mock_api(handler), spy:
+            with self.assertRaises(AccessError), self.cr.savepoint():
+                Composer.create(
+                    {
+                        "body": "Unreadable field",
+                        "voiceml_attachment_ids": [
+                            Command.set([self.secret_on_call.id])
+                        ],
+                    }
+                )
+        self.assertFalse(items)
+        self.assertEqual(snapshot_calls, [])
+        self.assertFalse(
+            self.env["sms.sms"].sudo().search_count([("body", "=", "Unreadable field")])
+        )
+
+    def test_composer_forged_media_context_stripped(self):
+        self.assert_unreadable_preconditions()
+        composer = (
+            self.env["sms.composer"]
+            .with_user(self.user)
+            .with_context(active_model="res.partner", active_id=self.partner.id)
+            .create({"body": "Composer plain body"})
+        )
+        self.assertFalse(composer.voiceml_attachment_ids)
+        snapshot_calls, spy = self.spy_snapshots()
+        items, handler = self.capture_media_posts()
+        with self.mock_api(handler), spy:
+            call_kw(
+                composer,
+                "action_send_sms",
+                [composer.ids],
+                {
+                    "context": {
+                        "voiceml_attachment_ids": [self.secret_on_call.id],
+                        "voiceml_defer_mms": True,
+                        "voiceml_company_id": self.company.id,
+                    }
+                },
+            )
+        self.assertEqual(len(items), 1, "plain text is sent synchronously")
+        self.assertFalse(items[0].get_list("MediaUrl"))
+        self.assertEqual(items[0]["To"], "+15005559250")
+        self.assertEqual(snapshot_calls, [])
+        row = (
+            self.env["sms.sms"]
+            .sudo()
+            .search([("body", "=", "Composer plain body")], limit=1)
+        )
+        self.assertTrue(row)
+        self.assertFalse(row.voiceml_attachment_ids)
+
+    def test_direct_sudo_create_and_message_post_reject_forged_media(self):
+        self.assert_unreadable_preconditions()
+        snapshot_calls, spy = self.spy_snapshots()
+        items, handler = self.capture_media_posts()
+        for secret in (self.secret_on_call, self.orphan_secret):
+            with self.mock_api(handler), spy:
+                with (
+                    self.assertRaisesRegex(UserError, "may not attach"),
+                    self.cr.savepoint(),
+                ):
+                    self.env["sms.sms"].with_user(self.user).with_context(
+                        voiceml_attachment_ids=[secret.id],
+                        voiceml_defer_mms=True,
+                    ).sudo().create(
+                        {
+                            "body": f"direct-forged-{secret.id}",
+                            "number": CUSTOMER_NUMBER,
+                        }
+                    )
+            self.assertFalse(
+                self.env["sms.sms"]
+                .sudo()
+                .search_count([("body", "=", f"direct-forged-{secret.id}")])
+            )
+        # Bypassing both composer and panel via public message_post still fails.
+        with self.mock_api(handler), spy:
+            with (
+                self.assertRaisesRegex(UserError, "may not attach"),
+                self.cr.savepoint(),
+            ):
+                self.partner.with_user(self.user).with_context(
+                    voiceml_attachment_ids=[self.secret_on_call.id],
+                    voiceml_defer_mms=True,
+                ).message_post(
+                    body="message-post-forged-media",
+                    message_type="sms",
+                    partner_ids=[],
+                    sms_numbers=[CUSTOMER_NUMBER],
+                )
+        # Invalid shape of forged ids context is refused as well.
+        with self.assertRaisesRegex(UserError, "may not attach"), self.cr.savepoint():
+            self.env["sms.sms"].with_user(self.user).with_context(
+                voiceml_attachment_ids=str(self.orphan_secret.id)
+            ).sudo().create({"body": "bad-ids-type", "number": CUSTOMER_NUMBER})
+        self.assertFalse(items)
+        self.assertEqual(snapshot_calls, [])
+        self.assertFalse(
+            self.env["sms.sms"]
+            .sudo()
+            .search_count([("body", "=", "message-post-forged-media")])
+        )
+
+    def test_panel_forged_media_and_defer_context_ignored_or_rejected(self):
+        self.assert_unreadable_preconditions()
+        snapshot_calls, spy = self.spy_snapshots()
+        items, handler = self.capture_media_posts()
+        Users = self.env["res.users"].with_user(self.user)
+        with self.mock_api(handler), spy:
+            Users.with_context(
+                voiceml_attachment_ids=[self.secret_on_call.id],
+                voiceml_defer_mms=True,
+            ).voiceml_phone_text(CUSTOMER_NUMBER, "Panel plain text")
+        # Plain text went out at once with no media and no snapshot copies.
+        self.assertEqual(len(items), 1)
+        self.assertFalse(items[0].get_list("MediaUrl"))
+        self.assertEqual(items[0]["Body"], "Panel plain text")
+        self.assertEqual(snapshot_calls, [])
+
+        # Existing attachment id supplied as panel upload argument is checked.
+        items.clear()
+        with self.mock_api(handler), spy:
+            with (
+                self.assertRaisesRegex(UserError, "may not attach"),
+                self.cr.savepoint(),
+            ):
+                Users.voiceml_phone_text(
+                    CUSTOMER_NUMBER, "Try secret", [self.orphan_secret.id]
+                )
+        self.assertFalse(items)
+        self.assertEqual(snapshot_calls, [])
+
+    def test_defer_mms_does_not_defer_non_snapshot_media(self):
+        attachment = self._make_file(
+            "linked.jpg",
+            b"linked-image",
+            "image/jpeg",
+            res_model="res.partner",
+            res_id=self.partner.id,
+            company_id=self.company.id,
+        )
+        row = (
+            self.env["sms.sms"]
+            .sudo()
+            .create(
+                {"body": "Defer check", "number": CUSTOMER_NUMBER, "state": "outgoing"}
+            )
+        )
+        row.write(
+            {
+                "voiceml_number_id": self.line_a.id,
+                "voiceml_company_id": self.company.id,
+                "voiceml_attachment_ids": [Command.set([attachment.id])],
+            }
+        )
+        items, handler = self.capture_media_posts()
+        with self.mock_api(handler):
+            row.with_context(voiceml_defer_mms=True).send()
+        self.assertEqual(len(items), 1, "non-snapshot media is not deferred")
+
+    def test_legitimate_mms_composer_and_panel_still_work(self):
+        own = (
+            self.env["ir.attachment"]
+            .with_user(self.user)
+            .create(self._own_file_vals("mine.jpg", b"user-image", "image/jpeg"))
+        )
+        self.assertTrue(
+            self.env["ir.attachment"]
+            .with_user(self.user)
+            .browse(own.id)
+            .has_access("read")
+        )
+        composer = (
+            self.env["sms.composer"]
+            .with_user(self.user)
+            .with_context(active_model="res.partner", active_id=self.partner.id)
+            .create(
+                {
+                    "body": "Legit MMS composer",
+                    "voiceml_attachment_ids": [Command.set([own.id])],
+                }
+            )
+        )
+        items, handler = self.capture_media_posts()
+        with self.mock_api(handler):
+            composer.action_send_sms()
+        self.assertFalse(items, "composer MMS waits for commit")
+        sms = (
+            self.env["sms.sms"]
+            .sudo()
+            .search([("body", "=", "Legit MMS composer")], limit=1)
+        )
+        self.assertTrue(sms)
+        self.assertEqual(sms.state, "outgoing")
+        self.assertEqual(sms.voiceml_company_id, self.company)
+        self.assertEqual(len(sms.voiceml_attachment_ids), 1)
+        self.assertEqual(self.att_bytes(sms.voiceml_attachment_ids), b"user-image")
+
+        items, handler = self.capture_media_posts()
+        with self.mock_api(handler):
+            sms.send()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(len(items[0].get_list("MediaUrl")), 1)
+        self.assertEqual(items[0]["From"], self.line_a.phone)
+
+        # Panel upload and panel existing-attachment send both queue valid MMS.
+        data = base64.b64encode(b"panel-upload").decode()
+        Users = self.env["res.users"].with_user(self.user)
+        with self.mock_api(handler):
+            Users.voiceml_phone_text(
+                CUSTOMER_NUMBER,
+                "",
+                [{"name": "up.jpg", "mimetype": "image/jpeg", "data": data}],
+            )
+            Users.voiceml_phone_text(CUSTOMER_NUMBER, "", [own.id])
+        queued = (
+            self.env["sms.sms"]
+            .sudo()
+            .search(
+                [("state", "=", "outgoing"), ("voiceml_attachment_ids", "!=", False)]
+            )
+        )
+        self.assertGreaterEqual(len(queued), 2)
+        raw_contents = [
+            [self.att_bytes(att) for att in row.voiceml_attachment_ids]
+            for row in queued
+        ]
+        self.assertIn([b"panel-upload"], raw_contents)
+
+    @classmethod
+    def _own_file_vals(cls, name, content, mimetype):
+        vals = {
+            "name": name,
+            "mimetype": mimetype,
+            "type": "binary",
+            "res_model": "res.partner",
+            "res_id": cls.partner.id,
+            "company_id": cls.company.id,
+        }
+        if "datas" in cls.env["ir.attachment"]._fields:
+            vals["datas"] = base64.b64encode(content)
+        else:
+            vals["raw"] = content
+        return vals
