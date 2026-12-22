@@ -1108,7 +1108,7 @@ leaves the `<Enqueue>`, and Twilio requests its action URL with the `QueueResult
 `redirected` or `redirected-from-bridged`; Odoo answers an empty `<Response/>` and
 leaves the call's state alone, since the call may be on hold or parked again by then.
 Twilio documents the request, not what it does with the answer for a call that was
-redirected. A blind transfer of a held call works the same way. _Unverified live._
+redirected. A blind transfer of a held call works the same way.
 
 ## Call parking
 
@@ -2362,10 +2362,9 @@ yet.
 Inbound queues are covered by tests for enqueue and position, timeout, abandon, full and
 no-agent fallback, call-specific pickup and retry races, control-before-callback
 linking, late callbacks, fallback-user controls, existing call controls, and cron
-dequeue to the signed fallback. The rebuilt browser phone has not been verified against
-a live account yet, the mini phone's window has been tested with a stand-in only, not in
-a browser's own Picture-in-Picture window, and several tabs have been tested in one page
-only, not in real browser tabs.
+dequeue to the signed fallback. The mini phone's window has been tested with a stand-in
+only, not in a browser's own Picture-in-Picture window, and several tabs have been
+tested in one page only, not in real browser tabs.
 
 ## SDK features the phone does not use
 
