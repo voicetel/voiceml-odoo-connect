@@ -25,6 +25,8 @@ When someone calls a company number routed to you, your **VoiceML Phone** rings 
 Your administrator can also enable ringing in Odoo. See
 [The browser phone](#the-browser-phone).
 
+![The browser phone ringing over a contact's page, with the caller's name and the Answer and Reject buttons](images/incoming-call.png)
+
 If the number belongs to a ring group you are a member of, your phone, and your browser
 phone when **Ring Browser Phone** is set for you, ring together with the other members',
 and the first to answer takes the call. If the number answers only within business
@@ -133,6 +135,11 @@ has a badge counting its waiting callers.
 
 ### Calling
 
+<p>
+  <img src="images/phone-keypad.png" width="300" align="top" alt="The keypad with part of a name typed: a colleague who is on a call, and a contact">
+  <img src="images/phone-recent.png" width="300" align="top" alt="Recent calls by day, with answered and missed calls and a voicemail">
+</p>
+
 - Type a number in the field ("Name or number"), or press the keypad, and press the dial
   button or **Enter**. You can type a number the way you would write it: Odoo puts it in
   international form before it is dialled, using your company's country. It dials phone
@@ -190,6 +197,10 @@ Without a **VoiceML Phone** there is no laptop icon and calls go from the browse
 you set or clear your **VoiceML Phone**, reload the page for the panel to see it.
 
 ### During a call
+
+<p>
+  <img src="images/phone-active-call.png" width="300" align="top" alt="The phone during a call: the caller, the time, the keypad, and buttons to hang up, mute, hold, transfer and record">
+</p>
 
 - The panel shows the other person's photo and name when exactly one of your contacts
   has the number, otherwise the number, and the call's duration. **Open contact** opens
@@ -510,6 +521,10 @@ their position and wait time, with a badge counting them. Press **Pick up** next
 caller: your browser rings for that caller, and you answer it as for any incoming call.
 Each pick-up is for the caller you chose, never for whoever has waited longest.
 
+<p>
+  <img src="images/phone-queues.png" width="300" align="top" alt="Two callers waiting in the Customer Support queue, each with a Pick up button">
+</p>
+
 While your browser rings, the entry shows **Ringing _your name_**, and no other agent
 can take that caller. The first agent to press **Pick up** gets the call. If the pick-up
 fails, the caller stays in the queue: press **Pick up** again. Pressing it twice, or
@@ -568,6 +583,11 @@ contact's name (when exactly one of your contacts has the number) or the number,
 last text, and a red badge with the texts you have not read. It works the same on
 VoiceML and Twilio. You see the texts on the records you may see, in the current
 company.
+
+<p>
+  <img src="images/phone-messages.png" width="300" align="top" alt="The list of text conversations, one of them with unread texts">
+  <img src="images/phone-conversation.png" width="300" align="top" alt="A text conversation with a contact">
+</p>
 
 - **Open a conversation** by clicking it. Its latest 50 texts are shown, the ones you
   received on the left and the ones sent on the right, each with its date and time.
@@ -636,6 +656,10 @@ card does not offer **Log a call**. A call logged this way is a note only: it is
 The **Activities** tab lists your own call activities (activities of the **Call** type
 assigned to you, on any record), the most urgent first. It works the same on VoiceML and
 Twilio, and is not shown during a call.
+
+<p>
+  <img src="images/phone-activities.png" width="300" align="top" alt="Call activities due today, with buttons to call, reschedule and mark as done">
+</p>
 
 - **Overdue**, **Today** and **Upcoming** show the activities due then; each shows how
   many there are. An activity shows its summary (or "Call"), its record and its date;
@@ -750,6 +774,8 @@ company's **Browser Phone** settings (the signing key and the TwiML App), then p
 you belong to, calls an AI agent or a colleague transferred to you, and calls a
 colleague made to you from the browser phone. Administrators see everyone's.
 
+![The call log: calls with their contact, user, status and duration](images/call-log.png)
+
 | Column    | Meaning                                                                                          |
 | --------- | ------------------------------------------------------------------------------------------------ |
 | Date      | When the call was logged                                                                         |
@@ -807,6 +833,8 @@ section instead.
 
 With the **VoiceML CRM** add-on installed, and if you have both CRM and VoiceML access:
 
+![An opportunity with the VoiceML Calls button and the summary of the latest recorded call](images/crm-lead.png)
+
 - **VoiceML Calls**, the button with a call count at the top of a lead or opportunity,
   opens the calls linked to it. You see only the calls you are allowed to see.
 - **Call via Callback** rings your own phone, then dials the lead's number, as in
@@ -858,6 +886,8 @@ its name. Up to ten picture or supported media files totalling 5 MB arrive as
 attachments on that record; other items remain links. With the browser phone the text
 and its readable attachments also appear in the conversation on the **Messages** tab.
 
+![A contact whose messages include texts and logged calls](images/contact.png)
+
 ## Call a contact with an AI agent
 
 Use this only for contacts who have agreed to receive calls from an AI agent.
@@ -886,6 +916,8 @@ the API host."
 
 When the call is placed you are taken to its record. After it ends, the **AI Agent**
 section shows the outcome, a transcript and a short summary.
+
+![A call answered by an AI voice agent, with the outcome, the transcript and the summary](images/ai-agent-call.png)
 
 ### What the outcome means
 

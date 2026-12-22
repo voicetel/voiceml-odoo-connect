@@ -113,6 +113,8 @@ Odoo logs the call, then answers with `<Gather numDigits="1">`: the welcome mess
 "Press N for ..." per option. The gather waits for the menu's **Gather Timeout** (1 to
 30 seconds, default 5) and posts the key to `/voiceml/webhook/menu/<menu_id>`.
 
+![A menu with its greeting and four options](images/menu.png)
+
 | Key pressed                                                                                   | Odoo answers                                                                                                     |
 | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | An option that dials a user                                                                   | The same document as a call to that user (screening, ring timeout, voicemail). The user becomes the call's user. |
@@ -138,6 +140,8 @@ their own screening), for the group's **Rings For** seconds (5 to 600, default 2
 provider rings up to ten of each at once. The first to answer takes the call. When
 nobody answers, or no member can be rung, the caller hears the group's voicemail
 greeting and leaves one message.
+
+![The form of a number that rings a group of three users](images/number-routing.png)
 
 Because the members are stored on the call, each of them can read the call and play its
 voicemail, and each is notified of the voicemail.

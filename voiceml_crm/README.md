@@ -3,6 +3,8 @@
 Install **VoiceML CRM** alongside **CRM** and **VoiceML Connector**. There is no
 separate provider setup. Users need access to both CRM and VoiceML.
 
+![An opportunity with the VoiceML Calls button and the summary of the latest recorded call](../docs/images/crm-lead.png)
+
 - On a lead or opportunity, **VoiceML Calls** opens its call history. The count and the
   list respect VoiceML's company and call-owner rules.
 - **Call via Callback** rings your configured phone and then dials the lead. This links

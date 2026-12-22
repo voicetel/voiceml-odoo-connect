@@ -42,6 +42,8 @@ caller's own contact summary.
 
 ### Writing a system prompt
 
+![The form of an AI voice agent: greeting, system prompt, enabled tools, handoff targets and limits](images/ai-agent.png)
+
 - Say who the agent is, what it can help with and what it must not do.
 - Name each handoff target and when to transfer to them. The model needs the user id for
   `transfer` and `schedule_callback`; list them, for example "Sales: user 7. Support:
@@ -227,6 +229,8 @@ anyone who can read the call. A transcript is made of these lines:
 | `Agent: …`                      | What the agent said, cut to what was heard if the caller interrupted it while it was being generated |
 | `Agent: used <tool>`            | A tool call that was sent to Odoo                                                                    |
 | `(caller interrupted after: …)` | The caller spoke over a reply that was already complete                                              |
+
+![A call answered by an AI voice agent, with the outcome, the transcript and the summary](images/ai-agent-call.png)
 
 Agent calls are not sent to recorded-call analysis; their transcript and summary always
 come from the relay.
