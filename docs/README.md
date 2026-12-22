@@ -32,6 +32,7 @@ the SDK file differs; see [Browser phone](browser-phone.md).
 | --------------------------------------------- | ---------------------------------------------- |
 | Understand how the pieces fit                 | [Architecture](architecture.md)                |
 | Install Odoo, the modules and the relay       | [Installation and deployment](installation.md) |
+| Upgrade to a new release                      | [Upgrading](upgrading.md)                      |
 | Set up the account, users, numbers and agents | [Configuration](configuration.md)              |
 | Use it day to day                             | [User guide](user-guide.md)                    |
 | Use calls on leads and opportunities          | [VoiceML CRM](../voiceml_crm/README.md)        |

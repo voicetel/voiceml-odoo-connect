@@ -518,24 +518,12 @@ it, so the user's phone keeps ringing.
 - **On Twilio**, Twilio's SDK uses Twilio's own endpoints; see Twilio's network
   connectivity documentation.
 
-### After upgrading to 19.0.2.2.0
+### After an upgrade
 
-Press **Route Browser Calls to Odoo** again in each company with a browser phone, so
-that the TwiML App's status callback gives calls between colleagues their final status.
-The upgrade itself adds **Do Not Disturb Until** to users and updates the "own calls"
-record rule. See [Upgrading to 19.0.2.2.0](installation.md#upgrading-to-190220).
-
-### After upgrading to 19.0.2.0.0
-
-The upgrade removes the SIP browser phone (SIP domains, credential lists and extensions,
-and their passwords). Only Odoo's copies are removed: the provider keeps them. From
-19.0.2.38.0, **Load SIP Configuration** brings them back into Odoo, without their
-passwords; see [SIP](#8-sip). On a VoiceML company the browser phone is off until a
-system administrator creates a signing key on the account, enters it with a TwiML App,
-switches on **Browser Phone** and presses **Route Browser Calls to Odoo**. Until then
-users have click-to-call by callback. A Twilio company keeps its settings and keeps
-working; pressing **Route Browser Calls to Odoo** moves its TwiML App to the new
-address. Details are in [Upgrading to 19.0.2.0.0](installation.md#upgrading-to-190200).
+The release notes and what to do after each upgrade are in [Upgrading](upgrading.md).
+Two concern the browser phone directly: 19.0.2.0.0, after which a VoiceML company sets
+the phone up again, and 19.0.2.2.0, after which **Route Browser Calls to Odoo** is
+pressed again in each company with a phone.
 
 ## 8. SIP
 
