@@ -3,7 +3,7 @@
 For readers looking for the right page. Before: the repository [README](../README.md).
 Next: [Getting started](getting-started.md) or [Installation](installation.md).
 
-`voiceml_connector` is the core Odoo 19.0 Community module for calls, a WebRTC browser
+`voiceml_connector` is the core Odoo 20.0 Community module for calls, a WebRTC browser
 phone, SMS and SIP settings. Optional `voiceml_crm` links calls to leads and
 opportunities, and optional `voiceml_twilio_phone` supplies Twilio's Voice JavaScript
 SDK for the browser phone on a Twilio company. For AI voice agents, `voiceml_relay` is

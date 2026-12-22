@@ -14,7 +14,7 @@ VoiceML Connector
     :target: https://odoo-community.org/page/development-status
     :alt: Beta
 .. |badge2| image:: https://img.shields.io/badge/github-voicetel%2Fvoiceml--odoo--connect-lightgray.png?logo=github
-    :target: https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/voiceml_connector
+    :target: https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector
     :alt: voicetel/voiceml-odoo-connect
 
 |badge1| |badge2|
@@ -32,9 +32,9 @@ voice agents run through the separate ``voiceml_relay`` service, and
 domains, extensions, credential lists, IP access, trunking and BYOC can
 be loaded from the provider account and managed in Odoo. Read the
 `documentation
-index <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/README.md>`__
+index <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/README.md>`__
 or the `feature
-overview <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0>`__
+overview <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0>`__
 in the repository.
 
 **Table of contents**
@@ -54,11 +54,11 @@ RTC SDK is already bundled. For AI voice agents, also deploy
 browser phone and SMS work without it. Python packages, Odoo module
 dependencies, the Docker Compose quickstart and relay deployment steps
 are in `Installation and
-deployment <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/installation.md>`__.
+deployment <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/installation.md>`__.
 Read
-`Upgrading <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/upgrading.md>`__
+`Upgrading <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/upgrading.md>`__
 before every upgrade, or follow `Getting
-started <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/getting-started.md>`__
+started <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/getting-started.md>`__
 for a first call.
 
 Configuration
@@ -73,26 +73,26 @@ entering the account, press **Sync Account**, choose a default caller
 ID, set each user's **VoiceML Phone**, route numbers, then set up
 **Browser Phone** and press **Route Browser Calls to Odoo**. The full
 setup order and browser phone procedure are in
-`Configuration <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/configuration.md>`__.
+`Configuration <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/configuration.md>`__.
 Managing the account's SIP configuration is in
-`SIP <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/sip.md>`__,
+`SIP <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sip.md>`__,
 and known limits and numbers are in `Known
-limitations <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/limitations.md>`__.
+limitations <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/limitations.md>`__.
 
 Usage
 =====
 
 Everyday work with calls, the panel, colleagues and contacts, transfer,
 conferencing, queues, parking and call activities is in the `User
-guide <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/user-guide.md>`__.
+guide <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/user-guide.md>`__.
 Sending and receiving text and picture messages from the composer or the
 panel's **Messages** tab is covered in
-`SMS <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/sms.md>`__.
+`SMS <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sms.md>`__.
 AI voice agents, including consent-gated calls to a contact, are covered
 in `AI voice
-agents <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/ai-agents.md>`__.
+agents <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/ai-agents.md>`__.
 Extensions and SIP lines are covered in
-`SIP <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/sip.md>`__;
+`SIP <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/sip.md>`__;
 with ``voiceml_crm``, open **VoiceML Calls** on a lead or opportunity or
 press **Call via Callback**.
 
@@ -102,7 +102,7 @@ Known issues / Roadmap
 - A settings button to mint the relay's API key (today minting uses the
   documented Odoo shell command).
 - Known limits and gaps are listed in `Known
-  limitations <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/docs/limitations.md>`__.
+  limitations <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/docs/limitations.md>`__.
 
 Bug Tracker
 ===========
@@ -110,7 +110,7 @@ Bug Tracker
 Bugs are tracked on `GitHub Issues <https://github.com/voicetel/voiceml-odoo-connect/issues>`_.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
-`feedback <https://github.com/voicetel/voiceml-odoo-connect/issues/new?body=module:%20voiceml_connector%0Aversion:%2019.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
+`feedback <https://github.com/voicetel/voiceml-odoo-connect/issues/new?body=module:%20voiceml_connector%0Aversion:%2020.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
 
 Do not contact contributors directly about support or help with technical issues.
 
@@ -125,6 +125,6 @@ Authors
 Maintainers
 -----------
 
-This module is part of the `voicetel/voiceml-odoo-connect <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/voiceml_connector>`_ project on GitHub.
+This module is part of the `voicetel/voiceml-odoo-connect <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector>`_ project on GitHub.
 
 You are welcome to contribute.
