@@ -33,14 +33,17 @@ class CrmLead(models.Model):
 
     @api.depends_context("uid", "company", "allowed_company_ids")
     def _compute_voiceml_latest_recorded_summary(self):
-        calls = self.env["voiceml.call"]
-        for lead in self:
-            call = calls.search(
-                lead._voiceml_call_domain() + [("analysis_state", "=", "completed")],
+        summaries = {}
+        if self:
+            calls = self.env["voiceml.call"].search_fetch(
+                self._voiceml_call_domain() + [("analysis_state", "=", "completed")],
+                ["record_res_id", "summary"],
                 order="date_end desc, id desc",
-                limit=1,
             )
-            lead.voiceml_latest_recorded_summary = call.summary
+            for call in calls:
+                summaries.setdefault(call.record_res_id, call.summary)
+        for lead in self:
+            lead.voiceml_latest_recorded_summary = summaries.get(lead.id)
 
     def action_voiceml_calls(self):
         self.ensure_one()
