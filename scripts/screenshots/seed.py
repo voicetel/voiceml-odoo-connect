@@ -272,6 +272,7 @@ main_line = number(
     ring_timeout=25,
     ring_greeting="All our colleagues are on a call. Please leave a message.",
     call_record=True,
+    target_model_id=env["ir.model"]._get_id("crm.lead"),
     business_hours=True,
     business_hours_tz="America/New_York",
     closed_action="message",

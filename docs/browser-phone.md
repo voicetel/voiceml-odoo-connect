@@ -765,7 +765,9 @@ consultation logs as a normal outbound or internal browser call.
 With **Record User Calls** on the held call's number, the room records from start
 (`record="record-from-start"`) to `/voiceml/webhook/phone/joined/<id>` into **Recording
 After Transfer**; otherwise unrecorded, and browser recordings end with their leg
-([Known limitations](limitations.md#calls)).
+([Known limitations](limitations.md#calls)). Delayed recording progress cannot move a
+call back to an earlier status. Valid late callbacks from an inbound leg after a resume
+are accepted; stale callbacks for a superseded leg are ignored.
 
 On Twilio, moving a caller out of the hold queue requests `<Enqueue>`'s action URL with
 `QueueResult` `redirected` or `redirected-from-bridged` (same on a blind transfer of a
@@ -1307,6 +1309,13 @@ hold." and, when reported, position; hang-up marks abandoned. At timeout it answ
 `<Leave>` and the action route takes fallback. A one-minute cron also dequeues callers
 whose timeout action was lost via a signed `/voiceml/webhook/queue/fallback/<id>` URL
 rather than only updating Odoo rows.
+
+Each waiting row shows the permitted contact name and caller number, queue position,
+elapsed wait, and, when available, an estimated remaining wait. The estimate is a
+forecast based on at least four verified pickups in the last 30 minutes, with the most
+recent within five minutes; it is rounded up to 15 seconds and never extends past the
+queue deadline. If no reliable estimate exists, the panel says "Estimate unavailable".
+Agents can pick callers out of order; the first agent to pick up gets the call.
 
 Provider `CurrentSize` and Odoo's waiting entries both enforce `MaxSize` (a full queue
 does not enqueue). Full, inactive or unreachable-agent queues and provider errors take
