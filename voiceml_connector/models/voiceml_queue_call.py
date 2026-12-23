@@ -5,16 +5,24 @@ from datetime import timedelta
 from math import ceil
 
 import voiceml
+from psycopg2.errors import LockNotAvailable, SerializationFailure
 from voiceml.models import DequeueRequest
 
 from odoo import api, fields, models
 from odoo.exceptions import LockError, UserError
+from odoo.tools import SQL
 
 from ..tools import client
 from .voiceml_call import STATUS_RANK
 
 _logger = logging.getLogger(__name__)
 TERMINAL_QUEUE_STATES = ("done", "abandoned", "timeout", "full")
+# A pickup claim whose dequeue never reached the provider is given up after this
+# long; longer than one provider request (tools.client.TIMEOUT) and its retry.
+CLAIM_SECONDS = 45
+# How long a webhook waits for an entry another transaction holds: a provider
+# fetch answered with an error drops the caller.
+LOCK_WAIT = "5s"
 
 
 def _error_status(exc):
@@ -73,6 +81,7 @@ class VoiceMLQueueCall(models.Model):
     )
     # Exact documents for idempotent provider retries; no side effects on replay.
     enqueue_document = fields.Text(readonly=True)
+    claimed_at = fields.Datetime(readonly=True, copy=False)
     agent_document = fields.Text(readonly=True)
     fallback_document = fields.Text(readonly=True)
 
@@ -107,11 +116,49 @@ class VoiceMLQueueCall(models.Model):
         )
         if not entry:
             return self.browse()
-        entry = entry.try_lock_for_update()
-        if not entry:
-            raise LockError("The queue entry is busy; retry the request.")
+        entry = entry._wait_for_lock()
         entry.invalidate_recordset()
         return entry if entry._consistent() else self.browse()
+
+    def _wait_for_lock(self):
+        """Lock this entry, waiting a little for the transaction that holds it.
+
+        When that one committed a change, Postgres refuses the lock with a
+        serialization failure and Odoo runs the request again on fresh data.
+        """
+        self.ensure_one()
+        cr = self.env.cr
+        try:
+            with cr.savepoint():
+                cr.execute(SQL("SET LOCAL lock_timeout = %s", LOCK_WAIT))
+                cr.execute(
+                    SQL(
+                        "SELECT id FROM %s WHERE id = %s FOR UPDATE",
+                        SQL.identifier(self._table),
+                        self.id,
+                    )
+                )
+                cr.execute(SQL("SET LOCAL lock_timeout = DEFAULT"))
+        except LockNotAvailable as exc:
+            raise LockError("The queue entry is busy; retry the request.") from exc
+        return self
+
+    def _claim_stale(self):
+        """Whether a pickup claim never reached the provider and can be given up."""
+        self.ensure_one()
+        if self.state != "ringing" or self.agent_document:
+            return False
+        since = self.claimed_at or self.write_date
+        if since and fields.Datetime.now() - since > timedelta(seconds=CLAIM_SECONDS):
+            return True
+        # the claimant can no longer take the call (Do Not Disturb, no phone)
+        return not any(self.queue_id._agent_endpoints(self.agent_id))
+
+    def _release_claim(self):
+        """Give a stale claim back to the queue for any agent."""
+        for entry in self:
+            entry.write({"state": "waiting", "agent_id": False, "claimed_at": False})
+            entry._notify()
 
     def _notify(self):
         for entry in self:
@@ -210,7 +257,10 @@ class VoiceMLQueueCall(models.Model):
             return
         if action in ("timeout", "fallback-timeout") and not current._expired():
             return
-        if action == "abandoned":
+        if action == "release":
+            if current._claim_stale():
+                current._release_claim()
+        elif action == "abandoned":
             current._finish("abandoned", "hangup")
         elif action == "terminal":
             current._finish(
@@ -283,6 +333,16 @@ class VoiceMLQueueCall(models.Model):
                         )
                         continue
                     if not entry._expired():
+                        if entry._claim_stale():
+                            pending.append(
+                                (
+                                    entry,
+                                    expected_state,
+                                    expected_agent,
+                                    expected_enqueued,
+                                    "release",
+                                )
+                            )
                         continue
                     if limit and processed >= limit:
                         break
@@ -339,11 +399,20 @@ class VoiceMLQueueCall(models.Model):
 
         # No provider HTTP follows this phase. Locks taken here therefore
         # cannot block a callback needed by a later provider request.
+        self._cron_apply_all(pending)
+
+    def _cron_apply_all(self, pending):
+        """Apply the results, each on its own: a webhook that changed or holds an
+        entry meanwhile leaves it to the next run instead of undoing the others."""
         for entry, state, agent, enqueued_at, action in pending:
             try:
-                self._cron_apply(entry, state, agent, enqueued_at, action)
-            except (voiceml.ApiError, UserError) as exc:
+                with self.env.cr.savepoint():
+                    self._cron_apply(entry, state, agent, enqueued_at, action)
+            except (voiceml.ApiError, UserError, LockError) as exc:
                 _logger.info("Queue entry %s cleanup failed: %s", entry.id, exc)
+            except SerializationFailure:
+                self.env.invalidate_all(flush=False)
+                _logger.info("Queue entry %s changed meanwhile; next run", entry.id)
 
     def _estimate(self, position, interval):
         if not interval or self.state != "waiting":

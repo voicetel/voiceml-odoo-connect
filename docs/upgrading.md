@@ -296,3 +296,17 @@ an extension only into a domain without an IP access list for calls: Twilio has 
 authenticated the caller with the credential of the extension it names. A call into a
 domain with such a list is refused. With VoiceTel nothing changes: the extension must be
 registered.
+
+### Upgrading to 19.0.2.48.0
+
+No migration and nothing to do after the upgrade. Queue fixes:
+
+- A pick-up that never reached the provider no longer keeps the caller from every other
+  agent until the queue's wait timeout: it is given up after 45 seconds, or at once when
+  its agent turns on Do Not Disturb or can no longer take calls.
+- Queue webhooks wait up to five seconds for an entry another request holds instead of
+  answering with an error, which could drop the caller, and the one-minute clean-up no
+  longer undoes its whole run when a webhook changed one entry meanwhile.
+- The browser phone reads the queues again after Odoo's live connection comes back.
+- **Duplicate** on a queue names the copy "… (copy)" instead of failing on the unique
+  name.
