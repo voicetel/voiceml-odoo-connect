@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0-20261215\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 06:31+0000\n"
-"PO-Revision-Date: 2026-12-23 06:31+0000\n"
+"POT-Creation-Date: 2026-12-23 13:03+0000\n"
+"PO-Revision-Date: 2026-12-23 13:03+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -3284,6 +3284,11 @@ msgid ""
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_call__relay_state
+msgid "Checkpoint of the provider session's conversation state."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/tools/sms_api.py:0
 msgid "Choose a Default SMS Number and use an https base URL."
@@ -5431,6 +5436,12 @@ msgstr ""
 #. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "Invalid relay connection."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
 msgid "Invalid relay result."
 msgstr ""
 
@@ -5438,6 +5449,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
 msgid "Invalid relay session."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "Invalid relay state."
 msgstr ""
 
 #. module: voiceml_connector
@@ -6272,6 +6289,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/call_check.esm.js:0
 msgid "Odoo could not prepare the test call. Try again."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_company.py:0
+msgid "Odoo could not store what the provider sent: %s"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7408,8 +7431,18 @@ msgid "Relay Lease Until"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__relay_provider_session
+msgid "Relay Provider Session"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__relay_session
 msgid "Relay Session"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__relay_state
+msgid "Relay State"
 msgstr ""
 
 #. module: voiceml_connector
@@ -8943,6 +8976,11 @@ msgid "The provider was asked to record this agent call."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_call__relay_provider_session
+msgid "The provider's ConversationRelay session id, stable across reconnects."
+msgstr ""
+
+#. module: voiceml_connector
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_sync_mixin.py:0
 msgid "The provider's list does not end."
@@ -8985,7 +9023,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #: model:ir.model.fields,help:voiceml_connector.field_voiceml_call__relay_session
-msgid "The relay session that holds this agent call, or held it last."
+msgid "The relay socket that holds this agent call, or held it last."
 msgstr ""
 
 #. module: voiceml_connector

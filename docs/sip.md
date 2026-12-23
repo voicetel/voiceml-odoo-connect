@@ -147,7 +147,8 @@ A list of addresses that may call into a domain without a password, for a PBX or
 session border controller with a fixed address. Each entry has a description, an address
 and a **Prefix Length**: 32 is that one address, 24 its whole `/24` network. A prefix
 length of 0, which would let everyone in, is refused. Deleting a list deletes its
-addresses.
+addresses. An address made at the provider without a description is loaded with the
+address as its description.
 
 ## Trunking
 
