@@ -132,6 +132,10 @@ class AgentSetup:
             context[SESSION_KEY] = session
         return relay.with_context(**context) if context else relay
 
+    def run_postcommit(self):
+        """Run callbacks explicitly in Odoo's transaction test cursor."""
+        self.env.cr.postcommit.run()
+
     def agent_call(self, n=1, **values):
         return self.env["voiceml.call"].create(
             {
@@ -924,6 +928,7 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
 
         with self.mock_api(handler) as requests:
             self.relay().voiceml_relay_start(sid("CA", 1), self.company.id)
+            self.run_postcommit()
         self.assertEqual(len(requests), 1, "recording starts with the session")
         self.assertEqual(
             recordings[0]["RecordingStatusCallback"],
@@ -942,10 +947,12 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
             self.assertLogs("odoo.addons.voiceml_connector", "WARNING"),
         ):
             self.relay().voiceml_relay_start(sid("CA", 7), self.company.id)
+            self.run_postcommit()
         self.assertFalse(retried.recording_requested)
         with self.mock_api(handler) as requests:
             self.relay().voiceml_relay_start(sid("CA", 7), self.company.id)
             self.relay().voiceml_relay_start(sid("CA", 7), self.company.id)
+            self.run_postcommit()
         self.assertEqual(len(requests), 1)
         for company_id in (None, True, str(self.company.id)):
             with self.assertRaisesRegex(UserError, "Unknown agent call"):
@@ -1607,6 +1614,8 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         with self.mock_api(handler) as requests:
             self.start(FIRST, 2)
             self.start(FIRST, 2)
+            self.assertEqual(len(requests), 0, "the provider waits for commit")
+            self.run_postcommit()
         self.assertEqual(len(requests), 1)
         self.assertTrue(named.recording_requested)
 

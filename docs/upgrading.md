@@ -389,3 +389,9 @@ reconnect state restoration requires both sides of this release.
 No migration and nothing to do after the upgrade. A reconnect whose setup times out or
 is cancelled now releases its possible lease without replacing the previous conversation
 checkpoint with an empty result.
+
+### Upgrading to 20.0.2.53.0
+
+No migration and nothing to do after the upgrade. Agent recording requests now run after
+the start transaction commits, so a slow provider cannot hold the call's row lock or
+delay its webhooks. Failed requests release their reservation for a later retry.
