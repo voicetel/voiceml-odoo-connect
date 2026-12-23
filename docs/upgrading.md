@@ -374,3 +374,18 @@ No migration and nothing to do after the upgrade.
   at the provider without a description: Odoo uses the address as its description. When
   Odoo cannot store what the provider sent for one kind, the load reports it on that
   kind's line and still loads the others.
+
+### Upgrading to 19.0.2.55.0
+
+No migration. Upgrade the relay together with Odoo; either can go first.
+
+- A relay reconnect during a tool call no longer resumes with a tool call that has no
+  answer, which the language model refuses and which ended the call. The cut call is
+  answered "interrupted; it may have run".
+- A reconnect is matched by call as well as by the provider's session id, so it can
+  never take over another call's conversation.
+- An ordinary hangup no longer tries to save a conversation checkpoint Odoo would
+  refuse, and Odoo deletes a call's checkpoint when the call ends. Checkpoints nested
+  more than 32 levels deep are refused.
+- A failure while starting an agent call's recording no longer makes the relay's start
+  fail after Odoo had granted it.

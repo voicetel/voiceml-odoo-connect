@@ -25,6 +25,28 @@ CONNECTION_TYPE_KEY = "voiceml_relay_connection_type"
 RECONNECT_ATTEMPT_KEY = "voiceml_relay_reconnect_attempt"
 SESSION = re.compile(r"[A-Za-z0-9_-]{16,64}")
 STATE_CHARS = 500000
+# a checkpoint is a few levels deep; deeper input is refused before encoding
+STATE_DEPTH = 32
+
+
+def _too_deep(value, limit=STATE_DEPTH):
+    """Whether ``value`` nests lists and dicts deeper than ``limit``, checked
+    without recursion."""
+    stack = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if isinstance(item, dict):
+            children = item.values()
+        elif isinstance(item, list):
+            children = item
+        else:
+            continue
+        if depth > limit:
+            return True
+        stack.extend((child, depth + 1) for child in children)
+    return False
+
+
 # A session ends with its agent's maximum duration, and then has 15 seconds for the
 # summary and 60 for the delivery: three minutes past the duration, no session
 # that was given the call is left to hold it.
@@ -317,7 +339,7 @@ class VoiceMLRelay(models.Model):
             raise UserError(
                 self.env._("This relay session does not hold the agent call.")
             )
-        if not isinstance(state, dict):
+        if not isinstance(state, dict) or _too_deep(state):
             raise UserError(self.env._("Invalid relay state."))
         try:
             encoded = json.dumps(
