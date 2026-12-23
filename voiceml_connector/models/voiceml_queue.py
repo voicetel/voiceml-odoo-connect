@@ -459,6 +459,12 @@ class VoiceMLQueue(models.Model):
             return hangup(env)
         if entry.agent_document:
             return entry.agent_document.encode()
+        if entry.state == "waiting" or not entry.agent_id:
+            # the claim was given up while its dequeue was on its way: the caller
+            # goes back in the queue for any agent, not to the fallback
+            if entry.enqueue_document:
+                return entry.enqueue_document.encode()
+            return self._enqueue_document(entry)
         identity, uri = self._agent_endpoints(entry.agent_id)
         remaining = entry._remaining()
         if not (identity or uri):
@@ -516,6 +522,8 @@ class VoiceMLQueue(models.Model):
             raise UserError(self.env._("This call is no longer waiting."))
         if entry.state == "ringing":
             if entry.agent_id == user:
+                if not entry.agent_document:
+                    entry.claimed_at = fields.Datetime.now()  # a retry is still alive
                 return {
                     "remote": entry.remote or "",
                     "queue_id": self.id,
@@ -589,11 +597,13 @@ class VoiceMLQueue(models.Model):
                 ) from exc
             # The stored agent document proves that the provider fetched the
             # dequeue destination before an earlier response was lost.
-        # Re-read after provider HTTP has finished: a timeout or agent-left
-        # callback may have won the race while the request was out. No lock: the
-        # provider fetches the agent document now, and it needs the row.
-        entry.invalidate_recordset()
-        current = entry if entry._consistent() else entry.browse()
+        # Lock and re-read only after provider HTTP has finished: a timeout or
+        # agent-left callback may have won the race while the request was out, and
+        # a change committed meanwhile surfaces as a retry, not as stale data. The
+        # provider's fetch of the agent document waits the moment this one holds it.
+        current = (
+            self.env["voiceml.queue.call"].sudo()._for_update(self.company_id, entry.id)
+        )
         if (
             not current
             or current.agent_id != user

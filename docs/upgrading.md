@@ -161,7 +161,8 @@ the same table for a connector and a relay of different releases. With the updat
 update to 20.0.2.47.0 the SIP calling on Twilio described under 19.0.2.47.0, and with
 20.0.2.48.0 the queue fixes described under 19.0.2.48.0, and with 20.0.2.49.0 the
 security fix for desk-phone calls described under 19.0.2.49.0: upgrade from 20.0.2.47.0
-or 20.0.2.48.0 soon.
+or 20.0.2.48.0 soon. With 20.0.2.50.0 it gets the queue fixes described under
+19.0.2.50.0.
 
 ## Upgrade notes by release
 
@@ -359,3 +360,17 @@ logged as that extension's user with their caller ID. Now:
 - On Twilio, Odoo asks Twilio at each call whether the domain has an IP access list for
   calls, and refuses the call when it has one or Twilio cannot answer.
 - A user name found in two of the domain's credential lists for calls is refused.
+
+### Upgrading to 19.0.2.50.0
+
+No migration and nothing to do after the upgrade. Follow-up queue fixes:
+
+- Other agents' panels now offer **Pick up** for a pick-up that never reached the
+  provider (after 45 seconds, or at once when its agent turned on Do Not Disturb), as
+  19.0.2.48.0 described; before, only the one-minute clean-up gave it back.
+- A caller whose given-up pick-up reaches the provider late is put back in the queue
+  instead of being sent to the fallback.
+- A pick-up re-checks the caller under the entry's lock once the provider has answered,
+  so a timeout or fallback decided meanwhile is not missed.
+- The clean-up also leaves an entry to its next run on a deadlock or lock timeout,
+  instead of undoing its whole run.

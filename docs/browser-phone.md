@@ -1336,8 +1336,10 @@ runs in two RPCs so no row lock is held while the provider fetches documents:
    lock (first agent wins; others refused while `ringing`; same agent may retry). A
    claim whose dequeue never reached the provider (no agent document) is given up after
    45 seconds, or at once when its agent can no longer take calls (Do Not Disturb, no
-   browser or extension): another agent's pickup takes it over, and the one-minute cron
-   gives it back to the queue.
+   browser or extension): the panel shows **Pick up** for it to the other agents, whose
+   pickup takes it over, and the one-minute cron gives it back to the queue. When the
+   provider then fetches the agent document of a claim given back meanwhile, the caller
+   is put back in the queue, not sent to the fallback.
 2. `voiceml.call.action_browser_queue_dequeue(entry_id)` then calls the provider's
    call-specific `dequeue_member` with a signed `/voiceml/webhook/queue/agent/<id>` URL
    after commit, holding no row lock. There is no pickup ticket.

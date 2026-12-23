@@ -3,7 +3,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import httpx
-from psycopg2.errors import LockNotAvailable, SerializationFailure
+from psycopg2.errors import DeadlockDetected, LockNotAvailable, SerializationFailure
 
 from odoo import fields
 from odoo.exceptions import LockError, UserError, ValidationError
@@ -747,18 +747,38 @@ class TestQueues(VoiceMLHttpCase):
         with self.assertRaisesRegex(UserError, "Another agent"):
             second.action_browser_queue_pick_up(entry.id)
 
-    def test_dequeue_leaves_the_entry_unlocked_for_the_provider_fetch(self):
+    def test_dequeue_rechecks_the_entry_under_its_lock(self):
         queue = self.queue()
         api = QueueApi()
         _response, entry = self.inbound(api, sid("CA", 721), queue)
         calls = self.Call.with_user(self.user)
         with self.mock_api(api.handler):
             calls.action_browser_queue_pick_up(entry.id)
-            with patch.object(
-                type(self.Entry), "_wait_for_lock", side_effect=AssertionError("lock")
+            sent = len(api.requests)
+            with (
+                patch.object(
+                    type(self.Entry), "_wait_for_lock", side_effect=LockError("busy")
+                ),
+                self.assertRaises(LockError),
             ):
-                picked = calls.action_browser_queue_dequeue(entry.id)
-        self.assertEqual(picked["state"], "ringing")
+                # the provider was asked first; the re-check then waits for the row
+                calls.action_browser_queue_dequeue(entry.id)
+        self.assertGreater(len(api.requests), sent)
+
+    def test_a_dequeue_fetched_after_its_claim_was_released_requeues_the_caller(self):
+        queue = self.queue()
+        api = QueueApi()
+        _response, entry = self.inbound(api, sid("CA", 724), queue)
+        with self.mock_api(api.handler):
+            self.Call.with_user(self.user).action_browser_queue_pick_up(entry.id)
+        entry._release_claim()  # the clean-up gave up on the claim meanwhile
+        with self.mock_api(api.handler):
+            response = self.post(
+                f"/voiceml/webhook/queue/agent/{entry.id}", {"CallSid": entry.call_sid}
+            )
+        self.assertEqual(tags(response), ["Enqueue"])
+        self.assertEqual(entry.state, "waiting")
+        self.assertFalse(entry.fallback_document)
 
     def test_cleanup_survives_an_entry_changed_meanwhile(self):
         queue = self.queue(wait_timeout=60)
@@ -768,10 +788,12 @@ class TestQueues(VoiceMLHttpCase):
         api.missing.update({first.call_sid, second.call_sid})  # both hung up
         apply = type(self.Entry)._cron_apply
 
+        errors = iter([SerializationFailure(), DeadlockDetected()])
+
         def changed(model, entry, *args):
             if entry == first:
-                # what Postgres says when a webhook committed this row meanwhile
-                raise SerializationFailure()
+                # what Postgres says when a webhook committed or holds this row
+                raise next(errors)
             return apply(model, entry, *args)
 
         with (
@@ -781,6 +803,16 @@ class TestQueues(VoiceMLHttpCase):
             self.Entry._cron_queue_cleanup()
         self.assertEqual(first.state, "waiting", "left to the next run")
         self.assertEqual(second.state, "abandoned")
+        # a deadlock with a phone webhook is left to the next run the same way
+        _response, third = self.inbound(api, sid("CA", 725), queue)
+        api.missing.add(third.call_sid)
+        with (
+            patch.object(type(self.Entry), "_cron_apply", changed),
+            self.mock_api(api.handler),
+        ):
+            self.Entry._cron_queue_cleanup()
+        self.assertEqual(first.state, "waiting")
+        self.assertEqual(third.state, "abandoned")
 
     def test_duplicate_gets_a_name_of_its_own(self):
         queue = self.queue(name="Sales")
