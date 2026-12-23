@@ -61,7 +61,7 @@ class ResCompany(models.Model):
     _inherit = "res.company"
 
     voiceml_provider = fields.Selection(
-        [("voiceml", "VoiceTel"), ("twilio", "Twilio")],
+        [("voiceml", "VoiceML"), ("twilio", "Twilio")],
         string="Voice Provider",
         default="voiceml",
         required=True,
@@ -73,10 +73,8 @@ class ResCompany(models.Model):
         readonly=False,
         help="Bare hostname of the REST API; requests always use https.",
     )
-    # Not plain "Account SID": Odoo warns about two fields of a model with one
-    # label, and mail and sms_twilio have theirs. The settings view shortens it.
     voiceml_account_sid = fields.Char(
-        "Voice Provider Account SID", index="btree_not_null", copy=False
+        "VoiceML Account SID", index="btree_not_null", copy=False
     )
     voiceml_api_key = fields.Char("API Key", groups="base.group_system", copy=False)
     voiceml_relay_url = fields.Char(
@@ -93,7 +91,7 @@ class ResCompany(models.Model):
         "Transcribe Voicemail",
         help="Ask the provider to transcribe voicemail recordings (US English).",
     )
-    voiceml_sms = fields.Boolean("Send SMS via the Voice Provider")
+    voiceml_sms = fields.Boolean("Send SMS via VoiceML")
     voiceml_sms_number_id = fields.Many2one(
         "voiceml.number", "Default SMS Number", check_company=True
     )
@@ -140,7 +138,7 @@ class ResCompany(models.Model):
         "Video Calls Between Colleagues",
         help="A Video call button beside a colleague in the browser phone. The "
         "two browsers exchange picture and sound directly, so a video call cannot "
-        "be recorded. VoiceTel only; not offered to a company that always records.",
+        "be recorded. VoiceML only; not offered to a company that always records.",
     )
     voiceml_recording_beep = fields.Boolean(
         "Tone When Recording Starts",
@@ -151,7 +149,7 @@ class ResCompany(models.Model):
 
     _voiceml_account_sid_uniq = models.Constraint(
         "UNIQUE (voiceml_account_sid)",
-        "Each provider account can be linked to one company only.",
+        "Each VoiceML account can be linked to one company only.",
     )
 
     def _get_sms_api_class(self):

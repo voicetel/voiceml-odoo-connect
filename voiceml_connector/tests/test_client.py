@@ -97,7 +97,7 @@ class TestClient(VoiceMLCase):
                 voiceml.ApiError(detail, status_code=400),
                 "The provider refused the request.",
             ),
-            (voiceml.ConfigurationError(detail), "Voice provider client error."),
+            (voiceml.ConfigurationError(detail), "VoiceML client error."),
         )
         for exc, expected in cases:
             with self.subTest(exc=type(exc).__name__):

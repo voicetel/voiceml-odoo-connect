@@ -64,8 +64,8 @@ def error_message(env, exc):
         return env._("The provider refused the request.")
     _logger.debug("VoiceML client error: %s", exc, exc_info=exc)
     if trusted:
-        return env._("Voice provider client error: %s", _detail(exc))
-    return env._("Voice provider client error.")
+        return env._("VoiceML client error: %s", _detail(exc))
+    return env._("VoiceML client error.")
 
 
 @contextmanager
@@ -82,7 +82,7 @@ def client(company, voice=False):
     if voice and host == current["api_host"]:  # another host serves everything
         host = current["voice_host"]
     if not settings.voiceml_account_sid or not settings.voiceml_api_key:
-        raise UserError(company.env._("Set the Account SID and API key first."))
+        raise UserError(company.env._("Set the VoiceML Account SID and API key first."))
     try:
         with voiceml.Client(
             account_sid=settings.voiceml_account_sid,

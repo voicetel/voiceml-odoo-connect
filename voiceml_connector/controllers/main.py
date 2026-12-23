@@ -96,8 +96,8 @@ def webhook(path):
             except (LockError, MediaRetry):
                 # Contention and temporary media failures are retryable; never
                 # commit a partial post before asking the provider to retry.
-                env.clear()
-                request.env.clear()
+                env.transaction.clear()
+                request.env.transaction.clear()
                 return request.make_response("", status=503)
             if isinstance(result, bytes):
                 return request.make_response(result, [("Content-Type", "text/xml")])
@@ -283,9 +283,7 @@ class VoiceMLWebhooks(http.Controller):
     def _dial_sip_number(self, env, company, destination, caller_id):
         status = company._voiceml_signed_url("/voiceml/webhook/call-status")
         if not status:
-            return hangup(
-                env, env._("Odoo's base URL must use https for the voice provider.")
-            )
+            return hangup(env, env._("Odoo's base URL must use https for VoiceML."))
         return response(
             E(
                 "Dial",
@@ -327,9 +325,7 @@ class VoiceMLWebhooks(http.Controller):
             )
         status = company._voiceml_signed_url("/voiceml/webhook/call-status")
         if not status:
-            return hangup(
-                env, env._("Odoo's base URL must use https for the voice provider.")
-            )
+            return hangup(env, env._("Odoo's base URL must use https for VoiceML."))
         return response(
             E(
                 "Dial",

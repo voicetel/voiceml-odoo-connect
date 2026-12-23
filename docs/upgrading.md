@@ -133,6 +133,31 @@ Keep the known-good backup until the old or replacement release has passed valid
 Restoring an older filestore over a newer database (or the reverse) can permanently
 orphan recordings and attachments.
 
+## From Odoo 19
+
+The connector for Odoo 20 has no steps for databases of earlier connector versions:
+
+1. On Odoo 19, update the connector to its latest version from the `19.0` branch, and
+   follow the notes below for the versions you pass.
+2. Upgrade the database to Odoo 20 with Odoo's upgrade service, as for any Odoo
+   database. This step has not been tried with the connector yet: test it on a copy.
+3. Run the connector from the `20.0` branch, with
+   `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the add-ons installed).
+
+What is different on Odoo 20:
+
+- It needs PostgreSQL 16 or later.
+- Odoo's own **Call** button on a phone field calls through VoiceML for VoiceML users,
+  where Odoo 19 had a second button beside it. It still opens the device's phone for
+  everyone else, and for a user with neither a browser phone nor a VoiceML Phone.
+- The access rights and the rules on which records a user sees are one list,
+  `security/ir.access.csv`. It is updated with the module.
+
+A database that is already on Odoo 20 gets, with the update to 20.0.2.37.0 or later, the
+two repairs described below under 19.0.2.34.0 and 19.0.2.35.0. With the update to
+20.0.2.45.0 it gets what is described under 19.0.2.45.0: one relay session per call, and
+the same table for a connector and a relay of different releases.
+
 ## Upgrade notes by release
 
 Odoo runs the migrations of every release between the installed one and the new one, in
@@ -140,6 +165,8 @@ order, so an upgrade can pass several releases at once. Read the notes from the 
 you have upwards, and do what each asks after the upgrade.
 
 ### Upgrading to 19.0.1.1.0
+
+This and the sections below are about updates on Odoo 19.
 
 The migration updates the "own calls" record rule on existing databases, so that
 ring-group members can read the calls that rang them. The rule is loaded once and never
@@ -258,28 +285,3 @@ order (Odoo, then the relay) is fine:
 
 While relays of both kinds run side by side, a relay that names no session is refused a
 call that a named session holds.
-
-### Upgrading to 19.0.2.46.0
-
-No migration and nothing to do after the upgrade. Some labels and messages no longer say
-VoiceML where the company's voice provider, VoiceTel or Twilio, is meant:
-
-| Before                                               | Now                                                                |
-| ---------------------------------------------------- | ------------------------------------------------------------------ |
-| **Voice Provider**: VoiceML                          | **Voice Provider**: VoiceTel                                       |
-| **VoiceML Account SID**                              | **Account SID**                                                    |
-| **Send SMS via VoiceML**                             | **Send SMS via the Voice Provider**                                |
-| Set the VoiceML Account SID and API key first.       | Set the Account SID and API key first.                             |
-| Odoo's base URL must use https for VoiceML.          | Odoo's base URL must use https for the voice provider.             |
-| Choose a default VoiceML number and use an https …   | Choose a Default SMS Number and use an https base URL.             |
-| Attachments require VoiceML SMS for this company.    | Attachments need Send SMS via the Voice Provider for this company. |
-| VoiceML client error.                                | Voice provider client error.                                       |
-| Activation codes are available on VoiceML only.      | Activation codes are available with VoiceTel only.                 |
-| **Call** beside a phone number: Call through VoiceML | Call with the browser phone or your phone                          |
-
-The help texts of **Video Calls Between Colleagues** and of an extension's credential
-list say VoiceTel in the same way. The stored values (`voiceml` and `twilio` for the
-provider), the field names, the menus, the groups and all data are unchanged. An export
-or import template that names a company field by its label needs the new one: **Voice
-Provider Account SID** (shown as **Account SID** in the settings) and **Send SMS via the
-Voice Provider**.

@@ -22,11 +22,7 @@
                             <div class="row mt8">
                                 <label for="voiceml_api_host" class="col-4" />
                                 <field name="voiceml_api_host" class="col-8" />
-                                <label
-                                    for="voiceml_account_sid"
-                                    string="Account SID"
-                                    class="col-4"
-                                />
+                                <label for="voiceml_account_sid" class="col-4" />
                                 <field name="voiceml_account_sid" class="col-8" />
                                 <label for="voiceml_api_key" class="col-4" />
                                 <field
@@ -51,14 +47,14 @@
                                     name="action_voiceml_sync"
                                     type="object"
                                     string="Sync Account"
-                                    icon="oi-arrow-right"
+                                    icon="arrow_forward"
                                     class="btn-link"
                                 />
                                 <button
                                     name="action_voiceml_balance"
                                     type="object"
                                     string="Get Balance"
-                                    icon="oi-arrow-right"
+                                    icon="arrow_forward"
                                     class="btn-link"
                                 />
                             </div>
@@ -112,7 +108,7 @@
                                         name="action_voiceml_phone_route_app"
                                         type="object"
                                         string="Route Browser Calls to Odoo"
-                                        icon="oi-arrow-right"
+                                        icon="arrow_forward"
                                         class="btn-link"
                                         help="Point the TwiML App's Voice URL at this Odoo's /voiceml/webhook/phone/app, creating the app if there is none"
                                     />
@@ -135,7 +131,7 @@
                         </setting>
                         <setting
                             company_dependent="1"
-                            help="A Video call button beside a colleague in the browser phone. The two browsers exchange picture and sound directly, so a video call cannot be recorded, and none is offered while Recording is Always. VoiceTel only, and VoiceTel's VoiceML service must support it."
+                            help="A Video call button beside a colleague in the browser phone. The two browsers exchange picture and sound directly, so a video call cannot be recorded, and none is offered while Recording is Always. VoiceML only, and your VoiceML service must support it."
                         >
                             <field name="voiceml_phone_video" />
                         </setting>
