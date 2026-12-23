@@ -63,15 +63,15 @@ keeps answering `503`, look in Odoo's log.
 
 ### Saving a number fails
 
-| Message                                                | Cause                                                                |
-| ------------------------------------------------------ | -------------------------------------------------------------------- |
-| Odoo's base URL must use https for the voice provider. | `web.base.url` is not `https://`                                     |
-| Set the Account SID and API key first.                 | The account is not configured                                        |
-| The provider rejected the Account SID or API key.      | Wrong credentials, or the wrong provider or API host                 |
-| Could not reach the provider; check the API host.      | Odoo cannot reach the API host                                       |
-| Route a number to one destination only.                | More than one of user, app, agent, menu, queue and ring group is set |
-| A ring group has at most 10 members.                   | Remove members, or split the group over two numbers                  |
-| Open and close hours are 0 to 24.                      | A business-hours value is out of range                               |
+| Message                                           | Cause                                                                |
+| ------------------------------------------------- | -------------------------------------------------------------------- |
+| Odoo's base URL must use https for VoiceML.       | `web.base.url` is not `https://`                                     |
+| Set the VoiceML Account SID and API key first.    | The account is not configured                                        |
+| The provider rejected the Account SID or API key. | Wrong credentials, or the wrong provider or API host                 |
+| Could not reach the provider; check the API host. | Odoo cannot reach the API host                                       |
+| Route a number to one destination only.           | More than one of user, app, agent, menu, queue and ring group is set |
+| A ring group has at most 10 members.              | Remove members, or split the group over two numbers                  |
+| Open and close hours are 0 to 24.                 | A business-hours value is out of range                               |
 
 ## Calls
 
@@ -190,7 +190,7 @@ settings are entered and routed. Check, in order:
    own account: not a key of another account, and not the account's API key or Auth
    Token. A secret that does not belong to the SID fails the token's signature.
 2. The **TwiML App SID** is an application of the same account.
-3. The company's **Account SID** is the account the key belongs to.
+3. The company's **VoiceML Account SID** is the account the key belongs to.
 
 Then press **Retry** in the phone: it fetches a new token. An expired token (error
 20104, for example after the computer slept) is not this case; the phone renews it by
@@ -346,7 +346,8 @@ user or a member of the company, no phone, or Do Not Disturb. Nothing was called
 
 The camera button beside a colleague is shown only when all of these hold:
 
-1. The company's **Voice Provider** is **VoiceTel**. Twilio has no video calls.
+1. The company's **Voice Provider** is **VoiceML**, VoiceTel's service. Twilio has no
+   video calls.
 2. **Video Calls Between Colleagues** is on in **Settings › VoiceML › Browser Phone**,
    and the company's browser phone is set up. The phone reads it when the page loads:
    reload.
@@ -884,15 +885,15 @@ parameter's value is invalid and the default of 50 MB is used.
 
 ### Messages are not sent
 
-| Failure reason                                                                                                            | Fix                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Choose a Default SMS Number and use an https base URL.                                                                    | Set the Default SMS Number; check `web.base.url`                                                                     |
-| Wrong number format                                                                                                       | The recipient's number is invalid                                                                                    |
-| The provider refused the request: …                                                                                       | Read the provider's message; often an unregistered sender or a blocked destination                                   |
-| The number chosen in Send From cannot send for this company; choose one of the company's own numbers that is not ignored. | The number picked in **Send From** belongs to another company or is ignored. Pick another, or leave the field empty. |
+| Failure reason                                                                                                                    | Fix                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Choose a default VoiceML number and use an https base URL.                                                                        | Set the Default SMS Number; check `web.base.url`                                                                     |
+| Wrong number format                                                                                                               | The recipient's number is invalid                                                                                    |
+| The provider refused the request: …                                                                                               | Read the provider's message; often an unregistered sender or a blocked destination                                   |
+| The number chosen in Send From cannot send for this company; choose one of the company's own VoiceML numbers that is not ignored. | The number picked in **Send From** belongs to another company or is ignored. Pick another, or leave the field empty. |
 
-If messages still leave through another provider, **Send SMS via the Voice Provider** is
-off for the company the record belongs to.
+If messages still leave through another provider, **Send SMS via VoiceML** is off for
+the company the record belongs to.
 
 ### Status never changes from Pending
 
@@ -906,9 +907,9 @@ never recover, check that the job is active.
 
 ### There is no Send From field
 
-**Send From** is shown only when the current company has **Send SMS via the Voice
-Provider** on, and only to users with the VoiceML / User group. The composer's
-**Attachments** field follows the same rule.
+**Send From** is shown only when the current company has **Send SMS via VoiceML** on,
+and only to users with the VoiceML / User group. The composer's **Attachments** field
+follows the same rule.
 
 ### Replies do not land where expected
 

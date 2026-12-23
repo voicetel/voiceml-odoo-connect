@@ -54,7 +54,7 @@ class VoiceMLSipActivationWizard(models.TransientModel):
         credential.check_access("write")
         if not credential._voiceml_profile()["sip_devices"]:
             raise UserError(
-                self.env._("Activation codes are available with VoiceTel only.")
+                self.env._("Activation codes are available on VoiceML only.")
             )
         if self.domain_id not in credential._voiceml_activation_domains():
             raise UserError(

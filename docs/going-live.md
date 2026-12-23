@@ -65,8 +65,8 @@ checks in order.
    ([Getting started](getting-started.md#2-make-odoo-reachable),
    [A webhook answers 404](troubleshooting.md#a-webhook-answers-404)).
 3. **Account and sync.** Under **Settings › VoiceML › Account**, choose **Voice
-   Provider**, enter **Account SID** and **API Key** (on Twilio the Auth Token, not an
-   API key secret), and save ([Account](configuration.md#1-account)). Press **Get
+   Provider**, enter **VoiceML Account SID** and **API Key** (on Twilio the Auth Token,
+   not an API key secret), and save ([Account](configuration.md#1-account)). Press **Get
    Balance** and confirm a balance is stored, then press **Sync Account** and confirm
    numbers appear under **VoiceML › Configuration › Numbers**
    ([Sync the account](configuration.md#2-sync-the-account)).
@@ -101,9 +101,8 @@ checks in order.
 7. **Test calls and texts.** Call a number from outside (press `1` at screening) and
    place an outbound call; both must reach a final status and duration in **VoiceML ›
    Calls** ([Call it](getting-started.md#8-call-it)). If SMS is used, switch on **Send
-   SMS via the Voice Provider**, set **Default SMS Number**, and confirm a two-way text
-   and receipt ([Enabling](sms.md#enabling),
-   [Delivery receipts](sms.md#delivery-receipts)).
+   SMS via VoiceML**, set **Default SMS Number**, and confirm a two-way text and receipt
+   ([Enabling](sms.md#enabling), [Delivery receipts](sms.md#delivery-receipts)).
 
 ## Backup and copies
 
@@ -129,8 +128,8 @@ Neutralisation runs `voiceml_connector/data/neutralize.sql`, which sets
 and `voiceml_sip_sync` to `'off'` on every company:
 
 - **No live provider action.** Odoo's REST client refuses every provider call before it
-  is made with "Set the Account SID and API key first." A job that still fires logs that
-  error rather than changing provider state.
+  is made with "Set the VoiceML Account SID and API key first." A job that still fires
+  logs that error rather than changing provider state.
 - **No accepted webhooks.** Signatures use the company API key, so no webhook signature
   verifies ([Webhook authentication](security.md#webhook-authentication)).
 - **No browser sign-in or audio upload.** Without the signing secret no browser

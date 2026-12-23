@@ -47,8 +47,8 @@ it.
 ## 3. Enter the account
 
 Under **Settings › VoiceML › Account**, choose the provider, then enter the account's
-**Account SID** and **API Key** (the Auth Token on Twilio) and save. Only a system
-administrator can open that page.
+**VoiceML Account SID** and **API Key** (the Auth Token on Twilio) and save. Only a
+system administrator can open that page.
 
 **Check:** press **Get Balance**, and the account's balance appears.
 

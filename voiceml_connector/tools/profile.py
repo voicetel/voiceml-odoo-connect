@@ -26,8 +26,10 @@ def get(env, provider):
     """The active provider's profile; refuses every call if the file is invalid."""
     if ERROR:
         raise UserError(
-            env._("The voice provider profile is invalid, calls are blocked: %s", ERROR)
+            env._(
+                "The VoiceML provider profile is invalid, calls are blocked: %s", ERROR
+            )
         )
     if provider not in PROFILES:
-        raise UserError(env._("Unknown voice provider %s.", provider))
+        raise UserError(env._("Unknown VoiceML provider %s.", provider))
     return PROFILES[provider]
