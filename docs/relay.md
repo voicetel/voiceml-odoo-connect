@@ -126,50 +126,60 @@ stateDiagram-v2
     Finishing --> [*]: summary if the caller spoke, then voiceml_relay_finish
 ```
 
-### One session per call
+### One logical session, one socket at a time
 
 The relay gives every WebSocket an id of its own, 32 hexadecimal characters, and sends
 it with each request it makes to Odoo for that socket: in the request's `context`, under
-`voiceml_relay_session`. Odoo gives the call to the session that starts it and keeps it
-for that session:
+`voiceml_relay_session`. The provider's `sessionId` is separate and stable across a
+reconnect; it travels under `voiceml_relay_provider_session`. Odoo gives the call to the
+current socket:
 
-- while a session holds a call, `voiceml_relay_start` is refused for any other session.
-  The relay then closes that socket with code 1000 without a word, and delivers nothing
-  for it; the goodbye is for Odoo's `<Connect>` action to say;
-- `voiceml_relay_tool` runs only for the session that holds the call;
-- `voiceml_relay_finish` is stored once, from the session that holds the call, and ends
-  its hold. A delivery that is repeated, late, or from another session changes nothing.
+- while a socket holds a call, `voiceml_relay_start` is refused for any other socket,
+  except a reconnect with the same provider `sessionId`. The relay then closes that
+  socket with code 1000 without a word, and delivers nothing for it; the goodbye is for
+  Odoo's `<Connect>` action to say;
+- `voiceml_relay_tool` runs only for the current socket;
+- `voiceml_relay_finish` is stored once, from the current socket, and ends its hold. A
+  delivery that is repeated, late, or from a superseded socket changes nothing.
 
-A session holds its call until it finishes, and no longer than the agent's maximum call
+A socket holds its call until it finishes, and no longer than the agent's maximum call
 duration plus three minutes: by then a session has reached its limit and had the 15 and
 60 seconds of [Finishing](#finishing). The hold needs no renewal, because a session
 cannot outlive it. After a relay that was killed, a call cannot be started again until
 that time is up.
 
-Another session can start on the same call once the one before it has finished with the
-outcome `disconnected` and the call itself is still in progress. Its transcript and
-summary are then added after what the first session delivered, and its outcome replaces
-`disconnected`. The first session's hold ends when its result arrives, which is after
-its summary: a provider that connects again sooner than that is refused.
+With `applicationReconnect="true"`, a provider reconnect sends the same `sessionId`,
+`connectionType="reconnect"`, and `reconnectAttempt`. Odoo hands the lease to the new
+socket immediately, even if the old socket is still summarizing its result. The old
+socket can no longer run tools or deliver a result over the new one. The relay restores
+the prior history, transcript, turn count and deadline from its in-process session or
+the checkpoint in Odoo, then processes the provider's replayed events in order. A
+reconnect therefore continues the same conversation rather than starting a new one.
+
+A different logical session can start after the previous one finishes `disconnected`
+while the call itself is still in progress. Its transcript and summary are added after
+what the first session delivered, and its outcome replaces `disconnected`. For a
+reconnect of the same provider session, the cumulative result replaces the earlier
+disconnected checkpoint instead, so it is not duplicated.
 
 Odoo runs the relay's requests for one call one after the other: each waits for the one
 before it and reads the call again. That is also what makes the recording of an agent
 call be asked for once.
 
-The id travels in the context so that the relay and the connector can be upgraded in
-either order; see [Upgrading](upgrading.md).
+The socket and provider ids travel in the context so that the relay and the connector
+can be upgraded in either order; see [Upgrading](upgrading.md).
 
 ### Messages from the provider
 
-| Type        | Fields used               | Handling                                                                                                        |
-| ----------- | ------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `setup`     | `callSid`                 | Calls `voiceml_relay_start`. A malformed, unknown or already held Call SID closes the socket.                   |
-| `prompt`    | `voicePrompt`, `last`     | With `last: true`, a caller turn. Interim transcripts are ignored.                                              |
-| `dtmf`      | `digit`                   | A caller turn reading "(caller pressed N)"                                                                      |
-| `interrupt` | `utteranceUntilInterrupt` | Handled at once, not queued; see [Interruptions](#interruptions)                                                |
-| `info`      | `name`, `description`     | Logged, but never the description itself: only the name, an error code found in the description, and its length |
-| `error`     | `description`             | Logged as a warning, in the same reduced form                                                                   |
-| other       |                           | Ignored                                                                                                         |
+| Type        | Fields used                                                  | Handling                                                                                                                                            |
+| ----------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup`     | `callSid`, `sessionId`, `connectionType`, `reconnectAttempt` | Calls `voiceml_relay_start`. A malformed, unknown or already held Call SID closes the socket. A reconnect must carry the same provider `sessionId`. |
+| `prompt`    | `voicePrompt`, `last`                                        | With `last: true`, a caller turn. Interim transcripts are ignored.                                                                                  |
+| `dtmf`      | `digit`                                                      | A caller turn reading "(caller pressed N)"                                                                                                          |
+| `interrupt` | `utteranceUntilInterrupt`                                    | Handled at once, not queued; see [Interruptions](#interruptions)                                                                                    |
+| `info`      | `name`, `description`                                        | Logged, but never the description itself: only the name, an error code found in the description, and its length                                     |
+| `error`     | `description`                                                | Logged as a warning, in the same reduced form                                                                                                       |
+| other       |                                                              | Ignored                                                                                                                                             |
 
 A frame that is not a JSON object with a string `type` counts as malformed. Ten
 malformed frames in a row end the session with the outcome `error`. A frame larger than
@@ -247,15 +257,20 @@ When a session that was set up ends, for any reason, the relay:
 1. asks the model for a summary of at most two sentences (one non-streaming request, 120
    tokens). A failure gives an empty summary. The request is skipped, and the summary is
    empty, when the caller never took a turn.
-2. calls `voiceml_relay_finish` with the transcript (the last 200,000 characters), the
+2. checkpoints the history, transcript, summary, turn count and deadline through
+   `voiceml_relay_state`, so a later socket or relay process can restore them. This is
+   best-effort and bounded; it does not prevent the result delivery.
+3. calls `voiceml_relay_finish` with the transcript (the last 200,000 characters), the
    summary and the outcome. This call is made up to four times, waiting 0.5, 1 and 2
    seconds between attempts, on transport errors, timeouts included, and on HTTP 408,
    429 and 5xx.
-3. logs `finish_failed` at error level if Odoo still refuses. The transcript is then
-   lost.
+4. logs `finish_failed` at error level if Odoo still refuses. The transcript is then
+   lost. A socket superseded by a reconnect delivers nothing.
 
-A session that was never set up sends Odoo nothing: no setup arrived, the Call SID was
-malformed, or `voiceml_relay_start` was refused or timed out.
+A session that was never set up sends Odoo nothing when no setup arrived, the Call SID
+was malformed, or `voiceml_relay_start` was refused. If the start request timed out or
+was cancelled after being sent, the relay makes a best-effort `voiceml_relay_finish`
+with an empty transcript and `disconnected`, releasing a lease Odoo may have accepted.
 
 When the socket closes before the session has ended in a way of its own (a tool that
 ends or transfers, a limit, a failure), the way it closed decides the outcome:
@@ -267,10 +282,11 @@ ends or transfers, a limit, a failure), the way it closed decides the outcome:
 | The relay closed it because it is stopping, or the provider stopped answering pings                            | `disconnected` |
 | The relay closed it over what the provider sent: a frame over the size limit, or ten malformed frames in a row | `error`        |
 
-`disconnected` says that the relay lost the call, not that the call ended: the provider
-may connect again, and Odoo then lets a new session start. To a connector from before
-this outcome existed, which does not confirm the session's id at the start, the relay
-reports `error` instead.
+`disconnected` says that the relay lost the socket, not that the call ended. With
+`applicationReconnect="true"`, the provider can reconnect the same logical session and
+restore its state; without it, a later session can still be started while the call is in
+progress. To a connector from before this outcome existed, which does not confirm the
+session's id at the start, the relay reports `error` instead.
 
 These are wall-clock limits independent of `RELAY_TIMEOUT`: the summary has 15 seconds,
 transcript delivery has a separate 60 seconds including retries and their delays, and

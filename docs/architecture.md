@@ -58,7 +58,7 @@ These rules explain most of the code's shape.
    recent-call data.
 5. **Least privilege.** Webhooks run as a technical user that holds one group and is
    scoped to one company. The relay authenticates as a second technical user that has no
-   model access at all and can only call four guarded methods.
+   model access at all and can only call five guarded methods.
 6. **Markup is built, never concatenated.** TwiML is produced with `xml.etree`
    (`tools/markup.py`). Stored templates render in a Jinja sandbox; stored Python runs
    through Odoo's `safe_eval`.
@@ -108,7 +108,7 @@ voiceml_connector/
 │   ├── voiceml_recording_analysis.py  transcripts and summaries of recorded calls
 │   ├── voiceml_agent.py       agents, tool definitions, <Connect> markup
 │   ├── voiceml_menu.py        spoken menus and their options
-│   ├── voiceml_relay.py       the four methods the relay may call, and the tools
+│   ├── voiceml_relay.py       the five methods the relay may call, and the tools
 │   ├── voiceml_target_mixin.py  "create a record of this model with these defaults"
 │   ├── voiceml_sync_mixin.py  records that mirror a resource of the provider's account
 │   ├── voiceml_sip.py         SIP domains and the lists they accept
@@ -231,7 +231,7 @@ voiceml_relay/src/voiceml_relay/
 ├── health.py       the container image's health probe
 ├── origin.py       whether a URL is an http(s) origin the HTTP client may be given
 ├── llm.py          streaming chat completions and the call summary
-├── odoo.py         the JSON-2 client for the four Odoo methods
+├── odoo.py         the JSON-2 client for the five Odoo methods
 └── jsonschema.py   the same schema subset as the connector
 ```
 

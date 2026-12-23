@@ -81,7 +81,9 @@ default.
 
 Only `url`, `dtmfDetection` and the `<Connect>` action are emitted whatever the profile
 says. `language`, `voice` and `welcomeGreeting` are emitted under the VoiceML profile
-because its list names them; removing one from the list would stop it being sent.
+because its list names them; removing one from the list would stop it being sent. Both
+shipped profiles allow `applicationReconnect`; removing it from the VoiceML list
+disables provider reconnect for that profile.
 
 ## What each profile changes
 

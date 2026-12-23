@@ -184,11 +184,14 @@ action) gets the outcome `error` too, unless it already has an outcome other tha
 The outcome is `disconnected` when the relay lost the session's connection without the
 call having ended: the provider closed it in another way than after a hangup, the
 connection dropped, or the relay was stopped. The transcript up to that moment is
-stored. `disconnected` is the one outcome that is not final. While the call is still in
-progress the provider may connect again, and the new session's transcript and summary
-are added to the first one's and its outcome replaces `disconnected`; an answering
-machine reported afterwards still gives `machine`. `completed` is kept for a call the
-provider closed in the ordinary way, as after the caller hung up. The rules are in
+stored. `disconnected` is the one outcome that is not final. With
+`applicationReconnect="true"`, the provider reconnects the same `sessionId` with
+`connectionType="reconnect"`; the relay restores the conversation and replaces the
+disconnected checkpoint with the cumulative result. A different logical session can also
+follow while the call is in progress, in which case its transcript and summary are added
+to the first one's and its outcome replaces `disconnected`. An answering machine
+reported afterwards still gives `machine`. `completed` is kept for a call the provider
+closed in the ordinary way, as after the caller hung up. The rules are in
 [Finishing](relay.md#finishing).
 
 ## Outbound agent calls

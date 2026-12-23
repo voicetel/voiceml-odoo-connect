@@ -22,7 +22,9 @@ class TestProfile(TransactionCase):
         self.assertTrue(voiceml["send_digits"])
         self.assertTrue(voiceml["language_switch"])
         self.assertTrue(
-            {"interruptible", "speechTimeout"}.issubset(voiceml["relay_attributes"])
+            {"interruptible", "speechTimeout", "applicationReconnect"}.issubset(
+                voiceml["relay_attributes"]
+            )
         )
         self.assertEqual(
             profile.get(self.env, "twilio")["provider_attributes"], "per_call"

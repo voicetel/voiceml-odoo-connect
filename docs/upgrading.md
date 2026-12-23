@@ -374,3 +374,12 @@ No migration and nothing to do after the upgrade. Follow-up queue fixes:
   so a timeout or fallback decided meanwhile is not missed.
 - The clean-up also leaves an entry to its next run on a deadlock or lock timeout,
   instead of undoing its whole run.
+
+### Upgrading to 20.0.2.51.0
+
+No migration and nothing to do after the upgrade. Agent calls now send
+`applicationReconnect="true"` on both provider profiles. A dropped ConversationRelay
+socket can reconnect with the same provider `sessionId`; Odoo hands the call to the new
+socket immediately, and the relay restores its checkpoint instead of starting a new
+conversation. The relay and connector can still be upgraded in either order, but full
+reconnect state restoration requires both sides of this release.
