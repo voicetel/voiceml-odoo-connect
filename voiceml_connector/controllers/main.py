@@ -401,12 +401,16 @@ class VoiceMLWebhooks(http.Controller):
         if not CALL_SID.fullmatch(params.get("CallSid", "")):
             return hangup(env)
         caller = self._sip_credential(env, company, params.get("From"))
-        if not caller or not caller.registered or not caller.user_id:
+        if not caller or not caller.user_id:
             return hangup(env)
         from_match = SIP_URI.fullmatch(params.get("From", ""))
-        if not from_match or not caller._voiceml_call_domains(company).filtered(
-            lambda domain: domain.domain_name.lower() == from_match.group(2).lower()
-        ):
+        domain = (
+            from_match
+            and caller._voiceml_call_domains(company).filtered(
+                lambda domain: domain.domain_name.lower() == from_match.group(2).lower()
+            )[:1]
+        )
+        if not domain or not caller._voiceml_trusted_caller(domain):
             return hangup(env)
         user = caller.user_id
         if not user._voiceml_eligible(company) or not user.with_user(user).has_group(

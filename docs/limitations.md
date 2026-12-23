@@ -5,8 +5,8 @@ For everyone deciding whether to deploy, and for anyone who hits a limit. Before
 numbers are below.
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.46.0 on the
-[19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.43.0
+page describes the current version, 19.0.2.47.0 on the
+[19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.47.0
 on the [20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch, for
 Odoo 20).
 
@@ -62,11 +62,13 @@ prose below explains how the behaviour works.
 
 ## Out of scope by design
 
-- **SIP calling is VoiceTel only.** Domains, credentials, extensions, trunking and BYOC
-  are loaded and changed in Odoo on both providers (see [SIP](sip.md)). Calling an
-  extension from the browser phone, ringing a user's preferred extension and routing a
-  desk phone's own calls through Odoo need VoiceTel, whose provider profile has SIP
-  devices. Odoo's calls do not go out over a BYOC trunk.
+- **Calls from a desk phone on Twilio need a domain without an IP access list.**
+  Domains, credentials, extensions, trunking and BYOC are loaded and changed in Odoo,
+  and extensions are called, rung and route their own calls through Odoo, on both
+  providers (see [SIP](sip.md)). With VoiceTel Odoo accepts a call from an extension
+  that is registered. Twilio does not say which are, so Odoo accepts one only from a
+  domain that admits calls by credentials alone: Twilio has then authenticated the
+  caller as the extension it names. Odoo's calls do not go out over a BYOC trunk.
 - **Desk-phone provisioning needs VoiceTel, and activation codes expire.** With
   VoiceTel, **Activation Code** on an extension makes a single-use code valid for 30
   days; the device configures itself with it, and Odoo keeps no code. With Twilio, enter
@@ -77,10 +79,10 @@ prose below explains how the behaviour works.
   Whether a device is registered is shown with VoiceTel only; Twilio does not say it.
   See [SIP](sip.md).
 - **No feature codes.** The browser phone dials phone numbers, formatted to E.164 from
-  the company's country, colleagues by name and, with VoiceTel, extensions. A user is
-  reached through a number routed to them, a menu option, a ring group, an agent's
-  transfer, or a colleague's call or transfer from the browser phone; with VoiceTel
-  their preferred extension rings too.
+  the company's country, colleagues by name and extensions. A user is reached through a
+  number routed to them, a menu option, a ring group, an agent's transfer, or a
+  colleague's call or transfer from the browser phone; with VoiceTel their preferred
+  extension rings too.
 - **Inbound queues are bounded.** A queue holds 1 to 5,000 callers and waits 5 to 600
   seconds. Full queues, inactive queues and queues with no reachable agent take the
   optional fallback user or a goodbye. An agent picks up the caller they chose from the

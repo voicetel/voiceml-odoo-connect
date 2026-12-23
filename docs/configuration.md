@@ -798,9 +798,10 @@ per message. See [Sending](sms.md#sending) and
 **What is different on Twilio.**
 
 - **SIP:** domains, credentials, extensions, IP access lists, trunking and BYOC load and
-  save from Odoo on Twilio too (see [SIP](#8-sip) and [SIP](sip.md)). VoiceTel only:
-  calling an extension from the browser phone, ringing a user's preferred extension
-  alongside phone and browser, routing desk-phone calls through Odoo, **Activation
+  save from Odoo on Twilio too (see [SIP](#8-sip) and [SIP](sip.md)), and extensions are
+  called from the browser phone, rung with their user and route their own calls through
+  Odoo. A desk phone's call goes through Odoo on Twilio only from a domain that admits
+  calls by credentials alone, without an IP access list. VoiceTel only: **Activation
   Code** provisioning and **Registered** device status. Odoo calls do not go out over a
   BYOC trunk; on Twilio enter extension, domain and password in the phone. See
   [Out of scope by design](limitations.md#out-of-scope-by-design).

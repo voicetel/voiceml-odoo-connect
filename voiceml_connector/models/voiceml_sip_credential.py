@@ -9,8 +9,6 @@ from urllib.parse import quote
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from ..tools import profile
-
 USERNAME = re.compile(r"[^\s@:;<>\"]{1,32}")
 # characters that are told apart when a password is typed into a phone
 LETTERS = "abcdefghijkmnopqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789"
@@ -195,13 +193,23 @@ class VoiceMLSipCredential(models.Model):
     def _voiceml_call_domains(self, company):
         """The domains on which this credential can be called, in stable order."""
         self.ensure_one()
-        if not profile.get(self.env, company.sudo().voiceml_provider)["sip_devices"]:
-            return self.env["voiceml.sip.domain"]
         return self.register_domain_ids.filtered(
             lambda domain: domain.company_id == company
             and domain.sip_registration
             and self.credential_list_id in domain.call_credential_list_ids
         ).sorted(key=lambda domain: (domain.domain_name, domain.id))
+
+    def _voiceml_trusted_caller(self, domain):
+        """Whether a call from this extension into ``domain`` is its own.
+
+        Where the provider reports registrations, the extension must be registered.
+        Where it does not (Twilio), the domain must admit calls by credentials only:
+        the provider then authenticates the caller as the user in ``From``, which an
+        IP access list does not."""
+        self.ensure_one()
+        if self._voiceml_profile()["sip_devices"]:
+            return self.registered
+        return not domain.call_ip_list_ids
 
     def _voiceml_call_domain(self, company):
         """The first domain on which this extension can be called."""

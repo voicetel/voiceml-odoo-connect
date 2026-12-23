@@ -63,7 +63,7 @@ Signed webhooks carry routing and call events to Odoo (signature checked first, 
 | Call log | `voiceml.call` history, chatter notes, recordings, voicemail, prices | [User guide](docs/user-guide.md) |
 | Call analysis | Optional voicemail transcription and recorded-call summaries via model API | [Configuration](docs/configuration.md#11-recorded-call-analysis) |
 | SMS & MMS | Composer, mass SMS, delivery receipts, picture messages, panel conversations | [SMS](docs/sms.md) |
-| SIP management | Load and change domains, extensions, credentials, IP access, trunking and BYOC; passwords shown once; extension calls with VoiceTel | [SIP](docs/sip.md) |
+| SIP management | Load and change domains, extensions, credentials, IP access, trunking and BYOC; passwords shown once; extensions rung, called and logged | [SIP](docs/sip.md) |
 | AI voice agents | Inbound and consent-gated outbound calls via relay; tools and transfers | [AI voice agents](docs/ai-agents.md) |
 | CRM add-on | Optional `voiceml_crm`: call history, **Call via Callback**, lead summaries | [VoiceML CRM](voiceml_crm/README.md) |
 | Provider profiles | One contract for VoiceTel and Twilio; `voiceml_twilio_phone` for Twilio SDK | [Provider profiles](docs/provider-profiles.md) |
