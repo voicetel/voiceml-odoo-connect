@@ -4211,6 +4211,29 @@ test("the queue list is read again after the bus reconnects", async () => {
     await until(() => reads > before);
 });
 
+test("another agent's stale queue claim can be taken over", async () => {
+    const queues = queueSnapshot("ringing");
+    queues[0].waiting[0].agent_id = 999;
+    mockPhone({queues});
+    onRpc("voiceml.call", "action_browser_queue_pick_up", ({args}) => {
+        expect.step(`queue pickup:${args[0]}`);
+        return {state: "ringing"};
+    });
+    onRpc("voiceml.call", "action_browser_queue_dequeue", ({args}) => {
+        expect.step(`queue dequeue:${args[0]}`);
+        return {state: "ringing"};
+    });
+    const phone = await mountRegistered();
+    await until(() => phone.state.queues[0]?.waiting.length === 1);
+    const entry = phone.state.queues[0].waiting[0];
+    expect(phone.canPickUpQueue(entry)).toBe(false);
+    entry.claim_stale = true;
+    expect(phone.canPickUpQueue(entry)).toBe(true);
+    await phone.pickUpQueue({currentTarget: {dataset: {entryId: "7"}}});
+    // The claim is taken over first, then the caller dequeued
+    expect.verifySteps(["queue pickup:7", "queue dequeue:7"]);
+});
+
 test("queue pickup is disabled for other agents and in practice", async () => {
     const queues = queueSnapshot("ringing");
     queues[0].waiting[0].agent_id = 999;
