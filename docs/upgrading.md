@@ -362,3 +362,15 @@ checkpoint with an empty result.
 No migration and nothing to do after the upgrade. Agent recording requests now run after
 the start transaction commits, so a slow provider cannot hold the call's row lock or
 delay its webhooks. Failed requests release their reservation for a later retry.
+
+### Upgrading to 19.0.2.54.0
+
+No migration and nothing to do after the upgrade.
+
+- With **Record Browser Calls** set to **Always**, a queue call picked up in the browser
+  is now recorded from the answer, like every other call answered there; before, queue
+  pickups were not recorded.
+- **Load SIP Configuration** and **Sync Account** no longer fail on an IP address made
+  at the provider without a description: Odoo uses the address as its description. When
+  Odoo cannot store what the provider sent for one kind, the load reports it on that
+  kind's line and still loads the others.
