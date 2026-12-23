@@ -5,8 +5,8 @@ For everyone deciding whether to deploy, and for anyone who hits a limit. Before
 numbers are below.
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.48.0 on the
-[19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.48.0
+page describes the current version, 19.0.2.49.0 on the
+[19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.49.0
 on the [20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch, for
 Odoo 20).
 
@@ -67,8 +67,9 @@ prose below explains how the behaviour works.
   and extensions are called, rung and route their own calls through Odoo, on both
   providers (see [SIP](sip.md)). With VoiceTel Odoo accepts a call from an extension
   that is registered. Twilio does not say which are, so Odoo accepts one only from a
-  domain that admits calls by credentials alone: Twilio has then authenticated the
-  caller as the extension it names. Odoo's calls do not go out over a BYOC trunk.
+  domain that admits calls by credentials alone, which it asks Twilio at each call:
+  Twilio has then authenticated the caller as the extension it names. When Twilio cannot
+  be asked, the call is refused. Odoo's calls do not go out over a BYOC trunk.
 - **Desk-phone provisioning needs VoiceTel, and activation codes expire.** With
   VoiceTel, **Activation Code** on an extension makes a single-use code valid for 30
   days; the device configures itself with it, and Odoo keeps no code. With Twilio, enter

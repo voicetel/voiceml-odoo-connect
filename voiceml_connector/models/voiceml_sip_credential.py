@@ -1,5 +1,6 @@
 """The user names and passwords that SIP devices sign in and call with."""
 
+import logging
 import re
 import secrets
 from datetime import datetime, timezone
@@ -8,6 +9,10 @@ from urllib.parse import quote
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+
+from ..tools import client
+
+_logger = logging.getLogger(__name__)
 
 USERNAME = re.compile(r"[^\s@:;<>\"]{1,32}")
 # characters that are told apart when a password is typed into a phone
@@ -209,7 +214,29 @@ class VoiceMLSipCredential(models.Model):
         self.ensure_one()
         if self._voiceml_profile()["sip_devices"]:
             return self.registered
-        return not domain.call_ip_list_ids
+        # Odoo's copy of the domain can be out of date: ask the provider now, and
+        # trust nothing it cannot answer
+        try:
+            with client.client(domain.company_id) as sdk:
+                return not any(
+                    getattr(page, "ip_access_control_list_mappings", None)
+                    or getattr(page, "contents", None)
+                    for page in (
+                        resource(domain.sid).list(page_size=1)
+                        for resource in (
+                            sdk.sip.domains.ip_access_control_list_mappings,
+                            sdk.sip.domains.auth.calls.ip_access_control_list_mappings,
+                        )
+                    )
+                )
+        except Exception as exc:  # noqa: BLE001 - any doubt refuses the call
+            _logger.warning(
+                "Call from extension %s refused: domain %s not checked: %s",
+                self.username,
+                domain.domain_name,
+                exc,
+            )
+            return False
 
     def _voiceml_call_domain(self, company):
         """The first domain on which this extension can be called."""
