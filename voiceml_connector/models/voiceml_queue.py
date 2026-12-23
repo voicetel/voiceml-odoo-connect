@@ -451,7 +451,7 @@ class VoiceMLQueue(models.Model):
 
     def _agent_document(self, env, company, entry):
         """Ring the selected agent's browser or extension for this dequeued caller."""
-        from ..controllers.main import hangup
+        from ..controllers.main import hangup, recording_callback
 
         entry = entry._wait_for_lock()
         entry.invalidate_recordset()
@@ -498,6 +498,13 @@ class VoiceMLQueue(models.Model):
             )
         if uri:
             legs.append(E("Sip", uri, **progress))
+        record = {}
+        if company.sudo().voiceml_browser_recording == "always":
+            # every call answered in the browser is recorded, from the answer
+            record = {
+                "record": "record-from-answer",
+                "recordingStatusCallback": recording_callback(company),
+            }
         document = response(
             E(
                 "Dial",
@@ -507,6 +514,7 @@ class VoiceMLQueue(models.Model):
                 answerOnBridge=True,
                 callerId=caller_id,
                 timeout=min(remaining, 600),
+                **record,
             )
         )
         entry.agent_document = document.decode()
