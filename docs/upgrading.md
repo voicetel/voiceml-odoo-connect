@@ -158,7 +158,8 @@ two repairs described below under 19.0.2.34.0 and 19.0.2.35.0. With the update t
 20.0.2.45.0 it gets what is described under 19.0.2.45.0: one relay session per call, and
 the same table for a connector and a relay of different releases. With the update to
 20.0.2.46.0 it gets the labels and messages described under 19.0.2.46.0, and with the
-update to 20.0.2.47.0 the SIP calling on Twilio described under 19.0.2.47.0.
+update to 20.0.2.47.0 the SIP calling on Twilio described under 19.0.2.47.0, and with
+20.0.2.48.0 the queue fixes described under 19.0.2.48.0.
 
 ## Upgrade notes by release
 
@@ -325,3 +326,17 @@ an extension only into a domain without an IP access list for calls: Twilio has 
 authenticated the caller with the credential of the extension it names. A call into a
 domain with such a list is refused. With VoiceTel nothing changes: the extension must be
 registered.
+
+### Upgrading to 19.0.2.48.0
+
+No migration and nothing to do after the upgrade. Queue fixes:
+
+- A pick-up that never reached the provider no longer keeps the caller from every other
+  agent until the queue's wait timeout: it is given up after 45 seconds, or at once when
+  its agent turns on Do Not Disturb or can no longer take calls.
+- Queue webhooks wait up to five seconds for an entry another request holds instead of
+  answering with an error, which could drop the caller, and the one-minute clean-up no
+  longer undoes its whole run when a webhook changed one entry meanwhile.
+- The browser phone reads the queues again after Odoo's live connection comes back.
+- **Duplicate** on a queue names the copy "… (copy)" instead of failing on the unique
+  name.
