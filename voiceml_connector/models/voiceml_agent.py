@@ -1,5 +1,6 @@
 import logging
 import re
+from functools import partial
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from voiceml.models import StartRecordingRequest
@@ -270,10 +271,10 @@ class VoiceMLAgent(models.Model):
         return self._voiceml_twiml()
 
     def _voiceml_start_recording(self, call):
-        """Record once the session is live: a ringing call has no earlier moment.
+        """Reserve recording under the call lock, then ask after commit.
 
-        The caller holds the call's row lock, so of two starts the second reads
-        what the first asked for and the provider is asked once.
+        The reservation makes concurrent starts record once. The provider call is
+        deliberately outside that lock, so a slow provider cannot delay webhooks.
         """
         self.ensure_one()
         url = call.company_id._voiceml_signed_url("/voiceml/webhook/recording")
@@ -281,6 +282,24 @@ class VoiceMLAgent(models.Model):
             return
         if call.recording_requested or call.recording_sid:
             return  # asked once: a restarted session records no second file
+        call.recording_requested = True
+        self.env.cr.postcommit.add(
+            partial(self._voiceml_start_recording_after_commit, call.id, self.id, url)
+        )
+
+    @api.model
+    def _voiceml_start_recording_after_commit(self, call_id, agent_id, url):
+        """Start the reserved recording without holding the call's row lock."""
+        call = self.env["voiceml.call"].browse(call_id)
+        agent = self.env["voiceml.agent"].browse(agent_id)
+        if (
+            not call.exists()
+            or not agent.exists()
+            or not agent.record_call
+            or not call.recording_requested
+            or call.recording_sid
+        ):
+            return
         try:
             with client.client(call.company_id) as sdk:
                 sdk.calls.start_recording(
@@ -291,9 +310,25 @@ class VoiceMLAgent(models.Model):
                         recording_status_callback_event=["completed"],
                     ),
                 )
-            call.recording_requested = True
-        except UserError as exc:
+        except Exception as exc:
             _logger.warning("Recording of agent call %s not started: %s", call.sid, exc)
+            self._voiceml_clear_recording_request(call_id)
+
+    @api.model
+    def _voiceml_clear_recording_request(self, call_id):
+        """Release a failed reservation so a later start can retry it."""
+        with self.env.registry.cursor() as cr:
+            fresh = self.env(cr=cr)
+            call = fresh["voiceml.call"].browse(call_id)
+            if call.exists():
+                if call.recording_requested and not call.recording_sid:
+                    call.recording_requested = False
+                return
+        # A call created in the current transaction is not visible to a fresh
+        # cursor. Use that environment when the committed call is unavailable.
+        call = self.env["voiceml.call"].browse(call_id)
+        if call.exists() and call.recording_requested and not call.recording_sid:
+            call.recording_requested = False
 
     def _voiceml_window_open(self, partner, now):
         self.ensure_one()
