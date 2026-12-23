@@ -4141,6 +4141,22 @@ test("an agent sees queue callers and rings their browser for the selected calle
     ]);
 });
 
+test("the queue list is read again after the bus reconnects", async () => {
+    const queues = queueSnapshot();
+    mockPhone({queues});
+    let reads = 0;
+    onRpc("res.users", "voiceml_phone_queues", () => {
+        reads++;
+        return queues;
+    });
+    const phone = await mountRegistered();
+    const before = reads;
+    // Notices sent while the bus was down are lost: Odoo's bus says so. The
+    // service wraps the bus plugin, whose own event bus carries worker events
+    phone.bus.bus.trigger("BUS:RECONNECT");
+    await until(() => reads > before);
+});
+
 test("queue pickup is disabled for other agents and in practice", async () => {
     const queues = queueSnapshot("ringing");
     queues[0].waiting[0].agent_id = 999;
