@@ -5,7 +5,7 @@ from datetime import timedelta
 from math import ceil
 
 import voiceml
-from psycopg2.errors import LockNotAvailable, SerializationFailure
+from psycopg2.errors import DeadlockDetected, LockNotAvailable, SerializationFailure
 from voiceml.models import DequeueRequest
 
 from odoo import api, fields, models
@@ -410,8 +410,7 @@ class VoiceMLQueueCall(models.Model):
                     self._cron_apply(entry, state, agent, enqueued_at, action)
             except (voiceml.ApiError, UserError, LockError) as exc:
                 _logger.info("Queue entry %s cleanup failed: %s", entry.id, exc)
-            except SerializationFailure:
-                self.env.invalidate_all(flush=False)
+            except (SerializationFailure, DeadlockDetected, LockNotAvailable):
                 _logger.info("Queue entry %s changed meanwhile; next run", entry.id)
 
     def _estimate(self, position, interval):
@@ -442,4 +441,6 @@ class VoiceMLQueueCall(models.Model):
             "position": position,
             "agent_id": self.agent_id.id or False,
             "agent_name": self.agent_id.name or "",
+            # a claim another agent may take over
+            "claim_stale": self.state == "ringing" and self._claim_stale(),
         }

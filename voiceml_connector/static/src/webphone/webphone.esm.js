@@ -701,8 +701,10 @@ export class Webphone extends Component {
 
     canPickUpQueue(entry) {
         const retry = entry.state === "ringing" && entry.agent_id === user.userId;
+        // Another agent's claim that never reached the provider can be taken over
+        const takeover = entry.state === "ringing" && entry.claim_stale;
         return Boolean(
-            (entry.state === "waiting" || retry) &&
+            (entry.state === "waiting" || retry || takeover) &&
                 !this.session &&
                 !this.dialing &&
                 !this.state.pending &&
@@ -3454,7 +3456,7 @@ export class Webphone extends Component {
         this.queuePickup = expected;
         this.dialing = true;
         try {
-            if (entry.state === "waiting") {
+            if (entry.state === "waiting" || entry.claim_stale) {
                 await this.orm.call("voiceml.call", "action_browser_queue_pick_up", [
                     entryId,
                 ]);
