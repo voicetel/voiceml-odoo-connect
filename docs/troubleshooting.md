@@ -955,8 +955,11 @@ check read access to both the attachment and its target record.
 - **Calls made from an extension are not in VoiceML › Calls.** With VoiceTel, set the
   domain's **Route Calls to Odoo** so the provider sends the call to
   `/voiceml/webhook/sip`; only then does Odoo log it. Odoo hangs up on an extension
-  without a user; with VoiceTel on one that is not registered, and with Twilio on any
-  call into a domain with an IP access list for calls (see [SIP](sip.md)).
+  without a user, on a user name found in two of the domain's credential lists for
+  calls, and on a call whose domain Odoo has not loaded (load the SIP configuration);
+  with VoiceTel on one that is not registered, and with Twilio on any call into a domain
+  with an IP access list for calls, or when Twilio could not be asked (a warning in the
+  server log says so). See [SIP](sip.md).
 - **Something changed at the provider does not show in Odoo.** Open **SIP › Load SIP
   Configuration**, or set **SIP Configuration** in **Settings › VoiceML** to every hour
   or every day; the job "VoiceML: load SIP configurations" then loads it. Then open
