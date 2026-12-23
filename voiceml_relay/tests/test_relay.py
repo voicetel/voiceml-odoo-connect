@@ -2055,6 +2055,23 @@ async def test_start_timeout_releases_a_possible_lease(
     assert finish["context"][PROVIDER_SESSION_KEY] == PROVIDER_SESSION
 
 
+async def test_abandoned_reconnect_keeps_the_checkpoint(rig: Rig) -> None:
+    session = Session(rig.config, rig.client, cast(ServerConnection, object()), 1)
+    session.call_sid = CALL_SID
+    session.provider_session_id = PROVIDER_SESSION
+    session.connection_type = "reconnect"
+    session.reconnect_attempt = 1
+    session.transcript = ["Caller: one"]
+    session.summary = "Previous summary"
+    session._abandon_setup(CALL_SID)
+    await session.finish()
+    (finish,) = rig.odoo.named("voiceml_relay_finish")
+    assert finish["outcome"] == "disconnected"
+    assert finish["transcript"] == "Caller: one"
+    assert finish["context"][CONNECTION_TYPE_KEY] == "initial"
+    assert not rig.odoo.named("voiceml_relay_state"), "no empty checkpoint"
+
+
 async def test_going_away_is_not_a_completed_call(
     rig: Rig, caplog: pytest.LogCaptureFixture
 ) -> None:
