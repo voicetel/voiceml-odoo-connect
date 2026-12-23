@@ -61,7 +61,7 @@ carries Twilio's Voice JavaScript SDK.
 
 It is checked against `provider_profiles.schema.json` when the module is loaded. The
 schema requires both profiles and all nine keys in each, and allows no others. If the
-file is missing or invalid, every operation that needs a profile fails with "The VoiceML
+file is missing or invalid, every operation that needs a profile fails with "The voice
 provider profile is invalid, calls are blocked", naming the problem. Nothing guesses a
 default.
 

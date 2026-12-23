@@ -14,7 +14,7 @@ class SmsComposer(models.TransientModel):
             ("company_id", "=", self.env.company.id),
             ("ignored", "=", False),
         ],
-        help="Leave empty to use the company's default VoiceML number.",
+        help="Leave empty to use the company's Default SMS Number.",
     )
     voiceml_sms = fields.Boolean(compute="_compute_voiceml_sms")
     voiceml_attachment_ids = fields.Many2many(
@@ -59,7 +59,9 @@ class SmsComposer(models.TransientModel):
         attachments = self.voiceml_attachment_ids
         if attachments and not self.voiceml_sms:
             raise UserError(
-                self.env._("Attachments require VoiceML SMS for this company.")
+                self.env._(
+                    "Attachments need Send SMS via the Voice Provider for this company."
+                )
             )
         if attachments:
             companies = company

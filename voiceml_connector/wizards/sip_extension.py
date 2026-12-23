@@ -30,7 +30,7 @@ class VoiceMLSipExtensionWizard(models.TransientModel):
         store=True,
         readonly=False,
         domain="[('register_domain_ids', 'in', domain_id)]",
-        help="Where the extension is kept. On VoiceML a list named after a phone "
+        help="Where the extension is kept. With VoiceTel a list named after a phone "
         "number gives its extensions that caller ID.",
     )
 

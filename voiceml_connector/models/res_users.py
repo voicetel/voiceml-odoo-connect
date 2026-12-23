@@ -493,7 +493,9 @@ class ResUsers(models.Model):
         body = body.strip() if isinstance(body, str) else ""
         if attachments and not company.sudo().voiceml_sms:
             raise UserError(
-                self.env._("Attachments require VoiceML SMS for this company.")
+                self.env._(
+                    "Attachments need Send SMS via the Voice Provider for this company."
+                )
             )
         media, created = self._voiceml_panel_media(attachments, user, company)
         if media:

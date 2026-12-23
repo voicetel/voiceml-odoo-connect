@@ -234,7 +234,9 @@ class VoiceMLSipDomain(models.Model):
         voice_url = company._voiceml_signed_url("/voiceml/webhook/sip")
         status_url = company._voiceml_signed_url("/voiceml/webhook/call-status")
         if not (voice_url and status_url):
-            raise UserError(self.env._("Odoo's base URL must use https for VoiceML."))
+            raise UserError(
+                self.env._("Odoo's base URL must use https for the voice provider.")
+            )
         domain = self.with_context(voiceml_sync=True)
         domain.write(
             {

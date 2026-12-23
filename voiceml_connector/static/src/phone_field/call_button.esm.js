@@ -64,7 +64,7 @@ export class VoiceMLCallButton extends Component {
     });
 
     setup() {
-        this.title = _t("Call through VoiceML");
+        this.title = _t("Call with the browser phone or your phone");
         onWillStart(async () => {
             this.allowed = await isVoiceMLUser();
         });
