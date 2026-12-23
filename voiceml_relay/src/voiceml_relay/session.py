@@ -193,6 +193,7 @@ class Session:
         self.connection_type = "initial"
         self.reconnect_attempt = 0
         self.superseded = False
+        self.setup_complete = False
         self.finished_at: float | None = None
         # One id per socket: Odoo gives the call to it, and to no other socket.
         # The provider's session id is kept separately and survives reconnects.
@@ -404,6 +405,10 @@ class Session:
         """Release a lease that Odoo may have accepted before setup was lost."""
         self.call_sid = call_sid
         self.outcome = "disconnected"
+        # A failed reconnect must not replace the previous checkpoint with an
+        # empty result. Deliver this release as a new result delivery instead.
+        self.connection_type = "initial"
+        self.reconnect_attempt = 0
         # A provider-aware connector can accept the disconnected outcome even
         # though this socket never received the start answer. Older connectors
         # without provider identity keep the existing error fallback.
@@ -532,6 +537,7 @@ class Session:
             self.log(
                 "session_reconnected", attempt=self.reconnect_attempt, restored=restored
             )
+        self.setup_complete = True
         await self._save_state()
 
     def _restore_result(self, transcript: Any, summary: Any) -> None:
@@ -868,7 +874,8 @@ class Session:
             self.summary = summary
             if self.superseded:
                 return
-            await self._save_state()
+            if self.setup_complete:
+                await self._save_state()
             outcome = self.outcome
             if outcome == "disconnected" and not self.leased:
                 outcome = "error"  # the nearest a connector without that outcome has
