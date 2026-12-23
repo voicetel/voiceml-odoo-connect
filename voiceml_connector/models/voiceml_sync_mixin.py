@@ -113,7 +113,17 @@ class VoiceMLSyncMixin(models.AbstractModel):
             else:
                 value = value or False
             values[name] = value
+        for name, value in values.items():
+            field = self._fields[name]
+            if field.required and field.type == "char" and not value:
+                # the provider may leave a name empty that Odoo requires
+                values[name] = self._voiceml_unnamed(item, values, name)
         return values
+
+    @api.model
+    def _voiceml_unnamed(self, item, values, name):
+        """What Odoo stores in the required ``name`` the provider left empty."""
+        return getattr(item, "sid", None) or "-"
 
     @api.model
     def _voiceml_read_extras(self, sdk, sid, links):
