@@ -137,7 +137,8 @@ class SessionRegistry:
     """The live and recently finished logical sessions in this relay process."""
 
     def __init__(self) -> None:
-        self._sessions: dict[tuple[int, str], Session] = {}
+        # one call's provider session: a reconnect never reaches another call
+        self._sessions: dict[tuple[int, str, str], Session] = {}
 
     async def attach(
         self, session: Session, provider_session: str, reconnect: bool
@@ -145,7 +146,7 @@ class SessionRegistry:
         """Register a socket and, on reconnect, inherit the previous socket's state."""
         if not provider_session:
             return None
-        key = (session.company_id, provider_session)
+        key = (session.company_id, session.call_sid, provider_session)
         previous = self._sessions.get(key)
         if reconnect and previous is not None and not previous.superseded:
             previous.superseded = True
@@ -160,7 +161,7 @@ class SessionRegistry:
         """Keep a finished state briefly so a late reconnect can still restore it."""
         if not provider_session:
             return
-        key = (session.company_id, provider_session)
+        key = (session.company_id, session.call_sid, provider_session)
         if self._sessions.get(key) is not session:
             return
         session.finished_at = time.monotonic()
@@ -168,7 +169,7 @@ class SessionRegistry:
             RECONNECT_GRACE, self._expire, key, session
         )
 
-    def _expire(self, key: tuple[int, str], session: Session) -> None:
+    def _expire(self, key: tuple[int, str, str], session: Session) -> None:
         if self._sessions.get(key) is session and session.finished_at is not None:
             del self._sessions[key]
 
@@ -575,7 +576,7 @@ class Session:
             or not math.isfinite(deadline_at)
         ):
             return False
-        self.history = copy.deepcopy(history)
+        self.history = self._settle(copy.deepcopy(history))
         self.transcript = list(transcript)
         self.summary = summary
         self.turns = turns
@@ -584,9 +585,53 @@ class Session:
             self.deadline = time.monotonic() + max(0.0, deadline_at - time.time())
         return True
 
+    @staticmethod
+    def _settle(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The history with a reply for every tool call a cut turn left open.
+
+        A model refuses a history whose tool calls have no replies, and the tool
+        may have run before the socket dropped: the reply says so.
+        """
+        answered = {
+            message.get("tool_call_id")
+            for message in history
+            if message.get("role") == "tool"
+        }
+        settled: list[dict[str, Any]] = []
+        index = 0
+        while index < len(history):
+            message = history[index]
+            settled.append(message)
+            index += 1
+            calls = (
+                message.get("tool_calls")
+                if message.get("role") == "assistant"
+                else None
+            )
+            if not isinstance(calls, list):
+                continue
+            # the replies already there stay directly after their calls
+            while index < len(history) and history[index].get("role") == "tool":
+                settled.append(history[index])
+                index += 1
+            for call in calls:
+                ident = call.get("id") if isinstance(call, dict) else None
+                if ident and ident not in answered:
+                    settled.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": ident,
+                            "content": json.dumps(
+                                {"error": "interrupted; it may have run"}
+                            ),
+                        }
+                    )
+                    answered.add(ident)
+        return settled
+
     def _inherit(self, previous: Session) -> None:
         """Carry the logical conversation to a replacement socket."""
-        self.history = copy.deepcopy(previous.history)
+        self.history = self._settle(copy.deepcopy(previous.history))
         self.transcript = list(previous.transcript)
         self.summary = previous.summary
         self.turns = previous.turns
@@ -605,7 +650,7 @@ class Session:
         if math.isfinite(self.deadline):
             deadline_at = time.time() + max(0.0, self.deadline - time.monotonic())
         return {
-            "history": copy.deepcopy(self.history),
+            "history": self._settle(copy.deepcopy(self.history)),
             "transcript": list(self.transcript),
             "summary": self.summary,
             "turns": self.turns,
@@ -863,6 +908,7 @@ class Session:
                 return
             summary = self.summary if self.connection_type == "reconnect" else ""
             if self.llm and self.turns:
+                self.history = self._settle(self.history)
                 try:
                     generated = await asyncio.wait_for(
                         self.llm.summarize(self.history), SUMMARY_SECONDS
@@ -874,7 +920,8 @@ class Session:
             self.summary = summary
             if self.superseded:
                 return
-            if self.setup_complete:
+            if self.setup_complete and self.outcome == "disconnected":
+                # only a dropped socket may come back for it; an ended call is gone
                 await self._save_state()
             outcome = self.outcome
             if outcome == "disconnected" and not self.leased:
