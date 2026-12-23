@@ -1,5 +1,5 @@
 import {CALLER, MENU, NUMBER, gone, mountWithCall, ready, until} from "./rtc_panel.esm";
-import {describe, expect, test, waitFor} from "@odoo/hoot";
+import {animationFrame, describe, expect, test, waitFor} from "@odoo/hoot";
 import {contains} from "@web/../tests/web_test_helpers";
 import {defineMailModels} from "@mail/../tests/mail_test_helpers";
 
@@ -109,6 +109,7 @@ test("a good rating, a dismissed one, and a new call", async () => {
     // One never answered has no sound to rate
     transport.calls.at(-1).end();
     await until(() => !phone.session);
+    await animationFrame();
     expect(FEEDBACK).toHaveCount(0);
     expect(ratings).toEqual([5]);
 });
