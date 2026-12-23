@@ -524,9 +524,12 @@ recording is kept as the host call's **Conference Recording**. See
 ### Inbound queues
 
 If you are an agent of a company queue, the **Queues** tab lists its waiting callers,
-their position and wait time, with a badge counting them. Press **Pick up** next to a
-caller: your browser rings for that caller, and you answer it as for any incoming call.
-Each pick-up is for the caller you chose, never for whoever has waited longest.
+their permitted contact name and number, position, elapsed wait, and, when available, an
+estimated remaining wait. The estimate is a forecast, not a guarantee; if no reliable
+estimate exists, the panel says so. Agents can pick callers out of order. Press **Pick
+up** next to a caller: your browser rings for that caller, and you answer it as for any
+incoming call. Each pick-up is for the caller you chose, never for whoever has waited
+longest.
 
 <p>
   <img src="images/phone-queues.png" width="300" align="top" alt="Two callers waiting in the Customer Support queue, each with a Pick up button">
