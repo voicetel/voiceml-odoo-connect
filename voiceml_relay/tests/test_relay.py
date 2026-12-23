@@ -760,7 +760,7 @@ async def test_unreadable_frames(rig: Rig) -> None:
     for _ in range(10):
         await ws.send("garbage")
     await closed(ws)
-    assert (await settled(rig.odoo))["outcome"] == "completed"
+    assert (await settled(rig.odoo))["outcome"] == "error", "ten in a row fail"
     rig.odoo.calls.clear()
     ws = await opened(rig)
     with pytest.raises(ConnectionClosed):
@@ -1717,7 +1717,7 @@ async def test_hangup_and_bad_frames_during_a_tool(rig: Rig) -> None:
         await asyncio.wait_for(ws.recv(), 3)
     assert caught.value.rcvd and caught.value.rcvd.code == 1000, "a clean close"
     finish = await settled(rig.odoo)
-    assert finish["outcome"] == "completed"
+    assert finish["outcome"] == "error", "the relay refused what the provider sent"
     assert finish["transcript"] == "Caller: Look me up\nAgent: used find_contact"
     await idle(rig.relay)
 
