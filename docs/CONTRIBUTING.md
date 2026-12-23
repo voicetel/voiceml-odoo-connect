@@ -182,12 +182,13 @@ Use the OCA form, with a module or component scope:
    note any deliberate omissions, and call out behaviour changes that need a second
    look. Keep review comments focused and resolve them with commits or an explanation.
 5. **Wait for green checks.** On a pull request to `20.0`, CI runs pre-commit; the Odoo
-   suite on Odoo 20 under the VoiceML profile and under the Twilio profile, and on OCB
-   20 under the VoiceML profile with the oldest supported `voiceml` package; the
-   dependency and script checks; the production images, built and tested under both
-   profiles; and the bundled SDK checks. The relay workflow (tests on Python 3.10 and
-   3.12, types and the image health check) runs only when the relay changes. Fix a
-   failed check before asking for a merge.
+   suite on Odoo 20 under the VoiceML profile and under the Twilio profile, once more
+   under the Twilio profile with Odoo's `sms_twilio` installed, and on OCB 20 under the
+   VoiceML profile with the oldest supported `voiceml` package; the dependency and
+   script checks; the production images, built and tested under both profiles; and the
+   bundled SDK checks. The relay workflow (tests on Python 3.10 and 3.12, types and the
+   image health check) runs only when the relay changes. Fix a failed check before
+   asking for a merge.
 6. **Merging.** Maintainers squash-merge accepted pull requests into `19.0` (or `20.0`)
    and handle release versioning and tags. If you are asked to forward-port, open the
    `20.0` pull request after the `19.0` change is merged and verify it there too.

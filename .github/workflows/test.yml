@@ -66,6 +66,11 @@ jobs:
           - container: ghcr.io/oca/oca-ci/py3.12-odoo20.0@sha256:b64ae1013148cbf96940312ffe59157bd5ad63a741c4aead019e7982fefc6c8e
             name: test with Odoo (Twilio profile)
             provider: twilio
+          # Odoo's own Twilio SMS module installed beside the add-ons
+          - container: ghcr.io/oca/oca-ci/py3.12-odoo20.0@sha256:b64ae1013148cbf96940312ffe59157bd5ad63a741c4aead019e7982fefc6c8e
+            name: test with Odoo and sms_twilio (Twilio profile)
+            provider: twilio
+            beside: sms_twilio
     services:
       postgres:
         image: postgres:16.16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
@@ -97,6 +102,15 @@ jobs:
         run: manifestoo -d . check-dev-status --default-dev-status=Beta
       - name: Initialize test db
         run: oca_init_test_database
+      - name: Install another module beside the add-ons
+        if: matrix.beside
+        env:
+          BESIDE: ${{ matrix.beside }}
+        # the last command fails the step unless the module is installed
+        run: |
+          odoo -d "$PGDATABASE" -i "$BESIDE" --http-interface=127.0.0.1 --stop-after-init
+          echo "import os; print(env['ir.module.module'].search([('name', '=', os.environ['BESIDE'])]).state)" |
+            odoo shell -d "$PGDATABASE" --no-http | grep -x installed
       - name: Run tests
         run: oca_run_tests
       - name: Upload screenshots from JS tests
