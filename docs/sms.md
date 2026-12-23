@@ -11,7 +11,7 @@ SMS queue and the resend action all work as usual; only the transport changes.
 
 **Settings › VoiceML › SMS**
 
-1. Switch on **Send SMS via VoiceML**.
+1. Switch on **Send SMS via the Voice Provider**.
 2. Choose the **Default SMS Number**, one of the company's synced numbers.
 
 Switching it on also shows **Send From** and **Attachments** in the SMS composer, to
@@ -34,17 +34,18 @@ switch and `sms_twilio`'s provider selection are set for a company, this module 
 2. With **Send From** empty, the company's Default SMS Number.
 
 **Send From** is shown only to VoiceML users, when the current company has **Send SMS
-via VoiceML** on, and it lists only that company's numbers that are not ignored.
+via the Voice Provider** on, and it lists only that company's numbers that are not
+ignored.
 
 An explicit choice is never replaced. If the chosen number cannot send for the sending
 company (it belongs to another company, or has been marked ignored since), the message
 fails with "The number chosen in Send From cannot send for this company; choose one of
-the company's own VoiceML numbers that is not ignored." It is not sent from the default
-number instead. A deleted chosen sender fails the message; an ignored or otherwise
-unusable default counts as no usable sender rather than being silently substituted.
+the company's own numbers that is not ignored." It is not sent from the default number
+instead. A deleted chosen sender fails the message; an ignored or otherwise unusable
+default counts as no usable sender rather than being silently substituted.
 
 With no sender at all, or a base URL that is not `https`, the message fails with "Choose
-a default VoiceML number and use an https base URL."
+a Default SMS Number and use an https base URL."
 
 ### Send failures
 
@@ -60,14 +61,14 @@ Failed messages stay in Odoo's SMS queue with their reason and can be resent.
 ### Picture messages (MMS)
 
 - **Composing.** Odoo's SMS composer has an **Attachments** picker for VoiceML users
-  when **Send SMS via VoiceML** is on; the browser phone's conversation has a paperclip
-  button for pictures and files. Panel files arrive as validated base64 payloads, never
-  as client file paths. Both paths accept at most ten files and 5 MB in total. Each file
-  must be non-empty, of a supported type (JPEG, PNG, GIF, WebP, PDF, plain text, MP3,
-  Ogg, WAV, MP4 or WebM), readable by the user and in the message's company. Active
-  formats such as HTML and SVG are refused. The browser phone checks the size of the
-  chosen files before it reads them: files that would take the message over 5 MB are not
-  attached, and those already attached stay.
+  when **Send SMS via the Voice Provider** is on; the browser phone's conversation has a
+  paperclip button for pictures and files. Panel files arrive as validated base64
+  payloads, never as client file paths. Both paths accept at most ten files and 5 MB in
+  total. Each file must be non-empty, of a supported type (JPEG, PNG, GIF, WebP, PDF,
+  plain text, MP3, Ogg, WAV, MP4 or WebM), readable by the user and in the message's
+  company. Active formats such as HTML and SVG are refused. The browser phone checks the
+  size of the chosen files before it reads them: files that would take the message over
+  5 MB are not attached, and those already attached stay.
 - **Queued delivery.** An MMS is stored as outgoing `sms.sms` rows with immutable
   snapshots of its attachments and its originating company (the target message's record
   company, or the target record's company for a message-less mass send, otherwise the
@@ -80,10 +81,10 @@ Failed messages stay in Odoo's SMS queue with their reason and can be resent.
   capabilities. If a number has not been synced since the capability field existed, the
   first MMS send asks the provider and caches the answer. A sender without MMS fails
   with "This number cannot send picture messages."; it is never silently sent as
-  text-only. Attachments for a company without **Send SMS via VoiceML** fail with
-  "Attachments require VoiceML SMS for this company." Media URLs cannot be signed
-  without the company's API key; the message then fails with "Odoo's base URL must use
-  https and the API key must be set."
+  text-only. Attachments for a company without **Send SMS via the Voice Provider** fail
+  with "Attachments need Send SMS via the Voice Provider for this company." Media URLs
+  cannot be signed without the company's API key; the message then fails with "Odoo's
+  base URL must use https and the API key must be set."
 - **Provider media URLs.** The provider receives one signed
   `/voiceml/media/<company_id>/<sms_uuid>/<attachment_id>?expires=…&token=…` URL per
   file. The HMAC-SHA256 token is bound to the company, SMS uuid, exact immutable
@@ -208,11 +209,11 @@ message with its number (`voiceml_sms_number` on `mail.message`):
 
 A text sent from the panel is an ordinary SMS of the company, sent as described under
 [Sending](#sending) with no **Send From**: through the provider, from the Default SMS
-Number, when the company has **Send SMS via VoiceML** on. It is posted on the record of
-the conversation's latest text, otherwise on the one contact with the number, otherwise
-on a new contact named after the number. A reply from the panel to a lead's conversation
-is therefore posted on the lead, and the next inbound text from that number lands there
-too, by rule 1 of the inbound routing.
+Number, when the company has **Send SMS via the Voice Provider** on. It is posted on the
+record of the conversation's latest text, otherwise on the one contact with the number,
+otherwise on a new contact named after the number. A reply from the panel to a lead's
+conversation is therefore posted on the lead, and the next inbound text from that number
+lands there too, by rule 1 of the inbound routing.
 
 The upgrade to 19.0.2.8.0 puts the earlier texts in their conversations where it can
 name the number: a text received through the connector's webhook takes its author's
