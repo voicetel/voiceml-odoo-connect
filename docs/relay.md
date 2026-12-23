@@ -172,8 +172,8 @@ either order; see [Upgrading](upgrading.md).
 | other       |                           | Ignored                                                                                                         |
 
 A frame that is not a JSON object with a string `type` counts as malformed. Ten
-malformed frames in a row end the session. A frame larger than `RELAY_MAX_FRAME_BYTES`
-closes the connection.
+malformed frames in a row end the session with the outcome `error`. A frame larger than
+`RELAY_MAX_FRAME_BYTES` closes the connection, with the same outcome.
 
 `setup`, final `prompt` and `dtmf` messages wait in a queue for their turn. The queue
 holds 64 of them; a message that arrives while it is full is dropped and logged as
@@ -260,12 +260,12 @@ malformed, or `voiceml_relay_start` was refused or timed out.
 When the socket closes before the session has ended in a way of its own (a tool that
 ends or transfers, a limit, a failure), the way it closed decides the outcome:
 
-| How the socket closed                                                                      | Outcome        |
-| ------------------------------------------------------------------------------------------ | -------------- |
-| The provider closed it with code 1000, as both providers do after a hangup                 | `completed`    |
-| The provider closed it with another code, such as 1001, or it was lost with no close frame | `disconnected` |
-| The relay closed it because it is stopping, or the provider stopped answering pings        | `disconnected` |
-| The relay closed it over what the provider sent, such as a frame over the size limit       | `error`        |
+| How the socket closed                                                                                          | Outcome        |
+| -------------------------------------------------------------------------------------------------------------- | -------------- |
+| The provider closed it with code 1000, as both providers do after a hangup                                     | `completed`    |
+| The provider closed it with another code, such as 1001, or it was lost with no close frame                     | `disconnected` |
+| The relay closed it because it is stopping, or the provider stopped answering pings                            | `disconnected` |
+| The relay closed it over what the provider sent: a frame over the size limit, or ten malformed frames in a row | `error`        |
 
 `disconnected` says that the relay lost the call, not that the call ended: the provider
 may connect again, and Odoo then lets a new session start. To a connector from before
