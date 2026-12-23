@@ -361,7 +361,9 @@ class TestVoiceMLCallLink(VoiceMLCase):
             record_model_id=self.lead_model_id,
             record_res_id=lead.id,
         )
-        lead.unlink()
+        # removed outside the ORM, so the lead's own clean-up did not run
+        self.env.cr.execute("DELETE FROM crm_lead WHERE id = %s", [lead.id])
+        self.env.invalidate_all()
         call.invalidate_recordset(["record_model_id", "record_res_id"])
         self.assertTrue(call.record_model_id)
         self.assertTrue(call.record_res_id)
@@ -397,7 +399,9 @@ class TestVoiceMLCallLink(VoiceMLCase):
             record_model_id=self.lead_model_id,
             record_res_id=old_id,
         )
-        lead.unlink()
+        # removed outside the ORM, so the lead's own clean-up did not run
+        self.env.cr.execute("DELETE FROM crm_lead WHERE id = %s", [old_id])
+        self.env.invalidate_all()
 
         action = call.with_user(self.user).action_voiceml_create_lead()
         self.assertEqual(action["res_model"], "crm.lead")
