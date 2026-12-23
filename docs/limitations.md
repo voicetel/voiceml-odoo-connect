@@ -86,8 +86,10 @@ prose below explains how the behaviour works.
   optional fallback user or a goodbye. An agent picks up the caller they chose from the
   **Queues** tab, and the first agent to pick up gets the call; a pick-up needs a free
   screen and is not available in practice. A check runs every minute for a caller whose
-  timeout was missed. See [Inbound queues](browser-phone.md#inbound-queues). Call
-  parking remains separate; see [Browser phone](browser-phone.md#call-parking).
+  timeout was missed. Wait estimates are forecasts based on recent verified pickups, not
+  guaranteed answer times, and agents can pick callers out of order. See
+  [Inbound queues](browser-phone.md#inbound-queues). Call parking remains separate; see
+  [Browser phone](browser-phone.md#call-parking).
 - **A ring group has at most ten members**, the number of simultaneous `<Number>` nouns
   the provider documents for one `<Dial>`.
 - **Holidays do not recur.** A number's schedule is seven open/close pairs in one
