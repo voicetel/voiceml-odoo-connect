@@ -408,7 +408,7 @@ test("without a token the Call button falls back to click-to-call", async () => 
     await mountPartner();
     const phone = await mountWithCleanup(Webphone);
     await contains(`${MENU} > button`).click();
-    // the panel shows muted text while loading too: wait for the status itself
+    // The panel shows muted text while loading too: wait for the status itself
     await until(() => phone.state.status === "unconfigured");
     await waitFor(`${MENU} .text-muted.small`);
     expect(created).toHaveLength(0);
@@ -420,7 +420,7 @@ test("a provider whose SDK is not installed has no browser phone", async () => {
     mockPhone({sdk: "not-installed"});
     const phone = await mountWithCleanup(Webphone);
     await contains(`${MENU} > button`).click();
-    // the panel shows muted text while loading too: wait for the status itself
+    // The panel shows muted text while loading too: wait for the status itself
     await until(() => phone.state.status === "unconfigured");
     await waitFor(`${MENU} .text-muted.small`);
     expect(created).toHaveLength(0);
