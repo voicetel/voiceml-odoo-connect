@@ -1,5 +1,5 @@
 import {CALLER, MENU, NUMBER, mountWithCall, until} from "./rtc_panel.esm";
-import {describe, expect, test, waitFor} from "@odoo/hoot";
+import {animationFrame, describe, expect, test, waitFor} from "@odoo/hoot";
 import {contains} from "@web/../tests/web_test_helpers";
 import {defineMailModels} from "@mail/../tests/mail_test_helpers";
 
@@ -67,6 +67,7 @@ test("a consultation that cannot be placed brings the caller back", async () => 
     await phone.consultWith({number: CALLER});
     await until(() => phone.session === first.call && !phone.state.onHold);
     expect(first.call.isOnHold()).toBe(false);
+    await animationFrame();
     expect(OTHER).toHaveCount(0);
 });
 

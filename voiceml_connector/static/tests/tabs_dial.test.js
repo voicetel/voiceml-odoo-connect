@@ -1,5 +1,5 @@
 import {NUMBER, mountPanel, until} from "./rtc_panel.esm";
-import {advanceTime, describe, expect, test, waitFor} from "@odoo/hoot";
+import {advanceTime, animationFrame, describe, expect, test, waitFor} from "@odoo/hoot";
 import {
     contains,
     makeServerError,
@@ -170,6 +170,7 @@ test("a call Odoo refuses the tab with the phone is not placed as a callback", a
     await contains(CALL).click();
     await waitFor(`.modal:contains(${refusal})`);
     await until(() => !first.dialing && !second.tabs.asked.size);
+    await animationFrame();
     expect(".modal").toHaveCount(1);
     expect(first.session).toBe(null);
     expect(transport.calls).toHaveLength(0);
@@ -186,6 +187,7 @@ test("a call the phone's device cannot start is not placed as a callback", async
     await until(() => !first.dialing && !second.tabs.asked.size);
     expect(notices).toEqual(["The phone could not complete the call."]);
     expect(first.session).toBe(null);
+    await animationFrame();
     expect(".modal").toHaveCount(0);
     expect.verifySteps([`browser:${NUMBER}`]);
 });

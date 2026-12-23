@@ -1,5 +1,5 @@
 import {Component, useState, xml} from "@odoo/owl";
-import {describe, expect, test, waitFor} from "@odoo/hoot";
+import {animationFrame, describe, expect, test, waitFor} from "@odoo/hoot";
 import {contains, onRpc, patchWithCleanup} from "@web/../tests/web_test_helpers";
 import {defineMailModels} from "@mail/../tests/mail_test_helpers";
 import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
@@ -219,6 +219,7 @@ test("an old on-close refresh cannot overwrite a newer number", async () => {
     await close();
     await until(() => calls.length === 3);
     expect(calls).toEqual([A, B, B]);
+    await animationFrame();
     expect(`${CARD}:contains(Beta)`).toHaveCount(1);
     expect(`${CARD}:contains(Alpha)`).toHaveCount(0);
 });
