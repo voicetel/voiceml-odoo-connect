@@ -204,10 +204,11 @@ docker network rm vml-test
 
 Continuous integration does the same. The `tests` workflow runs the suite on Odoo and on
 OCB under the VoiceML profile, and a third matrix entry sets
-`VOICEML_TEST_PROVIDER=twilio` to run it on Odoo under the Twilio profile. The OCB entry
-installs the oldest `voiceml` package the connector declares (`requirements.txt`, from
-the manifest); the others take the latest. Raise the minimum in the manifest when the
-code needs a newer one.
+`VOICEML_TEST_PROVIDER=twilio` to run it on Odoo under the Twilio profile. A fourth runs
+it under the Twilio profile with Odoo's `sms_twilio` installed beside the add-ons, and
+fails if that module did not install. The OCB entry installs the oldest `voiceml`
+package the connector declares (`requirements.txt`, from the manifest); the others take
+the latest. Raise the minimum in the manifest when the code needs a newer one.
 
 The same workflow builds each add-on as a wheel and compares the files in it with the
 files the repository tracks (`scripts/check_addon_packages.py`), so a file that an
@@ -228,8 +229,9 @@ HTTP health endpoint and Docker healthcheck, and validates `docker compose confi
 These gates catch image-only dependency, entrypoint and health-check regressions that
 the OCA and hosted-Python jobs cannot see.
 
-To check coexistence with Odoo's Twilio SMS module, install both:
-`-i voiceml_connector,sms_twilio`.
+To check coexistence with Odoo's Twilio SMS module by hand, install both:
+`-i voiceml_connector,sms_twilio`. The `tests` workflow does so in a matrix entry of its
+own.
 
 ### 3. Relay tests and types
 
