@@ -350,3 +350,9 @@ socket can reconnect with the same provider `sessionId`; Odoo hands the call to 
 socket immediately, and the relay restores its checkpoint instead of starting a new
 conversation. The relay and connector can still be upgraded in either order, but full
 reconnect state restoration requires both sides of this release.
+
+### Upgrading to 19.0.2.52.0
+
+No migration and nothing to do after the upgrade. A reconnect whose setup times out or
+is cancelled now releases its possible lease without replacing the previous conversation
+checkpoint with an empty result.
