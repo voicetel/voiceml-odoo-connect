@@ -57,6 +57,33 @@ class CrmLead(models.Model):
             "domain": self._voiceml_call_domain(),
         }
 
+    def _voiceml_relink(self, target):
+        """Point the calls and browser calls of these leads at ``target``.
+
+        Calls refer to a lead by model and id, which Odoo's merge and delete do
+        not follow; ``target`` empty clears the link.
+        """
+        model = self.env["ir.model"]._get_id(self._name)
+        links = [("record_model_id", "=", model), ("record_res_id", "in", self.ids)]
+        values = (
+            {"record_res_id": target.id}
+            if target
+            else {"record_model_id": False, "record_res_id": 0}
+        )
+        for kind in ("voiceml.call", "voiceml.phone.call"):
+            self.env[kind].sudo().search(links).write(values)
+
+    def _merge_dependences(self, opportunities):
+        result = super()._merge_dependences(opportunities)
+        # the merged leads' calls follow their messages to the lead that is kept
+        opportunities._voiceml_relink(self)
+        return result
+
+    def unlink(self):
+        # a deleted lead's calls become unlinked again, so a lead can be made anew
+        self._voiceml_relink(self.browse())
+        return super().unlink()
+
     def action_voiceml_callback(self):
         self.ensure_one()
         self.check_access("read")

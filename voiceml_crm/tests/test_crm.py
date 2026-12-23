@@ -59,6 +59,55 @@ class TestVoiceMLCrm(VoiceMLCase):
             {"CallStatus": "completed", "CallDuration": "42"}
         )
 
+    def test_a_lead_made_for_a_webhook_is_the_numbers_user_or_nobodys(self):
+        number = self.env["voiceml.number"].search([("phone", "=", LINE)])
+        number.with_context(voiceml_sync=True).write(
+            {
+                "target_model_id": self.env["ir.model"]._get_id("crm.lead"),
+                "call_record": True,
+                "user_id": self.user.id,
+            }
+        )
+        webhook = self.company._voiceml_technical_env("user_voiceml_webhook")
+        partner = self.env["res.partner"]
+        lead = number.with_env(webhook)._voiceml_make_record(
+            self.company, partner, "Call from Caller Co"
+        )
+        self.assertEqual(lead.user_id, self.user)
+        # without a routed user the lead is unassigned, never the technical user's
+        number.with_context(voiceml_sync=True).user_id = False
+        lead = number.with_env(webhook)._voiceml_make_record(
+            self.company, partner, "Call from Caller Co"
+        )
+        self.assertFalse(lead.user_id)
+        self.assertTrue(lead.with_user(self.user).has_access("read"))
+
+    def test_merged_and_deleted_leads_keep_their_calls_reachable(self):
+        lead_model = self.env["ir.model"]._get_id("crm.lead")
+        other = self.env["crm.lead"].create(
+            {
+                "name": "Second opportunity",
+                "type": "opportunity",
+                "company_id": self.company.id,
+                "user_id": self.user.id,
+            }
+        )
+        first = self._call(61, record_model_id=lead_model, record_res_id=self.lead.id)
+        second = self._call(62, record_model_id=lead_model, record_res_id=other.id)
+        kept = (self.lead | other).merge_opportunity(auto_unlink=True)
+        self.assertEqual(
+            {first.record_res_id, second.record_res_id}, {kept.id}, "both follow"
+        )
+        self.assertEqual(kept.voiceml_call_count, 2)
+        # a deleted lead leaves its calls free for a new lead
+        gone = self.env["crm.lead"].create(
+            {"name": "Gone", "type": "opportunity", "company_id": self.company.id}
+        )
+        third = self._call(63, record_model_id=lead_model, record_res_id=gone.id)
+        gone.unlink()
+        self.assertFalse(third.record_model_id)
+        self.assertEqual(third.record_res_id, 0)
+
     def test_unique_match_chatter_and_call_history(self):
         self.lead.copy({"company_id": self.other_company.id, "user_id": False})
         call = self._call(1)

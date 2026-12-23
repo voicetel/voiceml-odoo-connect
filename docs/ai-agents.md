@@ -125,7 +125,8 @@ dictionary literal applied to every record the agent creates, for example
 (text, numbers, booleans, `None`); many2one fields take an id. Read-only computed
 fields, relational fields that hold several records, binary fields and technical fields
 are refused. The record's company is set to the call's company when the model has a
-company field.
+company field. Unless **Default Values** sets `user_id`, a record the agent creates
+belongs to nobody (a lead without a salesperson), not to the relay's technical user.
 
 ## Transfers
 
