@@ -428,9 +428,11 @@ The error answers are `text/plain`.
 These are not webhooks. The relay calls them through Odoo's JSON-2 API,
 `POST /json/2/voiceml.call/<method>`, with `Authorisation: Bearer <key>` and the
 arguments as a JSON object. Every method refuses a caller that does not hold the
-**VoiceML Relay** group. The relay names its WebSocket session in the request's
-`context`, as `voiceml_relay_session`; see
-[One session per call](relay.md#one-session-per-call).
+**VoiceML Relay** group. The relay names its current WebSocket in the request's
+`context`, as `voiceml_relay_session`, and a provider-aware relay also sends the stable
+`voiceml_relay_provider_session`, `voiceml_relay_connection_type` and
+`voiceml_relay_reconnect_attempt`; see
+[One logical session, one socket at a time](relay.md#one-logical-session-one-socket-at-a-time).
 
 ### `voiceml_relay_verify(company_id, url, signature)` → boolean
 
@@ -476,7 +478,17 @@ was sent:
 `profile` is the company's whole [provider profile](provider-profiles.md). `context` is
 empty when the call has no contact. On an inbound call the contact is the one matched to
 the caller's number; on an outbound agent call it is the contact the call was placed
-for.
+for. A reconnect with the same provider session returns its checkpoint as `state`, plus
+the last visible `transcript` and `summary` as a fallback for older connectors.
+
+### `voiceml_relay_state(call_sid, state)` → boolean
+
+Checkpoints the current socket's logical provider session. The state contains the model
+history, cumulative transcript and summary, turn count, maximum turns and the absolute
+call deadline. It is accepted only from the current socket for the same provider
+`sessionId`, and is bounded to 500,000 JSON characters. A later reconnect returns this
+checkpoint in `voiceml_relay_start`'s `state` field. The relay treats checkpoint failure
+as best-effort; the call and its final result delivery continue.
 
 ### `voiceml_relay_tool(call_sid, name, args)` → object
 
@@ -492,8 +504,9 @@ Stores the transcript (up to 200,000 characters), the summary (up to 10,000) and
 outcome (one of the nine outcome values) on the call. An outcome already recorded by the
 provider's callbacks (`machine`, `error`) is kept. It is stored once, from the session
 that holds the call; a repeated, late or foreign delivery changes nothing, even when the
-first one carried an empty transcript. After a `disconnected` session, the next one's
-transcript and summary are appended.
+first one carried an empty transcript. After a `disconnected` session, a different
+logical session's transcript and summary are appended. A reconnect of the same provider
+session sends the cumulative conversation and replaces the disconnected checkpoint.
 
 Errors are returned as JSON-2 error responses; the relay treats any non-200 answer as a
 refusal.

@@ -13,7 +13,13 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import mute_logger, new_test_user, tagged
 
 from ..models.voiceml_agent import TOOL_SCHEMAS
-from ..models.voiceml_relay import LEASE_GRACE, SESSION_KEY
+from ..models.voiceml_relay import (
+    CONNECTION_TYPE_KEY,
+    LEASE_GRACE,
+    PROVIDER_SESSION_KEY,
+    RECONNECT_ATTEMPT_KEY,
+    SESSION_KEY,
+)
 from ..tools import profile
 from .common import (
     API_KEY,
@@ -29,7 +35,9 @@ ACTIVE = profile.PROFILES[PROVIDER]
 CALLER = "+15005550100"
 LINE = "+15005550006"
 RELAY = "wss://relay.example.com"
-FIRST, SECOND = "a" * 32, "b" * 32  # two relay sessions
+FIRST, SECOND = "a" * 32, "b" * 32  # two relay sockets
+PROVIDER_SESSION = "VX" + "1" * 32  # the provider's logical session
+OTHER_PROVIDER_SESSION = "VX" + "2" * 32
 DUE = f"{datetime.now().year + 1}-12-25"  # always in the future
 UTC = ZoneInfo("UTC")
 TOOLS = (
@@ -116,12 +124,12 @@ class AgentSetup:
         )
         cls.relay_user = cls.env.ref("voiceml_connector.user_voiceml_relay")
 
-    def relay(self, session=None):
-        """The relay's calls: of the session it names, or of a relay naming none."""
+    def relay(self, session=None, **context):
+        """The relay's calls, with optional socket and provider identities."""
         relay = self.env["voiceml.call"].with_user(self.relay_user)
-        if session is None:
-            return relay
-        return relay.with_context(**{SESSION_KEY: session})
+        if session is not None:
+            context[SESSION_KEY] = session
+        return relay.with_context(**context) if context else relay
 
     def agent_call(self, n=1, **values):
         return self.env["voiceml.call"].create(
@@ -304,8 +312,15 @@ class TestAgents(AgentSetup, VoiceMLCase):
         always = {"url", "language", "welcomeGreeting", "dtmfDetection"}
         honoured = ACTIVE["relay_attributes"]
         sent = honoured == "*" or "interruptible" in honoured
+        reconnect = honoured == "*" or "applicationReconnect" in honoured
         self.assertEqual(
-            set(relay.keys()), always | ({"interruptible"} if sent else set())
+            set(relay.keys()),
+            always
+            | ({"interruptible"} if sent else set())
+            | ({"applicationReconnect"} if reconnect else set()),
+        )
+        self.assertEqual(
+            relay.get("applicationReconnect"), "true" if reconnect else None
         )
         self.agent.write(
             {"voice": "alloy", "speech_timeout": 1200, "tts_provider": "Google"}
@@ -1253,11 +1268,27 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         self.assertFalse(silent.transcript or silent.summary)
         self.assertEqual(silent.agent_outcome, "error")
 
-    def start(self, session=None, n=1):
-        return self.relay(session).voiceml_relay_start(sid("CA", n), self.company.id)
+    def start(self, session=None, n=1, provider=None, reconnect=False):
+        context = {}
+        if provider:
+            context[PROVIDER_SESSION_KEY] = provider
+            context[CONNECTION_TYPE_KEY] = "reconnect" if reconnect else "initial"
+            if reconnect:
+                context[RECONNECT_ATTEMPT_KEY] = 1
+        return self.relay(session, **context).voiceml_relay_start(
+            sid("CA", n), self.company.id
+        )
 
-    def finish(self, session, transcript, summary, outcome, n=1):
-        return self.relay(session).voiceml_relay_finish(
+    def finish(
+        self, session, transcript, summary, outcome, n=1, provider=None, reconnect=False
+    ):
+        context = {}
+        if provider:
+            context[PROVIDER_SESSION_KEY] = provider
+            context[CONNECTION_TYPE_KEY] = "reconnect" if reconnect else "initial"
+            if reconnect:
+                context[RECONNECT_ATTEMPT_KEY] = 1
+        return self.relay(session, **context).voiceml_relay_finish(
             sid("CA", n), transcript, summary, outcome
         )
 
@@ -1397,6 +1428,80 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         self.finish(FIRST, "t", "s", "disconnected", 3)
         self.assertEqual(self.result(machine), ("t", "s", "machine"))
 
+    def test_reconnect_hands_the_lease_to_the_same_provider_session(self):
+        call = self.agent_call(status="in-progress")
+        self.start(FIRST, provider=PROVIDER_SESSION)
+        self.assertEqual(call.relay_provider_session, PROVIDER_SESSION)
+        with self.assertRaisesRegex(UserError, "Another relay session"):
+            self.start(SECOND, provider=OTHER_PROVIDER_SESSION, reconnect=True)
+        started = self.start(SECOND, provider=PROVIDER_SESSION, reconnect=True)
+        self.assertEqual(started["session"], SECOND)
+        self.assertEqual(call.relay_session, SECOND)
+        with self.assertRaisesRegex(UserError, "does not hold"):
+            self.tool("end_call", {}, session=FIRST)
+        self.finish(FIRST, "stale", "stale", "disconnected")
+        self.assertFalse(call.transcript or call.agent_outcome)
+        self.finish(
+            SECOND,
+            "Caller: one\nCaller: two",
+            "Full summary",
+            "hangup",
+            provider=PROVIDER_SESSION,
+            reconnect=True,
+        )
+        self.assertEqual(
+            self.result(call), ("Caller: one\nCaller: two", "Full summary", "hangup")
+        )
+
+    def test_reconnect_replaces_the_disconnected_checkpoint(self):
+        call = self.agent_call(status="in-progress")
+        self.start(FIRST, provider=PROVIDER_SESSION)
+        self.finish(
+            FIRST,
+            "Caller: one",
+            "First summary",
+            "disconnected",
+            provider=PROVIDER_SESSION,
+        )
+        self.assertEqual(call.agent_outcome, "disconnected")
+        self.start(SECOND, provider=PROVIDER_SESSION, reconnect=True)
+        self.assertFalse(call.relay_finished_at)
+        self.finish(
+            SECOND,
+            "Caller: one\nCaller: two",
+            "Full summary",
+            "hangup",
+            provider=PROVIDER_SESSION,
+            reconnect=True,
+        )
+        self.assertEqual(
+            self.result(call), ("Caller: one\nCaller: two", "Full summary", "hangup")
+        )
+
+    def test_relay_state_checkpoint_is_returned_on_reconnect(self):
+        call = self.agent_call(status="in-progress")
+        self.start(FIRST, provider=PROVIDER_SESSION)
+        state = {
+            "history": [{"role": "system", "content": "prompt"}],
+            "transcript": ["Caller: one"],
+            "summary": "First summary",
+            "turns": 1,
+            "max_turns": 30,
+            "deadline_at": 2000000000.0,
+        }
+        context = {
+            PROVIDER_SESSION_KEY: PROVIDER_SESSION,
+            CONNECTION_TYPE_KEY: "initial",
+        }
+        self.assertTrue(
+            self.relay(FIRST, **context).voiceml_relay_state(sid("CA", 1), state)
+        )
+        self.assertEqual(json.loads(call.relay_state), state)
+        answer = self.start(SECOND, provider=PROVIDER_SESSION, reconnect=True)
+        self.assertEqual(answer["state"], state)
+        with self.assertRaisesRegex(UserError, "does not hold"):
+            self.relay(FIRST, **context).voiceml_relay_state(sid("CA", 1), state)
+
     def test_lease_runs_out(self):
         call = self.agent_call()
         self.start(FIRST)
@@ -1441,6 +1546,8 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         self.start(None, 2)
         self.assertFalse(other.relay_session)
         self.assertEqual(self.tool("end_call", {}, sid("CA", 2)), {"action": "hangup"})
+        self.finish(None, "Caller: two", "", "hangup", 2)
+        self.assertEqual(self.result(other), ("Caller: one\nCaller: two", "", "hangup"))
 
     def test_start_decides_on_what_the_lock_waited_for(self):
         call = self.agent_call()
@@ -1506,7 +1613,15 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         for user in (self.user, admin):
             known = self.env["voiceml.call"].with_user(user).fields_get()
             self.assertIn("agent_outcome", known)
-            self.assertFalse({"relay_session", "relay_lease_until"} & set(known))
+            self.assertFalse(
+                {
+                    "relay_session",
+                    "relay_provider_session",
+                    "relay_state",
+                    "relay_lease_until",
+                }
+                & set(known)
+            )
 
     def test_tool_query_count(self):
         self.agent_call()
@@ -1563,22 +1678,30 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
                     with self.assertRaises(AccessError):
                         self.env[model].with_user(relay).browse([]).check_access(step)
         for step in (
-            lambda: self.env["voiceml.call"]
-            .with_user(relay)
-            .browse(call.id)
-            .write({"summary": "x"}),
-            lambda: self.env["res.partner"]
-            .with_user(relay)
-            .browse(self.partner.id)
-            .read(["name"]),
-            lambda: self.env["res.partner"]
-            .with_user(relay)
-            .browse(self.partner.id)
-            .write({"name": "Hijacked", "email": "x@y.zz"}),
-            lambda: self.env["res.users"]
-            .with_user(relay)
-            .browse(self.target.id)
-            .read(["voiceml_phone"]),
+            lambda: (
+                self.env["voiceml.call"]
+                .with_user(relay)
+                .browse(call.id)
+                .write({"summary": "x"})
+            ),
+            lambda: (
+                self.env["res.partner"]
+                .with_user(relay)
+                .browse(self.partner.id)
+                .read(["name"])
+            ),
+            lambda: (
+                self.env["res.partner"]
+                .with_user(relay)
+                .browse(self.partner.id)
+                .write({"name": "Hijacked", "email": "x@y.zz"})
+            ),
+            lambda: (
+                self.env["res.users"]
+                .with_user(relay)
+                .browse(self.target.id)
+                .read(["voiceml_phone"])
+            ),
         ):
             with self.assertRaises(AccessError):
                 step()

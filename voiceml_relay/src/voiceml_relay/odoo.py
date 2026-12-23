@@ -1,4 +1,4 @@
-"""Odoo's JSON-2 API: the four voiceml.call methods the relay may call."""
+"""Odoo's JSON-2 API: the five voiceml.call methods the relay may call."""
 
 from __future__ import annotations
 

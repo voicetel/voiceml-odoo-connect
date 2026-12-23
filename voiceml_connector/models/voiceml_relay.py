@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -9,14 +10,21 @@ from odoo.tools import plaintext2html
 from ..tools import profile
 from ..tools.jsonschema import SchemaError, validate
 from .voiceml_agent import TOOL_SCHEMAS, tool_allowed
-from .voiceml_call import CALL_SID, OUTCOMES, STATUS_RANK
+from .voiceml_call import CALL_SID, DISCONNECTED, OUTCOMES, STATUS_RANK
 
 RELAY_GROUP = "voiceml_connector.group_voiceml_relay"
-# The relay names each WebSocket session in this context key of its requests. A
-# context key is skipped by a connector that does not know it, and a relay that
-# sends none is served as before, so either side can be upgraded first.
+# The relay names each WebSocket in this context key of its requests. A context
+# key is skipped by a connector that does not know it, and a relay that sends
+# none is served as before, so either side can be upgraded first.
 SESSION_KEY = "voiceml_relay_session"
+# The provider's session id survives a reconnect; the socket id above does not.
+# These context keys let an older connector ignore the reconnect protocol while
+# a new connector can hand the call to the new socket without losing its state.
+PROVIDER_SESSION_KEY = "voiceml_relay_provider_session"
+CONNECTION_TYPE_KEY = "voiceml_relay_connection_type"
+RECONNECT_ATTEMPT_KEY = "voiceml_relay_reconnect_attempt"
 SESSION = re.compile(r"[A-Za-z0-9_-]{16,64}")
+STATE_CHARS = 500000
 # A session ends with its agent's maximum duration, and then has 15 seconds for the
 # summary and 60 for the delivery: three minutes past the duration, no session
 # that was given the call is left to hold it.
@@ -44,7 +52,19 @@ class VoiceMLRelay(models.Model):
         readonly=True,
         copy=False,
         groups="base.group_system",
-        help="The relay session that holds this agent call, or held it last.",
+        help="The relay socket that holds this agent call, or held it last.",
+    )
+    relay_provider_session = fields.Char(
+        readonly=True,
+        copy=False,
+        groups="base.group_system",
+        help="The provider's ConversationRelay session id, stable across reconnects.",
+    )
+    relay_state = fields.Text(
+        readonly=True,
+        copy=False,
+        groups="base.group_system",
+        help="Checkpoint of the provider session's conversation state.",
     )
     relay_lease_until = fields.Datetime(
         readonly=True,
@@ -79,6 +99,24 @@ class VoiceMLRelay(models.Model):
         if not isinstance(session, str) or not SESSION.fullmatch(session):
             raise UserError(self.env._("Invalid relay session."))
         return session
+
+    def _voiceml_relay_provider_session(self):
+        """The provider's logical session id, or None from an older relay."""
+        session = self.env.context.get(PROVIDER_SESSION_KEY)
+        if session is None:
+            return None
+        if not isinstance(session, str) or not SESSION.fullmatch(session):
+            raise UserError(self.env._("Invalid relay session."))
+        return session
+
+    def _voiceml_relay_reconnect(self):
+        """Whether this request is a provider reconnect, not a new conversation."""
+        connection_type = self.env.context.get(CONNECTION_TYPE_KEY)
+        if connection_type is None:
+            return False
+        if connection_type not in ("initial", "reconnect"):
+            raise UserError(self.env._("Invalid relay connection."))
+        return connection_type == "reconnect"
 
     def _voiceml_relay_call(self, call_sid, company_id=None, live=True):
         """The agent call in a relay company, locked: a superuser search after checks.
@@ -121,27 +159,60 @@ class VoiceMLRelay(models.Model):
         until = self.relay_lease_until
         return not (until and until > fields.Datetime.now())
 
-    def _voiceml_relay_lease(self, session):
-        """Give the call to ``session`` for as long as a session can last."""
+    def _voiceml_relay_lease(self, session, provider_session=None, reconnect=False):
+        """Give the call to a socket, or hand it to its reconnecting socket."""
         self.ensure_one()
         now = fields.Datetime.now()
         held = bool(self.relay_lease_until and self.relay_lease_until > now)
-        if held and self.relay_session != session:
+        same_socket = bool(session and self.relay_session == session)
+        same_provider = bool(
+            provider_session and self.relay_provider_session == provider_session
+        )
+        if (
+            reconnect
+            and provider_session
+            and self.relay_provider_session
+            and not same_provider
+        ):
             raise UserError(self.env._("Another relay session holds this agent call."))
-        if session and self.relay_session == session and not self.relay_lease_until:
+        if held and not same_socket and not (reconnect and same_provider):
+            raise UserError(self.env._("Another relay session holds this agent call."))
+        if session and same_socket and not self.relay_lease_until and not reconnect:
             # its result is in: a session does not start a second time
             raise UserError(self.env._("This agent call cannot start a session."))
         if session:
             life = self.agent_id.max_duration + LEASE_GRACE
+            values = {
+                "relay_session": session,
+                "relay_lease_until": now + timedelta(seconds=life),
+            }
+            if provider_session:
+                values["relay_provider_session"] = provider_session
+                if self.relay_provider_session and not same_provider:
+                    values["relay_state"] = False
+            elif not same_socket:
+                # An older relay has no logical provider id to carry forward.
+                values["relay_provider_session"] = False
+                values["relay_state"] = False
+            if self.relay_finished_at and self.agent_outcome == DISCONNECTED:
+                # The call is still live; this socket is its new current session.
+                values["relay_finished_at"] = False
+            self.write(values)
+        elif (
+            self.relay_session or self.relay_finished_at or self.relay_provider_session
+        ):
+            # What a named session left behind must not hold the call again. An
+            # unnamed follow-on also starts a new result delivery, rather than
+            # being suppressed by the previous session's finished timestamp.
             self.write(
                 {
-                    "relay_session": session,
-                    "relay_lease_until": now + timedelta(seconds=life),
+                    "relay_session": False,
+                    "relay_provider_session": False,
+                    "relay_state": False,
+                    "relay_lease_until": False,
+                    "relay_finished_at": False,
                 }
             )
-        elif self.relay_session:
-            # what a named session left behind must not hold the call again
-            self.write({"relay_session": False, "relay_lease_until": False})
 
     def voiceml_relay_verify(self, company_id, url, signature):
         """Check the relay handshake's signature; the API key never leaves Odoo."""
@@ -163,6 +234,8 @@ class VoiceMLRelay(models.Model):
         if type(company_id) is not int:  # never a call of whichever company
             raise UserError(self.env._("Unknown agent call."))
         session = self._voiceml_relay_session()
+        provider_session = self._voiceml_relay_provider_session()
+        reconnect = self._voiceml_relay_reconnect()
         call = self._voiceml_relay_call(call_sid, company_id)
         agent, company = call.agent_id, call.company_id
         if not agent.active:
@@ -177,7 +250,7 @@ class VoiceMLRelay(models.Model):
                 self.env._("The company's language model settings are incomplete.")
             )
         current = profile.get(self.env, company.voiceml_provider)
-        call._voiceml_relay_lease(session)
+        call._voiceml_relay_lease(session, provider_session, reconnect)
         agent._voiceml_start_recording(call)
         answer = {
             "agent": {
@@ -201,6 +274,19 @@ class VoiceMLRelay(models.Model):
             "llm": dict(zip(("base_url", "model", "key"), llm, strict=False)),
             "profile": current,
         }
+        if provider_session:
+            if call.relay_state:
+                try:
+                    state = json.loads(call.relay_state)
+                except (TypeError, ValueError):
+                    state = None
+                if isinstance(state, dict):
+                    answer["state"] = state
+            if reconnect:
+                # These also preserve the visible result when an older connector
+                # could not supply the structured history checkpoint.
+                answer["transcript"] = call.transcript or ""
+                answer["summary"] = call.summary or ""
         if session:
             # tells the relay that its session holds the call, and that this
             # connector takes the outcome of a session that was disconnected
@@ -216,6 +302,33 @@ class VoiceMLRelay(models.Model):
             "company": partner.parent_id.name or "",
             "open_activities": len(partner.activity_ids),
         }
+
+    def voiceml_relay_state(self, call_sid, state):
+        """Checkpoint a logical provider session for a later socket or process."""
+        session = self._voiceml_relay_session()
+        provider_session = self._voiceml_relay_provider_session()
+        self._voiceml_relay_reconnect()
+        call = self._voiceml_relay_call(call_sid)
+        if (
+            not provider_session
+            or call.relay_provider_session != provider_session
+            or not call._voiceml_relay_holds(session)
+        ):
+            raise UserError(
+                self.env._("This relay session does not hold the agent call.")
+            )
+        if not isinstance(state, dict):
+            raise UserError(self.env._("Invalid relay state."))
+        try:
+            encoded = json.dumps(
+                state, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            )
+        except (TypeError, ValueError) as exc:
+            raise UserError(self.env._("Invalid relay state.")) from exc
+        if len(encoded) > STATE_CHARS:
+            raise UserError(self.env._("Invalid relay state."))
+        call.write({"relay_state": encoded})
+        return True
 
     def voiceml_relay_tool(self, call_sid, name, args):
         call = self._voiceml_relay_call(call_sid)
@@ -284,9 +397,11 @@ class VoiceMLRelay(models.Model):
 
     def _voiceml_handoff_user(self, call, user_id, reachable=False):
         user = call.agent_id.handoff_user_ids.filtered(
-            lambda item: item.id == user_id
-            and call.company_id in item.company_ids
-            and (not reachable or item.sudo()._voiceml_reachable(call.company_id))
+            lambda item: (
+                item.id == user_id
+                and call.company_id in item.company_ids
+                and (not reachable or item.sudo()._voiceml_reachable(call.company_id))
+            )
         )
         if not user:
             raise UserError(self.env._("This user is not an available handoff target."))
@@ -341,6 +456,8 @@ class VoiceMLRelay(models.Model):
 
     def voiceml_relay_finish(self, call_sid, transcript, summary, outcome):
         session = self._voiceml_relay_session()
+        provider_session = self._voiceml_relay_provider_session()
+        reconnect = self._voiceml_relay_reconnect()
         call = self._voiceml_relay_call(call_sid, live=False)
         if (
             not isinstance(transcript, str)
@@ -350,23 +467,35 @@ class VoiceMLRelay(models.Model):
             or outcome not in OUTCOMES
         ):
             raise UserError(self.env._("Invalid relay result."))
-        # The first delivery of the session that holds the call is stored. One
-        # repeated, late, or from a session that does not hold the call changes
-        # nothing, even after an empty transcript.
+        # The first delivery of the socket that holds the call is stored. A
+        # repeated, late, or superseded socket changes nothing.
         if not call._voiceml_relay_holds(session):
             return True
-        if not session and (call.relay_finished_at or call.transcript):
-            return True  # a relay that names no session delivers once per call
+        if not session and call.relay_finished_at:
+            return True  # an unnamed relay delivers once per result delivery
         if call._voiceml_agent_settled():
             outcome = call.agent_outcome  # machine and error stand
-        call.write(
-            {
-                # a session that follows a disconnected one adds to what that left
-                "transcript": _joined(call.transcript, transcript, 200000),
-                "summary": _joined(call.summary, summary, 10000),
-                "agent_outcome": outcome,
-                "relay_finished_at": fields.Datetime.now(),
-                "relay_lease_until": False,
-            }
+        same_conversation = bool(
+            reconnect
+            and provider_session
+            and call.relay_provider_session == provider_session
         )
+        values = {
+            # A reconnect sends the cumulative conversation and replaces the
+            # disconnected checkpoint. A different session appends to it.
+            "transcript": (
+                transcript
+                if same_conversation
+                else _joined(call.transcript, transcript, 200000)
+            ),
+            "summary": (
+                summary if same_conversation else _joined(call.summary, summary, 10000)
+            ),
+            "agent_outcome": outcome,
+            "relay_finished_at": fields.Datetime.now(),
+            "relay_lease_until": False,
+        }
+        if outcome != DISCONNECTED:
+            values["relay_state"] = False
+        call.write(values)
         return True
