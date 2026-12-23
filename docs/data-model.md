@@ -208,8 +208,10 @@ webhooks, by click-to-call, by the analysis job and by the relay.
 | `missed`                       | Boolean                | Missed: nobody took the call where it rang. Set by the `<Dial>` action of a call to a user or a ring group on no answer, busy or failed           |
 | `agent_outcome`                | Selection              | `completed`, `hangup`, `transfer`, `machine`, `max_duration`, `max_turns`, `idle`, `disconnected` (not final), `error`                            |
 | `relay_finished_at`            | Datetime               | When the relay last delivered a session's result                                                                                                  |
-| `relay_session`                | Char                   | The id of the relay session that holds the agent call, or held it last. System administrators only                                                |
-| `relay_lease_until`            | Datetime               | Until when that session holds the call; empty once it has finished. System administrators only                                                    |
+| `relay_session`                | Char                   | The id of the current relay socket that holds the agent call, or held it last. System administrators only                                         |
+| `relay_provider_session`       | Char                   | The provider's stable ConversationRelay `sessionId`, shared by reconnecting sockets. System administrators only                                   |
+| `relay_state`                  | Text                   | Checkpoint of the logical session's history, transcript, summary, turns and deadline. System administrators only                                  |
+| `relay_lease_until`            | Datetime               | Until when that socket holds the call; empty once it has finished. System administrators only                                                     |
 | `transcript`                   | Text                   | From the relay on an agent call; from the analysis job on a recorded call                                                                         |
 | `summary`                      | Text                   | Same                                                                                                                                              |
 | `analysis_state`               | Selection              | Recorded-call analysis: empty (not attempted), `pending`, `completed`, `failed`, `skipped`                                                        |

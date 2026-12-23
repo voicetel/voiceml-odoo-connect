@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import logging
 import math
@@ -46,6 +47,11 @@ TRANSCRIPT_CHARS = 200000  # the most voiceml_relay_finish accepts
 # Where a request to Odoo names its session. A context key is skipped by a
 # connector that does not know it, which a new argument of the method is not.
 SESSION_KEY = "voiceml_relay_session"
+PROVIDER_SESSION_KEY = "voiceml_relay_provider_session"
+CONNECTION_TYPE_KEY = "voiceml_relay_connection_type"
+RECONNECT_ATTEMPT_KEY = "voiceml_relay_reconnect_attempt"
+PROVIDER_SESSION = re.compile(r"[A-Za-z0-9_-]{16,64}")
+RECONNECT_GRACE = 60.0  # keep a finished session available for a late reconnect
 NORMAL_CLOSURE = 1000  # the provider's close after a hangup or an ``end``
 # this relay's own closes that refuse nothing: it is stopping, or the peer is silent
 UNREFUSING = (1001, 1011)
@@ -127,6 +133,46 @@ class Ended(Exception):
         self.farewell = farewell
 
 
+class SessionRegistry:
+    """The live and recently finished logical sessions in this relay process."""
+
+    def __init__(self) -> None:
+        self._sessions: dict[tuple[int, str], Session] = {}
+
+    async def attach(
+        self, session: Session, provider_session: str, reconnect: bool
+    ) -> Session | None:
+        """Register a socket and, on reconnect, inherit the previous socket's state."""
+        if not provider_session:
+            return None
+        key = (session.company_id, provider_session)
+        previous = self._sessions.get(key)
+        if reconnect and previous is not None and not previous.superseded:
+            previous.superseded = True
+            previous._cancel_turn()
+            if previous.turn is not None:
+                await asyncio.gather(previous.turn, return_exceptions=True)
+            session._inherit(previous)
+        self._sessions[key] = session
+        return previous
+
+    def release(self, session: Session, provider_session: str) -> None:
+        """Keep a finished state briefly so a late reconnect can still restore it."""
+        if not provider_session:
+            return
+        key = (session.company_id, provider_session)
+        if self._sessions.get(key) is not session:
+            return
+        session.finished_at = time.monotonic()
+        asyncio.get_running_loop().call_later(
+            RECONNECT_GRACE, self._expire, key, session
+        )
+
+    def _expire(self, key: tuple[int, str], session: Session) -> None:
+        if self._sessions.get(key) is session and session.finished_at is not None:
+            del self._sessions[key]
+
+
 class Session:
     def __init__(
         self,
@@ -135,13 +181,21 @@ class Session:
         ws: ServerConnection,
         company_id: int,
         llm_transport: httpx.AsyncBaseTransport | None = None,
+        registry: SessionRegistry | None = None,
     ) -> None:
         self.config, self.odoo, self.ws = config, odoo, ws
         self.company_id = company_id
         self.llm: LLM | None = None
         self.llm_transport = llm_transport
+        self.registry = registry or SessionRegistry()
         self.call_sid = ""
-        # one id per socket: Odoo gives the call to it, and to no other session
+        self.provider_session_id = ""
+        self.connection_type = "initial"
+        self.reconnect_attempt = 0
+        self.superseded = False
+        self.finished_at: float | None = None
+        # One id per socket: Odoo gives the call to it, and to no other socket.
+        # The provider's session id is kept separately and survives reconnects.
         self.session_id = uuid.uuid4().hex
         self.leased = False  # Odoo confirmed it: a connector that knows sessions
         self.events: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(QUEUE)
@@ -153,6 +207,7 @@ class Session:
         self.max_turns = self.turns = 0
         self.deadline = float("inf")
         self.outcome = "completed"
+        self.summary = ""
         self.stop = False  # the socket is to be closed
         self.setup: asyncio.Task[None] | None = None
         self.turn: asyncio.Task[None] | None = None  # the reply being made
@@ -229,8 +284,14 @@ class Session:
         raise Ended({"action": "hangup"}) from None
 
     def _named(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """``payload`` for Odoo, with the id of the session that sends it."""
-        return {**payload, "context": {SESSION_KEY: self.session_id}}
+        """``payload`` for Odoo, with socket and provider session identities."""
+        context: dict[str, Any] = {SESSION_KEY: self.session_id}
+        if self.provider_session_id:
+            context[PROVIDER_SESSION_KEY] = self.provider_session_id
+            context[CONNECTION_TYPE_KEY] = self.connection_type
+            if self.reconnect_attempt:
+                context[RECONNECT_ATTEMPT_KEY] = self.reconnect_attempt
+        return {**payload, "context": context}
 
     async def _read(self) -> None:
         malformed = 0
@@ -339,9 +400,49 @@ class Session:
         if isinstance(text, str) and text.strip():
             await self._user_turn(text)
 
+    def _abandon_setup(self, call_sid: str) -> None:
+        """Release a lease that Odoo may have accepted before setup was lost."""
+        self.call_sid = call_sid
+        self.outcome = "disconnected"
+        # A provider-aware connector can accept the disconnected outcome even
+        # though this socket never received the start answer. Older connectors
+        # without provider identity keep the existing error fallback.
+        self.leased = bool(self.provider_session_id)
+        self.stop = True
+
+    def _setup_identity(self, event: dict[str, Any]) -> bool:
+        """Read the provider identity without confusing it with a socket id."""
+        provider_session = event.get("sessionId")
+        connection_type = event.get("connectionType", "initial")
+        attempt = event.get("reconnectAttempt")
+        if provider_session is not None:
+            if not isinstance(provider_session, str) or not PROVIDER_SESSION.fullmatch(
+                provider_session
+            ):
+                return False
+            self.provider_session_id = provider_session
+        if connection_type not in ("initial", "reconnect"):
+            return False
+        self.connection_type = connection_type
+        if connection_type == "reconnect":
+            if not self.provider_session_id:
+                return False
+            if attempt is None:
+                attempt = 1  # older providers did not send the attempt number
+            if type(attempt) is not int or attempt < 1:
+                return False
+            self.reconnect_attempt = attempt
+        return True
+
     async def _setup(self, event: dict[str, Any]) -> None:
         call_sid = event.get("callSid")
         if not isinstance(call_sid, str) or not CALL_SID.fullmatch(call_sid):
+            self.stop = True
+            return
+        if not self._setup_identity(event):
+            self.log(
+                "setup_refused", logging.WARNING, reason="invalid session identity"
+            )
             self.stop = True
             return
         try:
@@ -356,8 +457,11 @@ class Session:
                 raise OdooError("voiceml_relay_start", 200, "not an object")
         except asyncio.TimeoutError:
             self.log("start_timeout", logging.WARNING, requested_call_sid=call_sid)
-            self.stop = True
+            self._abandon_setup(call_sid)
             return
+        except asyncio.CancelledError:
+            self._abandon_setup(call_sid)
+            raise
         except OdooError as exc:
             self.log("start_refused", logging.WARNING, status=exc.status)
             self.stop = True
@@ -390,6 +494,18 @@ class Session:
         self.max_turns = max_turns
         self.deadline = time.monotonic() + max_duration
         self.profile = start.get("profile") or {}
+        restored = False
+        if self.connection_type == "reconnect":
+            state = start.get("state")
+            if isinstance(state, dict):
+                restored = self._restore_state(state)
+            if not restored:
+                self._restore_result(start.get("transcript"), start.get("summary"))
+        await self.registry.attach(
+            self,
+            self.provider_session_id,
+            self.connection_type == "reconnect",
+        )
         for tool in start.get("tools") or []:
             self.schemas[tool["name"]] = tool["schema"]
             self.tools.append(
@@ -406,8 +522,112 @@ class Session:
             llm.get("key", ""),
             self.llm_transport,
         )
-        self.history = [{"role": "system", "content": self._system(agent, start)}]
+        system = self._system(agent, start)
+        if self.history:
+            self.history[0] = {"role": "system", "content": system}
+        else:
+            self.history = [{"role": "system", "content": system}]
         self.log("session_started", tools=[tool["name"] for tool in self.tools])
+        if self.connection_type == "reconnect":
+            self.log(
+                "session_reconnected", attempt=self.reconnect_attempt, restored=restored
+            )
+        await self._save_state()
+
+    def _restore_result(self, transcript: Any, summary: Any) -> None:
+        """Restore the visible result when no structured checkpoint is available."""
+        if isinstance(transcript, str):
+            self.transcript = transcript.splitlines() if transcript else []
+        if isinstance(summary, str):
+            self.summary = summary
+
+    def _restore_state(self, state: dict[str, Any]) -> bool:
+        """Restore a checkpoint, rejecting malformed values without partial writes."""
+        history = state.get("history", [])
+        transcript = state.get("transcript", [])
+        summary = state.get("summary", "")
+        turns = state.get("turns", 0)
+        max_turns = state.get("max_turns", self.max_turns)
+        deadline_at = state.get("deadline_at")
+        if not isinstance(history, list) or any(
+            not isinstance(message, dict) for message in history
+        ):
+            return False
+        if not isinstance(transcript, list) or any(
+            not isinstance(line, str) for line in transcript
+        ):
+            return False
+        if not isinstance(summary, str):
+            return False
+        if type(turns) is not int or turns < 0:
+            return False
+        if type(max_turns) is not int or max_turns < 1:
+            return False
+        if deadline_at is not None and (
+            isinstance(deadline_at, bool)
+            or not isinstance(deadline_at, (int, float))
+            or not math.isfinite(deadline_at)
+        ):
+            return False
+        self.history = copy.deepcopy(history)
+        self.transcript = list(transcript)
+        self.summary = summary
+        self.turns = turns
+        self.max_turns = max_turns
+        if deadline_at is not None:
+            self.deadline = time.monotonic() + max(0.0, deadline_at - time.time())
+        return True
+
+    def _inherit(self, previous: Session) -> None:
+        """Carry the logical conversation to a replacement socket."""
+        self.history = copy.deepcopy(previous.history)
+        self.transcript = list(previous.transcript)
+        self.summary = previous.summary
+        self.turns = previous.turns
+        self.max_turns = previous.max_turns
+        self.deadline = previous.deadline
+        self.outcome = (
+            "completed" if previous.outcome == "disconnected" else previous.outcome
+        )
+        self.last = None
+        self.sent = ""
+        self.streaming = False
+        self.interrupted = None
+
+    def _state(self) -> dict[str, Any]:
+        deadline_at = None
+        if math.isfinite(self.deadline):
+            deadline_at = time.time() + max(0.0, self.deadline - time.monotonic())
+        return {
+            "history": copy.deepcopy(self.history),
+            "transcript": list(self.transcript),
+            "summary": self.summary,
+            "turns": self.turns,
+            "max_turns": self.max_turns,
+            "deadline_at": deadline_at,
+        }
+
+    async def _save_state(self) -> None:
+        """Checkpoint without making a provider outage stall the call."""
+        if (
+            not self.call_sid
+            or not self.provider_session_id
+            or not self.leased
+            or self.superseded
+        ):
+            return
+        try:
+            await asyncio.wait_for(
+                self.odoo.call(
+                    "voiceml_relay_state",
+                    self._named({"call_sid": self.call_sid, "state": self._state()}),
+                ),
+                min(2.0, self.config.timeout),
+            )
+        except asyncio.TimeoutError:
+            self.log("state_save_failed", logging.WARNING, reason="deadline")
+        except OdooError as exc:
+            self.log("state_save_failed", logging.WARNING, status=exc.status)
 
     def _system(self, agent: dict[str, Any], start: dict[str, Any]) -> str:
         lines = [
@@ -463,6 +683,7 @@ class Session:
                 self._limit("max_duration")
             self._fail("turn took too long")
         self._trim()
+        await self._save_state()
 
     def _fail(self, error: str) -> None:
         self.outcome = "error"
@@ -628,43 +849,54 @@ class Session:
             self.turn.cancel()
 
     async def finish(self) -> None:
-        """Give the optional summary and transcript delivery independent budgets."""
+        """Deliver one result, unless a reconnect has taken over this socket."""
         if not self.call_sid:
             return
-        summary = ""
-        if self.llm and self.turns:
+        try:
+            if self.superseded:
+                return
+            summary = self.summary if self.connection_type == "reconnect" else ""
+            if self.llm and self.turns:
+                try:
+                    generated = await asyncio.wait_for(
+                        self.llm.summarize(self.history), SUMMARY_SECONDS
+                    )
+                    if generated:
+                        summary = generated
+                except asyncio.TimeoutError:
+                    self.log("summary_timeout", logging.WARNING)
+            self.summary = summary
+            if self.superseded:
+                return
+            await self._save_state()
+            outcome = self.outcome
+            if outcome == "disconnected" and not self.leased:
+                outcome = "error"  # the nearest a connector without that outcome has
             try:
-                summary = await asyncio.wait_for(
-                    self.llm.summarize(self.history), SUMMARY_SECONDS
+                await asyncio.wait_for(
+                    self.odoo.call(
+                        "voiceml_relay_finish",
+                        self._named(
+                            {
+                                "call_sid": self.call_sid,
+                                "transcript": "\n".join(self.transcript)[
+                                    -TRANSCRIPT_CHARS:
+                                ],
+                                "summary": summary[:10000],
+                                "outcome": outcome,
+                            }
+                        ),
+                        retry=True,
+                    ),
+                    FINISH_SECONDS,
                 )
             except asyncio.TimeoutError:
-                self.log("summary_timeout", logging.WARNING)
-        outcome = self.outcome
-        if outcome == "disconnected" and not self.leased:
-            outcome = "error"  # the nearest a connector without that outcome has
-        try:
-            await asyncio.wait_for(
-                self.odoo.call(
-                    "voiceml_relay_finish",
-                    self._named(
-                        {
-                            "call_sid": self.call_sid,
-                            "transcript": "\n".join(self.transcript)[
-                                -TRANSCRIPT_CHARS:
-                            ],
-                            "summary": summary[:10000],
-                            "outcome": outcome,
-                        }
-                    ),
-                    retry=True,
-                ),
-                FINISH_SECONDS,
-            )
-        except asyncio.TimeoutError:
-            self.log("finish_failed", logging.ERROR, status=0, reason="deadline")
-        except OdooError as exc:
-            self.log("finish_failed", logging.ERROR, status=exc.status)
-        self.log("session_finished", outcome=self.outcome, turns=self.turns)
+                self.log("finish_failed", logging.ERROR, status=0, reason="deadline")
+            except OdooError as exc:
+                self.log("finish_failed", logging.ERROR, status=exc.status)
+            self.log("session_finished", outcome=self.outcome, turns=self.turns)
+        finally:
+            self.registry.release(self, self.provider_session_id)
 
     async def close_model(self) -> None:
         if self.llm:

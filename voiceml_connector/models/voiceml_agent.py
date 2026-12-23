@@ -231,6 +231,7 @@ class VoiceMLAgent(models.Model):
             "dtmfDetection": True,
             "interruptible": self.interruptible or None,
             "speechTimeout": self.speech_timeout or None,
+            "applicationReconnect": True,
         }
         if current["provider_attributes"] == "per_call":
             attrs.update(

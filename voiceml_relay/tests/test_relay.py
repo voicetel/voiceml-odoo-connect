@@ -32,7 +32,15 @@ from voiceml_relay.config import (
 from voiceml_relay.llm import LLM
 from voiceml_relay.odoo import Odoo, OdooError
 from voiceml_relay.server import Relay, valid_host
-from voiceml_relay.session import MAX_CALLS, QUEUE, ROUNDS, SORRY, Session
+from voiceml_relay.session import (
+    CONNECTION_TYPE_KEY,
+    MAX_CALLS,
+    PROVIDER_SESSION_KEY,
+    QUEUE,
+    ROUNDS,
+    SORRY,
+    Session,
+)
 from websockets.asyncio.client import ClientConnection
 from websockets.asyncio.server import ServerConnection
 from websockets.exceptions import (
@@ -50,6 +58,7 @@ PROFILES = {
     "twilio": {"send_digits": True, "language_switch": True},
 }
 CALL_SID = "CA" + "0" * 32
+PROVIDER_SESSION = "VX" + "1" * 32
 KEY, SIGNATURE = "relay-key", "c2lnbmF0dXJlLW9mLXR3ZW50eSE="
 HANGUP = '{"action": "hangup"}'
 SCHEMA: dict[str, Any] = {"type": "object", "additionalProperties": False}
@@ -134,6 +143,10 @@ class FakeOdoo:
     def __init__(self, profile: dict[str, Any]) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.started: Any = start(profile)
+        self.socket = ""
+        self.provider = ""
+        self.state: dict[str, Any] | None = None
+        self.state_provider = ""
         self.url = ""
         self.down = 0  # fail this many requests, counting down
         self.status = 503  # 0 means the connection failed
@@ -153,6 +166,34 @@ class FakeOdoo:
         if self.slow and request.url.path.endswith("/" + self.slow_on):
             await asyncio.sleep(self.slow)
         return self.respond(request)
+
+    def _start_response(self, payload: dict[str, Any]) -> httpx.Response:
+        if self.held:
+            held = "Another relay session holds this agent call."
+            return httpx.Response(422, json={"message": held})
+        context = payload.get("context", {})
+        session = context.get("voiceml_relay_session")
+        provider = context.get(PROVIDER_SESSION_KEY)
+        connection_type = context.get(CONNECTION_TYPE_KEY, "initial")
+        if not (self.leases and session and isinstance(self.started, dict)):
+            return httpx.Response(200, json=self.started)
+        if provider:
+            if (
+                self.provider
+                and self.provider != provider
+                and connection_type == "reconnect"
+            ) or (
+                self.socket
+                and self.socket != session
+                and not (connection_type == "reconnect" and self.provider == provider)
+            ):
+                held = "Another relay session holds this agent call."
+                return httpx.Response(422, json={"message": held})
+            self.socket, self.provider = session, provider
+        answer = {**self.started, "session": session}
+        if provider and self.state_provider == provider and self.state is not None:
+            answer["state"] = self.state
+        return httpx.Response(200, json=answer)
 
     def respond(self, request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == f"Bearer {KEY}"
@@ -177,13 +218,13 @@ class FakeOdoo:
         if method == "voiceml_relay_start":
             if payload["call_sid"] != CALL_SID:
                 return httpx.Response(500, json={"message": "Unknown agent call."})
-            if self.held:
-                held = "Another relay session holds this agent call."
-                return httpx.Response(422, json={"message": held})
-            session = payload.get("context", {}).get("voiceml_relay_session")
-            if self.leases and session and isinstance(self.started, dict):
-                return httpx.Response(200, json={**self.started, "session": session})
-            return httpx.Response(200, json=self.started)
+            return self._start_response(payload)
+        if method == "voiceml_relay_state":
+            self.state = payload["state"]
+            self.state_provider = payload.get("context", {}).get(
+                PROVIDER_SESSION_KEY, ""
+            )
+            return httpx.Response(200, json=True)
         if method == "voiceml_relay_tool":
             if payload["name"] in self.refusing:
                 return httpx.Response(403, json={"message": self.refusal})
@@ -323,10 +364,21 @@ async def prompt(ws: ClientConnection, said: str, last: bool = True) -> None:
     await say(ws, {"type": "prompt", "voicePrompt": said, "last": last})
 
 
-async def opened(rig: Rig) -> ClientConnection:
+async def opened(
+    rig: Rig,
+    session_id: str | None = None,
+    connection_type: str = "initial",
+    reconnect_attempt: int | None = None,
+) -> ClientConnection:
     """A socket whose session is live: setup was sent and accepted."""
     ws = await connect(rig)
-    await say(ws, {"type": "setup", "callSid": CALL_SID})
+    setup: dict[str, Any] = {"type": "setup", "callSid": CALL_SID}
+    if session_id is not None:
+        setup["sessionId"] = session_id
+        setup["connectionType"] = connection_type
+    if reconnect_attempt is not None:
+        setup["reconnectAttempt"] = reconnect_attempt
+    await say(ws, setup)
     await asyncio.sleep(0.02)
     return ws
 
@@ -375,6 +427,16 @@ async def settled(odoo: FakeOdoo) -> dict[str, Any]:
             return odoo.named("voiceml_relay_finish")[0]
         await asyncio.sleep(0.01)
     raise AssertionError("the transcript was never delivered")
+
+
+async def settled_containing(odoo: FakeOdoo, needle: str) -> dict[str, Any]:
+    """Wait for a particular cumulative result, not an earlier disconnect."""
+    for _ in range(300):
+        for payload in odoo.named("voiceml_relay_finish"):
+            if needle in payload["transcript"]:
+                return payload
+        await asyncio.sleep(0.01)
+    raise AssertionError(f"the result containing {needle!r} was never delivered")
 
 
 async def test_handshake(rig: Rig) -> None:
@@ -450,6 +512,79 @@ async def test_conversation(rig: Rig) -> None:
     assert said == ["Hello", "Bye"]
     assert rig.model.requests[-1]["stream"] is False, "one bounded call for the summary"
     assert rig.model.requests[-1]["max_tokens"] == 120
+
+
+async def test_reconnect_restores_the_conversation(rig: Rig) -> None:
+    rig.model.script = [text("First"), text("Second")]
+    first = await opened(rig, PROVIDER_SESSION)
+    await prompt(first, "one")
+    assert tokens(await reply(first)) == [("First", True)]
+    await first.close(1001)
+    second = await opened(rig, PROVIDER_SESSION, "reconnect", 1)
+    await prompt(second, "two")
+    assert tokens(await reply(second)) == [("Second", True)]
+    await second.close()
+    final = await settled_containing(rig.odoo, "Caller: two")
+    assert final["transcript"] == (
+        "Caller: one\nAgent: First\nCaller: two\nAgent: Second"
+    )
+    assert final["outcome"] == "completed"
+    starts = rig.odoo.named("voiceml_relay_start")
+    assert len(starts) == 2
+    first_context = starts[0]["context"]
+    second_context = starts[1]["context"]
+    assert (
+        first_context["voiceml_relay_session"]
+        != second_context["voiceml_relay_session"]
+    )
+    assert second_context[PROVIDER_SESSION_KEY] == PROVIDER_SESSION
+    assert second_context[CONNECTION_TYPE_KEY] == "reconnect"
+    assert second_context["voiceml_relay_reconnect_attempt"] == 1
+    streams = rig.model.streams()
+    assert [
+        message["content"] for message in streams[1] if message["role"] == "user"
+    ] == [
+        "one",
+        "two",
+    ]
+
+
+async def test_reconnect_restores_the_odoo_checkpoint(rig: Rig) -> None:
+    rig.model.script = [text("First"), text("Second")]
+    first = await opened(rig, PROVIDER_SESSION)
+    await prompt(first, "one")
+    await reply(first)
+    await first.close(1001)
+    await settled(rig.odoo)
+    # Force the next socket to use the persisted checkpoint rather than the
+    # in-process registry, as after a relay process restart.
+    rig.relay.sessions._sessions.clear()
+    second = await opened(rig, PROVIDER_SESSION, "reconnect", 1)
+    await prompt(second, "two")
+    assert tokens(await reply(second)) == [("Second", True)]
+    await second.close()
+    final = await settled_containing(rig.odoo, "Caller: two")
+    assert final["transcript"] == (
+        "Caller: one\nAgent: First\nCaller: two\nAgent: Second"
+    )
+    streams = rig.model.streams()
+    assert [
+        message["content"] for message in streams[1] if message["role"] == "user"
+    ] == [
+        "one",
+        "two",
+    ]
+
+
+async def test_reconnect_requires_a_provider_session(rig: Rig) -> None:
+    ws = await connect(rig)
+    await say(
+        ws,
+        {"type": "setup", "callSid": CALL_SID, "connectionType": "reconnect"},
+    )
+    await closed(ws)
+    assert not rig.odoo.named("voiceml_relay_start")
+    assert not rig.odoo.named("voiceml_relay_finish")
 
 
 async def test_tool_round_trip(rig: Rig) -> None:
@@ -1896,6 +2031,28 @@ async def test_a_refused_start_closes_cleanly(
         "voiceml_relay_start",
     ], "a session that never held the call delivers nothing"
     assert not rig.model.requests
+
+
+async def test_start_timeout_releases_a_possible_lease(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("voiceml_relay.session.SETUP_SECONDS", 0.02)
+    rig.odoo.slow, rig.odoo.slow_on = 0.2, "voiceml_relay_start"
+    ws = await connect(rig)
+    await say(
+        ws,
+        {
+            "type": "setup",
+            "callSid": CALL_SID,
+            "sessionId": PROVIDER_SESSION,
+            "connectionType": "initial",
+        },
+    )
+    await closed(ws)
+    finish = await settled(rig.odoo)
+    assert finish["outcome"] == "disconnected"
+    assert finish["transcript"] == ""
+    assert finish["context"][PROVIDER_SESSION_KEY] == PROVIDER_SESSION
 
 
 async def test_going_away_is_not_a_completed_call(
