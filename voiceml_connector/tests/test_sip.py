@@ -812,7 +812,7 @@ class TestSipExtensions(SipCase):
         self.assertEqual(extension.has_activation_codes, PROVIDER == "voiceml")
         self.api.sent.clear()
         if PROVIDER == "twilio":
-            self.refused("VoiceML only", extension.action_activation_code)
+            self.refused("VoiceTel only", extension.action_activation_code)
             self.assertFalse(self.api.sent)
             return
         action = extension.action_activation_code()

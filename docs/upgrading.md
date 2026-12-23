@@ -156,7 +156,8 @@ What is different on Odoo 20:
 A database that is already on Odoo 20 gets, with the update to 20.0.2.37.0 or later, the
 two repairs described below under 19.0.2.34.0 and 19.0.2.35.0. With the update to
 20.0.2.45.0 it gets what is described under 19.0.2.45.0: one relay session per call, and
-the same table for a connector and a relay of different releases.
+the same table for a connector and a relay of different releases. With the update to
+20.0.2.46.0 it gets the labels and messages described under 19.0.2.46.0.
 
 ## Upgrade notes by release
 
@@ -285,3 +286,28 @@ order (Odoo, then the relay) is fine:
 
 While relays of both kinds run side by side, a relay that names no session is refused a
 call that a named session holds.
+
+### Upgrading to 19.0.2.46.0
+
+No migration and nothing to do after the upgrade. Some labels and messages no longer say
+VoiceML where the company's voice provider, VoiceTel or Twilio, is meant:
+
+| Before                                               | Now                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------ |
+| **Voice Provider**: VoiceML                          | **Voice Provider**: VoiceTel                                       |
+| **VoiceML Account SID**                              | **Account SID**                                                    |
+| **Send SMS via VoiceML**                             | **Send SMS via the Voice Provider**                                |
+| Set the VoiceML Account SID and API key first.       | Set the Account SID and API key first.                             |
+| Odoo's base URL must use https for VoiceML.          | Odoo's base URL must use https for the voice provider.             |
+| Choose a default VoiceML number and use an https …   | Choose a Default SMS Number and use an https base URL.             |
+| Attachments require VoiceML SMS for this company.    | Attachments need Send SMS via the Voice Provider for this company. |
+| VoiceML client error.                                | Voice provider client error.                                       |
+| Activation codes are available on VoiceML only.      | Activation codes are available with VoiceTel only.                 |
+| **Call** beside a phone number: Call through VoiceML | Call with the browser phone or your phone                          |
+
+The help texts of **Video Calls Between Colleagues** and of an extension's credential
+list say VoiceTel in the same way. The stored values (`voiceml` and `twilio` for the
+provider), the field names, the menus, the groups and all data are unchanged. An export
+or import template that names a company field by its label needs the new one: **Voice
+Provider Account SID** (shown as **Account SID** in the settings) and **Send SMS via the
+Voice Provider**.
