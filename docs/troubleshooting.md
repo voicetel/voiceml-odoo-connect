@@ -477,6 +477,9 @@ The messages are in [Hold and transfer](#hold-and-transfer).
 - **Another agent received the call.** The first agent to press **Pick up** gets the
   caller, and the entry is locked while that agent's browser rings. If your own pick-up
   failed, press **Pick up** again: a pick-up that already went through is not repeated.
+  A pick-up that never reached the provider (the tab was closed, the network dropped) is
+  given up after 45 seconds, or at once when that agent turned on Do Not Disturb; then
+  anyone can pick the caller up.
 - **The caller left the queue.** The caller hung up (abandoned), the queue timeout
   elapsed, the queue filled, or no agent was reachable. Check the optional fallback user
   and the number's schedule, screening and voicemail settings.
@@ -495,7 +498,7 @@ The messages are in [Hold and transfer](#hold-and-transfer).
 | You are not an agent of this queue.                         | The current user is not in the queue's agent list                                                                                                                                                             |
 | This call is no longer waiting.                             | It was picked up, abandoned, timed out, or the entry no longer exists                                                                                                                                         |
 | The provider could not dequeue this call. Retry the pickup. | A member 404 had no stored agent document proving an earlier dequeue; retry, and preserve any fallback                                                                                                        |
-| Another agent is picking up this call.                      | The selected agent is already ringing; the first agent wins                                                                                                                                                   |
+| Another agent is picking up this call.                      | The selected agent is already ringing; the first agent wins. A pick-up that never reached the provider is given up after 45 seconds                                                                           |
 | This agent cannot take a browser call.                      | The agent lacks Ring Browser Phone in the queue's company, has Do Not Disturb on, is archived, is not a member of the company or lacks the VoiceML / User group, or the company's browser phone is not set up |
 | The browser phone is not set up.                            | Complete the company's browser-phone settings before picking up                                                                                                                                               |
 | Practice: queue calls are real.                             | Practice cannot pick up a real inbound queue call                                                                                                                                                             |
