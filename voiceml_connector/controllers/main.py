@@ -29,6 +29,7 @@ SIP_URI = re.compile(
     r"^sip:([^@\s:;?]+)@([A-Za-z0-9.-]+)(?::[0-9]{1,5})?(?:;[^?\s]*)?(?:\?\S*)?$"
 )
 SMS_UUID = re.compile(r"^[0-9a-f]{32}$")
+SIP_DOMAIN_SID = re.compile(r"^SD[0-9a-fA-F]{32}$")
 RECORD_ID = re.compile(r"^[0-9]{1,9}$")  # ASCII digits only, unlike str.isdigit
 MAX_PARAMS = 100
 MAX_VALUE = 1600  # the longest concatenated SMS body
@@ -252,6 +253,38 @@ class VoiceMLWebhooks(http.Controller):
             )
         )[:1]
 
+    def _sip_caller(self, env, company, params):
+        """The extension placing this call, and the domain the call arrived on.
+
+        The domain is the one the provider names, never the host in ``From``,
+        which the caller writes. Of ``From`` only the user is read, and it must
+        name one credential of the domain's lists for calls.
+        """
+        Credential = env["voiceml.sip.credential"].sudo()
+        Domain = env["voiceml.sip.domain"].sudo()
+        domain_sid = params.get("SipDomainSid", "")
+        match = SIP_URI.fullmatch(params.get("From", ""))
+        if not SIP_DOMAIN_SID.fullmatch(domain_sid) or not match:
+            return Credential, Domain
+        domain = Domain.search(
+            [("sid", "=", domain_sid), ("company_id", "=", company.id)], limit=1
+        )
+        if not domain:
+            return Credential, Domain
+        credentials = Credential.search(
+            [
+                ("username", "=", match.group(1)),
+                ("company_id", "=", company.id),
+                ("credential_list_id", "in", domain.call_credential_list_ids.ids),
+            ]
+        )
+        # two lists with the same user name: which one authenticated is unknown
+        if len(credentials) != 1 or domain not in credentials._voiceml_call_domains(
+            company
+        ):
+            return Credential, Domain
+        return credentials, domain
+
     def _sip_caller_id(self, env, company, user):
         """The user's validated caller ID, or the company's validated default."""
         caller_id = user.sudo().voiceml_caller_id_id
@@ -400,17 +433,10 @@ class VoiceMLWebhooks(http.Controller):
         """Route a registered extension's call to a number, extension or colleague."""
         if not CALL_SID.fullmatch(params.get("CallSid", "")):
             return hangup(env)
-        caller = self._sip_credential(env, company, params.get("From"))
+        caller, domain = self._sip_caller(env, company, params)
         if not caller or not caller.user_id:
             return hangup(env)
-        from_match = SIP_URI.fullmatch(params.get("From", ""))
-        domain = (
-            from_match
-            and caller._voiceml_call_domains(company).filtered(
-                lambda domain: domain.domain_name.lower() == from_match.group(2).lower()
-            )[:1]
-        )
-        if not domain or not caller._voiceml_trusted_caller(domain):
+        if not caller._voiceml_trusted_caller(domain):
             return hangup(env)
         user = caller.user_id
         if not user._voiceml_eligible(company) or not user.with_user(user).has_group(

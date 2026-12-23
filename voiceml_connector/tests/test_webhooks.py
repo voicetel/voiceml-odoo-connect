@@ -10,7 +10,7 @@ from odoo.tests import new_test_user, tagged
 
 from ..controllers.main import VoiceMLWebhooks
 from ..tools.media import MediaRetry
-from .common import BASE_URL, PROVIDER, VoiceMLHttpCase, sid
+from .common import BASE_URL, PROVIDER, VoiceMLHttpCase, json_response, sid
 
 CALLER = "+15005550100"
 LINE = "+15005550006"
@@ -59,6 +59,33 @@ class TestWebhooks(VoiceMLHttpCase):
         caller.write({"state": "validated", "is_default": True})
         return caller
 
+    def setUp(self):
+        super().setUp()
+        self.sip_domains = {}
+        # what the provider says of a domain's IP access lists for calls
+        self.sip_ip_lists = []
+        self.sip_ip_error = False
+
+    def _sip_provider(self, request):
+        path = request.url.path
+        if "IpAccessControlListMappings" not in path:
+            return json_response({"message": "not found", "code": 20404}, 404)
+        if self.sip_ip_error:
+            return json_response({"message": "unavailable", "code": 20500}, 500)
+        key = (
+            "contents" if "/Auth/Calls/" in path else "ip_access_control_list_mappings"
+        )
+        return json_response({key: self.sip_ip_lists, "next_page_uri": None})
+
+    def sip_call(self, **params):
+        """A call placed from an extension, into the domain the provider names."""
+        user = (params.get("From") or "").removeprefix("sip:").split("@")[0]
+        domain = self.sip_domains.get(user)
+        if domain and "SipDomainSid" not in params:
+            params["SipDomainSid"] = domain.sid
+        with self.mock_api(self._sip_provider):
+            return self.call("/voiceml/webhook/sip", **params)
+
     def _sip_extension(
         self,
         username,
@@ -81,6 +108,10 @@ class TestWebhooks(VoiceMLHttpCase):
                     }
                 )
             )
+        if not domain.sid:
+            domain.with_context(voiceml_sync=True).sid = sid("SD", 500 + domain.id)
+        # the domain the provider names for this extension's calls
+        self.sip_domains[username] = domain
         if credential_list is None:
             credential_list = (
                 self.env["voiceml.sip.credential.list"]
@@ -222,8 +253,7 @@ class TestWebhooks(VoiceMLHttpCase):
         self._sip_extension("101", user=self.user)
         self.company.sudo().voiceml_browser_recording = "always"
         destination = "+15005550999"
-        root = self.call(
-            "/voiceml/webhook/sip",
+        root = self.sip_call(
             CallSid=sid("CA", 20),
             From="sip:101@sip.example.com",
             To=destination,
@@ -292,8 +322,7 @@ class TestWebhooks(VoiceMLHttpCase):
             "102", user=target, domain=domain, credential_list=credential_list
         )
         target.sudo().voiceml_extension_id = target_extension.id
-        root = self.call(
-            "/voiceml/webhook/sip",
+        root = self.sip_call(
             CallSid=sid("CA", 22),
             From="sip:101@sip.example.com",
             To="sip:102@sip.example.com",
@@ -313,8 +342,7 @@ class TestWebhooks(VoiceMLHttpCase):
         )
         self.assertEqual(call.partner_id, target.partner_id)
         identity = target._voiceml_phone_identity(self.company)
-        root = self.call(
-            "/voiceml/webhook/sip",
+        root = self.sip_call(
             CallSid=sid("CA", 23),
             From="sip:101@sip.example.com",
             To=f"client:{identity}",
@@ -326,8 +354,7 @@ class TestWebhooks(VoiceMLHttpCase):
         unassigned = self._sip_extension(
             "103", domain=domain, credential_list=credential_list
         )
-        root = self.call(
-            "/voiceml/webhook/sip",
+        root = self.sip_call(
             CallSid=sid("CA", 24),
             From="sip:101@sip.example.com",
             To=f"sip:{unassigned.username}@sip.example.com",
@@ -351,8 +378,7 @@ class TestWebhooks(VoiceMLHttpCase):
             ("sip:101@sip.example.com", "not-a-number"),
         ]
         for index, (origin, destination) in enumerate(cases, start=30):
-            root = self.call(
-                "/voiceml/webhook/sip",
+            root = self.sip_call(
                 CallSid=sid("CA", index),
                 From=origin,
                 To=destination,
@@ -362,8 +388,7 @@ class TestWebhooks(VoiceMLHttpCase):
                 self.env["voiceml.call"].search([("sid", "=", sid("CA", index))])
             )
         unregistered = self._sip_extension("102", user=self.user, registered=False)
-        root = self.call(
-            "/voiceml/webhook/sip",
+        root = self.sip_call(
             CallSid=sid("CA", 40),
             From=f"sip:{unregistered.username}@sip.example.com",
             To="+15005550999",
@@ -374,17 +399,10 @@ class TestWebhooks(VoiceMLHttpCase):
         else:
             # Twilio does not say; it authenticated the caller by its credentials
             self.assertEqual([element.tag for element in root], ["Dial"])
-            # an IP access list lets in callers the provider has not authenticated
-            ip_list = (
-                self.env["voiceml.sip.ip.list"]
-                .with_context(voiceml_sync=True)
-                .create({"friendly_name": "Office"})
-            )
-            unregistered.register_domain_ids.with_context(
-                voiceml_sync=True
-            ).call_ip_list_ids = [(4, ip_list.id)]
-            root = self.call(
-                "/voiceml/webhook/sip",
+            # an IP access list at the provider lets in callers it has not
+            # authenticated, also one Odoo has not loaded
+            self.sip_ip_lists = [{"sid": "AL" + "1" * 32, "friendly_name": "Office"}]
+            root = self.sip_call(
                 CallSid=sid("CA", 42),
                 From=f"sip:{unregistered.username}@sip.example.com",
                 To="+15005550999",
@@ -393,15 +411,104 @@ class TestWebhooks(VoiceMLHttpCase):
             self.assertFalse(
                 self.env["voiceml.call"].search([("sid", "=", sid("CA", 42))])
             )
+            # a provider that cannot say refuses the call too
+            self.sip_ip_lists = []
+            self.sip_ip_error = True
+            with self.assertLogs(
+                "odoo.addons.voiceml_connector.models.voiceml_sip_credential", "WARNING"
+            ):
+                root = self.sip_call(
+                    CallSid=sid("CA", 43),
+                    From=f"sip:{unregistered.username}@sip.example.com",
+                    To="+15005550999",
+                )
+            self.assertEqual([element.tag for element in root], ["Hangup"])
+            self.sip_ip_error = False
         unassigned = self._sip_extension("103", registered=True)
-        root = self.call(
-            "/voiceml/webhook/sip",
+        root = self.sip_call(
             CallSid=sid("CA", 41),
             From=f"sip:{unassigned.username}@sip.example.com",
             To="+15005550999",
         )
         self.assertEqual([element.tag for element in root], ["Hangup"])
         self.assertFalse(unassigned.user_id)
+
+    def test_sip_origin_is_the_domain_the_provider_names(self):
+        self._sip_caller()
+        known = self._sip_extension("101", user=self.user)
+        home = self.sip_domains["101"]
+        # another domain of the company, which the caller cannot use
+        office = (
+            self.env["voiceml.sip.domain"]
+            .with_context(voiceml_sync=True)
+            .create(
+                {
+                    "domain_name": "office.example.com",
+                    "sip_registration": True,
+                    "sid": sid("SD", 499),
+                }
+            )
+        )
+        refused = [
+            # the caller wrote the host of a domain it did not call into
+            {"From": "sip:101@sip.example.com", "SipDomainSid": office.sid},
+            # no domain named, or one that is not the company's
+            {"From": "sip:101@sip.example.com", "SipDomainSid": ""},
+            {"From": "sip:101@sip.example.com", "SipDomainSid": sid("SD", 498)},
+            {"From": "sip:101@sip.example.com", "SipDomainSid": home.sid + "\n"},
+        ]
+        for index, extra in enumerate(refused, start=60):
+            root = self.sip_call(CallSid=sid("CA", index), To="+15005550999", **extra)
+            self.assertEqual([element.tag for element in root], ["Hangup"], extra)
+            self.assertFalse(
+                self.env["voiceml.call"].search([("sid", "=", sid("CA", index))])
+            )
+        # the host in From does not decide: the provider may name a regional edge
+        root = self.sip_call(
+            CallSid=sid("CA", 66),
+            From="sip:101@sip.us1.example.com",
+            SipDomainSid=home.sid,
+            To="+15005550999",
+        )
+        self.assertEqual([element.tag for element in root], ["Dial"])
+        self.assertEqual(
+            self.env["voiceml.call"].search([("sid", "=", sid("CA", 66))]).user_id,
+            known.user_id,
+        )
+
+    def test_sip_origin_with_one_user_name_in_two_lists_is_refused(self):
+        self._sip_caller()
+        first = self._sip_extension("101", user=self.user)
+        domain = self.sip_domains["101"]
+        other = new_test_user(
+            self.env,
+            "vml_sip_twin",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        second_list = (
+            self.env["voiceml.sip.credential.list"]
+            .with_context(voiceml_sync=True)
+            .create({"friendly_name": "Second"})
+        )
+        self._sip_extension(
+            "101", user=other, domain=domain, credential_list=second_list
+        )
+        domain.with_context(voiceml_sync=True).write(
+            {
+                "register_credential_list_ids": [
+                    (6, 0, (first.credential_list_id | second_list).ids)
+                ],
+                "call_credential_list_ids": [
+                    (6, 0, (first.credential_list_id | second_list).ids)
+                ],
+            }
+        )
+        # which of the two authenticated is unknown: neither user gets the call
+        root = self.sip_call(
+            CallSid=sid("CA", 67), From="sip:101@sip.example.com", To="+15005550999"
+        )
+        self.assertEqual([element.tag for element in root], ["Hangup"])
+        self.assertFalse(self.env["voiceml.call"].search([("sid", "=", sid("CA", 67))]))
 
     def test_number_to_user(self):
         root = self.inbound()
