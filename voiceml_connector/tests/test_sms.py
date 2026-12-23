@@ -191,6 +191,66 @@ class TestSms(VoiceMLHttpCase):
             self.assertEqual(notification.notification_status, "exception")
             self.assertIn("Send From", notification.failure_reason)
 
+    def test_removed_sender_never_uses_the_default_even_on_retry(self):
+        queued = self.env["sms.sms"].create(
+            [
+                {
+                    "number": CUSTOMER,
+                    "body": "Selected",
+                    "voiceml_number_id": self.other_line.id,
+                },
+                {"number": CUSTOMER, "body": "Default"},
+            ]
+        )
+        self.other_line.unlink()
+        queued.invalidate_recordset()
+        self.assertFalse(queued[0].voiceml_number_id)
+        api = self.company._get_sms_api_class()(self.env)
+        batch = [
+            {"content": row.body, "numbers": [{"uuid": row.uuid, "number": CUSTOMER}]}
+            for row in queued
+        ]
+        with self.mock_api(
+            lambda req: message_response(httpx.QueryParams(req.content.decode()))
+        ) as requests:
+            for _ in range(2):
+                failed, _sent = api._send_sms_batch(batch)
+                self.assertIn("Send From", failed["failure_reason"])
+        self.assertEqual(len(requests), 2)
+        for req in requests:
+            form = httpx.QueryParams(req.content.decode())
+            self.assertEqual((form["Body"], form["From"]), ("Default", LINE))
+
+    def test_ignored_default_never_sends(self):
+        self.line.ignored = True
+        self.assertFalse(self.send())
+        self.assertEqual(self.notification().notification_status, "exception")
+        self.assertIn("default", self.notification().failure_reason)
+        api = self.company._get_sms_api_class()(self.env)
+        sms = self.env["sms.sms"].create(
+            {
+                "number": CUSTOMER,
+                "body": "Selected",
+                "voiceml_number_id": self.other_line.id,
+            }
+        )
+        with self.mock_api(
+            lambda req: message_response(httpx.QueryParams(req.content.decode()))
+        ) as requests:
+            api._send_sms_batch(
+                [
+                    {
+                        "content": sms.body,
+                        "numbers": [{"uuid": sms.uuid, "number": CUSTOMER}],
+                    }
+                ]
+            )
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(
+            httpx.QueryParams(requests[0].content.decode())["From"],
+            self.other_line.phone,
+        )
+
     def test_reconcile_receipts(self):
         (form,) = self.send()
         uuid = form["StatusCallback"].rsplit("/", 1)[1]

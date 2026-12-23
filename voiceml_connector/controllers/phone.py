@@ -387,16 +387,34 @@ class VoiceMLPhone(http.Controller):
         """A browser call's recording: the user's, or the company's every call."""
         item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
         leg = params.get("CallSid", "")
-        if not item or leg not in {item.browser_sid, item.parent_sid} - {False}:
+        if not item or not CALL_SID.fullmatch(leg):
+            return None
+        recordings = env["voiceml.call.recording"].sudo()
+        sid = params.get("RecordingSid", "")
+        if leg not in (item.browser_sid, item.parent_sid):
+            # Resume replaces the browser SID. An old leg may only finish a
+            # recording already bound to this session, call and company.
+            row = recordings.search(
+                [
+                    ("session_id", "=", item.id),
+                    ("company_id", "=", company.id),
+                    ("sid", "=", sid),
+                    ("leg_sid", "=", leg),
+                ],
+                limit=1,
+            )
+            if row and row.call_id == item._call_log():
+                row._voiceml_report(params)
             return None
         call = item._call_log()
         if not call:
             return None
         # a recording Odoo did not start itself is the company's, at the dial
-        row = (
-            env["voiceml.call.recording"]
-            .sudo()
-            ._voiceml_note(call, params.get("RecordingSid", ""), leg, automatic=True)
-        )
-        if row:
+        row = recordings._voiceml_note(call, sid, leg, automatic=True, session=item)
+        if (
+            row
+            and row.call_id == call
+            and row.leg_sid == leg
+            and (not row.session_id or row.session_id == item)
+        ):
             row._voiceml_report(params)

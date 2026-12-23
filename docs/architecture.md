@@ -269,6 +269,10 @@ sequenceDiagram
     R->>O: voiceml_relay_finish(callSid, transcript, summary, outcome)
 ```
 
+With `voiceml_relay_start`, `voiceml_relay_tool` and `voiceml_relay_finish` the relay
+names the WebSocket session it speaks for, and Odoo lets one session at a time act on a
+call; see [One session per call](relay.md#one-session-per-call).
+
 ## Multi-company
 
 - One provider account (Account SID) belongs to exactly one company; the constraint is

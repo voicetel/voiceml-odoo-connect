@@ -90,6 +90,27 @@ class TestMenus(VoiceMLHttpCase):
         (hangup,) = self.call(f"/voiceml/webhook/menu/{far.id}", Digits="1")
         self.assertEqual(hangup.tag, "Hangup", "a foreign menu is not reachable")
 
+    def test_hash_and_star_are_digits(self):
+        self.menu.option_ids = [
+            Command.create({"digit": "#", "label": "Desk", "user_id": self.user.id}),
+            Command.create(
+                {"digit": "*", "label": "More", "submenu_id": self.submenu.id}
+            ),
+        ]
+        path = f"/voiceml/webhook/menu/{self.menu.id}"
+        (prompt,) = self.call(path)
+        self.assertIn("Press # for Desk.", prompt[0].text)
+        self.assertEqual(prompt.get("finishOnKey"), "")
+        self.assertEqual(prompt.get("numDigits"), "1")
+        (dial,) = self.call(path, CallSid=sid("CA", 3), Digits="#")
+        self.assertEqual(dial.tag, "Dial")
+        (submenu,) = self.call(path, Digits="*")
+        self.assertEqual(submenu[0].text, "Submenu.")
+        self.assertEqual(submenu.get("finishOnKey"), "")
+        (retry,) = self.call(path, Digits="5")
+        self.assertEqual(retry.get("finishOnKey"), "")
+        self.assertEqual(retry.get("timeout"), "6")
+
     def test_validation(self):
         with self.assertRaisesRegex(ValidationError, "destination"):
             self.env["voiceml.menu.option"].create(

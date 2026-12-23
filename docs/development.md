@@ -208,6 +208,10 @@ installs the oldest `voiceml` package the connector declares (`requirements.txt`
 the manifest); the others take the latest. Raise the minimum in the manifest when the
 code needs a newer one.
 
+The same workflow builds each add-on as a wheel and compares the files in it with the
+files the repository tracks (`scripts/check_addon_packages.py`), so a file that an
+installation from the package would lack fails the pull request.
+
 Use Python 3.12 for local development. Odoo runs on its base image's Python:
 `docker/odoo/Dockerfile` builds on `odoo:20.0`, which runs Python 3.12 (3.12.3 on the
 pinned image), and Odoo CI on `20.0` also runs Python 3.12 from OCA's pinned
