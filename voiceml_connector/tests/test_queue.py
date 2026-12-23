@@ -590,6 +590,29 @@ class TestQueues(VoiceMLHttpCase):
         self.assertEqual([leg.tag for leg in dial], ["Client", "Sip"])
         self.assertEqual(dial[1].text, "sip:107@sip.example.com")
 
+    def test_a_queue_call_answered_in_the_browser_is_recorded_when_always(self):
+        queue = self.queue()
+        api = QueueApi()
+        for index, policy in enumerate(("always", "choice"), start=726):
+            self.company.voiceml_browser_recording = policy
+            _response, entry = self.inbound(api, sid("CA", index), queue)
+            self.pickup(api, entry)
+            with self.mock_api(api.handler):
+                document = self.post(
+                    f"/voiceml/webhook/queue/agent/{entry.id}",
+                    {"CallSid": entry.call_sid},
+                )
+            (dial,) = ET.fromstring(document.text)
+            if policy == "always":
+                self.assertEqual(dial.get("record"), "record-from-answer")
+                self.assertEqual(
+                    dial.get("recordingStatusCallback").split("?")[0],
+                    f"{BASE_URL}/voiceml/webhook/recording",
+                )
+            else:
+                self.assertIsNone(dial.get("record"))
+            entry._finish("done", "completed")
+
     def test_pickup_selects_the_exact_caller_and_assigns_the_log(self):
         queue = self.queue()
         api = QueueApi()
