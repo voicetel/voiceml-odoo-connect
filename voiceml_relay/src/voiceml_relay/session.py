@@ -246,6 +246,10 @@ class Session:
                 ):
                     malformed += 1
                     if malformed >= MAX_MALFORMED:
+                        # refused over what the provider sent, as for a frame
+                        # over the size limit, unless it had already ended
+                        if self.outcome == "completed":
+                            self.outcome = "error"
                         self.log("malformed_frames", logging.WARNING, frames=malformed)
                         return
                     continue
