@@ -1,8 +1,8 @@
 import {
     advanceTime,
     animationFrame,
-    beforeEach,
     describe,
+    destroy,
     expect,
     test,
     waitFor,
@@ -17,18 +17,15 @@ import {
 } from "@web/../tests/web_test_helpers";
 import {defineMailModels, startServer} from "@mail/../tests/mail_test_helpers";
 import {loadVoiceML, phoneSDKs} from "@voiceml_connector/webphone/sdk.esm";
-import {mockLocks, mockMovingLocks} from "./locks.esm";
 import {Webphone} from "@voiceml_connector/webphone/webphone.esm";
 import {browser} from "@web/core/browser/browser";
-import {destroyApp, makeTestApp} from "@web/../tests/_framework/app_test_helpers";
+import {makeMockEnv} from "@web/../tests/_framework/env_test_helpers";
 import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
-import {realSDK} from "./rtc_transport.esm";
 import {registry} from "@web/core/registry";
 import {user} from "@web/core/user";
 
 describe.current.tags("desktop");
 defineMailModels();
-beforeEach(mockLocks);
 
 const SYSTRAY = "voiceml_connector.webphone";
 const arch = `<form><field name="phone" widget="phone"/></form>`;
@@ -245,7 +242,7 @@ async function activeCall(phone) {
 }
 
 test("the bundled VoiceML RTC SDK has the Device the phone drives", async () => {
-    const VoiceML = await realSDK();
+    const VoiceML = await loadVoiceML();
     expect(globalThis.VoiceML).toBe(VoiceML);
     expect(phoneSDKs.get("voiceml")).toBe(loadVoiceML);
     for (const method of ["register", "connect", "updateToken", "destroy", "on"]) {
@@ -258,7 +255,7 @@ test("the bundled VoiceML RTC SDK has the Device the phone drives", async () => 
 });
 
 test("the real VoiceML Device accepts a replacement token after expiry", async () => {
-    const {Device} = await realSDK();
+    const {Device} = await loadVoiceML();
     const transport = Object.assign(new Endpoint(), {
         identity: "odoo-test",
         register: async () => {
@@ -392,7 +389,7 @@ test("with a registered device the Call button dials from the browser", async ()
     onRpc("has_group", () => true);
     await mountPartner();
     const phone = await mountRegistered();
-    await contains(".o_field_phone .o_phone_form_link:contains(Call)").click();
+    await contains(".o_field_phone_voiceml").click();
     await waitFor(REMOTE);
     expect(phone.state.remote).toBe(DESTINATION);
     phone.session.answered();
@@ -402,7 +399,7 @@ test("with a registered device the Call button dials from the browser", async ()
 });
 
 test("without a token the Call button falls back to click-to-call", async () => {
-    mockPhone({token: false, own_phone: true});
+    mockPhone({token: false});
     onRpc("has_group", () => true);
     onRpc("voiceml.call", "action_click_to_call", ({args}) => {
         expect.step(`callback:${args[0]}`);
@@ -415,8 +412,8 @@ test("without a token the Call button falls back to click-to-call", async () => 
     await until(() => phone.state.status === "unconfigured");
     await waitFor(`${MENU} .text-muted.small`);
     expect(created).toHaveLength(0);
-    await contains(".o_field_phone .o_phone_form_link:contains(Call)").click();
-    await expect.waitForSteps(["registration", `callback:${DESTINATION}`]);
+    await contains(".o_field_phone_voiceml").click();
+    expect.verifySteps(["registration", `callback:${DESTINATION}`]);
 });
 
 test("a provider whose SDK is not installed has no browser phone", async () => {
@@ -475,7 +472,7 @@ test("a call Odoo refuses says why once, places no callback and leaves the phone
     // What was typed is still there to correct
     expect(phone.state.entry).toBe(DESTINATION);
     // A record's Call button: the refusal is the answer, and no callback follows
-    await contains(".o_field_phone .o_phone_form_link:contains(Call)").click();
+    await contains(".o_field_phone_voiceml").click();
     await waitFor(SHOWN);
     expect(".modal").toHaveCount(1);
     await contains(".modal button:contains(Close)").click();
@@ -485,7 +482,7 @@ test("a call Odoo refuses says why once, places no callback and leaves the phone
     expect.verifyErrors([REFUSAL, REFUSAL]);
     expect.verifySteps(["refused", "refused"]);
     refused = false;
-    await contains(".o_field_phone .o_phone_form_link:contains(Call)").click();
+    await contains(".o_field_phone_voiceml").click();
     await waitFor(REMOTE);
     expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
 });
@@ -500,14 +497,14 @@ test("a call the device cannot start from a Call button is told once, with no ca
     phone.device.connect = async () => {
         throw new Error("no microphone");
     };
-    await contains(".o_field_phone .o_phone_form_link:contains(Call)").click();
+    await contains(".o_field_phone_voiceml").click();
     await until(() => notifications.shown === 1 && !phone.dialing);
     expect(phone.session).toBe(null);
     await animationFrame();
     expect(".modal").toHaveCount(0);
     expect.verifySteps([`ticket:${DESTINATION}:false`, "notify:warning"]);
     phone.device.connect = connect;
-    await contains(".o_field_phone .o_phone_form_link:contains(Call)").click();
+    await contains(".o_field_phone_voiceml").click();
     await waitFor(REMOTE);
     expect(notifications.shown).toBe(1);
     expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
@@ -800,7 +797,7 @@ test("the panel hangs below its icon, whole", async () => {
 
 test("the phone icon is registered only for a user with a token", async () => {
     mockPhone();
-    await makeTestApp();
+    await makeMockEnv();
     await waitUntil(() => registry.category("systray").contains(SYSTRAY));
     expect(registry.category("systray").contains(SYSTRAY)).toBe(true);
     expect.verifySteps(["registration"]);
@@ -808,7 +805,7 @@ test("the phone icon is registered only for a user with a token", async () => {
 
 test("a user without a token gets no phone icon", async () => {
     mockPhone({token: false});
-    const {env} = await makeTestApp();
+    const env = await makeMockEnv();
     await env.services.voiceml_webphone.getRegistration();
     expect(registry.category("systray").contains(SYSTRAY)).toBe(false);
     expect.verifySteps(["registration"]);
@@ -817,7 +814,7 @@ test("a user without a token gets no phone icon", async () => {
 test("a portal user is never asked for a registration", async () => {
     mockPhone();
     patchWithCleanup(user, {isInternalUser: false});
-    const {env} = await makeTestApp();
+    const env = await makeMockEnv();
     expect(await env.services.voiceml_webphone.getRegistration()).toBe(false);
     expect(registry.category("systray").contains(SYSTRAY)).toBe(false);
     expect.verifySteps([]);
@@ -891,7 +888,7 @@ test("the dial field finds contacts by name, Enter dials, favorites have a tab",
 });
 
 const FIELD = `${MENU} input[aria-label='Name or number to call']`;
-const BACKSPACE = `${MENU} .o_voiceml_keypad button:has(.oi[data-icon='arrow_back'])`;
+const BACKSPACE = `${MENU} .o_voiceml_keypad button:has(.fa-long-arrow-left)`;
 const TESS = {id: 2, display_name: "Tess Other", phone_sanitized: CALLER};
 const TEST = {id: 1, display_name: "Test Contact", phone_sanitized: DESTINATION};
 const extension = (id, name) => ({
@@ -1110,9 +1107,7 @@ test("the ringer can be muted, and stays muted for the next device", async () =>
     expect(created[0].ringer).toBe(true);
     await contains(`${MENU} button[title='Mute the ringer']`).click();
     expect(created[0].ringer).toBe(false);
-    expect(
-        `${MENU} button[title='Mute the ringer'] .oi[data-icon='notifications_off']`
-    ).toHaveCount(1);
+    expect(`${MENU} button[title='Mute the ringer'] .fa-bell-slash`).toHaveCount(1);
     created[0].emit("error", {code: 31202});
     await contains(`${MENU} .alert-danger button`).click();
     await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
@@ -2627,7 +2622,7 @@ const PRACTICE = `${MENU} .o_voiceml_practice`;
 test("practice works without a browser phone, and reaches nobody", async () => {
     mockPhone({token: false, practice: true});
     onRpc("voiceml.call", "action_browser_transfer", () => expect.step("transfer"));
-    const {env} = await makeTestApp();
+    const env = await makeMockEnv();
     await env.services.voiceml_webphone.getRegistration();
     // The icon shows for practice even where the company has no phone
     await waitUntil(() => registry.category("systray").contains(SYSTRAY));
@@ -2923,7 +2918,7 @@ test("a Picture-in-Picture window answered after the phone is destroyed is close
     await activeCall(phone);
     await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
     await until(() => requested === 1);
-    destroyApp();
+    destroy(phone);
     answer(pipWindow);
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(pipWindow.closed).toBe(1);
@@ -2975,15 +2970,70 @@ test("a valid Picture-in-Picture window closes when the phone is destroyed", asy
     await activeCall(phone);
     await contains(`${MENU} button[title='Shrink to a mini phone']`).click();
     await until(() => Boolean(pipWindow.document.querySelector(MINI)));
-    destroyApp();
+    destroy(phone);
     expect(pipWindow.closed).toBe(1);
     expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
 });
 
 // Tabs: one holds the phone, the others follow
 
+/**
+ * Web Locks as the browser grants them: one holder, a queue, and steal. A tab
+ * hears in its own time that its lock was stolen: with `moving`, only when the
+ * test calls `moving.lost()`, and until then two tabs take themselves for the
+ * holder.
+ */
+function fakeLocks(moving = null) {
+    const waiting = [];
+    let held = null;
+    function grant() {
+        if (held || !waiting.length) {
+            return;
+        }
+        const entry = (held = waiting.shift());
+        Promise.resolve(entry.callback()).then((value) => {
+            if (held === entry) {
+                held = null;
+                entry.resolve(value);
+                grant();
+            }
+        });
+    }
+    return {
+        request(name, options, callback) {
+            if (options.ifAvailable && held) {
+                return Promise.resolve(callback(null));
+            }
+            return new Promise((resolve, reject) => {
+                const entry = {callback: () => callback({name}), resolve, reject};
+                options.signal?.addEventListener("abort", () => {
+                    const index = waiting.indexOf(entry);
+                    if (index >= 0) {
+                        waiting.splice(index, 1);
+                        reject(new DOMException("aborted", "AbortError"));
+                    }
+                });
+                if (options.steal && held) {
+                    const stolen = held;
+                    held = null;
+                    const lost = () =>
+                        stolen.reject(new DOMException("stolen", "AbortError"));
+                    if (moving) {
+                        moving.lost = lost;
+                    } else {
+                        lost();
+                    }
+                }
+                waiting[options.steal ? "unshift" : "push"](entry);
+                grant();
+            });
+        },
+    };
+}
+
 test("one tab holds the phone; another shows its call and controls it", async () => {
     mockPhone();
+    patchWithCleanup(navigator, {locks: fakeLocks()});
     const first = await mountWithCleanup(Webphone);
     await until(() => first.state.status === "registered");
     const second = await mountWithCleanup(Webphone);
@@ -3039,6 +3089,7 @@ test("one tab holds the phone; another shows its call and controls it", async ()
 
 test("a call that rings in the tab with the phone is answered from another", async () => {
     mockPhone();
+    patchWithCleanup(navigator, {locks: fakeLocks()});
     const first = await mountWithCleanup(Webphone);
     await until(() => first.state.status === "registered");
     const second = await mountWithCleanup(Webphone);
@@ -3069,6 +3120,7 @@ const COMMANDS = [
 
 test("a command is for the phone its tab shows, and no other tab carries it out", async () => {
     mockPhone();
+    patchWithCleanup(navigator, {locks: fakeLocks()});
     const first = await mountWithCleanup(Webphone);
     await until(() => first.state.status === "registered");
     const second = await mountWithCleanup(Webphone);
@@ -3097,7 +3149,8 @@ test("while the phone moves, a command is carried out once, by the tab it is for
         expect.step(`end held:${args[0]}`);
         return true;
     });
-    const moving = mockMovingLocks();
+    const moving = {};
+    patchWithCleanup(navigator, {locks: fakeLocks(moving)});
     const first = await mountWithCleanup(Webphone);
     await until(() => first.state.status === "registered");
     const second = await mountWithCleanup(Webphone);
@@ -3150,6 +3203,7 @@ async function twoTabsWithCall() {
         expect.step(`resume:${args[0]}`);
         return {ticket: RESUME};
     });
+    patchWithCleanup(navigator, {locks: fakeLocks()});
     const first = await mountWithCleanup(Webphone);
     await until(() => first.state.status === "registered");
     const second = await mountWithCleanup(Webphone);
@@ -3198,6 +3252,7 @@ test("an idle-takeover request cannot steal the lock from a held SDK line", asyn
 test("an idle takeover still shows a caller held since the page loaded", async () => {
     const held = {id: 7, remote: CALLER};
     mockPhone();
+    patchWithCleanup(navigator, {locks: fakeLocks()});
     const first = await mountWithCleanup(Webphone);
     await until(() => first.state.status === "registered");
     const second = await mountWithCleanup(Webphone);
@@ -4151,9 +4206,8 @@ test("the queue list is read again after the bus reconnects", async () => {
     });
     const phone = await mountRegistered();
     const before = reads;
-    // Notices sent while the bus was down are lost: Odoo's bus says so. The
-    // service wraps the bus plugin, whose own event bus carries worker events
-    phone.bus.bus.trigger("BUS:RECONNECT");
+    // Notices sent while the bus was down are lost: Odoo's bus says so
+    phone.bus.trigger("BUS:RECONNECT");
     await until(() => reads > before);
 });
 

@@ -10,10 +10,10 @@ It connects self-hosted Odoo 19 and 20 Community to VoiceTel or Twilio over Twil
 
 > **Trademark notice:** VoiceML/TwiML connector is an independent product by VoiceTel. Twilio is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.
 
-Branches: [`20.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) for Odoo 20 and [`19.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) for Odoo 19.
+Branches: [`19.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) for Odoo 19 and [`20.0`](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) for Odoo 20.
 
-[![Odoo 20.0](https://img.shields.io/badge/Odoo-20.0%20Community-875A7B)](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0)
-[![Odoo 19.0](https://img.shields.io/badge/also%20for-Odoo%2019.0-lightgrey)](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0)
+[![Odoo 19.0](https://img.shields.io/badge/Odoo-19.0%20Community-875A7B)](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0)
+[![Odoo 20.0](https://img.shields.io/badge/also%20for-Odoo%2020.0-lightgrey)](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0)
 ![License](https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-green)
 ![Providers](https://img.shields.io/badge/providers-VoiceTel%20%7C%20Twilio-blue)
 [![Odoo Apps Store](https://img.shields.io/badge/Odoo%20Apps%20Store-3%20apps-875A7B)](https://apps.odoo.com/apps/modules/browse?author=VoiceTel%20Communications)
@@ -59,7 +59,7 @@ Signed webhooks carry routing and call events to Odoo (signature checked first, 
 | Inbound routing | Users, ring groups, queues, spoken menus, apps or AI agents; screening and voicemail | [Call routing](docs/call-routing.md) |
 | Business hours | Weekly schedules and holidays; closed message or voicemail outside them | [Configuration](docs/configuration.md#4-numbers) |
 | Browser phone | RTC SDK in Odoo: hold, transfers, conferencing, parking, queue pickup, colleagues, video with VoiceTel, practice, mini phone | [Browser phone](docs/browser-phone.md) |
-| Click-to-call | Odoo's Call buttons dial from the browser phone or ring the user's phone first | [User guide](docs/user-guide.md) |
+| Click-to-call | Call buttons dial from the browser or ring the user's phone first | [User guide](docs/user-guide.md) |
 | Call log | `voiceml.call` history, chatter notes, recordings, voicemail, prices | [User guide](docs/user-guide.md) |
 | Call analysis | Optional voicemail transcription and recorded-call summaries via model API | [Configuration](docs/configuration.md#11-recorded-call-analysis) |
 | SMS & MMS | Composer, mass SMS, delivery receipts, picture messages, panel conversations | [SMS](docs/sms.md) |

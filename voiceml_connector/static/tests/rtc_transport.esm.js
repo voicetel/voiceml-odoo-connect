@@ -10,17 +10,6 @@ import {loadVoiceML} from "@voiceml_connector/webphone/sdk.esm";
 
 let calls = 0;
 
-/**
- * The bundle, once per page. Odoo's test runner removes the global it sets
- * after each test, while the browser does not run the script again.
- */
-export async function realSDK() {
-    const page = document.documentElement;
-    globalThis.VoiceML ??= page.voicemlSDK;
-    page.voicemlSDK = await loadVoiceML();
-    return page.voicemlSDK;
-}
-
 /** A token the SDK can read. It is not signed: nothing here verifies it. */
 export function contractToken({identity = "odoo_test_1_2", lifetime = 3600} = {}) {
     const part = (value) => btoa(JSON.stringify(value)).replace(/[=]+$/, "");
@@ -166,7 +155,7 @@ export const SIP_CAPABILITIES = {
  * contract transport. `transports` lists them, one per device.
  */
 export async function contractSDK(capabilities = SIP_CAPABILITIES) {
-    const VoiceML = await realSDK();
+    const VoiceML = await loadVoiceML();
     const {ContractTransport} = makeClasses(VoiceML);
     const transports = [];
     const devices = [];

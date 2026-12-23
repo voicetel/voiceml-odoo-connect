@@ -1,12 +1,4 @@
-import {
-    Component,
-    onMounted,
-    onWillStart,
-    onWillUnmount,
-    proxy,
-    t,
-    useProps,
-} from "@odoo/owl";
+import {Component, onMounted, onWillStart, onWillUnmount, useState} from "@odoo/owl";
 import {_t} from "@web/core/l10n/translation";
 import {browser} from "@web/core/browser/browser";
 import {useService} from "@web/core/utils/hooks";
@@ -94,18 +86,18 @@ export async function applyAudioChoices(device) {
  */
 export class AudioSettings extends Component {
     static template = "voiceml_connector.AudioSettings";
-    props = useProps({
-        device: t.any().optional(),
-        status: t.string(),
-        inCall: t.boolean(),
-        onReconnect: t.function(),
+    static props = {
+        device: {optional: true},
+        status: String,
+        inCall: Boolean,
+        onReconnect: Function,
         // A sound the device's SDK plays on its speakers as their test
-        testSound: t.string().optional(),
-    });
+        testSound: {type: String, optional: true},
+    };
 
     setup() {
         this.notification = useService("notification");
-        this.state = proxy({
+        this.state = useState({
             inputs: [],
             outputs: [],
             named: true,

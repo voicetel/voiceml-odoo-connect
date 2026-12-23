@@ -2,7 +2,6 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError
-from odoo.fields import Domain
 from odoo.tools import SQL
 
 # set by the connector alone: they make an attachment an SMS media snapshot
@@ -19,31 +18,23 @@ class IrAttachment(models.Model):
         "VoiceML Detached At", index="btree_not_null", readonly=True, copy=False
     )
 
-    @api.model
-    def _access_domain(self, operation):
-        domain = super()._access_domain(operation)
-        if operation in ("write", "unlink") and not self.env.is_system():
-            # The provider fetches a snapshot under a signed URL that covers its
-            # identifiers, not its content. Detached from its SMS it has no record
-            # left to take its rights from, and Odoo then lets its creator, the
-            # sender, change or delete it.
-            domain &= Domain("voiceml_sms_uuid", "=", False)
-        return domain
-
-    def _make_access_error_message(self, operation, domain):
-        if (
-            operation in ("write", "unlink")
-            and not self.env.is_system()
-            and self.sudo()
-            .with_context(prefetch_fields=False)
-            .filtered("voiceml_sms_uuid")
-        ):
-            return AccessError(
-                self.env._(
-                    "The media of a picture message cannot be changed or deleted."
-                )
-            )
-        return super()._make_access_error_message(operation, domain)
+    def _check_access(self, operation):
+        result = super()._check_access(operation)
+        if operation not in ("write", "unlink") or self.env.is_system():
+            return result
+        # The provider fetches a snapshot under a signed URL that covers its
+        # identifiers, not its content. Detached from its SMS it has no record
+        # left to take its rights from, and Odoo then lets its creator, the
+        # sender, change or delete it.
+        marked = self.sudo().with_context(prefetch_fields=False)
+        snapshots = self.browse(marked.filtered("voiceml_sms_uuid")._ids)
+        if not snapshots:
+            return result
+        if result:
+            return result[0] | snapshots, result[1]
+        return snapshots, lambda: AccessError(
+            self.env._("The media of a picture message cannot be changed or deleted.")
+        )
 
     def _voiceml_check_snapshot_values(self, vals_list):
         if not self.env.is_system() and any(
