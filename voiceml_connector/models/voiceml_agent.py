@@ -289,7 +289,18 @@ class VoiceMLAgent(models.Model):
 
     @api.model
     def _voiceml_start_recording_after_commit(self, call_id, agent_id, url):
-        """Start the reserved recording without holding the call's row lock."""
+        """Start the reserved recording without holding the call's row lock.
+
+        It runs inside the commit of a start the relay was already granted:
+        nothing may escape, or the relay is told the start failed.
+        """
+        try:
+            self._voiceml_start_reserved_recording(call_id, agent_id, url)
+        except Exception:  # noqa: BLE001 - a granted start stays granted
+            _logger.exception("Recording of agent call %s not started", call_id)
+
+    @api.model
+    def _voiceml_start_reserved_recording(self, call_id, agent_id, url):
         call = self.env["voiceml.call"].browse(call_id)
         agent = self.env["voiceml.agent"].browse(agent_id)
         if (
