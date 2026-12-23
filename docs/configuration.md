@@ -191,6 +191,8 @@ dials a user, dials a number, opens another menu or hangs up. Build menus under
 
 - Each key (`0`-`9`, `*`, `#`) can be used once in a menu ("Each key can be used only
   once in a menu.").
+- In a one-digit **Gather** prompt, `#` is selectable as an option; the terminator is
+  disabled for that prompt.
 - A user and a submenu chosen in an option must belong to the menu's company.
 - **Gather Timeout** is how many seconds the menu waits for a key: 1 to 30, default 5.
 - A caller who presses an unknown key hears the **Invalid Message**, then the menu
@@ -201,12 +203,12 @@ dials a user, dials a number, opens another menu or hangs up. Build menus under
 - An option whose submenu can no longer be used (it belongs to another company) answers
   "Sorry, this option is not available."
 
-### Records from calls
+### Records from Calls and SMS
 
-**Create a Record From Calls** creates a record of the number's Target Model for each
-call to it, whatever the destination (user, app, agent, ring group, menu or queue): an
-unknown caller becomes a contact, and the record is linked to both the contact and the
-call. The **Create Record** button on a call does the same on demand.
+**Create a Record From Calls** requires the number's **Target Model**. It creates a
+record for each call to it, whatever the destination (user, app, agent, ring group, menu
+or queue): an unknown caller becomes a contact, and the record is linked to both the
+contact and the call. The **Create Record** button on a call does the same on demand.
 
 A number with no destination answers "Sorry, this number cannot take calls right now."
 and hangs up.
@@ -455,8 +457,9 @@ agents, **Max Size** (1 to 5000), **Wait Timeout** in seconds (5 to 600), an opt
 **Fallback User**, and an active switch. A number's **Queue** destination routes its
 inbound calls to that queue; it remains one destination only, like user, ring group,
 menu, app and agent. The provider queue is created on first use, and capacity edits are
-applied on the next enqueue. No additional browser-phone setting is needed. See
-[Inbound queues](browser-phone.md#inbound-queues).
+applied on the next enqueue. No additional browser-phone setting is needed. Queue
+company is fixed at creation; to use another company, create a new queue rather than
+moving an existing one. See [Inbound queues](browser-phone.md#inbound-queues).
 
 ### Call parking
 

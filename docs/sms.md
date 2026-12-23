@@ -41,7 +41,8 @@ An explicit choice is never replaced. If the chosen number cannot send for the s
 company (it belongs to another company, or has been marked ignored since), the message
 fails with "The number chosen in Send From cannot send for this company; choose one of
 the company's own numbers that is not ignored." It is not sent from the default number
-instead.
+instead. A deleted chosen sender fails the message; an ignored or otherwise unusable
+default counts as no usable sender rather than being silently substituted.
 
 With no sender at all, or a base URL that is not `https`, the message fails with "Choose
 a Default SMS Number and use an https base URL."
