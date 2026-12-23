@@ -2353,8 +2353,6 @@ class TestPhoneCalls(VoiceMLHttpCase):
     def _extension(
         self, username="101", user=None, domain_name="sip.example.com", company=None
     ):
-        if PROVIDER != "voiceml":
-            self.skipTest("SIP extensions require VoiceML")
         company = company or self.env.company
         domain = (
             self.env["voiceml.sip.domain"]

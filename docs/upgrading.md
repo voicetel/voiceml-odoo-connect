@@ -283,3 +283,16 @@ provider), the field names, the menus, the groups and all data are unchanged. An
 or import template that names a company field by its label needs the new one: **Voice
 Provider Account SID** (shown as **Account SID** in the settings) and **Send SMS via the
 Voice Provider**.
+
+### Upgrading to 19.0.2.47.0
+
+No migration and nothing to do after the upgrade. SIP extensions are now rung, called
+and logged on Twilio as they are with VoiceTel: a user's preferred extension rings with
+their phone and browser, the browser phone calls extensions, and a domain with **Route
+Calls to Odoo** routes a desk phone's own calls through Odoo and logs them.
+
+Twilio does not say which extensions are registered, so on Twilio Odoo takes a call from
+an extension only into a domain without an IP access list for calls: Twilio has then
+authenticated the caller with the credential of the extension it names. A call into a
+domain with such a list is refused. With VoiceTel nothing changes: the extension must be
+registered.
