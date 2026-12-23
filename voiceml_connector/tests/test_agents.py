@@ -1478,6 +1478,28 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
             self.result(call), ("Caller: one\nCaller: two", "Full summary", "hangup")
         )
 
+    def test_failed_reconnect_does_not_replace_the_checkpoint(self):
+        call = self.agent_call(status="in-progress")
+        self.start(FIRST, provider=PROVIDER_SESSION)
+        self.finish(
+            FIRST,
+            "Caller: one",
+            "Previous summary",
+            "disconnected",
+            provider=PROVIDER_SESSION,
+        )
+        self.start(SECOND, provider=PROVIDER_SESSION, reconnect=True)
+        self.finish(
+            SECOND,
+            "",
+            "",
+            "disconnected",
+            provider=PROVIDER_SESSION,
+        )
+        self.assertEqual(
+            self.result(call), ("Caller: one", "Previous summary", "disconnected")
+        )
+
     def test_relay_state_checkpoint_is_returned_on_reconnect(self):
         call = self.agent_call(status="in-progress")
         self.start(FIRST, provider=PROVIDER_SESSION)
