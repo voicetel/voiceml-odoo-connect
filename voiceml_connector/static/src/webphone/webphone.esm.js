@@ -320,7 +320,8 @@ export class Webphone extends Component {
         this.onHeldChanged = () => this.refreshHeld();
         this.onParkedChanged = () => this.refreshParked();
         this.onQueueChanged = () => this.refreshQueues();
-        useBus(this.bus, "reconnect", this.onQueueChanged);
+        // Odoo's bus says BUS:RECONNECT after an outage: notices may have been missed
+        useBus(this.bus, "BUS:RECONNECT", this.onQueueChanged);
         // One clock for the visible list, measured from the server's snapshot.
         // A background tab can skip ticks, and the client clock may be skewed.
         useEffect(
