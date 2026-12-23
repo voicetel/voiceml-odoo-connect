@@ -48,7 +48,7 @@ from websockets.http11 import Request, Response
 from .config import Config, log, split_bind
 from .handshake_limits import HandshakeLimits, source_address
 from .odoo import Odoo, OdooError
-from .session import Session
+from .session import Session, SessionRegistry
 
 PATH = re.compile(r"^/ws/([1-9][0-9]{0,8})$")
 SIGNATURE = re.compile(r"^[A-Za-z0-9+/]{27}=$")  # Base64 of an HMAC-SHA1
@@ -128,6 +128,7 @@ class Relay:
         llm_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.config, self.odoo, self.llm_transport = config, odoo, llm_transport
+        self.sessions = SessionRegistry()
         self.live = 0  # sessions being served, for the cap
         self.finalizing = 0
         self.handshakes = HandshakeLimits(config.max_sessions)
@@ -256,7 +257,12 @@ class Relay:
         self.pending.discard(connection)  # the session takes the slot over
         self.live += 1
         session = Session(
-            self.config, self.odoo, connection, company_id, self.llm_transport
+            self.config,
+            self.odoo,
+            connection,
+            company_id,
+            self.llm_transport,
+            registry=self.sessions,
         )
         try:
             try:

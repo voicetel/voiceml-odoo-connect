@@ -250,5 +250,9 @@ def test_sigterm_cancels_setup_and_drains_transcript(
     assert not (
         running.live or running.pending or running.finalizing or running.watchers
     )
-    (finished,) = fake_odoo.named("voiceml_relay_finish")
-    assert finished["summary"] == "" and "hello" in finished["transcript"]
+    finished = fake_odoo.named("voiceml_relay_finish")
+    assert len(finished) == 2
+    drained = next(item for item in finished if "hello" in item["transcript"])
+    assert drained["summary"] == ""
+    released = next(item for item in finished if not item["transcript"])
+    assert released["summary"] == "" and released["outcome"] == "error"

@@ -244,6 +244,7 @@ Odoo logs the call with the agent, then answers:
       language="en-US"
       welcomeGreeting="Hello, you are speaking with an AI assistant. How can I help you?"
       dtmfDetection="true"
+      applicationReconnect="true"
     />
   </Connect>
 </Response>
@@ -251,10 +252,12 @@ Odoo logs the call with the agent, then answers:
 
 `voice` is added when the agent has one. `url` and `dtmfDetection` are always sent;
 every other attribute is sent only when the [provider profile](provider-profiles.md)
-allows it. `interruptible` and `speechTimeout` are sent when `relay_attributes` honours
-them; `ttsProvider` and `transcriptionProvider` are sent only with Twilio's `per_call`
-profile. If the agent is archived, the company has no Relay URL, or the call cannot be
-logged, the caller hears "Sorry, this call cannot be connected."
+allows it. `applicationReconnect="true"` asks the provider to reconnect a dropped
+ConversationRelay socket within the same call. `interruptible` and `speechTimeout` are
+sent when `relay_attributes` honours them; `ttsProvider` and `transcriptionProvider` are
+sent only with Twilio's `per_call` profile. If the agent is archived, the company has no
+Relay URL, or the call cannot be logged, the caller hears "Sorry, this call cannot be
+connected."
 
 What happens during the session is described in [AI voice agents](ai-agents.md).
 

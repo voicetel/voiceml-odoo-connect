@@ -8,7 +8,8 @@
       "language",
       "welcomeGreeting",
       "interruptible",
-      "speechTimeout"
+      "speechTimeout",
+      "applicationReconnect"
     ],
     "provider_attributes": "account",
     "send_digits": true,
