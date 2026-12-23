@@ -76,14 +76,20 @@ An extension can be called from the browser panel, with VoiceTel and with Twilio
 user's preferred extension also rings with their browser and phone. **Route Calls to
 Odoo** on a domain sets its Voice URL and status callback to signed Odoo URLs. An
 extension with an assigned user can then place calls through Odoo; the outbound call is
-logged with that user and the destination contact. Unknown or unassigned callers are
-refused, and so is a caller Odoo cannot be sure of:
+logged with that user and the destination contact.
+
+The domain is the one the provider says the call arrived on (`SipDomainSid`), not the
+host in the caller's `From`, which the device writes. Of `From` Odoo reads only the
+user, and it must name one extension of that domain's credential lists for calls.
+Refused are unknown and unassigned callers, a call that names no domain of the company,
+a user name found in two of the domain's lists, and a caller Odoo cannot be sure of:
 
 - With VoiceTel, an extension that is not registered.
 - With Twilio, which does not say which extensions are registered, any call into a
-  domain that has an IP access list for calls. Without one, Twilio has authenticated the
-  caller with the credential of the extension it names; an IP access list lets in
-  devices that name any extension.
+  domain that has an IP access list for calls. Odoo asks Twilio at each call, not its
+  own copy, which may be older, and refuses the call when Twilio cannot answer. Without
+  such a list, Twilio has authenticated the caller with the credential of the extension
+  it names; an IP access list lets in devices that name any extension.
 
 ## Domains
 
