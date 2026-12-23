@@ -11,7 +11,7 @@ from packaging.version import Version
 
 from odoo.exceptions import UserError
 from odoo.tests import Form, new_test_user, tagged
-from odoo.tools.misc import file_path
+from odoo.tools import file_path
 
 from odoo.addons.sms.tools.sms_api import SmsApi
 
@@ -105,7 +105,7 @@ class TestSms(VoiceMLHttpCase):
     ):
         data = {
             "name": name,
-            "datas": base64.b64encode(content),
+            "raw": content,
             "mimetype": mimetype,
             "res_model": "res.partner",
             "res_id": self.partner.id,
@@ -497,7 +497,7 @@ class TestSms(VoiceMLHttpCase):
         self.assertEqual(
             set(attachments.mapped("mimetype")), {"image/jpeg", "application/pdf"}
         )
-        self.assertEqual(set(attachments.mapped("raw")), {b"jpeg", b"pdf"})
+        self.assertEqual({item.raw.content for item in attachments}, {b"jpeg", b"pdf"})
         self.assertEqual(set(attachments.mapped("res_model")), {"res.partner"})
         self.assertEqual(set(attachments.mapped("res_id")), {self.partner.id})
         self.assertIn("Hi &lt;script&gt;", message.body)
@@ -532,7 +532,7 @@ class TestSms(VoiceMLHttpCase):
             .create(
                 {
                     "name": "foreign.txt",
-                    "datas": base64.b64encode(b"foreign"),
+                    "raw": b"foreign",
                     "mimetype": "text/plain",
                     "res_model": "voiceml.call",
                     "res_id": foreign_call.id,
@@ -742,7 +742,7 @@ class TestSms(VoiceMLHttpCase):
                 self.assertEqual(
                     target.name, f"SMS from {CUSTOMER}" if configured else CUSTOMER
                 )
-                self.assertEqual(inbound.attachment_ids.raw, b"image")
+                self.assertEqual(inbound.attachment_ids.raw.content, b"image")
                 self.assertEqual(inbound.attachment_ids.res_id, target.id)
         self.assertEqual(self.partner.message_ids, before)
 
@@ -946,7 +946,7 @@ class TestSms(VoiceMLHttpCase):
                     "message_id": f"<voiceml-legacy-{number}@example.com>",
                 }
             )
-        path = file_path("voiceml_connector/migrations/19.0.2.35.0/pre-migrate.py")
+        path = file_path("voiceml_connector/migrations/20.0.2.37.0/pre-sms-partners.py")
         spec = importlib.util.spec_from_file_location("voiceml_pre_2_35", path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -975,7 +975,7 @@ class TestSms(VoiceMLHttpCase):
         self.assertEqual(len(snapshot), 1)
         self.assertNotEqual(snapshot, attachment)
         self.assertEqual(snapshot.name, "photo.jpg")
-        self.assertEqual(snapshot.raw, b"image")
+        self.assertEqual(snapshot.raw.content, b"image")
         self.assertEqual(snapshot.res_model, "sms.sms")
         self.assertEqual(snapshot.res_id, sms.id)
         self.assertEqual(snapshot.voiceml_sms_uuid, sms.uuid)
@@ -984,7 +984,7 @@ class TestSms(VoiceMLHttpCase):
         copy = sms.mail_message_id.attachment_ids
         self.assertEqual(len(copy), 1)
         self.assertEqual(copy.name, "photo.jpg")
-        self.assertEqual(copy.raw, b"image")
+        self.assertEqual(copy.raw.content, b"image")
         self.assertEqual(copy.mimetype, "image/jpeg")
         self.assertEqual(
             (copy.res_model, copy.res_id), ("res.partner", self.partner.id)
@@ -1000,7 +1000,7 @@ class TestSms(VoiceMLHttpCase):
         # The queued snapshot, not the sender's mutable upload, is delivered.
         attachment.write(
             {
-                "datas": base64.b64encode(b"changed"),
+                "raw": b"changed",
                 "mimetype": "text/plain",
             }
         )
@@ -1207,7 +1207,7 @@ class TestSms(VoiceMLHttpCase):
             .create(
                 {
                     "name": "far.jpg",
-                    "datas": base64.b64encode(b"far-image"),
+                    "raw": b"far-image",
                     "mimetype": "image/jpeg",
                     "res_model": "res.partner",
                     "res_id": far_partner.id,
@@ -1373,7 +1373,7 @@ class TestSms(VoiceMLHttpCase):
         )
         sms = self.latest_sms()
         self.assertEqual(sms.state, "outgoing")
-        self.assertEqual(sms.voiceml_attachment_ids.mapped("raw"), [b"panel-image"])
+        self.assertEqual(sms.voiceml_attachment_ids.raw.content, b"panel-image")
 
         forms = []
 
@@ -1479,17 +1479,18 @@ class TestSms(VoiceMLHttpCase):
         return sms, snapshot
 
     def test_sms_garbage_collection_detaches_mms_snapshot(self):
-        """The sms module deletes sent rows in SQL, without unlink()."""
+        """The daily vacuum deletes the rows marked for it once they are sent."""
         sms, snapshot = self.queued_mms(self.texter("vml_mms_gc"), "gc.jpg")
         url = self.company._voiceml_mms_media_url(sms.uuid, snapshot.id, ttl=7200)
         path = url.replace(BASE_URL, "")
-        sms.to_delete = True
-        self.env.flush_all()
-        self.assertTrue(
-            getattr(type(sms)._gc_device, "_autovacuum", False),
-            "the daily vacuum only runs methods that are marked for it",
-        )
-        self.env["sms.sms"]._gc_device()
+        # accepted by the provider: marked, and kept until it is delivered
+        sms.write({"state": "pending", "to_delete": True})
+        self.env["sms.sms"]._gc_old_sms()
+        self.assertTrue(sms.exists())
+        self.assertEqual((snapshot.res_model, snapshot.res_id), ("sms.sms", sms.id))
+        self.assertFalse(snapshot.voiceml_detached_at)
+        sms.state = "sent"
+        self.env["sms.sms"]._gc_old_sms()
         self.env.invalidate_all()
         self.assertFalse(sms.exists())
         self.assertTrue(snapshot.exists(), "the provider may still fetch it")
@@ -1505,7 +1506,7 @@ class TestSms(VoiceMLHttpCase):
             self.assertEqual(self.url_open(path).status_code, 404)
 
     def test_cleanup_takes_snapshots_whose_sms_is_gone(self):
-        """A row deleted in SQL by anything else leaves no snapshot for ever."""
+        """A row deleted in SQL, past unlink(), leaves no snapshot for ever."""
         user = self.texter("vml_mms_orphan")
         sms, snapshot = self.queued_mms(user, "orphan.jpg")
         kept_sms, kept = self.queued_mms(user, "kept.jpg")
@@ -1546,13 +1547,13 @@ class TestSms(VoiceMLHttpCase):
         outsider = new_test_user(self.env, "vml_sms_none", groups="base.group_user")
         with patch.object(type(self.env["bus.bus"]), "_sendone") as told:
             self.inbound()
-        partners = [
+        users = [
             call.args[0]
             for call in told.call_args_list
             if call.args[1:] == ("voiceml_phone/sms", {})
         ]
-        self.assertIn(boss.partner_id, partners)
-        self.assertNotIn(outsider.partner_id, partners)
+        self.assertIn(boss, users)
+        self.assertNotIn(outsider, users)
 
     def test_panel_conversations(self):
         user = self.texter()
@@ -1560,7 +1561,7 @@ class TestSms(VoiceMLHttpCase):
         with patch.object(type(self.env["bus.bus"]), "_sendone") as told:
             self.inbound()
         self.assertIn(
-            (user.partner_id, "voiceml_phone/sms", {}),
+            (user, "voiceml_phone/sms", {}),
             [call.args for call in told.call_args_list],
             "every browser phone user of the company is told, not the number",
         )
@@ -1642,32 +1643,3 @@ class TestSms(VoiceMLHttpCase):
         self.assertFalse(Outsider.voiceml_phone_thread(stranger))
         with self.assertRaisesRegex(UserError, "Only VoiceML users"):
             Outsider.voiceml_phone_text(stranger, "Hello")
-
-    def test_upgrade_puts_earlier_texts_in_conversations(self):
-        self.inbound()
-        with self.mock_api(
-            lambda request: message_response(
-                {"To": CUSTOMER, "From": LINE, "Body": "x"}
-            )
-        ):
-            self.partner._message_sms("Earlier", partner_ids=self.partner.ids)
-        self.env.flush_all()
-        texts = self.partner.message_ids.filtered(lambda m: m.message_type == "sms")
-        self.assertEqual(len(texts), 2)
-        # as a database from before 19.0.2.8.0 has them
-        self.env.cr.execute(
-            "UPDATE mail_message SET voiceml_sms_number = NULL,"
-            " voiceml_sms_inbound = FALSE WHERE id IN %s",
-            [tuple(texts.ids)],
-        )
-        texts.invalidate_recordset()
-        path = file_path("voiceml_connector/migrations/19.0.2.8.0/post-migrate.py")
-        spec = importlib.util.spec_from_file_location("voiceml_post_2_8", path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.migrate(self.env.cr, "19.0.2.7.0")
-        texts.invalidate_recordset()
-        self.assertEqual(
-            sorted((m.voiceml_sms_number, m.voiceml_sms_inbound) for m in texts),
-            [(CUSTOMER, False), (CUSTOMER, True)],
-        )
