@@ -209,6 +209,10 @@ dials a user, dials a number, opens another menu or hangs up. Build menus under
 record for each call to it, whatever the destination (user, app, agent, ring group, menu
 or queue): an unknown caller becomes a contact, and the record is linked to both the
 contact and the call. The **Create Record** button on a call does the same on demand.
+When the target model has a responsible user (`user_id`, the salesperson of a lead) and
+**Default Values** does not set it, a record made for a call or a text message belongs
+to the number's **Ring User**, or to nobody when it has none; it never belongs to the
+technical user that created it.
 
 A number with no destination answers "Sorry, this number cannot take calls right now."
 and hangs up.

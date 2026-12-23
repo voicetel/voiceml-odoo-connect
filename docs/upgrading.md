@@ -422,3 +422,16 @@ No migration. Upgrade the relay together with Odoo; either can go first.
   more than 32 levels deep are refused.
 - A failure while starting an agent call's recording no longer makes the relay's start
   fail after Odoo had granted it.
+
+### Upgrading to 20.0.2.56.0
+
+No migration and nothing to do after the upgrade (connector 20.0.2.56.0, VoiceML CRM
+20.0.1.4.0).
+
+- A lead, or another record with a responsible user, made by **Create a Record From
+  Calls**, from an inbound text or by an agent's `create_record` no longer belongs to
+  the technical user that created it. It belongs to the number's **Ring User**, or to
+  nobody, unless **Default Values** sets `user_id`. Records made before keep their
+  owner: reassign the technical user's leads if you have any.
+- Merging leads moves their calls to the lead that is kept, and deleting a lead unlinks
+  its calls.

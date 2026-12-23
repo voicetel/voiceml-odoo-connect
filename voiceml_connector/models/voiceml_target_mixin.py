@@ -95,4 +95,29 @@ class VoiceMLTargetMixin(models.AbstractModel):
     def _voiceml_make_record(self, company, partner, name):
         """Create the target record, elevated; for webhook paths."""
         model, values = self.sudo()._voiceml_record_values(company, partner, name)
-        return model.create(values)
+        owner = (
+            self.user_id
+            if "user_id" in self._fields
+            and self._fields["user_id"].comodel_name == "res.users"
+            else None
+        )
+        return model.create(self._voiceml_owner(model, values, owner))
+
+    @api.model
+    def _voiceml_owner(self, model, values, owner=None):
+        """The values with the record's owner chosen, when the defaults do not.
+
+        A record made for a webhook or an agent is created by a technical user,
+        which a field defaulting to the current user (a lead's salesperson) would
+        otherwise take: ``owner``, or nobody.
+        """
+        field = model._fields.get("user_id")
+        if (
+            field
+            and field.type == "many2one"
+            and field.comodel_name == "res.users"
+            and not field.required
+            and "user_id" not in values
+        ):
+            values["user_id"] = owner.id if owner else False
+        return values
