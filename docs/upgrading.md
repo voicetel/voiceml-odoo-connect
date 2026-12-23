@@ -310,3 +310,20 @@ No migration and nothing to do after the upgrade. Queue fixes:
 - The browser phone reads the queues again after Odoo's live connection comes back.
 - **Duplicate** on a queue names the copy "… (copy)" instead of failing on the unique
   name.
+
+### Upgrading to 19.0.2.49.0
+
+No migration. **Security fix for calls placed from a desk phone through Odoo**, most of
+all with Twilio; upgrade from 19.0.2.47.0 or 19.0.2.48.0 soon.
+
+From 19.0.2.47.0, Odoo checked a desk phone's call against the domain named in the
+caller's own `From`, and on Twilio trusted Odoo's copy of that domain's IP access lists.
+A device let in by IP on one domain could name another domain and any extension, and be
+logged as that extension's user with their caller ID. Now:
+
+- The domain is the one the provider says the call arrived on (`SipDomainSid`); a call
+  that names no domain of the company is refused. A domain made at the provider must be
+  loaded into Odoo (**Load SIP Configuration**) before its phones' calls are taken.
+- On Twilio, Odoo asks Twilio at each call whether the domain has an IP access list for
+  calls, and refuses the call when it has one or Twilio cannot answer.
+- A user name found in two of the domain's credential lists for calls is refused.
