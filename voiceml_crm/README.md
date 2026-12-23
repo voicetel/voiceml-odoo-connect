@@ -15,6 +15,10 @@ separate provider setup. Users need access to both CRM and VoiceML.
 - Use **Create CRM Lead** on an unlinked call to create one under your normal CRM
   permissions. When a linked call ends, the lead's chatter notes that a call was logged;
   its status and duration stay on the call, under **VoiceML Calls**.
+- Merging leads moves their calls to the lead that is kept. Deleting a lead unlinks its
+  calls, so **Create CRM Lead** can link them to a new one.
+- A lead made for a call or text by **Create a Record From Calls** belongs to the
+  number's **Ring User**, or is unassigned, never to the technical user that made it.
 
 Calls placed from the browser phone are added to history when the provider reports them,
 on both providers, and their status follows the call to its end. Dialling a phone field
