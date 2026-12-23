@@ -1,5 +1,6 @@
 import {
     advanceTime,
+    animationFrame,
     describe,
     destroy,
     expect,
@@ -407,8 +408,9 @@ test("without a token the Call button falls back to click-to-call", async () => 
     await mountPartner();
     const phone = await mountWithCleanup(Webphone);
     await contains(`${MENU} > button`).click();
-    await waitFor(`${MENU} .text-muted`);
-    expect(phone.state.status).toBe("unconfigured");
+    // the panel shows muted text while loading too: wait for the status itself
+    await until(() => phone.state.status === "unconfigured");
+    await waitFor(`${MENU} .text-muted.small`);
     expect(created).toHaveLength(0);
     await contains(".o_field_phone_voiceml").click();
     expect.verifySteps(["registration", `callback:${DESTINATION}`]);
@@ -418,8 +420,9 @@ test("a provider whose SDK is not installed has no browser phone", async () => {
     mockPhone({sdk: "not-installed"});
     const phone = await mountWithCleanup(Webphone);
     await contains(`${MENU} > button`).click();
-    await waitFor(`${MENU} .text-muted`);
-    expect(phone.state.status).toBe("unconfigured");
+    // the panel shows muted text while loading too: wait for the status itself
+    await until(() => phone.state.status === "unconfigured");
+    await waitFor(`${MENU} .text-muted.small`);
     expect(created).toHaveLength(0);
     expect.verifySteps(["registration"]);
 });
@@ -497,6 +500,7 @@ test("a call the device cannot start from a Call button is told once, with no ca
     await contains(".o_field_phone_voiceml").click();
     await until(() => notifications.shown === 1 && !phone.dialing);
     expect(phone.session).toBe(null);
+    await animationFrame();
     expect(".modal").toHaveCount(0);
     expect.verifySteps([`ticket:${DESTINATION}:false`, "notify:warning"]);
     phone.device.connect = connect;
@@ -1187,6 +1191,7 @@ test("the caller card opens a known contact and creates an unknown one", async (
     ];
     call = await activeCall(phone);
     await until(() => phone.state.callerChecked);
+    await animationFrame();
     expect(`${MENU} .o_voiceml_caller button[title$='contact']`).toHaveCount(0);
     expect(`${MENU} .o_voiceml_caller:contains(Dest)`).toHaveCount(0);
     call.emit("disconnect");
@@ -1280,6 +1285,7 @@ test("a call whose SDK can hold is held in the call, without Odoo", async () => 
     const notifications = mockNotifications(phone);
     await contains(HOLD).click();
     await until(() => phone.state.onHold);
+    await animationFrame();
     expect(`${HOLD}.active`).toHaveCount(1);
     expect(HELD).toHaveCount(0);
     expect(phone.session).toBe(call);
@@ -1903,6 +1909,7 @@ test("VoiceML: hanging up a consultation brings the caller back off hold", async
     await contains(`${MENU} button[title='Hang up']`).click();
     consult.emit("disconnect");
     await until(() => phone.session === first && phone.state.onHold === false);
+    await animationFrame();
     expect(`${MENU} .o_voiceml_other_line`).toHaveCount(0);
     expect.verifySteps([
         `ticket:${DESTINATION}:false`,
@@ -2681,6 +2688,7 @@ test("a phone in a configured company can be swapped for practice and back", asy
     await contains(`${MENU} button[title='Practice with a simulated phone']`).click();
     await waitFor(`${MENU} .o_voiceml_status_dot.registered`);
     await until(() => created.length === 2);
+    await animationFrame();
     expect(PRACTICE).toHaveCount(0);
     expect.verifySteps([
         `ticket:${DESTINATION}:false`,
@@ -4064,6 +4072,7 @@ test("practice refuses to start or join a real conference", async () => {
     await phone.dialEntry();
     await until(() => phone.state.phase === "active");
     const notifications = mockNotifications(phone);
+    await animationFrame();
     expect(START_CONFERENCE).toHaveAttribute("disabled");
     expect(await phone.startConference()).toBe(false);
     phone.state.conferenceInvite = {id: CONFERENCE_ID, host: "Ada"};
@@ -4160,6 +4169,7 @@ test("an agent sees queue callers and rings their browser for the selected calle
     await contains(`${MENU} button[title='Pick up queue call 7']`).click();
     await until(() => phone.state.queues[0]?.waiting[0]?.state === "ringing");
     expect(phone.session).toBe(null);
+    await animationFrame();
     expect(`${MENU} button[title='Pick up queue call 7']`).not.toHaveAttribute(
         "disabled"
     );
