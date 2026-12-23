@@ -947,12 +947,13 @@ check read access to both the attachment and its target record.
 - **A desk phone or softphone does not ring for calls to its user.** Check that the
   extension is set as the user's preferred one (**VoiceML › Configuration › SIP ›
   Extensions**), that it is registered at the provider, and that the user is reachable.
-  With VoiceTel a preferred extension rings alongside the user's **VoiceML Phone** and
-  browser phone; with Twilio, extensions are managed but not rung.
+  A preferred extension rings alongside the user's **VoiceML Phone** and browser phone,
+  with VoiceTel and with Twilio.
 - **Calls made from an extension are not in VoiceML › Calls.** With VoiceTel, set the
   domain's **Route Calls to Odoo** so the provider sends the call to
-  `/voiceml/webhook/sip`; only then does Odoo log it. With Twilio, extension calls are
-  not routed through Odoo.
+  `/voiceml/webhook/sip`; only then does Odoo log it. Odoo hangs up on an extension
+  without a user; with VoiceTel on one that is not registered, and with Twilio on any
+  call into a domain with an IP access list for calls (see [SIP](sip.md)).
 - **Something changed at the provider does not show in Odoo.** Open **SIP › Load SIP
   Configuration**, or set **SIP Configuration** in **Settings › VoiceML** to every hour
   or every day; the job "VoiceML: load SIP configurations" then loads it. Then open

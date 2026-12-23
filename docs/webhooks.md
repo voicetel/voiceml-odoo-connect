@@ -30,7 +30,7 @@ All routes under `/voiceml/webhook/` share these rules (see
 | Route                                                               | Purpose                                                                |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `POST /voiceml/webhook/number`                                      | Voice URL of a number                                                  |
-| `POST /voiceml/webhook/sip`                                         | Voice URL of a SIP domain for calls placed by a registered extension   |
+| `POST /voiceml/webhook/sip`                                         | Voice URL of a SIP domain for calls placed by an extension             |
 | `POST /voiceml/webhook/app/<app_id>`                                | A call-flow app, called directly                                       |
 | `POST /voiceml/webhook/screen/<user_id>`                            | Call screening; the second step of a screened click-to-call            |
 | `POST /voiceml/webhook/dial/<user_id>`                              | `<Dial>` action of a call to a user                                    |

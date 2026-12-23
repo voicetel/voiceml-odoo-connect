@@ -68,8 +68,6 @@ class TestWebhooks(VoiceMLHttpCase):
         domain=None,
         credential_list=None,
     ):
-        if PROVIDER != "voiceml":
-            self.skipTest("SIP extensions require VoiceML")
         company = company or self.env.company
         if domain is None:
             domain = (
@@ -370,7 +368,31 @@ class TestWebhooks(VoiceMLHttpCase):
             From=f"sip:{unregistered.username}@sip.example.com",
             To="+15005550999",
         )
-        self.assertEqual([element.tag for element in root], ["Hangup"])
+        if PROVIDER == "voiceml":
+            # the provider says who is registered: an unregistered extension is refused
+            self.assertEqual([element.tag for element in root], ["Hangup"])
+        else:
+            # Twilio does not say; it authenticated the caller by its credentials
+            self.assertEqual([element.tag for element in root], ["Dial"])
+            # an IP access list lets in callers the provider has not authenticated
+            ip_list = (
+                self.env["voiceml.sip.ip.list"]
+                .with_context(voiceml_sync=True)
+                .create({"friendly_name": "Office"})
+            )
+            unregistered.register_domain_ids.with_context(
+                voiceml_sync=True
+            ).call_ip_list_ids = [(4, ip_list.id)]
+            root = self.call(
+                "/voiceml/webhook/sip",
+                CallSid=sid("CA", 42),
+                From=f"sip:{unregistered.username}@sip.example.com",
+                To="+15005550999",
+            )
+            self.assertEqual([element.tag for element in root], ["Hangup"])
+            self.assertFalse(
+                self.env["voiceml.call"].search([("sid", "=", sid("CA", 42))])
+            )
         unassigned = self._sip_extension("103", registered=True)
         root = self.call(
             "/voiceml/webhook/sip",
