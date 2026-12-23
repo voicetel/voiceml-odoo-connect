@@ -34,9 +34,9 @@ destination; see [Records from calls](#records-from-calls).
 
 A call into a SIP domain or from a BYOC trunk reaches Odoo only when the domain's
 **Voice URL** points at `/voiceml/webhook/sip` (set by **Route Calls to Odoo**);
-otherwise the provider asks the URL entered on the domain or trunk directly. With
-VoiceTel, calls to a user ring their preferred SIP extension alongside their phone and
-browser; with Twilio, extensions are managed but not rung. See [SIP](sip.md#domains).
+otherwise the provider asks the URL entered on the domain or trunk directly. Calls to a
+user ring their preferred SIP extension alongside their phone and browser, with VoiceTel
+and with Twilio. See [SIP](sip.md#domains).
 
 ### To a user
 

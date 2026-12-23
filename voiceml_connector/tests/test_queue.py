@@ -9,7 +9,7 @@ from odoo.exceptions import LockError, UserError, ValidationError
 from odoo.http import request as http_request
 from odoo.tests import Form, new_test_user, tagged
 
-from .common import ACCOUNT_SID, BASE_URL, PROVIDER, VoiceMLHttpCase, json_response, sid
+from .common import ACCOUNT_SID, BASE_URL, VoiceMLHttpCase, json_response, sid
 
 CALLER = "+18029886911"
 LINE = "+15005550006"
@@ -137,8 +137,6 @@ class TestQueues(VoiceMLHttpCase):
         return (user or self.user)._voiceml_phone_identity(self.company)
 
     def _extension(self, username="106", user=None):
-        if PROVIDER != "voiceml":
-            self.skipTest("SIP extensions require VoiceML")
         domain = (
             self.env["voiceml.sip.domain"]
             .with_context(voiceml_sync=True)
