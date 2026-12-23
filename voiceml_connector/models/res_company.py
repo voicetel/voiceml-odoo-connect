@@ -8,6 +8,7 @@ import time
 from datetime import timedelta
 from urllib.parse import urlsplit
 
+import psycopg2
 import voiceml
 from voiceml.webhooks import validate_request
 
@@ -425,6 +426,15 @@ class ResCompany(models.Model):
                 ):
                     raise
                 error = exc.args[0]
+            except ValidationError as exc:
+                error = exc.args[0]
+            except (psycopg2.IntegrityError, psycopg2.DataError) as exc:
+                # what the provider sent cannot be stored: the other kinds still load
+                diag = getattr(exc, "diag", None)
+                error = self.env._(
+                    "Odoo could not store what the provider sent: %s",
+                    (diag and diag.message_primary) or str(exc).splitlines()[0],
+                )
             lines |= Sync._note(self, kind, sequence, counts, error)
         # found by SID, and the trunks came after the domains
         self.env["voiceml.sip.domain"].invalidate_model(["byoc_trunk_id"])

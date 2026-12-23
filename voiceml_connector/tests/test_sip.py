@@ -513,6 +513,39 @@ class TestSipIpLists(SipCase):
         )
         self.assertEqual(address.company_id, self.company)
 
+    def test_an_address_without_a_description_is_loaded(self):
+        there = self.api.add(self.LISTS, friendly_name="PBX")
+        self.api.add(
+            f"{self.LISTS}/{there['sid']}/IpAddresses",
+            friendly_name=None,
+            ip_address="192.0.2.7",
+            cidr_prefix_length=32,
+        )
+        self.counts(added=2)
+        address = self.env["voiceml.sip.ip.list"].search([]).address_ids
+        self.assertEqual(
+            (address.friendly_name, address.ip_address), ("192.0.2.7",) * 2
+        )
+
+    @mute_logger("odoo.sql_db")
+    def test_what_odoo_cannot_store_stops_only_its_kind(self):
+        there = self.api.add(self.LISTS, friendly_name="PBX")
+        self.api.add(
+            f"{self.LISTS}/{there['sid']}/IpAddresses",
+            friendly_name="Edge",
+            ip_address="192.0.2.0",
+            cidr_prefix_length=24,
+        )
+        Lists = type(self.env["voiceml.sip.ip.list"])
+        with patch.object(
+            Lists, "_voiceml_load", side_effect=IntegrityError("null value")
+        ):
+            message = self.load()
+        self.assertIn("Odoo could not store what the provider sent", message)
+        self.assertFalse(self.env["voiceml.sip.ip.list"].search([]))
+        # the next load, with nothing in the way, brings it in
+        self.counts(added=2)
+
     def test_a_list_is_created_with_its_addresses(self):
         item = self._save(("A", "192.0.2.1", 32), ("B", "2001:db8::", 64))
         path = f"{self.LISTS}/{item.sid}"

@@ -54,6 +54,14 @@ class VoiceMLSipIpAddress(models.Model):
     ip_list_id = fields.Many2one(
         "voiceml.sip.ip.list", required=True, ondelete="cascade", index=True
     )
+
+    @api.model
+    def _voiceml_unnamed(self, item, values, name):
+        # an address made at the provider without a description: the address
+        if name == "friendly_name" and values.get("ip_address"):
+            return values["ip_address"]
+        return super()._voiceml_unnamed(item, values, name)
+
     company_id = fields.Many2one(
         related="ip_list_id.company_id",
         store=True,
