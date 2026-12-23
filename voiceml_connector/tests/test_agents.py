@@ -1,7 +1,6 @@
 import json
 from contextlib import contextmanager
 from datetime import datetime, timedelta
-from unittest import TestCase
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -474,10 +473,10 @@ class TestAgents(AgentSetup, VoiceMLCase):
             self.refused("Sync a number")
         self.number.with_context(voiceml_sync=True).ignored = False
         param = self.env["ir.config_parameter"].sudo()
-        param.set_str("web.base.url", "http://odoo.example.com")
+        param.set_param("web.base.url", "http://odoo.example.com")
         with at(12):
             self.refused("https base URL")
-        param.set_str("web.base.url", BASE_URL)
+        param.set_param("web.base.url", BASE_URL)
         self.company.voiceml_relay_url = False
         with at(12):
             self.refused("relay URL")
@@ -1580,9 +1579,7 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         with (
             self.meanwhile(call, relay_session=FIRST, relay_lease_until=until),
             self.mock_api(no_provider_call),
-            # the other session's row is committed: the plain assertion, since
-            # the test case's own rolls back to a savepoint, and that row with it
-            TestCase.assertRaisesRegex(self, UserError, "Another relay session"),
+            self.assertRaisesRegex(UserError, "Another relay session"),
         ):
             self.start(SECOND)
         call.invalidate_recordset()

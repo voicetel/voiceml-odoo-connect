@@ -13,10 +13,10 @@ github_enable_stale_action: true
 github_enforce_dev_status_compatibility: true
 include_wkhtmltopdf: false
 odoo_test_flavor: Both
-odoo_version: 20.0
+odoo_version: 19.0
 org_name: VoiceTel Communications
 org_slug: voicetel
-postgres_image: postgres:16
+postgres_image: ''
 rebel_module_groups: []
 repo_description: Odoo integration for VoiceTel VoiceML
 repo_name: voiceml-odoo

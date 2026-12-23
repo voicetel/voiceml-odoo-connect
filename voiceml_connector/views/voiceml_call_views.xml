@@ -72,7 +72,7 @@
                             name="action_listen"
                             type="object"
                             string="Listen"
-                            icon="play_arrow"
+                            icon="fa-play"
                             invisible="not audio_skipped and not voicemail_skipped and not transfer_recording_skipped and not conference_recording_skipped"
                         />
                         <field name="sid" />
