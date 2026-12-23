@@ -576,6 +576,19 @@ async def test_reconnect_restores_the_odoo_checkpoint(rig: Rig) -> None:
     ]
 
 
+async def test_an_ordinary_end_saves_no_checkpoint(rig: Rig) -> None:
+    rig.model.script = [text("Bye")]
+    ws = await opened(rig, PROVIDER_SESSION)
+    await prompt(ws, "one")
+    await reply(ws)
+    before = len(rig.odoo.named("voiceml_relay_state"))
+    await ws.close()
+    final = await settled(rig.odoo)
+    assert final["outcome"] == "completed"
+    # the call is over: a checkpoint at the end would only be refused
+    assert len(rig.odoo.named("voiceml_relay_state")) == before
+
+
 async def test_reconnect_requires_a_provider_session(rig: Rig) -> None:
     ws = await connect(rig)
     await say(

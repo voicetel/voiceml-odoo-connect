@@ -127,6 +127,7 @@ when it is installed and when a company is created.
 | Browser phone signing key    | `res.company.voiceml_signing_key_secret`                                   | System administrators  | Never: it signs the one-hour access tokens of the browser phone                                                                            |
 | Password of a SIP credential | Nowhere: made in Odoo and shown once to the administrator who asked for it | That administrator     | To the provider, when it is made                                                                                                           |
 | Relay's Odoo API key         | The relay's environment                                                    | Whoever runs the relay | Only as a bearer header to Odoo                                                                                                            |
+| Relay provider session id    | `voiceml.call.relay_provider_session`, from the provider                   | System administrators  | Never logged. With the Call SID it moves a held agent call to a new relay socket and returns its conversation checkpoint                   |
 
 None of the company keys is copied when a company is duplicated, and none is logged.
 Error messages shown to users never include credentials. The keys are stored as ordinary

@@ -294,6 +294,8 @@ class VoiceMLCall(models.Model):
             )
         self.write(values)
         if rank == 4:
+            # an ended call is not reconnected: its conversation checkpoint goes
+            self.sudo().filtered("relay_state").write({"relay_state": False})
             self._voiceml_post_summary()
 
     def _voiceml_agent_settled(self):

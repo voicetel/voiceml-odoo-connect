@@ -154,7 +154,16 @@ socket immediately, even if the old socket is still summarizing its result. The 
 socket can no longer run tools or deliver a result over the new one. The relay restores
 the prior history, transcript, turn count and deadline from its in-process session or
 the checkpoint in Odoo, then processes the provider's replayed events in order. A
-reconnect therefore continues the same conversation rather than starting a new one.
+reconnect therefore continues the same conversation rather than starting a new one. The
+relay matches a reconnect to the earlier socket by company, Call SID and provider
+`sessionId` together, so a session id never carries one call's conversation to another
+call. A turn cut while a tool call was out is restored with that call answered as
+`{"error": "interrupted; it may have run"}`: the model can carry on, and knows the tool
+may already have run in Odoo.
+
+Together with the Call SID, the provider `sessionId` moves a held call to a new socket
+and returns its checkpoint. Treat it as a secret: Odoo and the relay never log it, and
+Odoo shows it to system administrators only.
 
 A different logical session can start after the previous one finishes `disconnected`
 while the call itself is still in progress. Its transcript and summary are added after
@@ -259,9 +268,12 @@ When a session that was set up ends, for any reason, the relay:
 1. asks the model for a summary of at most two sentences (one non-streaming request, 120
    tokens). A failure gives an empty summary. The request is skipped, and the summary is
    empty, when the caller never took a turn.
-2. checkpoints the history, transcript, summary, turn count and deadline through
-   `voiceml_relay_state`, so a later socket or relay process can restore them. This is
-   best-effort and bounded; it does not prevent the result delivery.
+2. when the socket dropped (outcome `disconnected`), checkpoints the history,
+   transcript, summary, turn count and deadline through `voiceml_relay_state`, so a
+   later socket or relay process can restore them. This is best-effort and bounded; it
+   does not prevent the result delivery. A call that ended needs no checkpoint, and Odoo
+   clears the one it has when the call reaches its final status. Odoo refuses a
+   checkpoint nested more than 32 levels deep or longer than 500,000 characters.
 3. calls `voiceml_relay_finish` with the transcript (the last 200,000 characters), the
    summary and the outcome. This call is made up to four times, waiting 0.5, 1 and 2
    seconds between attempts, on transport errors, timeouts included, and on HTTP 408,

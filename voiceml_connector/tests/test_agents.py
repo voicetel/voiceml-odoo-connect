@@ -1532,6 +1532,44 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         with self.assertRaisesRegex(UserError, "does not hold"):
             self.relay(FIRST, **context).voiceml_relay_state(sid("CA", 1), state)
 
+    def test_relay_state_is_refused_too_deep_and_goes_when_the_call_ends(self):
+        call = self.agent_call(status="in-progress")
+        self.start(FIRST, provider=PROVIDER_SESSION)
+        relay = self.relay(
+            FIRST,
+            **{PROVIDER_SESSION_KEY: PROVIDER_SESSION, CONNECTION_TYPE_KEY: "initial"},
+        )
+        deep = {}
+        level = deep
+        for _ in range(40):
+            level["x"] = {}
+            level = level["x"]
+        with self.assertRaisesRegex(UserError, "Invalid relay state"):
+            relay.voiceml_relay_state(sid("CA", 1), deep)
+        self.assertTrue(relay.voiceml_relay_state(sid("CA", 1), {"turns": 1}))
+        self.assertTrue(call.relay_state)
+        # the call is over: no reconnect will ask for the conversation again
+        call._voiceml_status({"CallSid": call.sid, "CallStatus": "completed"})
+        self.assertFalse(call.relay_state)
+
+    def test_a_failed_recording_after_commit_keeps_the_granted_start(self):
+        self.agent.record_call = True
+        self.agent_call(2)
+        Agent = type(self.env["voiceml.agent"])
+        with (
+            patch.object(
+                Agent,
+                "_voiceml_start_reserved_recording",
+                side_effect=RuntimeError("lock"),
+            ),
+            self.assertLogs(
+                "odoo.addons.voiceml_connector.models.voiceml_agent", "ERROR"
+            ),
+        ):
+            answer = self.start(FIRST, 2)
+            self.run_postcommit()
+        self.assertEqual(answer["session"], FIRST)
+
     def test_lease_runs_out(self):
         call = self.agent_call()
         self.start(FIRST)
