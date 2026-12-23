@@ -1327,12 +1327,17 @@ controls and is not linked as a queue-agent row.
 ### Agent pickup
 
 Agents read their queues' waiting callers via `res.users.voiceml_phone_queues()` and
-`voiceml_phone/queue` bus notices. An agent needs a browser or callable preferred
-extension (a phone alone does not qualify). **Pick up** runs in two RPCs so no row lock
-is held while the provider fetches documents:
+`voiceml_phone/queue` bus notices, and read them again when Odoo's bus reconnects
+(`BUS:RECONNECT`), since notices sent during an outage are lost. An agent needs a
+browser or callable preferred extension (a phone alone does not qualify). **Pick up**
+runs in two RPCs so no row lock is held while the provider fetches documents:
 
 1. `voiceml.call.action_browser_queue_pick_up(entry_id)` claims the entry under a row
-   lock (first agent wins; others refused while `ringing`; same agent may retry).
+   lock (first agent wins; others refused while `ringing`; same agent may retry). A
+   claim whose dequeue never reached the provider (no agent document) is given up after
+   45 seconds, or at once when its agent can no longer take calls (Do Not Disturb, no
+   browser or extension): another agent's pickup takes it over, and the one-minute cron
+   gives it back to the queue.
 2. `voiceml.call.action_browser_queue_dequeue(entry_id)` then calls the provider's
    call-specific `dequeue_member` with a signed `/voiceml/webhook/queue/agent/<id>` URL
    after commit, holding no row lock. There is no pickup ticket.
@@ -1353,7 +1358,10 @@ call log even with recording off.
 - Controls link the queue row after the provider operation succeeds; transfer, attended
   join and hangup finish it after redirect. Intentional hold, park and conference
   redirects keep control sessions; ending the agent row finishes it. Contention is
-  retried, not decided on stale state.
+  retried, not decided on stale state: a queue webhook waits up to five seconds for an
+  entry another transaction holds (a provider fetch answered with an error would drop
+  the caller), and the cron applies each entry's result on its own, leaving one a
+  webhook changed meanwhile to the next run.
 - Signed `/voiceml/webhook/queue/answered/<id>` and
   `/voiceml/webhook/queue/agent-left/<id>` callbacks handle `DialCallStatus` and
   `DialBridged`, no-answer fallback and preserving hold/park/conference redirects.

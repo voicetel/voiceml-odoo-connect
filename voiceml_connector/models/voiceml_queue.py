@@ -11,7 +11,7 @@ from psycopg2.errors import UniqueViolation
 from voiceml.models import CreateQueueRequest, DequeueRequest, UpdateQueueRequest
 
 from odoo import api, fields, models
-from odoo.exceptions import LockError, UserError, ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 from ..tools import client
 from ..tools.markup import E, response
@@ -62,6 +62,16 @@ class VoiceMLQueue(models.Model):
     _name_uniq = models.Constraint(
         "UNIQUE (company_id, name)", "A queue name is used once per company."
     )
+
+    def copy_data(self, default=None):
+        """A duplicate needs a name of its own: names are unique per company."""
+        vals_list = super().copy_data(default=default)
+        if default and "name" in default:
+            return vals_list
+        return [
+            dict(vals, name=self.env._("%s (copy)", queue.name))
+            for queue, vals in zip(self, vals_list, strict=True)
+        ]
 
     def write(self, vals):
         # The company is also part of the remote queue name and signed URLs.
@@ -167,9 +177,7 @@ class VoiceMLQueue(models.Model):
         """Return the fallback document once, and replay it exactly on retries."""
         from ..controllers.main import VoiceMLWebhooks, hangup
 
-        entry = entry.try_lock_for_update()
-        if not entry:
-            raise LockError("The queue entry is busy; retry the fallback.")
+        entry = entry._wait_for_lock()
         entry.invalidate_recordset()
         if entry.fallback_document:
             return entry.fallback_document.encode()
@@ -211,9 +219,7 @@ class VoiceMLQueue(models.Model):
         """Replay an initial number webhook without repeating its side effects."""
         from ..controllers.main import hangup
 
-        entry = entry.try_lock_for_update()
-        if not entry:
-            raise LockError("The queue entry is busy; retry the webhook.")
+        entry = entry._wait_for_lock()
         entry.invalidate_recordset()
         if entry.enqueue_document:
             return entry.enqueue_document.encode()
@@ -447,9 +453,7 @@ class VoiceMLQueue(models.Model):
         """Ring the selected agent's browser or extension for this dequeued caller."""
         from ..controllers.main import hangup
 
-        entry = entry.try_lock_for_update()
-        if not entry:
-            raise LockError("The queue entry is busy; retry the dial.")
+        entry = entry._wait_for_lock()
         entry.invalidate_recordset()
         if entry.state in TERMINAL_QUEUE_STATES:
             return hangup(env)
@@ -518,8 +522,10 @@ class VoiceMLQueue(models.Model):
                     "entry_id": entry.id,
                     "state": entry.state,
                 }
-            raise UserError(self.env._("Another agent is picking up this call."))
-        if entry.state != "waiting":
+            if not entry._claim_stale():
+                raise UserError(self.env._("Another agent is picking up this call."))
+            # the other agent's claim never reached the provider: take it over
+        elif entry.state != "waiting":
             raise UserError(self.env._("This call is no longer waiting."))
         if not any(self._agent_endpoints(user)):
             raise UserError(
@@ -527,7 +533,14 @@ class VoiceMLQueue(models.Model):
             )
         # Only local work happens under the claim lock. The provider call is a
         # separate RPC after this transaction commits.
-        entry.write({"state": "ringing", "agent_id": user.id, "end_reason": False})
+        entry.write(
+            {
+                "state": "ringing",
+                "agent_id": user.id,
+                "claimed_at": fields.Datetime.now(),
+                "end_reason": False,
+            }
+        )
         entry._notify()
         return {
             "remote": entry.remote or "",
@@ -576,11 +589,11 @@ class VoiceMLQueue(models.Model):
                 ) from exc
             # The stored agent document proves that the provider fetched the
             # dequeue destination before an earlier response was lost.
-        # Re-read and lock only after provider HTTP has finished. A timeout or
-        # agent-left callback may have won the race while the request was out.
-        current = (
-            self.env["voiceml.queue.call"].sudo()._for_update(self.company_id, entry.id)
-        )
+        # Re-read after provider HTTP has finished: a timeout or agent-left
+        # callback may have won the race while the request was out. No lock: the
+        # provider fetches the agent document now, and it needs the row.
+        entry.invalidate_recordset()
+        current = entry if entry._consistent() else entry.browse()
         if (
             not current
             or current.agent_id != user
@@ -645,7 +658,7 @@ class VoiceMLQueue(models.Model):
             return hangup(env)
         if entry.fallback_document:
             return entry.fallback_document.encode()
-        entry.lock_for_update()
+        entry._wait_for_lock()
         entry.invalidate_recordset()
         if entry.fallback_document:
             return entry.fallback_document.encode()
