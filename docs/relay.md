@@ -163,8 +163,10 @@ reconnect of the same provider session, the cumulative result replaces the earli
 disconnected checkpoint instead, so it is not duplicated.
 
 Odoo runs the relay's requests for one call one after the other: each waits for the one
-before it and reads the call again. That is also what makes the recording of an agent
-call be asked for once.
+before it and reads the call again. The recording reservation is made under that lock,
+but the provider's start-recording request runs after commit, so a slow provider cannot
+delay the call's webhooks. A failed request clears the reservation for a later retry;
+successful starts still ask for only one recording.
 
 The socket and provider ids travel in the context so that the relay and the connector
 can be upgraded in either order; see [Upgrading](upgrading.md).
