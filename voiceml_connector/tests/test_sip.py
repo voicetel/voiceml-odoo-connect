@@ -625,6 +625,8 @@ class TestSipMappings(SipCase):
     CALLS = "CredentialListMappings"
     REGISTER = "Auth/Registrations/CredentialListMappings"
     ADDRESSES = "IpAccessControlListMappings"
+    AUTH_CALLS = "Auth/Calls/CredentialListMappings"
+    AUTH_ADDRESSES = "Auth/Calls/IpAccessControlListMappings"
 
     def setUp(self):
         super().setUp()
@@ -698,10 +700,40 @@ class TestSipMappings(SipCase):
             [
                 ("POST", f"{self.path}/{self.CALLS}"),
                 ("DELETE", f"{self.path}/{self.CALLS}/{one.sid}"),
+                # calls are also admitted by Auth/Calls: taken away there too
+                ("DELETE", f"{self.path}/{self.AUTH_CALLS}/{one.sid}"),
             ],
-            "exactly that mapping, and the other surfaces are left alone",
+            "exactly that mapping, and registration is left alone",
         )
         self.counts()
+
+    def test_calls_are_admitted_by_both_sets_of_mappings(self):
+        one, two = self.lists
+        other = self.env["voiceml.sip.ip.list"].create({"friendly_name": "Office"})
+        self.api.sent.clear()
+        # one list in each set, one in both; and an IP list in Auth/Calls only
+        for surface, items in (
+            (self.CALLS, one | two),
+            (self.AUTH_CALLS, two),
+            (self.AUTH_ADDRESSES, other),
+        ):
+            for item in items:
+                self.api.items.setdefault(f"{self.path}/{surface}", {})[item.sid] = {
+                    "sid": item.sid
+                }
+        self.api.items[f"{self.path}/{self.CALLS}"].pop(one.sid)
+        self.api.items[f"{self.path}/{self.AUTH_CALLS}"][one.sid] = {"sid": one.sid}
+        self.counts(changed=1)
+        self.assertEqual(self.domain.call_credential_list_ids, one | two)
+        self.assertEqual(self.domain.call_ip_list_ids, other)
+        # taken away in Odoo: gone from whichever set held it
+        self.domain.write({"call_credential_list_ids": [Command.unlink(two.id)]})
+        self.domain.call_ip_list_ids = False
+        self.assertNotIn(two.sid, self.api.items[f"{self.path}/{self.CALLS}"])
+        self.assertNotIn(two.sid, self.api.items[f"{self.path}/{self.AUTH_CALLS}"])
+        self.assertFalse(self.api.items[f"{self.path}/{self.AUTH_ADDRESSES}"])
+        self.counts()
+        self.assertEqual(self.domain.call_credential_list_ids, one)
 
     def test_created_with_its_lists(self):
         domain = self.env["voiceml.sip.domain"].create(

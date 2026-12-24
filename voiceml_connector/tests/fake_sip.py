@@ -21,6 +21,8 @@ COLLECTIONS = {
         "",
     ),
     "SIP/Domains/*/Auth/Registrations/CredentialListMappings": ("contents", ""),
+    "SIP/Domains/*/Auth/Calls/CredentialListMappings": ("contents", ""),
+    "SIP/Domains/*/Auth/Calls/IpAccessControlListMappings": ("contents", ""),
     "SIP/IpAccessControlLists": ("ip_access_control_lists", "AL"),
     "SIP/IpAccessControlLists/*/IpAddresses": ("ip_addresses", "IP"),
     "SIP/CredentialLists": ("credential_lists", "CL"),
