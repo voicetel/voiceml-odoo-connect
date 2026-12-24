@@ -762,3 +762,26 @@ No migration and nothing to do after the upgrade.
 - An account that already has duplicate Applications from earlier failed syncs keeps
   them; delete the extra ones at the provider (each points at
   `/voiceml/webhook/app/<id>`).
+
+### Upgrading to 19.0.2.86.0
+
+No migration and nothing to do after the upgrade.
+
+- A transfer or a join from the browser phone saved part of its changes (the call's
+  transfer details) only after the provider had moved the party. When another request
+  changed the call meanwhile, Odoo ran the transfer again and the colleague or number
+  could ring twice. Everything is now saved before the provider is asked.
+- On a queue call, a transfer or a join locks the queue entry before the browser call,
+  in the same order as the queue's webhooks; the other order could make the transfer
+  fail after the caller had already been moved.
+
+### Upgrading to 19.0.2.87.0
+
+No migration and nothing to do after the upgrade.
+
+- The job that reads unfinished call statuses stops asking a provider that does not
+  answer after its first failure, instead of waiting out a timeout for each call, and
+  saves each company's results before asking the next company.
+- The missed-call notice waits at most five seconds for a call another request is
+  updating; after that the notice is skipped (logged) rather than the caller kept
+  waiting.
