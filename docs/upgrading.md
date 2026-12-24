@@ -560,3 +560,13 @@ No migration and nothing to do after the upgrade.
   provider asks the queue's wait URL just before the new browser leg connects.
 - Two invitations at once can no longer take a conference past ten participants, and a
   call moved to a conference is audio only.
+
+### Upgrading to 19.0.2.69.0
+
+No migration and nothing to do after the upgrade.
+
+- An invited number or colleague's phone that is still ringing when Odoo gives it up
+  (after five minutes; VoiceTel lists only joined participants) is now hung up, so it
+  cannot join the room unnoticed later.
+- Invitations go to the conference by its SID once Odoo knows it. By its name, a room
+  that had ended without Odoo noticing was started anew at VoiceTel, untracked.
