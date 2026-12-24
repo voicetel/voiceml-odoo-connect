@@ -15,8 +15,11 @@ from voiceml.webhooks import validate_request
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from odoo.addons.base.models.res_partner import _lang_get
+
 from ..tools import client, profile
 from ..tools.sms_api import SmsApiVoiceML
+from ..tools.spoken import LANGUAGE_KEY, spoken_tag
 from .voiceml_number import E164, PHONE_SID
 
 _logger = logging.getLogger(__name__)
@@ -94,6 +97,14 @@ class ResCompany(models.Model):
     voiceml_analyze_calls = fields.Boolean("Transcribe and Summarize Recorded Calls")
     voiceml_speech_model = fields.Char("Speech-to-Text Model")
     voiceml_fetch_prices = fields.Boolean("Fetch Call Prices")
+    voiceml_spoken_language = fields.Selection(
+        _lang_get,
+        "Spoken Language",
+        help="The language callers hear the built-in prompts in, read by a voice "
+        "of that language: Spanish, French, German, Portuguese (Brazil), Italian "
+        "or Dutch. Any other language gets English prompts and an English voice. "
+        "Empty: the company's own language (its contact's).",
+    )
     voiceml_balance = fields.Char("Balance", readonly=True, copy=False)
     voiceml_transcribe_voicemail = fields.Boolean(
         "Transcribe Voicemail",
@@ -264,6 +275,29 @@ class ResCompany(models.Model):
             return False
         expected = self._voiceml_mms_token(sms_uuid, attachment_id, expires)
         return bool(expected and hmac.compare_digest(expected, token))
+
+    def _voiceml_spoken_language(self):
+        """The Odoo language callers hear, or None for English prompts."""
+        self.ensure_one()
+        company = self.sudo()
+        code = company.voiceml_spoken_language or company.partner_id.lang
+        # an installed language whose prompts the add-on translates
+        if spoken_tag(code) and self.env["res.lang"]._get_data(code=code).code:
+            return code
+        return None
+
+    def _voiceml_spoken(self, env=None):
+        """``env`` (else this one) speaking to this company's callers.
+
+        Its ``_`` translates into the company's spoken language, and each <Say>
+        built from it with ``tools.spoken.say`` carries that language.
+        """
+        self.ensure_one()
+        env = env if env is not None else self.env
+        code = self._voiceml_spoken_language()
+        context = dict(env.context, lang=code or "en_US")
+        context[LANGUAGE_KEY] = spoken_tag(code)
+        return env(context=context)
 
     def _voiceml_technical_env(self, xmlid):
         self.ensure_one()

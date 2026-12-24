@@ -42,6 +42,9 @@ class ResConfigSettings(models.TransientModel):
         related="company_id.voiceml_fetch_prices", readonly=False
     )
     voiceml_balance = fields.Char(related="company_id.voiceml_balance")
+    voiceml_spoken_language = fields.Selection(
+        related="company_id.voiceml_spoken_language", readonly=False
+    )
     voiceml_transcribe_voicemail = fields.Boolean(
         related="company_id.voiceml_transcribe_voicemail", readonly=False
     )

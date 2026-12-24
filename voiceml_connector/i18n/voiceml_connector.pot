@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261215\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 12:53+0000\n"
-"PO-Revision-Date: 2026-12-23 12:53+0000\n"
+"POT-Creation-Date: 2026-12-24 14:08+0000\n"
+"PO-Revision-Date: 2026-12-24 14:08+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -68,6 +68,12 @@ msgstr ""
 #: code:addons/voiceml_connector/models/voiceml_sip.py:0
 #: code:addons/voiceml_connector/models/voiceml_sip_trunk.py:0
 msgid "%s is not an http or https URL."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_target_mixin.py:0
+msgid "%s takes the id of a record."
 msgstr ""
 
 #. module: voiceml_connector
@@ -306,7 +312,8 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_sip_credential.py:0
 msgid ""
-"A user name has 1 to 32 characters, without spaces or any of @ : ; < > \"."
+"A user name has 1 to 32 letters, digits or any of . _ ~ ! $ & ' ( ) * + = , "
+"- and does not start with +."
 msgstr ""
 
 #. module: voiceml_connector
@@ -4933,6 +4940,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
 #: code:addons/voiceml_connector/controllers/phone.py:0
 msgid "Goodbye."
 msgstr ""
@@ -6028,7 +6036,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
-#: code:addons/voiceml_connector/controllers/main.py:0
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "No one is available right now. Please leave a message after the tone."
 msgstr ""
 
@@ -6322,7 +6330,7 @@ msgstr ""
 #: code:addons/voiceml_connector/models/res_company.py:0
 msgid ""
 "Only system administrators can change the provider, the API host, the LLM "
-"base URL and the relay URL."
+"base URL, the relay URL and the transcription of recorded calls."
 msgstr ""
 
 #. module: voiceml_connector
@@ -6950,6 +6958,12 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
+msgid "Press %(digit)s for %(label)s."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_call.py:0
 msgid "Press 1 to place your call."
 msgstr ""
@@ -7274,6 +7288,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_call_view_form
 msgid "Related Record"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__relay_binding
+msgid "Relay Binding"
 msgstr ""
 
 #. module: voiceml_connector
@@ -7851,6 +7870,18 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
+msgid "Sorry, that is not a valid option."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Sorry, that number did not answer."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_agent.py:0
 msgid "Sorry, this call cannot be connected."
 msgstr ""
@@ -7900,6 +7931,12 @@ msgstr ""
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_speech_model
 #: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_speech_model
 msgid "Speech-to-Text Model"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_company__voiceml_spoken_language
+#: model:ir.model.fields,field_description:voiceml_connector.field_res_config_settings__voiceml_spoken_language
+msgid "Spoken Language"
 msgstr ""
 
 #. module: voiceml_connector
@@ -8147,6 +8184,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/voiceml_connector/static/src/webphone/webphone.esm.js:0
 msgid "Thank you."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
+msgid "Thanks for calling."
 msgstr ""
 
 #. module: voiceml_connector
@@ -8544,6 +8587,16 @@ msgid "The key is one of 0-9, * or #."
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_res_company__voiceml_spoken_language
+#: model:ir.model.fields,help:voiceml_connector.field_res_config_settings__voiceml_spoken_language
+msgid ""
+"The language callers hear the built-in prompts in, read by a voice of that "
+"language: Spanish, French, German, Portuguese (Brazil), Italian or Dutch. "
+"Any other language gets English prompts and an English voice. Empty: the "
+"company's own language (its contact's)."
+msgstr ""
+
+#. module: voiceml_connector
 #: model_terms:ir.ui.view,arch_db:voiceml_connector.voiceml_sip_credential_list_view_form
 msgid ""
 "The list's devices present this number when they call, but\n"
@@ -8892,6 +8945,13 @@ msgstr ""
 #: code:addons/voiceml_connector/models/res_users.py:0
 #: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "The ring timeout is 5 to 600 seconds."
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_call__relay_binding
+msgid ""
+"The secret of this call's relay URL: only a handshake for this call carries "
+"it, so a signature captured from another call opens nothing."
 msgstr ""
 
 #. module: voiceml_connector
@@ -9271,6 +9331,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/voiceml_relay.py:0
 msgid "This relay session does not hold the agent call."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_relay.py:0
+msgid "This relay session is not for this call."
 msgstr ""
 
 #. module: voiceml_connector
@@ -10031,7 +10097,7 @@ msgstr ""
 
 #. module: voiceml_connector
 #. odoo-python
-#: code:addons/voiceml_connector/controllers/main.py:0
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
 msgid "We are closed right now. Please call back during business hours."
 msgstr ""
 
@@ -10063,6 +10129,14 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_menu__welcome
 msgid "Welcome Message"
+msgstr ""
+
+#. module: voiceml_connector
+#: model_terms:ir.ui.view,arch_db:voiceml_connector.res_config_settings_view_form
+msgid ""
+"What callers hear: the built-in prompts are spoken in Spanish, French, "
+"German, Portuguese (Brazil), Italian or Dutch, by a voice of that language; "
+"in any other language they stay English. Empty: the company's own language."
 msgstr ""
 
 #. module: voiceml_connector
@@ -10181,6 +10255,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/voiceml_connector/models/sms.py:0
 msgid "You may not attach this file."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_target_mixin.py:0
+msgid "You may not set %(field)s on %(model)s."
 msgstr ""
 
 #. module: voiceml_connector

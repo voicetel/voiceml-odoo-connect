@@ -116,10 +116,12 @@ browser phone.
 ### To a menu
 
 Odoo logs the call, then answers with `<Gather numDigits="1">`: the welcome message plus
-"Press N for ..." per option. The gather waits for the menu's **Gather Timeout** (1 to
-30 seconds, default 5) and posts the key to `/voiceml/webhook/menu/<menu_id>`. After it
-comes a `<Redirect>` to `/voiceml/webhook/menu/<menu_id>/silent/<n>`, which the provider
-follows only when no key was pressed.
+"Press N for ..." per option, in the company's
+[spoken language](configuration.md#spoken-language). The gather waits for the menu's
+**Gather Timeout** (1 to 30 seconds, default 5) and posts the key to
+`/voiceml/webhook/menu/<menu_id>`. After it comes a `<Redirect>` to
+`/voiceml/webhook/menu/<menu_id>/silent/<n>`, which the provider follows only when no
+key was pressed.
 
 ![A menu with its greeting and four options](images/menu.png)
 
