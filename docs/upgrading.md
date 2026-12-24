@@ -706,3 +706,13 @@ No migration and nothing to do after the upgrade.
   the next run after its first failure, instead of being asked about every entry, 15
   seconds each. One company's slow or unreachable provider no longer holds up the
   clean-up of the others, which could leave ended entries open and their queues full.
+
+### Upgrading to 19.0.2.81.0
+
+No migration and nothing to do after the upgrade.
+
+- Under **Record Browser Calls** **Always**, the part of a call after a blind transfer
+  or a join from the browser phone was not recorded when the call was internal (a
+  colleague's call) or outbound, yet the panels showed it as recorded by the company.
+  The transfer's `<Dial>` and the joined room now record it, as they do for a number
+  with **Record User Calls**, into **Recording After Transfer**.

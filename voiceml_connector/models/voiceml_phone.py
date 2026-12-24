@@ -463,9 +463,13 @@ class VoiceMLPhoneCall(models.Model):
         )
         # the number's own recording, or every browser call recorded at the dial
         # an internal call is recorded once, at the caller's <Dial>: the
-        # colleague's leg needs no recording of its own
-        at_the_dial = self.direction != "inbound" or (
-            self._call_log().direction == "internal"
+        # colleague's leg needs no recording of its own; nor does a transferred
+        # call's, recorded at the transfer's <Dial> under Always
+        call = self._call_log()
+        at_the_dial = (
+            self.direction != "inbound"
+            or call.direction == "internal"
+            or bool(call.transferred_by_id)
         )
         automatic = (
             self._recorded()
@@ -1108,7 +1112,8 @@ class VoiceMLPhoneCall(models.Model):
         """
         self.ensure_one()
         consult.ensure_one()
-        recorded = self._recorded()
+        # as a blind transfer's: what the company records goes on in the room
+        recorded = self._recorded() or self._recording_policy() == "always"
         callback = self.company_id._voiceml_signed_url(
             f"/voiceml/webhook/phone/joined/{self.id}"
         )
