@@ -818,6 +818,31 @@ class TestWebhooks(VoiceMLHttpCase):
         self.assertEqual(len(dial), 10)
         self.assertEqual({leg.tag for leg in dial}, {"Client"})
 
+    def test_call_status_as_a_dial_action_hangs_up(self):
+        """The <Dial action> of SIP numbers and extensions answers TwiML.
+
+        An empty answer would be a document error (12100) and make the provider
+        play its application error to a caller still on the line.
+        """
+        path = "/voiceml/webhook/call-status"
+        self.inbound()
+        for status in ("no-answer", "busy", "failed", "completed"):
+            response = self.post(
+                path,
+                {
+                    "CallSid": sid("CA", 1),
+                    "CallStatus": "in-progress",
+                    "DialCallStatus": status,
+                },
+            )
+            self.assertEqual(response.status_code, 200, status)
+            self.assertEqual(
+                [e.tag for e in ET.fromstring(response.content)], ["Hangup"]
+            )
+        # a status callback alone is answered with nothing
+        response = self.post(path, {"CallSid": sid("CA", 1), "CallStatus": "completed"})
+        self.assertEqual(response.status_code, 204)
+
     def test_missed_call_notification(self):
         self.inbound()  # log the call, so the missed notice names the caller
         path = f"/voiceml/webhook/dial/{self.user.id}"
