@@ -133,6 +133,37 @@ Keep the known-good backup until the old or replacement release has passed valid
 Restoring an older filestore over a newer database (or the reverse) can permanently
 orphan recordings and attachments.
 
+## From Odoo 19
+
+The connector for Odoo 20 has no steps for databases of earlier connector versions:
+
+1. On Odoo 19, update the connector to its latest version from the `19.0` branch, and
+   follow the notes below for the versions you pass.
+2. Upgrade the database to Odoo 20 with Odoo's upgrade service, as for any Odoo
+   database. This step has not been tried with the connector yet: test it on a copy.
+3. Run the connector from the `20.0` branch, with
+   `-u voiceml_connector,voiceml_crm,voiceml_twilio_phone` (the add-ons installed).
+
+What is different on Odoo 20:
+
+- It needs PostgreSQL 16 or later.
+- Odoo's own **Call** button on a phone field calls through VoiceML for VoiceML users,
+  where Odoo 19 had a second button beside it. It still opens the device's phone for
+  everyone else, and for a user with neither a browser phone nor a VoiceML Phone.
+- The access rights and the rules on which records a user sees are one list,
+  `security/ir.access.csv`. It is updated with the module.
+
+A database that is already on Odoo 20 gets, with the update to 20.0.2.37.0 or later, the
+two repairs described below under 19.0.2.34.0 and 19.0.2.35.0. With the update to
+20.0.2.45.0 it gets what is described under 19.0.2.45.0: one relay session per call, and
+the same table for a connector and a relay of different releases. With the update to
+20.0.2.46.0 it gets the labels and messages described under 19.0.2.46.0, and with the
+update to 20.0.2.47.0 the SIP calling on Twilio described under 19.0.2.47.0, and with
+20.0.2.48.0 the queue fixes described under 19.0.2.48.0, and with 20.0.2.49.0 the
+security fix for desk-phone calls described under 19.0.2.49.0: upgrade from 20.0.2.47.0
+or 20.0.2.48.0 soon. With 20.0.2.50.0 it gets the queue fixes described under
+19.0.2.50.0.
+
 ## Upgrade notes by release
 
 Odoo runs the migrations of every release between the installed one and the new one, in
@@ -140,6 +171,8 @@ order, so an upgrade can pass several releases at once. Read the notes from the 
 you have upwards, and do what each asks after the upgrade.
 
 ### Upgrading to 19.0.1.1.0
+
+This and the sections below are about updates on Odoo 19.
 
 The migration updates the "own calls" record rule on existing databases, so that
 ring-group members can read the calls that rang them. The rule is loaded once and never
@@ -342,7 +375,7 @@ No migration and nothing to do after the upgrade. Follow-up queue fixes:
 - The clean-up also leaves an entry to its next run on a deadlock or lock timeout,
   instead of undoing its whole run.
 
-### Upgrading to 19.0.2.51.0
+### Upgrading to 20.0.2.51.0
 
 No migration and nothing to do after the upgrade. Agent calls now send
 `applicationReconnect="true"` on both provider profiles. A dropped ConversationRelay
@@ -351,19 +384,19 @@ socket immediately, and the relay restores its checkpoint instead of starting a 
 conversation. The relay and connector can still be upgraded in either order, but full
 reconnect state restoration requires both sides of this release.
 
-### Upgrading to 19.0.2.52.0
+### Upgrading to 20.0.2.52.0
 
 No migration and nothing to do after the upgrade. A reconnect whose setup times out or
 is cancelled now releases its possible lease without replacing the previous conversation
 checkpoint with an empty result.
 
-### Upgrading to 19.0.2.53.0
+### Upgrading to 20.0.2.53.0
 
 No migration and nothing to do after the upgrade. Agent recording requests now run after
 the start transaction commits, so a slow provider cannot hold the call's row lock or
 delay its webhooks. Failed requests release their reservation for a later retry.
 
-### Upgrading to 19.0.2.54.0
+### Upgrading to 20.0.2.54.0
 
 No migration and nothing to do after the upgrade.
 
@@ -375,7 +408,7 @@ No migration and nothing to do after the upgrade.
   Odoo cannot store what the provider sent for one kind, the load reports it on that
   kind's line and still loads the others.
 
-### Upgrading to 19.0.2.55.0
+### Upgrading to 20.0.2.55.0
 
 No migration. Upgrade the relay together with Odoo; either can go first.
 
@@ -390,10 +423,10 @@ No migration. Upgrade the relay together with Odoo; either can go first.
 - A failure while starting an agent call's recording no longer makes the relay's start
   fail after Odoo had granted it.
 
-### Upgrading to 19.0.2.56.0
+### Upgrading to 20.0.2.56.0
 
-No migration and nothing to do after the upgrade (connector 19.0.2.56.0, VoiceML CRM
-19.0.1.4.0).
+No migration and nothing to do after the upgrade (connector 20.0.2.56.0, VoiceML CRM
+20.0.1.4.0).
 
 - A lead, or another record with a responsible user, made by **Create a Record From
   Calls**, from an inbound text or by an agent's `create_record` no longer belongs to
@@ -403,7 +436,7 @@ No migration and nothing to do after the upgrade (connector 19.0.2.56.0, VoiceML
 - Merging leads moves their calls to the lead that is kept, and deleting a lead unlinks
   its calls.
 
-### Upgrading to 19.0.2.57.0
+### Upgrading to 20.0.2.57.0
 
 No migration and nothing to do after the upgrade.
 
@@ -414,7 +447,7 @@ No migration and nothing to do after the upgrade.
 - A reply from the browser phone no longer follows a contact that has moved to another
   company: it stays in the panel's company and goes out from its number.
 
-### Upgrading to 19.0.2.58.0
+### Upgrading to 20.0.2.58.0
 
 No migration and nothing to do after the upgrade.
 
@@ -428,7 +461,7 @@ No migration and nothing to do after the upgrade.
 - A recording whose download hits a broken redirect is retried, instead of being given
   up as "too large".
 
-### Upgrading to 19.0.2.59.0
+### Upgrading to 20.0.2.59.0
 
 No migration and nothing to do after the upgrade. The browser phone's script changes:
 users reload Odoo to get it.
@@ -444,7 +477,7 @@ users reload Odoo to get it.
 - A parked call whose pickup does not get through in the browser is free again for
   colleagues at once, instead of after two minutes.
 
-### Upgrading to 19.0.2.60.0
+### Upgrading to 20.0.2.60.0
 
 No migration and nothing to do after the upgrade. The browser phone's script changes:
 users reload Odoo to get it.
@@ -456,7 +489,7 @@ users reload Odoo to get it.
 - **Practice** cannot be switched on while a call is being dialed or a queue caller
   picked up: it released the device the provider was about to ring.
 
-### Upgrading to 19.0.2.61.0
+### Upgrading to 20.0.2.61.0
 
 No migration. **Security fix**: upgrade if a SIP domain has **Route Calls to Odoo** on
 VoiceTel.
@@ -471,7 +504,7 @@ VoiceTel.
   calls by credentials only, with no IP access list for calls and no IP record. Odoo
   refuses the calls of its extensions on any other domain.
 
-### Upgrading to 19.0.2.62.0
+### Upgrading to 20.0.2.62.0
 
 No migration and nothing to do after the upgrade.
 
