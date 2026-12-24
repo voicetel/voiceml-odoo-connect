@@ -196,7 +196,10 @@ dials a user, dials a number, opens another menu or hangs up. Build menus under
 - A user and a submenu chosen in an option must belong to the menu's company.
 - **Gather Timeout** is how many seconds the menu waits for a key: 1 to 30, default 5.
 - A caller who presses an unknown key hears the **Invalid Message**, then the menu
-  again.
+  again. A caller who presses nothing hears the menu again, three times in all, then
+  "Goodbye.".
+- A menu that an option opens cannot be deleted; remove the option first. A menu or an
+  app cannot move to another company while a number answers with it.
 - A user reached through a menu becomes the call's user: the call appears in their call
   list and they get its voicemail notice. Such a call rings with the user's screening
   and voicemail, but without the number's recording or business hours.

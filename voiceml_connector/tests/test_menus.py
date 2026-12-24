@@ -60,8 +60,13 @@ class TestMenus(VoiceMLHttpCase):
         root = self.call(
             "/voiceml/webhook/number", CallSid=sid("CA", 1), From=CALLER, To=LINE
         )
-        (gather,) = root
+        (gather, again) = root
         self.assertEqual(gather.tag, "Gather")
+        # for a caller who presses nothing
+        self.assertEqual(
+            (again.tag, again.text),
+            ("Redirect", f"{BASE_URL}/voiceml/webhook/menu/{self.menu.id}/silent/1"),
+        )
         self.assertEqual((gather.get("numDigits"), gather.get("timeout")), ("1", "6"))
         self.assertEqual(
             gather.get("action"), f"{BASE_URL}/voiceml/webhook/menu/{self.menu.id}"
@@ -77,11 +82,11 @@ class TestMenus(VoiceMLHttpCase):
         self.assertEqual(dial.tag, "Dial", "press 1 dials a user")
         (dial,) = self.call(path, CallSid=sid("CA", 1), Digits="2")
         self.assertEqual(dial[0].text, "+15005550999", "press 2 dials a number")
-        (gather,) = self.call(path, CallSid=sid("CA", 1), Digits="3")
+        (gather, _again) = self.call(path, CallSid=sid("CA", 1), Digits="3")
         self.assertEqual(gather[0].text, "Submenu.", "press 3 opens the submenu")
         (hangup,) = self.call(path, CallSid=sid("CA", 1), Digits="9")
         self.assertEqual(hangup.tag, "Hangup", "press 9 hangs up")
-        (gather,) = self.call(path, CallSid=sid("CA", 1), Digits="5")
+        (gather, _again) = self.call(path, CallSid=sid("CA", 1), Digits="5")
         self.assertTrue(gather[0].text.startswith("Try again."), "a bad key re-prompts")
         far_company = self.env["res.company"].create({"name": "Far"})
         far = self.env["voiceml.menu"].create(
@@ -98,16 +103,16 @@ class TestMenus(VoiceMLHttpCase):
             ),
         ]
         path = f"/voiceml/webhook/menu/{self.menu.id}"
-        (prompt,) = self.call(path)
+        (prompt, _again) = self.call(path)
         self.assertIn("Press # for Desk.", prompt[0].text)
         self.assertEqual(prompt.get("finishOnKey"), "")
         self.assertEqual(prompt.get("numDigits"), "1")
         (dial,) = self.call(path, CallSid=sid("CA", 3), Digits="#")
         self.assertEqual(dial.tag, "Dial")
-        (submenu,) = self.call(path, Digits="*")
+        (submenu, _again) = self.call(path, Digits="*")
         self.assertEqual(submenu[0].text, "Submenu.")
         self.assertEqual(submenu.get("finishOnKey"), "")
-        (retry,) = self.call(path, Digits="5")
+        (retry, _again) = self.call(path, Digits="5")
         self.assertEqual(retry.get("finishOnKey"), "")
         self.assertEqual(retry.get("timeout"), "6")
 
