@@ -1,9 +1,11 @@
+import hmac
 import json
 import re
+import secrets
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import plaintext2html
 
@@ -24,6 +26,11 @@ PROVIDER_SESSION_KEY = "voiceml_relay_provider_session"
 CONNECTION_TYPE_KEY = "voiceml_relay_connection_type"
 RECONNECT_ATTEMPT_KEY = "voiceml_relay_reconnect_attempt"
 SESSION = re.compile(r"[A-Za-z0-9_-]{16,64}")
+# the per-call secret in the relay URL, which the relay hands back on start
+BINDING_KEY = "voiceml_relay_binding"
+BINDING = re.compile(r"[0-9a-f]{64}")
+# when the upgrade gave agent calls their relay secret (19.0.2.73.0 migration)
+BINDING_SINCE = "voiceml_connector.relay_binding_since"
 STATE_CHARS = 500000
 # a checkpoint is a few levels deep; deeper input is refused before encoding
 STATE_DEPTH = 32
@@ -75,6 +82,13 @@ class VoiceMLRelay(models.Model):
         copy=False,
         groups="base.group_system",
         help="The relay socket that holds this agent call, or held it last.",
+    )
+    relay_binding = fields.Char(
+        readonly=True,
+        copy=False,
+        groups="base.group_system",
+        help="The secret of this call's relay URL: only a handshake for this call "
+        "carries it, so a signature captured from another call opens nothing.",
     )
     relay_provider_session = fields.Char(
         readonly=True,
@@ -237,13 +251,51 @@ class VoiceMLRelay(models.Model):
             )
 
     def voiceml_relay_verify(self, company_id, url, signature):
-        """Check the relay handshake's signature; the API key never leaves Odoo."""
+        """Check the relay handshake's signature; the API key never leaves Odoo.
+
+        The URL is the company's, with the call's secret (``?t=``) or, from a
+        call logged before it had one, without: the start checks which call.
+        """
         company = self._voiceml_relay_company(company_id)
         base = (company.voiceml_relay_url or "").rstrip("/")
         url = url if isinstance(url, str) and len(url) <= 2048 else ""
-        if not base or url != f"{base}/ws/{company.id}":
+        bare = f"{base}/ws/{company.id}"
+        query = url[len(bare) + 3 :] if url.startswith(f"{bare}?t=") else None
+        if not base or not (url == bare or query and BINDING.fullmatch(query)):
             return False
         return company._voiceml_verify(url, [], signature)
+
+    @api.model
+    def _voiceml_relay_new_binding(self):
+        return secrets.token_hex(32)
+
+    def _voiceml_relay_before_binding(self):
+        """Whether this call was logged before agent calls got a relay secret.
+
+        Only the upgrade records that moment: on a fresh install every call has
+        a secret, and one without is refused.
+        """
+        self.ensure_one()
+        since = self.env["ir.config_parameter"].sudo().get_param(BINDING_SINCE)
+        try:
+            moment = fields.Datetime.to_datetime(since.split(".")[0]) if since else None
+        except ValueError:
+            moment = None
+        return bool(moment and self.create_date and self.create_date < moment)
+
+    def _voiceml_relay_check_binding(self):
+        """Refuse a relay session whose URL secret is not this call's."""
+        self.ensure_one()
+        expected = self.sudo().relay_binding
+        given = self.env.context.get(BINDING_KEY)
+        if not expected and self._voiceml_relay_before_binding():
+            return  # logged before the upgrade that gave calls one (mid-call)
+        if not (
+            isinstance(given, str)
+            and BINDING.fullmatch(given)
+            and hmac.compare_digest(given, expected)
+        ):
+            raise UserError(self.env._("This relay session is not for this call."))
 
     def voiceml_relay_start(self, call_sid, company_id):
         """Open a session on the call, for the one relay session that may have it.
@@ -259,6 +311,7 @@ class VoiceMLRelay(models.Model):
         provider_session = self._voiceml_relay_provider_session()
         reconnect = self._voiceml_relay_reconnect()
         call = self._voiceml_relay_call(call_sid, company_id)
+        call._voiceml_relay_check_binding()
         agent, company = call.agent_id, call.company_id
         if not agent.active:
             raise UserError(self.env._("This agent call cannot start a session."))

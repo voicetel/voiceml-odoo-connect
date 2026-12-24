@@ -94,12 +94,14 @@ class ResPartner(models.Model):
             raise UserError(
                 self.env._("Sync a number and use an https base URL first.")
             )
+        # the call's relay secret: made before the call, which has no SID yet
+        binding = self.env["voiceml.call"]._voiceml_relay_new_binding()
         with client.client(company) as sdk:
             remote = sdk.calls.create(
                 CreateCallRequest(
                     to=destination,
                     from_=sender,
-                    twiml=agent._voiceml_twiml().decode(),
+                    twiml=agent._voiceml_twiml(binding).decode(),
                     status_callback=status_url,
                     status_callback_method="POST",
                     status_callback_event=["answered", "completed"],
@@ -126,5 +128,6 @@ class ResPartner(models.Model):
                 partner_id=self.id,
                 user_id=self.env.user.id,
                 agent_id=agent.id,
+                relay_binding=binding,
             )
         )

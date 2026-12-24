@@ -49,6 +49,8 @@ TRANSCRIPT_CHARS = 200000  # the most voiceml_relay_finish accepts
 SESSION_KEY = "voiceml_relay_session"
 PROVIDER_SESSION_KEY = "voiceml_relay_provider_session"
 CONNECTION_TYPE_KEY = "voiceml_relay_connection_type"
+# the call's secret from the handshake URL, which Odoo checks on start
+BINDING_KEY = "voiceml_relay_binding"
 RECONNECT_ATTEMPT_KEY = "voiceml_relay_reconnect_attempt"
 PROVIDER_SESSION = re.compile(r"[A-Za-z0-9_-]{16,64}")
 RECONNECT_GRACE = 60.0  # keep a finished session available for a late reconnect
@@ -183,9 +185,11 @@ class Session:
         company_id: int,
         llm_transport: httpx.AsyncBaseTransport | None = None,
         registry: SessionRegistry | None = None,
+        binding: str = "",
     ) -> None:
         self.config, self.odoo, self.ws = config, odoo, ws
         self.company_id = company_id
+        self.binding = binding
         self.llm: LLM | None = None
         self.llm_transport = llm_transport
         self.registry = registry or SessionRegistry()
@@ -288,6 +292,8 @@ class Session:
     def _named(self, payload: dict[str, Any]) -> dict[str, Any]:
         """``payload`` for Odoo, with socket and provider session identities."""
         context: dict[str, Any] = {SESSION_KEY: self.session_id}
+        if self.binding:
+            context[BINDING_KEY] = self.binding
         if self.provider_session_id:
             context[PROVIDER_SESSION_KEY] = self.provider_session_id
             context[CONNECTION_TYPE_KEY] = self.connection_type
