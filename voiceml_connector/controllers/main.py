@@ -28,6 +28,8 @@ PARAM_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}$")
 SIP_URI = re.compile(
     r"^sip:([^@\s:;?]+)@([A-Za-z0-9.-]+)(?::[0-9]{1,5})?(?:;[^?\s]*)?(?:\?\S*)?$"
 )
+# Twilio and VoiceTel ring at most ten nouns of any kind in one <Dial>
+MAX_DIAL_LEGS = 10
 SMS_UUID = re.compile(r"^[0-9a-f]{32}$")
 SIP_DOMAIN_SID = re.compile(r"^SD[0-9a-fA-F]{32}$")
 RECORD_ID = re.compile(r"^[0-9]{1,9}$")  # ASCII digits only, unlike str.isdigit
@@ -202,11 +204,12 @@ class VoiceMLWebhooks(http.Controller):
             return number.menu_id._voiceml_document(company)
         configured = number.sudo().with_context(active_test=False).ring_user_ids
         if configured:
-            members = configured.filtered(
-                lambda member: member._voiceml_reachable(company.sudo())
-            )
-            # the members are kept on the call: each may see it and its voicemail
+            # the members are kept on the call: each may see it and its voicemail,
+            # also one in Do Not Disturb or without a phone, who is not rung
             # (the webhook user has no access to res.users)
+            members = configured.filtered(
+                lambda member: member._voiceml_eligible(company.sudo())
+            )
             call = log().sudo()
             if call and not call.ring_user_ids and members:
                 call.ring_user_ids = [Command.set(members.ids)]
@@ -593,10 +596,11 @@ class VoiceMLWebhooks(http.Controller):
         return response(E("Say", message[:500]), E("Hangup"))
 
     def _dial_group(self, env, company, number):
-        """Every member at once, on their phone and their browser phone.
+        """Every member at once, on their browser phone, extension and phone.
 
-        The provider dials up to ten <Number> and ten <Client> nouns in one
-        <Dial>, and a ring group has at most ten members.
+        Both providers ring at most ten nouns in one <Dial>, whatever their kind,
+        and refuse more. A group has at most ten members: each gets a first leg,
+        then the others' further legs fill what room is left.
         """
         company = company.sudo()
         members = number.sudo().ring_user_ids.filtered(
@@ -608,21 +612,32 @@ class VoiceMLWebhooks(http.Controller):
             )
             return self._voicemail_document(env, company, greeting)
         action = company._voiceml_signed_url(f"/voiceml/webhook/ring/dial/{number.id}")
-        legs = []
+        per_member = []
         for member in members:
             screen = (
                 member.voiceml_screen
                 and company._voiceml_signed_url(f"/voiceml/webhook/screen/{member.id}")
             ) or None
+            own = []
             identity = member._voiceml_browser_client(company)
             if identity:
-                legs.append(E("Client", identity, url=screen))
+                own.append(E("Client", identity, url=screen))
             extension = member._voiceml_extension(company)
             uri = extension._voiceml_sip_uri(company) if extension else False
             if uri:
-                legs.append(E("Sip", uri, url=screen))
+                own.append(E("Sip", uri, url=screen))
             if member.voiceml_phone:
-                legs.append(E("Number", member.voiceml_phone, url=screen))
+                own.append(E("Number", member.voiceml_phone, url=screen))
+            per_member.append(own)
+        # chosen round by round, first legs for everyone, within the limit; kept
+        # in each member's order
+        chosen = set()
+        rounds = max(map(len, per_member), default=0)
+        for index in range(rounds):
+            for own in per_member:
+                if index < len(own) and len(chosen) < MAX_DIAL_LEGS:
+                    chosen.add(id(own[index]))
+        legs = [leg for own in per_member for leg in own if id(leg) in chosen]
         return response(E("Dial", *legs, timeout=number.ring_timeout, action=action))
 
     def _voicemail_document(self, env, company, greeting):

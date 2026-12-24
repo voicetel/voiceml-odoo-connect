@@ -60,7 +60,8 @@ def fetch(sdk, recording_sid, maximum):
             if status in (301, 302, 303, 307, 308):
                 location = response.headers.get("location", "")
                 if not location:
-                    return None
+                    # not a size problem: a try that counts, and a later retry
+                    raise voiceml.ApiError("redirect without a location")
                 target = urljoin(current, location)
                 target_parts = urlsplit(target)
                 if (
@@ -69,7 +70,7 @@ def fetch(sdk, recording_sid, maximum):
                     or urlsplit(current).scheme == "https"
                     and target_parts.scheme != "https"
                 ):
-                    return None
+                    raise voiceml.ApiError("redirect to an unusable location")
                 if _origin(current) != _origin(target):
                     send_auth = False
                 current = target

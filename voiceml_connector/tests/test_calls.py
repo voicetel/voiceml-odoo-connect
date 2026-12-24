@@ -388,6 +388,17 @@ class TestCalls(VoiceMLCase):
             self.Call._cron_fetch_prices()
         self.assertEqual(len(logs.output), 2)
 
+    def test_a_broken_recording_redirect_is_retried_not_skipped(self):
+        call = self._call(7, recording_sid=sid("RE", 7))
+
+        def nowhere(request):
+            return httpx.Response(302)  # no Location
+
+        with self.mock_api(nowhere), self.assertLogs(level="WARNING") as logs:
+            self.Call._cron_fetch_audio()
+        self.assertEqual((call.audio_tries, call.audio_skipped), (1, False))
+        self.assertNotIn("exceeds", "\n".join(logs.output))
+
     def test_fetch_prices(self):
         now = fields.Datetime.now()
         priced, pending, old = (
