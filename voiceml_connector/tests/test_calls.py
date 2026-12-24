@@ -661,6 +661,36 @@ class TestCalls(VoiceMLCase):
             (old.analysis_state, recent.analysis_state), (False, "completed")
         )
 
+    def test_analysis_counts_the_attempt_before_paying(self):
+        """A worker stopped half way does not have the same call again at once."""
+        self._analysis_on()
+        call = self._recorded(1)
+        seen = []
+
+        def handler(request):
+            seen.append(
+                (request.url.path, call.analysis_attempts, call.analysis_retry_at)
+            )
+            return self._model_api(request)
+
+        self._analyze(handler)
+        transcription = next(item for item in seen if "transcriptions" in item[0])
+        self.assertEqual(transcription[1], 1)
+        self.assertTrue(transcription[2], "and when it may come again")
+        self.assertEqual(call.analysis_state, "completed")
+        # run as the scheduled job, the attempt is committed first, then the call
+        commits = []
+        other = self._recorded(2)
+        with patch.object(
+            type(self.env["ir.cron"]),
+            "_commit_progress",
+            lambda cron, *args, **kwargs: commits.append(other.analysis_attempts),
+        ):
+            self.Call = self.Call.with_context(cron_id=1)
+            self._analyze(self._model_api)
+        self.assertEqual(commits, [1, 1])
+        self.assertEqual(other.analysis_state, "completed")
+
     def test_analysis_batches_stand_alone(self):
         """A broken call costs only itself, and a full batch asks for the next."""
         self._analysis_on()

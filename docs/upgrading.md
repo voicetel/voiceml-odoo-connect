@@ -563,3 +563,19 @@ No migration. The browser phone's script changes: users reload Odoo to get it.
   also when other contacts share its number. Before, it went to the oldest of them.
 - Merging leads of different companies (VoiceML CRM) no longer moves a call into the
   other company's lead: such calls are left unlinked.
+
+### Upgrading to 20.0.2.67.0
+
+No migration. Existing targets and settings are kept as they are.
+
+- **Target Model** and **Default Values** (agents, numbers, inbound SMS) can only be set
+  by someone allowed to create such records, to write those fields, and to read a record
+  a default points at. They are created later with elevated rights, for a webhook or an
+  agent; before, a VoiceML Administrator could have records made in a model they had no
+  rights on. An agent's `create_record` now runs in the call's company.
+- **Transcribe and Summarize Recorded Calls** and the **Speech-to-Text Model** can now
+  be changed only by a system administrator, like the LLM base URL: they decide whether
+  call audio goes to the model API.
+- The recorded-call analysis counts an attempt, and saves it, before it sends anything.
+  A job stopped by the worker's time limit used to start over with the same calls and
+  pay for their transcription again on every run.
