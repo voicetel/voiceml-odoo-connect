@@ -7,6 +7,8 @@ from ..tools.markup import E, response
 from .voiceml_number import E164
 
 DIGIT = re.compile(r"^[0-9*#]$")
+# times the menu is played to a caller who presses nothing, before goodbye
+MAX_SILENT = 3
 
 
 class VoiceMLMenu(models.Model):
@@ -45,20 +47,35 @@ class VoiceMLMenu(models.Model):
             [("submenu_id", "in", self.ids)]
         )
         options._check_option()
+        # the numbers that answer with it, as their own check would say
+        self.env["voiceml.number"].search(
+            [("menu_id", "in", self.ids)]
+        )._check_destination_company()
 
     def _voiceml_prompt(self):
         self.ensure_one()
         parts = [self.welcome or ""]
-        parts += [f"Press {o.digit} for {o.label}." for o in self.option_ids]
+        parts += [
+            f"Press {o.digit} for {o.label}."
+            for o in self.option_ids
+            if o._voiceml_leads_somewhere()
+        ]
         return " ".join(parts).strip()
 
-    def _voiceml_document(self, company, invalid=False):
-        """The <Gather> document for this menu, or for one of its options."""
+    def _voiceml_document(self, company, invalid=False, silent=0):
+        """The <Gather> document for this menu, or for one of its options.
+
+        A caller who presses nothing hears it again, ``MAX_SILENT`` times in all:
+        without the <Redirect> the call would end after the timeout, unsaid.
+        """
         self.ensure_one()
         prompt = (
             f"{self.invalid} " if invalid and self.invalid else ""
         ) + self._voiceml_prompt()
         action = company._voiceml_signed_url(f"/voiceml/webhook/menu/{self.id}")
+        again = company._voiceml_signed_url(
+            f"/voiceml/webhook/menu/{self.id}/silent/{silent + 1}"
+        )
         return response(
             E(
                 "Gather",
@@ -67,7 +84,8 @@ class VoiceMLMenu(models.Model):
                 finishOnKey="",  # # is a selectable menu option
                 timeout=self.timeout,
                 action=action,
-            )
+            ),
+            E("Redirect", again) if again else None,
         )
 
 
@@ -83,12 +101,21 @@ class VoiceMLMenuOption(models.Model):
         "res.users", "Dial a User", domain=[("share", "=", False)]
     )
     phone = fields.Char("Dial a Number")
-    submenu_id = fields.Many2one("voiceml.menu", "Go to a Menu")
+    # a menu an option leads to is not deleted from under it
+    submenu_id = fields.Many2one("voiceml.menu", "Go to a Menu", ondelete="restrict")
     action = fields.Selection([("hangup", "Hang up")])
 
     _digit_uniq = models.Constraint(
         "UNIQUE (menu_id, digit)", "Each key can be used only once in a menu."
     )
+
+    def _voiceml_leads_somewhere(self):
+        """Whether the option has a destination: a user it had may be gone."""
+        self.ensure_one()
+        option = self.sudo()  # user_id is a res.users link
+        return bool(
+            option.user_id or option.phone or option.submenu_id or option.action
+        )
 
     @api.constrains("menu_id", "digit", "user_id", "phone", "submenu_id", "action")
     def _check_option(self):
