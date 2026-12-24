@@ -26,6 +26,7 @@ from odoo.exceptions import LockError, UserError
 
 from ..tools import client, profile
 from ..tools.markup import E, response
+from ..tools.spoken import say
 from .voiceml_call import CALL_SID
 from .voiceml_queue_call import TERMINAL_QUEUE_STATES
 
@@ -328,11 +329,11 @@ class VoiceMLPhoneCall(models.Model):
 
     def _check_document(self):
         """What the call check hears. The SDK measures the call meanwhile."""
-        env = self.with_context(lang=self.user_id.lang).env
+        env = self.company_id._voiceml_spoken()
         return response(
             E("Pause", length=1),
-            E(
-                "Say",
+            say(
+                env,
                 env._(
                     "This is a test call from Odoo. If you can hear this message, "
                     "the sound of your phone reaches you."
@@ -1117,8 +1118,9 @@ class VoiceMLPhoneCall(models.Model):
             _logger.warning(
                 "The caller of browser call %s was not transferred", self.id
             )
+            spoken = self.company_id._voiceml_spoken()
             sorry = _twiml(
-                E("Say", self.env._("The transfer could not be completed.")),
+                say(spoken, spoken._("The transfer could not be completed.")),
                 E("Hangup"),
             )
             try:

@@ -23,3 +23,4 @@ from . import test_queue
 from . import test_identifiers
 from . import test_sip
 from . import test_store_metadata
+from . import test_spoken
