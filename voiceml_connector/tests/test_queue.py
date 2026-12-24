@@ -3,10 +3,15 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import httpx
-from psycopg2.errors import DeadlockDetected, LockNotAvailable, SerializationFailure
+from psycopg2.errors import (
+    DeadlockDetected,
+    LockNotAvailable,
+    SerializationFailure,
+    UniqueViolation,
+)
 
 from odoo import fields
-from odoo.exceptions import LockError, UserError, ValidationError
+from odoo.exceptions import ConcurrencyError, LockError, UserError, ValidationError
 from odoo.http import request as http_request
 from odoo.tests import Form, new_test_user, tagged
 
@@ -291,6 +296,31 @@ class TestQueues(VoiceMLHttpCase):
             )
             self.Entry._cron_queue_cleanup(batch=2)
         self.assertFalse(any(entry.state == "waiting" for entry in mine))
+
+    def test_an_entry_made_by_a_concurrent_request_runs_the_webhook_again(self):
+        """The entry's SID is taken, by a row this transaction cannot see yet."""
+        queue = self.queue(max_size=2, wait_timeout=60)
+        api = QueueApi()
+        number = self.number(queue)
+        call = self.Call.sudo()._voiceml_log(
+            self.company, sid("CA", 611), "inbound", CALLER, number.phone
+        )
+
+        def taken_elsewhere(self, vals_list):
+            raise UniqueViolation()
+
+        with (
+            self.mock_api(api.handler),
+            patch.object(type(self.Entry), "create", taken_elsewhere),
+            self.assertRaises(ConcurrencyError),
+        ):
+            queue._enqueue(
+                self.env,
+                self.company,
+                {"CallSid": call.sid, "From": CALLER},
+                call,
+                number=number,
+            )
 
     def test_enqueue_retry_wait_timeout_abandon_and_provider_results(self):
         queue = self.queue(max_size=2, wait_timeout=60)

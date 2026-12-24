@@ -749,3 +749,12 @@ No migration and nothing to do after the upgrade.
   colleague's call) or outbound, yet the panels showed it as recorded by the company.
   The transfer's `<Dial>` and the joined room now record it, as they do for a number
   with **Record User Calls**, into **Recording After Transfer**.
+
+### Upgrading to 20.0.2.82.0
+
+No migration and nothing to do after the upgrade.
+
+- A provider's retry of a queue number's webhook, sent while the first request was still
+  putting the caller in the queue, could hang the caller up: the retry could not see the
+  entry the first request had just saved. It now runs again and replays the stored
+  document.
