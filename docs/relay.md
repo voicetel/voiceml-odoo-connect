@@ -53,11 +53,12 @@ for each session, from the company's settings.
 
 ## Endpoints
 
-| Request                | Answer                                             |
-| ---------------------- | -------------------------------------------------- |
-| `GET /health`          | `200`, body `ok`. For liveness probes.             |
-| `GET /ws/<company_id>` | WebSocket upgrade, after the handshake check below |
-| Any other path         | `404`                                              |
+| Request                           | Answer                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------ |
+| `GET /health`                     | `200`, body `ok`. For liveness probes.                                               |
+| `GET /ws/<company_id>`            | WebSocket upgrade, after the handshake check below                                   |
+| `GET /ws/<company_id>?t=<secret>` | The same, for one call: `t` is 64 lowercase hex characters; any other query is `404` |
+| Any other path                    | `404`                                                                                |
 
 The paths are fixed. A path prefix is not supported, so the relay must be served at the
 root of its host: the company's Relay URL is `wss://<host>` and nothing more.
@@ -80,8 +81,19 @@ Before it accepts an upgrade, the relay:
    verified handshake can reserve a call slot, and the relay checks capacity again
    immediately before reserving it.
 
-Odoo accepts only the exact URL `<company relay URL>/ws/<company id>` with a valid
-signature. The account's API key stays in Odoo.
+Odoo accepts only the URL `<company relay URL>/ws/<company id>`, optionally with
+`?t=<secret>`, with a valid signature over the whole URL (both providers sign the
+query). The account's API key stays in Odoo.
+
+**One handshake, one call.** Odoo gives every agent call a random secret of its own
+(`voiceml.call.relay_binding`) and puts it in the call's relay URL. Inbound calls get it
+when Odoo answers the call; outbound calls get it before the call is placed. The relay
+passes the secret back in the context of `voiceml_relay_start`, and Odoo refuses to
+start a session whose secret is not the call's ("This relay session is not for this
+call."). A signature captured from one call's handshake thus opens no other call. A call
+logged before the upgrade to 20.0.2.73.0 has no secret and starts without one; the
+migration records that moment, and any later call without a secret is refused. The
+secret travels in the URL's query: keep query strings out of the proxy's access log.
 
 The relay makes four to 32 verifications at the same time, twice `RELAY_MAX_SESSIONS`
 within those bounds. One source gets at most half of them, so that calls a provider's
