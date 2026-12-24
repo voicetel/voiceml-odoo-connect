@@ -682,3 +682,16 @@ No migration and nothing to do after the upgrade.
   A click-to-call that failed at once, before Odoo logged it, used to stay in progress
   for good.
 - Calls logged in the day before the upgrade that never got a final status are read too.
+
+### Upgrading to 19.0.2.79.0
+
+No migration and nothing to do after the upgrade.
+
+- A blind transfer from the browser phone could hang up the caller: the provider asks
+  Odoo where the caller goes before the transfer is saved (VoiceTel always does), and
+  Odoo found no destination yet. The destination now travels in the transfer URL
+  (`?user=` or `?number=`, marked by Odoo with `t`). A transfer started before the
+  upgrade still reads it from the call.
+- A transfer or a join holds its rows until it is saved, so the dial action it sets off
+  is retried instead of ending the call under it. Two transfers of the same call at
+  once: the second is refused with "Your calls are busy. Try again in a moment."
