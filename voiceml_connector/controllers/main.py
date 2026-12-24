@@ -173,8 +173,15 @@ class VoiceMLWebhooks(http.Controller):
 
         def log(**values):
             """Log the call and, when the number asks for it, make its record."""
+            # retry: nothing has been asked of the provider yet
             call = env["voiceml.call"]._voiceml_log(
-                company, sid, "inbound", params.get("From"), number.phone, **values
+                company,
+                sid,
+                "inbound",
+                params.get("From"),
+                number.phone,
+                retry=True,
+                **values,
             )
             if call and number.call_record:
                 if number.target_model_id:
@@ -493,6 +500,7 @@ class VoiceMLWebhooks(http.Controller):
             "outbound",
             caller_id.phone,
             destination,
+            retry=True,
             **values,
         )
         if not call:
@@ -935,7 +943,13 @@ class VoiceMLWebhooks(http.Controller):
             )
         ):
             call = env["voiceml.call"]._voiceml_log(
-                company, sid, "inbound", params.get("From"), params.get("To"), call=call
+                company,
+                sid,
+                "inbound",
+                params.get("From"),
+                params.get("To"),
+                call=call,
+                retry=True,
             )
         if call:
             call._voiceml_status(params)
