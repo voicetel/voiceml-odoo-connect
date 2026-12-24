@@ -39,7 +39,9 @@ from voiceml_relay.session import (
     QUEUE,
     ROUNDS,
     SORRY,
+    TRANSCRIPT_CHARS,
     Session,
+    SessionRegistry,
 )
 from websockets.asyncio.client import ClientConnection
 from websockets.asyncio.server import ServerConnection
@@ -783,6 +785,83 @@ async def test_tool_refusals(rig: Rig) -> None:
     assert "invalid arguments" in results[1]["error"]
     assert "invalid arguments" in results[2]["error"]
     assert rig.odoo.named("voiceml_relay_tool") == [], "nothing invalid reaches Odoo"
+
+
+async def test_arguments_nested_too_deeply_are_invalid(rig: Rig) -> None:
+    """Deeper than Python parses (5,000 levels on 3.10): an answer, not a failure."""
+    session = Session(rig.config, rig.client, cast(ServerConnection, object()), 1)
+    session.schemas = {"find_contact": {"type": "object"}}
+    nested = "[" * 60000 + "]" * 60000
+    result = await session._tool(
+        {"id": "c1", "function": {"name": "find_contact", "arguments": nested}}
+    )
+    assert result == {"error": "invalid arguments (nested too deeply)"}
+
+
+async def test_a_checkpoint_keeps_within_odoo_limit(rig: Rig) -> None:
+    session = Session(rig.config, rig.client, cast(ServerConnection, object()), 1)
+    session.transcript = [f"Caller: {n} " + "x" * 3990 for n in range(120)]
+    state = session._state()
+    assert len("\n".join(state["transcript"])) <= TRANSCRIPT_CHARS
+    assert state["transcript"][-1] == session.transcript[-1], "the latest lines kept"
+    assert len(json.dumps(state)) < 500000
+
+
+async def test_a_restored_history_is_checked_message_by_message(rig: Rig) -> None:
+    session = Session(rig.config, rig.client, cast(ServerConnection, object()), 1)
+    broken: list[list[dict[str, Any]]] = [
+        [{}],
+        [{"role": "user"}],
+        [{"role": "x", "content": "a"}],
+    ]
+    for history in broken:
+        assert not session._restore_state({"history": history, "max_turns": 5})
+    good = [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": None},
+    ]
+    assert session._restore_state({"history": good, "max_turns": 5})
+
+
+async def test_an_interrupt_during_the_last_piece_cuts_this_reply(rig: Rig) -> None:
+    class Socket:
+        def __init__(self) -> None:
+            self.session: Session | None = None
+
+        async def send(self, frame: str) -> None:
+            if json.loads(frame).get("last") and self.session is not None:
+                # the caller speaks while the last piece goes out
+                self.session._interrupt({"utteranceUntilInterrupt": "Hello"})
+                await asyncio.sleep(0)
+
+    socket = Socket()
+    session = Session(rig.config, rig.client, cast(ServerConnection, socket), 1)
+    socket.session = session
+    earlier = {"role": "assistant", "content": "An earlier reply"}
+    session.history, session.last = [earlier], earlier
+    await session._complete("Hello there, friend", [], " friend")
+    assert earlier["content"] == "An earlier reply", "the earlier reply is untouched"
+    assert session.history[-1]["content"] == "Hello"
+    assert session.transcript[-1] == "(caller interrupted after: Hello)"
+
+
+async def test_a_superseded_socket_is_closed(rig: Rig) -> None:
+    class Socket:
+        closed: int | None = None
+
+        async def close(self, code: int = 1000) -> None:
+            self.closed = code
+
+    old = Socket()
+    previous = Session(rig.config, rig.client, cast(ServerConnection, old), 1)
+    previous.call_sid = CALL_SID
+    current = Session(rig.config, rig.client, cast(ServerConnection, object()), 1)
+    current.call_sid = CALL_SID
+    registry = SessionRegistry()
+    await registry.attach(previous, PROVIDER_SESSION, False)
+    await registry.attach(current, PROVIDER_SESSION, True)
+    assert previous.superseded and previous.stop
+    assert old.closed == 1000
 
 
 async def test_tool_refused_by_odoo(rig: Rig) -> None:
