@@ -266,6 +266,9 @@ class VoiceMLPhoneCall(models.Model):
         elif not conference or self.state == "ticket":
             # A host keeps the first leg as parent; an invite is a new call.
             values["parent_sid"] = sid
+        if conference:
+            # a room is audio only
+            values["video"] = False
         if self.is_check:
             # over as soon as it is answered: there is nothing to control or log
             values["state"] = "done"

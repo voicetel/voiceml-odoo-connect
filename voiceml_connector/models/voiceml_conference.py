@@ -462,6 +462,8 @@ class VoiceMLPhoneConference(models.Model):
 
     def _check_capacity(self):
         self.ensure_one()
+        # two tabs inviting at once count one after the other
+        self.lock_for_update()
         self._expire_invitations()
         used = self.participant_ids.filtered(
             lambda participant: not _finished(participant.status)
@@ -579,6 +581,8 @@ class VoiceMLPhoneConference(models.Model):
             except voiceml.ApiError as exc:
                 if exc.status_code != 404:
                     raise
+                # not in the room yet: its leg must not join it later, unlisted
+                self._end_leg(sdk, participant.call_sid)
         if participant.phone_call_id:
             participant.phone_call_id._end()
         participant.status = "completed"
@@ -596,6 +600,21 @@ class VoiceMLPhoneConference(models.Model):
             ).write({"status": "completed"})
             conference.phone_call_ids._end()
             conference._notify()
+
+    def _put_out(self, call_sid):
+        """A removed participant joined after all: it does not stay to listen."""
+        with client.client(self.company_id) as sdk:
+            try:
+                sdk.conferences.kick_participant(self._provider_sid(sdk), call_sid)
+            except (voiceml.VoiceMLError, UserError):
+                self._end_leg(sdk, call_sid)
+
+    def _end_leg(self, sdk, call_sid):
+        """End one leg at the provider; one already gone is no error."""
+        try:
+            sdk.calls.update(call_sid, UpdateCallRequest(Status="completed"))
+        except voiceml.VoiceMLError as exc:
+            _logger.info("Conference leg %s was already gone: %s", call_sid, exc)
 
     def _leave(self, sdk):
         """End the room for everyone, including legs not yet joined."""
@@ -773,6 +792,8 @@ class VoiceMLPhoneConference(models.Model):
             if _finished(participant.status):
                 if participant.call_sid == call_sid and _finished(call_status):
                     self._update_event_call(call_sid, params)
+                if event == "participant-join" and call_sid and not participant.is_host:
+                    self._put_out(call_sid)
                 return
             values = self._event_values(event, params)
             if call_sid:
