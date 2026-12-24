@@ -7,7 +7,7 @@ from psycopg2.errors import UniqueViolation
 from voiceml.models import CreateCallRequest, UpdateCallRequest
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError
 from odoo.tools import mute_logger
 
 from ..tools import audio as audio_tools
@@ -228,9 +228,22 @@ class VoiceMLCall(models.Model):
 
     @api.model
     def _voiceml_log(
-        self, company, sid, direction, from_number, to_number, *, call=None, **values
+        self,
+        company,
+        sid,
+        direction,
+        from_number,
+        to_number,
+        *,
+        call=None,
+        retry=False,
+        **values,
     ):
-        """Create the call once; ``call`` is a lookup the caller already made."""
+        """Create the call once; ``call`` is a lookup the caller already made.
+
+        ``retry``: the request has done nothing outside Odoo yet, so it may run
+        again from the start (see the end of this method).
+        """
         if not CALL_SID.fullmatch(sid or ""):
             return self.browse()
         if call is None:
@@ -254,7 +267,18 @@ class VoiceMLCall(models.Model):
             with mute_logger("odoo.sql_db"), self.env.cr.savepoint():
                 return self.create(new)
         except UniqueViolation:
-            return self.search([("sid", "=", sid)], limit=1)._voiceml_fill(values)
+            logged = self.search([("sid", "=", sid)], limit=1)
+        if not logged:
+            # A concurrent request logged the SID and committed after this
+            # transaction began: its snapshot (REPEATABLE READ) cannot see that
+            # row, and only a fresh transaction can. A status dropped here would
+            # leave the call in progress for good.
+            if retry:
+                raise ConcurrencyError(f"Call {sid} was logged by a concurrent request")
+            _logger.warning(
+                "Call %s was logged by a concurrent request; not updated", sid
+            )
+        return logged._voiceml_fill(values)
 
     @api.model
     def _voiceml_contact_origin(self, values):
