@@ -948,6 +948,11 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         params.set_param(BINDING_SINCE, False)  # a fresh install records none
         with self.assertRaisesRegex(UserError, "not for this call"):
             self.relay().voiceml_relay_start(sid("CA", 2), self.company.id)
+        # nor with a well-formed secret: a refusal, not a server error
+        with self.assertRaisesRegex(UserError, "not for this call"):
+            self.relay(**{BINDING_KEY: "e" * 64}).voiceml_relay_start(
+                sid("CA", 2), self.company.id
+            )
         params.set_param(BINDING_SINCE, "2000-01-01 00:00:00")
         with self.assertRaisesRegex(UserError, "not for this call"):
             self.relay().voiceml_relay_start(sid("CA", 2), self.company.id)

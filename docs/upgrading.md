@@ -785,3 +785,11 @@ No migration and nothing to do after the upgrade.
 - The missed-call notice waits at most five seconds for a call another request is
   updating; after that the notice is skipped (logged) rather than the caller kept
   waiting.
+
+### Upgrading to 19.0.2.88.0
+
+No migration and nothing to do after the upgrade.
+
+- An agent call that had no relay secret (logged since the upgrade to 19.0.2.73.0 by a
+  route that could not give it one) answered the relay with a server error instead of
+  "This relay session is not for this call."
