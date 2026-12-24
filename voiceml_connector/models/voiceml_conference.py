@@ -220,6 +220,8 @@ class VoiceMLPhoneConference(models.Model):
                             "id": conference.id,
                             "kind": "invite",
                             "host": conference.user_id.name,
+                            # a tab in another company would not find it
+                            "company_id": conference.company_id.id,
                         },
                     )
                     continue

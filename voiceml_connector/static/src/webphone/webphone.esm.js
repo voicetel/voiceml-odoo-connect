@@ -780,6 +780,8 @@ export class Webphone extends Component {
     }
 
     async start({refresh = false} = {}) {
+        clearTimeout(this.startRetryTimer);
+        this.startRetryTimer = null;
         const run = (this.run = (this.run || 0) + 1);
         const current = () => !this.stopped && this.run === run;
         try {
@@ -836,6 +838,7 @@ export class Webphone extends Component {
             );
             device.on("registered", () => {
                 if (live()) {
+                    this.startRetryDelay = 0;
                     this.state.error = "";
                     this.state.status = "registered";
                     this.finishHandoff();
@@ -849,8 +852,32 @@ export class Webphone extends Component {
         } catch {
             if (current()) {
                 this.setOffline();
+                this.scheduleStartRetry();
             }
         }
+    }
+
+    /** A start that failed (SDK not loaded, sign-in rejected) is tried again. */
+    scheduleStartRetry() {
+        clearTimeout(this.startRetryTimer);
+        const delay = (this.startRetryDelay = Math.min(
+            RETRY_MAX,
+            this.startRetryDelay ? this.startRetryDelay * 2 : RETRY_MIN
+        ));
+        this.startRetryTimer = setTimeout(() => {
+            this.startRetryTimer = null;
+            if (
+                this.stopped ||
+                this.state.elsewhere ||
+                this.state.error ||
+                this.phoneBusy ||
+                this.state.status !== "failed"
+            ) {
+                return;
+            }
+            this.releaseDevice();
+            this.start({refresh: true});
+        }, delay);
     }
 
     setOffline() {
@@ -979,6 +1006,7 @@ export class Webphone extends Component {
 
     stop() {
         this.stopped = true;
+        clearTimeout(this.startRetryTimer);
         clearTimeout(this.handoffTimer);
         clearTimeout(this.idleHandoffTimer);
         clearTimeout(this.leaveTimer);
@@ -2166,6 +2194,10 @@ export class Webphone extends Component {
             return;
         }
         if (payload.kind === "invite") {
+            if (payload.company_id && payload.company_id !== user.activeCompany?.id) {
+                // Accepted from here it would be looked for in this company
+                return;
+            }
             this.state.conferenceInvite = {
                 id: payload.id,
                 host: payload.host,
@@ -2936,9 +2968,10 @@ export class Webphone extends Component {
     becomePhone() {
         this.state.elsewhere = false;
         this.state.away = false;
-        // Taken from another tab, the held call has to be the server's, as of
-        // now: the registration of this page's load may not have it
-        const refresh = Boolean(this.takenOver);
+        // Taken from another tab, or inherited after following one, the held
+        // call, invites and token have to be the server's as of now: the
+        // registration of this page's load may be hours old
+        const refresh = Boolean(this.takenOver || this.followed);
         this.takenOver = false;
         this.start({refresh});
     }
@@ -2947,6 +2980,9 @@ export class Webphone extends Component {
     followPhone() {
         clearTimeout(this.idleHandoffTimer);
         this.idleHandoffTimer = null;
+        clearTimeout(this.startRetryTimer);
+        this.startRetryTimer = null;
+        this.followed = true;
         // A registration still under way is this tab's no longer
         this.run = (this.run || 0) + 1;
         this.releaseDevice();
@@ -3530,6 +3566,19 @@ export class Webphone extends Component {
         }
     }
 
+    async releasePickUp(slot, ticket) {
+        try {
+            await this.orm.silent.call(
+                "voiceml.call",
+                "action_browser_pick_up_release",
+                [slot, ticket]
+            );
+        } catch {
+            // The ticket runs out by itself
+        }
+        this.refreshParked();
+    }
+
     /** Take the call parked in a slot, on a new browser call. */
     async pickUp(ev) {
         const slot = Number(ev.currentTarget.dataset.slot);
@@ -3551,7 +3600,10 @@ export class Webphone extends Component {
                 "action_browser_pick_up",
                 [slot]
             );
-            await this.connect(device, ticket, remote);
+            if (!(await this.connect(device, ticket, remote))) {
+                // Not put through: colleagues may pick the call up at once
+                this.releasePickUp(slot, ticket);
+            }
         } catch (error) {
             this.refreshParked();
             throw error;
