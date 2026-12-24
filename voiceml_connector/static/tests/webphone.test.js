@@ -820,6 +820,29 @@ test("a portal user is never asked for a registration", async () => {
     expect.verifySteps([]);
 });
 
+test("a phone whose SDK fails to start tries again by itself", async () => {
+    let failures = 1;
+    phoneSDKs.add(
+        "flaky",
+        async () => {
+            if (failures-- > 0) {
+                expect.step("sdk failed");
+                throw new Error("offline");
+            }
+            return {Device: FakeDevice};
+        },
+        {force: true}
+    );
+    mockPhone({sdk: "flaky"});
+    const phone = await mountWithCleanup(Webphone);
+    await expect.waitForSteps(["registration", "sdk failed"]);
+    await until(() => phone.state.status === "failed");
+    await advanceTime(2000);
+    await until(() => phone.state.status === "registered");
+    expect.verifySteps(["registration"]);
+    expect(created).toHaveLength(1);
+});
+
 test("a failed registration request is retried with backoff", async () => {
     created.length = 0;
     let failures = 2;
@@ -2053,6 +2076,33 @@ test("a parked call is picked up from the Parked tab, which follows the server",
     expect.verifySteps(["pick up:2", `connect:${RESUME}`, "disconnect"]);
 });
 
+test("a pickup the browser cannot put through frees the slot for colleagues", async () => {
+    mockPhone({park_slots: 2});
+    onRpc("res.users", "voiceml_phone_parked", () => [
+        {slot: 1, remote: false},
+        {slot: 2, remote: CALLER, name: "", parked_by: "Ada"},
+    ]);
+    onRpc("voiceml.call", "action_browser_pick_up", () => ({
+        ticket: RESUME,
+        remote: CALLER,
+    }));
+    onRpc("voiceml.call", "action_browser_pick_up_release", ({args}) => {
+        expect.step(`release:${args[0]}:${args[1]}`);
+        return true;
+    });
+    const phone = await mountRegistered();
+    mockNotifications(phone);
+    patchWithCleanup(phone.device, {
+        async connect() {
+            throw new Error("no microphone");
+        },
+    });
+    await contains(`${MENU} button[data-tab='parked']`).click();
+    await contains(`${MENU} button[title='Pick up the call in slot 2']`).click();
+    await expect.waitForSteps(["notify:warning", `release:2:${RESUME}`]);
+    expect(phone.session).toBe(null);
+});
+
 test("without parking slots the panel has no Parked tab and no Park button", async () => {
     mockPhone({park_slots: 0});
     const phone = await mountRegistered();
@@ -3031,6 +3081,37 @@ function fakeLocks(moving = null) {
     };
 }
 
+/**
+ * Closes every tab at once, as a browser that quits: none of them inherits the
+ * phone and signs in again, as one does when the others close one by one.
+ */
+function closeTabs(...tabs) {
+    for (const tab of tabs) {
+        destroy(tab);
+    }
+}
+
+test("a tab that inherits the phone signs in with the server's state of now", async () => {
+    created.length = 0;
+    let held = false;
+    onRpc("res.users", "voiceml_phone_registration", () => {
+        expect.step(`registration:${held ? held.id : "none"}`);
+        return {sdk: "fake", token: "tok", held};
+    });
+    patchWithCleanup(navigator, {locks: fakeLocks()});
+    const first = await mountWithCleanup(Webphone);
+    await until(() => first.state.status === "registered");
+    const second = await mountWithCleanup(Webphone);
+    await until(() => second.state.elsewhere === true);
+    expect.verifySteps(["registration:none"]);
+    // The first tab put a caller on hold, then was closed
+    held = {id: 7, remote: CALLER};
+    destroy(first);
+    await until(() => second.state.status === "registered");
+    expect(second.state.held?.id).toBe(7);
+    expect.verifySteps(["registration:7"]);
+});
+
 test("one tab holds the phone; another shows its call and controls it", async () => {
     mockPhone();
     patchWithCleanup(navigator, {locks: fakeLocks()});
@@ -3085,6 +3166,7 @@ test("one tab holds the phone; another shows its call and controls it", async ()
         // The second tab signs in with the server's state as of now
         "registration",
     ]);
+    closeTabs(first, second);
 });
 
 test("a call that rings in the tab with the phone is answered from another", async () => {
@@ -3186,6 +3268,7 @@ test("while the phone moves, a command is carried out once, by the tab it is for
     expect(first.tabs.leader).toBe(false);
     expect(second.tabs.leader).toBe(true);
     expect.verifySteps([]);
+    closeTabs(first, second, third);
 });
 
 /** Two tabs, the first with an answered call, for the second to take over. */
@@ -3271,6 +3354,7 @@ test("an idle takeover still shows a caller held since the page loaded", async (
     expect(created[0].destroyed).toBe(true);
     expect(second.state.held?.id).toBe(held.id);
     expect.verifySteps(["registration"]);
+    closeTabs(first, second);
 });
 
 test("a call continues in another tab, muted as it was", async () => {
@@ -3298,6 +3382,7 @@ test("a call continues in another tab, muted as it was", async () => {
         `connect:${RESUME}`,
         "mute:true",
     ]);
+    closeTabs(first, second);
 });
 
 test("a call that cannot be moved stays where it is", async () => {
@@ -3369,6 +3454,7 @@ test("a call that cannot be resumed here waits with Resume", async () => {
         "resume refused",
         "notify:warning",
     ]);
+    closeTabs(first, second);
 });
 
 test("a rejected SDK connection after tab handoff keeps Resume usable", async () => {
@@ -3407,6 +3493,7 @@ test("a rejected SDK connection after tab handoff keeps Resume usable", async ()
         "registration",
         `connect:${RESUME}`,
     ]);
+    closeTabs(first, second);
 });
 
 // Conferences: host rooms, participant controls, and colleague invitations
@@ -3823,7 +3910,20 @@ test("registration restores an invitation, second lines block acceptance, and de
         `${INVITATION} button[title='Decline conference invitation']`
     ).click();
     await until(gone(INVITATION));
-    phone.onConferenceEvent({id: 43, kind: "invite", host: "Bea"});
+    // An invite of the user's other company is for a tab working there
+    phone.onConferenceEvent({
+        id: 43,
+        kind: "invite",
+        host: "Bea",
+        company_id: user.activeCompany.id + 1,
+    });
+    expect(phone.state.conferenceInvite).toBe(false);
+    phone.onConferenceEvent({
+        id: 43,
+        kind: "invite",
+        host: "Bea",
+        company_id: user.activeCompany.id,
+    });
     await until(hasText(INVITATION, "Bea"));
     phone.onConferenceEvent({id: 43, kind: "invite-end", host: "Bea"});
     await until(gone(INVITATION));
