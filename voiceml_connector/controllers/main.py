@@ -930,6 +930,15 @@ class VoiceMLWebhooks(http.Controller):
 
     @webhook("/voiceml/webhook/call-status")
     def call_status(self, env, company, params):
+        self._call_status(env, company, params)
+        # It is also the <Dial action> of SIP numbers and extensions: the caller
+        # may still be on the line. An empty answer there is a document error
+        # (12100) and the provider plays its application error; hang up instead.
+        if "DialCallStatus" in params:
+            return hangup(env)
+        return None
+
+    def _call_status(self, env, company, params):
         sid, status = params.get("CallSid", ""), params.get("CallStatus")
         if not CALL_SID.fullmatch(sid) or status not in STATUS_RANK:
             return None
