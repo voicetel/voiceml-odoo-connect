@@ -322,7 +322,7 @@ Twenty routes carry the calls of the browser phone, on both providers:
 | `POST /voiceml/webhook/queue/fallback/<id>`             | `CallSid`                                                                                                            | Returns the stored fallback document, or creates it once for a timed-out entry; retries replay the exact TwiML without new side effects, including after another callback made the entry terminal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `POST /voiceml/webhook/queue/agent/<id>`                | `CallSid`                                                                                                            | Returns `<Dial><Client>` for the selected agent and this exact caller, with the remaining wait as timeout; replay uses the stored document                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `POST /voiceml/webhook/queue/answered/<id>`             | `CallSid`, `ParentCallSid`                                                                                           | Links the answered agent row and assigns the call log through the normal inbound-control check, even with recording off; a late duplicate for a terminal entry is acknowledged without changing it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST /voiceml/webhook/queue/agent-left/<id>`           | `CallSid`, `DialCallStatus`, `DialBridged`, `DialCallDuration`                                                       | Handles answer and final status separately from QueueResult; no-answer takes fallback and hold/park/conference redirects are preserved                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `POST /voiceml/webhook/queue/agent-left/<id>`           | `CallSid`, `DialCallStatus`, `DialBridged`, `DialCallDuration`                                                       | Handles answer and final status separately from QueueResult; no-answer takes fallback, a caller who hung up while the agent rang is let go (abandoned), and hold/park/conference redirects are preserved                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `POST /voiceml/webhook/phone/recording/<id>`            | `CallSid`, `RecordingSid`, `RecordingStatus`, `RecordingDuration`                                                    | `204`. Only for a leg of this browser call (its browser leg or first browser leg) with a call log entry: notes the recording (a recording Odoo did not start is the company's, made by the `<Dial>` under **Always**), writes its status and duration, and on `completed` schedules the download. Otherwise ignored                                                                                                                                                                                                                                                                                                                                                                 |
 
 The ticket is single-use, lives two minutes, and is accepted only from
@@ -445,17 +445,20 @@ arguments as a JSON object. Every method refuses a caller that does not hold the
 
 ### `voiceml_relay_verify(company_id, url, signature)` → boolean
 
-True when `url` is exactly `<company relay URL>/ws/<company_id>` and `signature` is the
-valid `X-Twilio-Signature` for it. The API key never leaves Odoo.
+True when `url` is exactly `<company relay URL>/ws/<company_id>`, or that with the
+call's secret `?t=<64 lowercase hex>`, and `signature` is the valid `X-Twilio-Signature`
+for it. The API key never leaves Odoo.
 
 ### `voiceml_relay_start(call_sid, company_id)` → object
 
 Refuses unless the call is an agent call of that company that has not ended and has no
 final outcome (`disconnected` is not one), the agent is active and the company's
 language model settings are complete. Refuses while another session holds the call.
-Starts the recording when the agent records calls; a session that starts again for the
-same call does not ask for a second recording. Returns, with `session`, the id, when one
-was sent:
+Refuses a session whose secret (context `voiceml_relay_binding`) is not the call's:
+"This relay session is not for this call." A call logged before the upgrade to
+19.0.2.73.0 is exempt. Starts the recording when the agent records calls; a session that
+starts again for the same call does not ask for a second recording. Returns, with
+`session`, the id, when one was sent:
 
 ```json
 {

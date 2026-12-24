@@ -135,9 +135,9 @@ Before anything else works, Odoo's base URL must be public `https://`; see
 
 Each list is read whole before Odoo changes anything from it, and a list that does not
 end ("The provider's list does not end.") changes nothing. The apps come after
-everything that could still fail, so a sync that fails leaves no Application behind; a
-second sync of the same account while one runs is refused ("The account is being synced
-already.").
+everything that could still fail, and an Application left behind by a failed sync is
+found again by its Voice URL and used, not created twice; a second sync of the same
+account while one runs is refused ("The account is being synced already.").
 
 Sync is idempotent: running it twice changes nothing the second time. Apart from
 registering apps, it never pushes anything to the provider; routing is pushed when you
@@ -668,7 +668,7 @@ it.
 | Where                                                     | What                                                                                                                                                                             |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **SIP › Load SIP Configuration**                          | Reads the whole SIP configuration of the current company's account into Odoo. It sends nothing.                                                                                  |
-| **Sync Account**                                          | Loads it too, after apps, numbers and caller IDs; see [Sync the account](#2-sync-the-account).                                                                                   |
+| **Sync Account**                                          | Loads it too, after numbers, caller IDs and apps; see [Sync the account](#2-sync-the-account).                                                                                   |
 | **SIP Configuration** in **Settings › VoiceML › Account** | **Off** (the default), **Every Hour** or **Every Day**: the scheduled job "VoiceML: load SIP configurations", which runs every hour, loads the company's configuration by itself |
 | **SIP › Sync Report**                                     | When each kind of resource was last loaded, what that changed, and what went wrong                                                                                               |
 
