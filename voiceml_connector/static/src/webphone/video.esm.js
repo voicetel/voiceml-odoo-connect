@@ -1,4 +1,12 @@
-import {Component, onMounted, onWillUnmount, useRef, useState} from "@odoo/owl";
+import {
+    Component,
+    onMounted,
+    onWillUnmount,
+    proxy,
+    signal,
+    t,
+    useProps,
+} from "@odoo/owl";
 
 // How often the pictures are looked up: a camera is added to, and taken off,
 // a call by either side at any moment, and the SDK has no event for it.
@@ -19,24 +27,25 @@ function isPlaying(track) {
  */
 export class CallVideo extends Component {
     static template = "voiceml_connector.CallVideo";
-    static props = {
-        call: Object,
-        meeting: Object,
-        camera: String,
-    };
+    props = useProps({
+        call: t.object(),
+        meeting: t.object(),
+        camera: t.string(),
+    });
+
+    remoteRef = signal.ref();
+    localRef = signal.ref();
 
     setup() {
-        this.state = useState({remote: false});
-        this.remoteRef = useRef("remote");
-        this.localRef = useRef("local");
+        this.state = proxy({remote: false});
         onMounted(() => {
             this.look();
             this.timer = setInterval(() => this.look(), LOOK);
         });
         onWillUnmount(() => {
             clearInterval(this.timer);
-            this.show(this.remoteRef.el, []);
-            this.show(this.localRef.el, []);
+            this.show(this.remoteRef(), []);
+            this.show(this.localRef(), []);
         });
     }
 
@@ -45,8 +54,8 @@ export class CallVideo extends Component {
         const stream = call.getRemoteStream?.();
         const remote = (stream?.getVideoTracks() || []).filter(isPlaying);
         this.state.remote = remote.length > 0;
-        this.show(this.remoteRef.el, remote);
-        this.show(this.localRef.el, meeting.getVideoTracks(call));
+        this.show(this.remoteRef(), remote);
+        this.show(this.localRef(), meeting.getVideoTracks(call));
     }
 
     /** Show the first of these tracks, or nothing. */
