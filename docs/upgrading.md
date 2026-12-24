@@ -857,3 +857,12 @@ No migration and nothing to do after the upgrade.
 - Changing **Voice Provider** without entering the new account's SID or key is refused:
   the old provider's credentials would have been sent to the new provider's host by the
   next request.
+
+### Upgrading to 20.0.2.92.0
+
+No migration and nothing to do after the upgrade.
+
+- An inbound MMS whose media the provider answered with 401 or 403 was retried for good
+  on this branch (the 19.0 fix of 2026-12-22 had not been carried over): those answers
+  are now permanent misses, as 400, 404 and 410 are. The text is kept without that
+  medium.
