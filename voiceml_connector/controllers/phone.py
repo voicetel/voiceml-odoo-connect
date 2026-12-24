@@ -2,12 +2,15 @@ import hmac
 import logging
 import re
 
+from psycopg2.errors import LockNotAvailable
+
 from odoo import http
-from odoo.exceptions import LockError
 from odoo.http import request
+from odoo.tools import SQL
 
 from ..models.voiceml_call import CALL_SID, STATUS_RANK
 from ..models.voiceml_number import E164
+from ..models.voiceml_queue_call import LOCK_WAIT
 from ..tools import client
 from ..tools.markup import E, response
 from ..tools.spoken import say
@@ -125,11 +128,16 @@ class VoiceMLPhone(http.Controller):
             ._for_browser(company, params.get("CallSid", ""))
         )
         state = params.get("DialCallStatus")
-        # a hold or a transfer being made holds the row: then this is its doing
+        # A hold, a transfer or a join being made holds the row: then this is
+        # its doing. Wait for it a little; once it committed, the row it
+        # changed fails this transaction and Odoo runs the request again, which
+        # finds the row done. This answer is run on the browser leg: an error
+        # would be played to the user as an application error.
         if item and item.state == "active" and state in STATUS_RANK:
-            item = item.try_lock_for_update()
-            if not item:
-                raise LockError("The browser call is busy; retry the callback.")
+            if not self._wait_for_row(env, item):
+                _logger.info("Browser call %s was busy at its dial action", item.id)
+                return response()
+            item.invalidate_recordset()
         if item and item.state == "active" and state in STATUS_RANK:
             if item.direction == "internal":
                 if not item.logged:
@@ -180,6 +188,24 @@ class VoiceMLPhone(http.Controller):
                     ).write({"status": "completed"})
                     item.conference_id._notify()
         return response()
+
+    def _wait_for_row(self, env, item):
+        """Lock ``item``, waiting up to LOCK_WAIT for whoever holds it."""
+        cr = env.cr
+        try:
+            with cr.savepoint():
+                cr.execute(SQL("SET LOCAL lock_timeout = %s", LOCK_WAIT))
+                cr.execute(
+                    SQL(
+                        "SELECT id FROM %s WHERE id = %s FOR UPDATE",
+                        SQL.identifier(item._table),
+                        item.id,
+                    )
+                )
+                cr.execute(SQL("SET LOCAL lock_timeout = DEFAULT"))
+        except LockNotAvailable:
+            return False
+        return True
 
     @webhook("/voiceml/webhook/phone/message/<int:session_id>")
     def message(self, env, company, params, session_id):
