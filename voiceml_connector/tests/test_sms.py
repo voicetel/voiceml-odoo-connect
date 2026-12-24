@@ -611,6 +611,24 @@ class TestSms(VoiceMLHttpCase):
             self.inbound(62, **self.media_params([(wrong, "image/jpeg")]))
         self.assertFalse(message(62).attachment_ids)
 
+        # refused (401/403) never succeeds on a retry: the text is kept without it
+        def refusing(status, asked):
+            def handler(request):
+                asked.append(request)
+                return httpx.Response(status, content=b"no")
+
+            return handler
+
+        for status, n in ((401, 91), (403, 92)):
+            asked = []
+            with self.subTest(status=status), self.mock_api(refusing(status, asked)):
+                self.inbound(
+                    n, **self.media_params([(self.media_url(n, 1), "image/jpeg")])
+                )
+            self.assertTrue(message(n))
+            self.assertFalse(message(n).attachment_ids)
+            self.assertEqual(len(asked), 1, "asked once, not retried")
+
         unsupported = self.media_url(63, 1)
         with self.mock_api(lambda request: self.fail("unsupported media fetched")):
             self.inbound(63, **self.media_params([(unsupported, "text/html")]))
