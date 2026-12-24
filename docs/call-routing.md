@@ -736,6 +736,12 @@ to `machine` and ends the call through the REST API.
   browser legs' own status here. It ends an [internal call](#to-a-colleague), logged
   under the browser leg; for a call to a number, whose log entry is the dialled leg, the
   browser leg's status is ignored.
+- **A final status that never landed.** A provider may report a final status before Odoo
+  has logged the call (a click-to-call that fails at once), or a callback may be lost.
+  Every ten minutes a job reads the status of calls that still have no final status 15
+  minutes after they were logged, from the provider, and applies it as a callback would,
+  with the provider's end time. A call is read at most every 30 minutes, and for a day;
+  50 per company and run.
 
 ## Records from calls
 
