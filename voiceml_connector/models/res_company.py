@@ -41,6 +41,9 @@ ENDPOINT_FIELDS = (
     "voiceml_api_host",
     "voiceml_llm_url",
     "voiceml_relay_url",
+    # whether call audio goes to the model API at all, and as what
+    "voiceml_analyze_calls",
+    "voiceml_speech_model",
 )
 
 
@@ -283,7 +286,8 @@ class ResCompany(models.Model):
             raise AccessError(
                 self.env._(
                     "Only system administrators can change the provider, the "
-                    "API host, the LLM base URL and the relay URL."
+                    "API host, the LLM base URL, the relay URL and the "
+                    "transcription of recorded calls."
                 )
             )
 

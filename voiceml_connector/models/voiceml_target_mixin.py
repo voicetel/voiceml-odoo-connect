@@ -1,7 +1,7 @@
 import ast
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 
 SCALARS = (str, int, float, bool, type(None))
 SKIP_FIELDS = {"id", "create_uid", "create_date", "write_uid", "write_date"}
@@ -25,7 +25,42 @@ class VoiceMLTargetMixin(models.AbstractModel):
     @api.constrains("target_model_id", "target_defaults")
     def _check_target(self):
         for record in self:
-            record._voiceml_target_defaults()
+            values = record._voiceml_target_defaults()
+            record._voiceml_check_target_rights(values)
+
+    def _voiceml_check_target_rights(self, values):
+        """Who sets the target may create its records with these values.
+
+        They are created elevated, for a webhook or an agent: without this a
+        VoiceML Administrator could have records made in models, with values,
+        or pointing at records, that they cannot touch themselves.
+        """
+        self.ensure_one()
+        # the user who set it, also when the check runs in a sudo flush; the
+        # superuser (install, upgrade) is not asked
+        user = self.env.user
+        if user._is_superuser() or not self.target_model_id:
+            return
+        model = self.env[self.target_model_id.model].with_user(user)
+        model.check_access("create")
+        for name, value in values.items():
+            field = model._fields[name]
+            if not model._has_field_access(field, "write"):
+                raise AccessError(
+                    self.env._(
+                        "You may not set %(field)s on %(model)s.",
+                        field=name,
+                        model=model._name,
+                    )
+                )
+            if field.type == "many2one" and value:
+                if not isinstance(value, int) or isinstance(value, bool):
+                    raise ValidationError(
+                        self.env._("%s takes the id of a record.", name)
+                    )
+                self.env[field.comodel_name].with_user(user).browse(value).check_access(
+                    "read"
+                )
 
     @api.model
     def _voiceml_partner_link(self, fields_map):
@@ -95,6 +130,8 @@ class VoiceMLTargetMixin(models.AbstractModel):
     def _voiceml_make_record(self, company, partner, name):
         """Create the target record, elevated; for webhook paths."""
         model, values = self.sudo()._voiceml_record_values(company, partner, name)
+        # in the call's company: defaults and sequences read env.company
+        model = model.with_company(company)
         owner = (
             self.user_id
             if "user_id" in self._fields
