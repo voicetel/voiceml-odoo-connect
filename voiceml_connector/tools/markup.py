@@ -7,7 +7,8 @@ from xml.etree import ElementTree as ET
 _INVALID = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
-def _clean(value):
+def clean(value):
+    """``value`` without the characters XML 1.0 cannot carry."""
     return _INVALID.sub("", value)
 
 
@@ -19,10 +20,10 @@ def E(tag, *children, **attrs):
             continue
         if isinstance(value, bool):
             value = "true" if value else "false"
-        element.set(name, _clean(str(value)))
+        element.set(name, clean(str(value)))
     for child in children:
         if isinstance(child, str):
-            element.text = (element.text or "") + _clean(child)
+            element.text = (element.text or "") + clean(child)
         elif child is not None:
             element.append(child)
     return element

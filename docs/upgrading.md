@@ -634,3 +634,21 @@ No migration and nothing to do after the upgrade, except to choose a language.
   numbers whose texts were left at their English defaults. To keep English, set **Spoken
   Language** to English. Texts administrators wrote are spoken as written.
 - Every other company hears what it heard before.
+- The prompts a user hears on their own phone (the call check, click-to-call, call
+  screening) follow the company's language too, no longer the user's.
+- A contact created from an unknown caller gets the company's spoken language, or
+  English, instead of no language; a CRM lead from it follows.
+
+### Upgrading to 19.0.2.75.0
+
+No migration and nothing to do after the upgrade.
+
+- **Only system administrators can write a Python app's code.** A VoiceML administrator
+  who is not one can still use, route to and rename existing Python apps, and write
+  markup and method apps.
+- An app's document is limited to 64 KB, and a template's `*` and `**` are bounded;
+  `lipsum` is gone. Webhook fields lose the characters XML 1.0 cannot carry.
+- A database conflict in a method app makes Odoo run the request again, instead of
+  hanging up.
+- A menu's or number's default text stored in one spoken language is spoken in the
+  current one when the company's language changes.

@@ -26,7 +26,7 @@ installation.
 | Who                     | Can                                                                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | VoiceML / User          | Use click-to-call and their browser phone, see their own calls, set their own phone and greeting, place AI calls                                                                                                         |
-| VoiceML / Administrator | See every call, and manage what is under **VoiceML › Configuration**: numbers, apps, caller IDs, menus, queues, agents and the SIP configuration                                                                         |
+| VoiceML / Administrator | See every call, and manage what is under **VoiceML › Configuration**: numbers, apps (except a Python app's code), caller IDs, menus, queues, agents and the SIP configuration                                            |
 | System administrator    | Everything, with all of **Settings › VoiceML**: the account and its keys, **Sync Account**, the browser phone with its recording, video calls and parking, voicemail, SMS, the AI voice agent and recorded-call analysis |
 
 A system administrator is a user whose **Role** is **Administrator** on the user form,
@@ -89,12 +89,16 @@ account's default voice, as before.
 - The language must be installed (**Settings › Languages**); one that is deactivated
   speaks English.
 - What callers hear is always the company's language, also for a prompt made by a user's
-  action (click-to-call, the call check, a failed transfer), whatever language that user
-  works in.
+  action (click-to-call, the call check, a failed transfer) and for the prompts the user
+  hears on their own phone (the call check, click-to-call, call screening), whatever
+  language that user works in.
+- A contact created from an unknown caller gets the company's spoken language (English
+  when it speaks none of the six).
 - Texts administrators write (a menu's welcome and labels, a closed message, a voicemail
   greeting) are spoken as written, in the company's language. A new menu or number
-  starts with its default texts in that language; a text left at its English default, as
-  in records made before, is spoken translated.
+  starts with its default texts in that language. A text left at its default, in English
+  or in any of the six (records made before, made before the language changed, or made
+  from another company), is spoken in the current language.
 - Custom apps' TwiML is sent as the app wrote it. AI voice agents use their own language
   setting.
 - Which voice reads a language is the provider's choice: on Twilio, the account's
@@ -324,10 +328,26 @@ are escaped, so a caller cannot inject verbs through a parameter.
 The template renders in a sandbox. The result must be a well-formed document whose root
 is `<Response>`; otherwise the call is hung up and a warning is logged.
 
+### Limits
+
+- An app's document is at most 64 KB, Twilio's limit for TwiML. A longer one is hung up
+  with a warning; a template stops rendering as soon as it passes the limit.
+- In a template, `*` refuses a string or list longer than 64 KB and `**` or `*` an
+  integer of more than 4,096 bits; `lipsum` is not available. A template that hits one
+  hangs up and logs the error.
+- Webhook fields lose the characters XML 1.0 cannot carry before an app sees them.
+- There is no time limit. A slow template or a Python loop holds an Odoo worker until
+  Odoo's own limits stop it (`limit_time_cpu`, `limit_time_real`, `limit_memory_hard`):
+  run Odoo with workers in production.
+
 ### Python
 
-A snippet that sets `response` to one element or a list of elements. Only two names are
-available: `E`, the element builder, and `params`, a copy of the request parameters.
+A snippet that sets `response` to one element or a list of elements. Besides Odoo's safe
+built-ins (`len`, `str`, `range` and the like), it has `E`, the element builder, and
+`params`, a copy of the request parameters. **Only system administrators can write a
+Python app's code** ("Only system administrators can write a Python app's code."): it
+runs on every call with no time limit, like a server action's. VoiceML administrators
+can still use, route to and rename an existing Python app.
 
 ```python
 if params.get("From", "").startswith("+1"):
