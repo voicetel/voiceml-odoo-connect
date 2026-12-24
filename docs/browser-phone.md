@@ -1280,15 +1280,15 @@ accepted by the server.
 
 Numbers are formatted to E.164 before invite and colleagues chosen with the same
 availability check as transfer. Phone numbers and colleagues' phones are called via the
-provider's Create Participant REST resource with the company's caller ID and logged as
-outbound calls. A colleague with a browser phone gets an invitation
-(`voiceml_phone/conference` on the bus, plus registration `conference_invite` and the
-panel) carrying only conference id, host name and company, shown only by tabs working in
-that company, and expiring with the two-minute ticket life, never an unauthenticated
-`<Client>` call to the TwiML App. **Accept** redeems the single-use ticket to join as
-guest; decline, expiry or removal ends the invite and frees its place. Pending invitees
-get no participant snapshot; joined guests get authorised read-only snapshots and their
-**Hang up** leaves only their leg.
+provider's Create Participant REST resource (by the room's SID once known) with the
+company's caller ID and logged as outbound calls. A colleague with a browser phone gets
+an invitation (`voiceml_phone/conference` on the bus, plus registration
+`conference_invite` and the panel) carrying only conference id, host name and company,
+shown only by tabs working in that company, and expiring with the two-minute ticket
+life, never an unauthenticated `<Client>` call to the TwiML App. **Accept** redeems the
+single-use ticket to join as guest; decline, expiry or removal ends the invite and frees
+its place. Pending invitees get no participant snapshot; joined guests get authorised
+read-only snapshots and their **Hang up** leaves only their leg.
 
 ### Events, recording and tabs
 

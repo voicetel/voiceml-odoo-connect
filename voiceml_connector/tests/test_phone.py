@@ -11,6 +11,7 @@ from odoo import fields
 from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
+from ..models.voiceml_conference import _finished
 from .common import (
     ACCOUNT_SID,
     BASE_URL,
@@ -1880,6 +1881,66 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 for request in requests
             ),
             "the other party is not left in a room nobody ends",
+        )
+
+    def test_conference_invites_by_sid_and_ends_a_ringing_leg_it_gives_up(self):
+        self._connected()
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+        conference = (
+            self.env["voiceml.phone.conference"]
+            .sudo()
+            .browse(started["conference"]["id"])
+        )
+        conference_sid = sid("CF", 905)
+        conference.sid = conference_sid
+        invited_sid = sid("CA", 906)
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            path = request.url.path
+            if request.method == "POST" and path.endswith("/Participants.json"):
+                return json_response({"call_sid": invited_sid, "status": "ringing"})
+            if request.method == "GET" and path.endswith("/Participants.json"):
+                # joined members only, as VoiceTel lists them: not the ringing leg
+                return json_response({"participants": []})
+            return json_response({"sid": invited_sid, "status": "completed"})
+
+        with self.mock_api(handler):
+            calls.action_browser_conference_invite(conference.id, number=OTHER_NUMBER)
+        (invite,) = [
+            request
+            for request in requests
+            if request.method == "POST"
+            and request.url.path.endswith("/Participants.json")
+        ]
+        self.assertIn(f"/Conferences/{conference_sid}/", invite.url.path)
+        participant = conference.participant_ids.filtered(
+            lambda item: item.call_sid == invited_sid
+        )
+        self.assertEqual(participant.status, "ringing")
+        requests.clear()
+        with (
+            patch(
+                "odoo.addons.voiceml_connector.models.voiceml_conference.CONFERENCE_JOIN_TTL",
+                timedelta(seconds=-1),
+            ),
+            self.mock_api(handler),
+        ):
+            calls.action_browser_conference_state(conference.id)
+        self.assertTrue(_finished(participant.status))
+        self.assertTrue(
+            any(
+                request.method == "POST"
+                and request.url.path.endswith(f"/Calls/{invited_sid}.json")
+                and form(request).get("Status") == "completed"
+                for request in requests
+            ),
+            "a ringing leg given up is hung up",
         )
 
     def test_conference_refresh_ends_provider_before_local_cleanup(self):
