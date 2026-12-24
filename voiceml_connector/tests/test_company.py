@@ -96,7 +96,7 @@ class TestCompany(VoiceMLCase):
             self.company._voiceml_signed_url("/p", "a=1&b=2"),
             "https://odoo.example.com/p?a=1&b=2",
         )
-        self.env["ir.config_parameter"].sudo().set_param(
+        self.env["ir.config_parameter"].sudo().set_str(
             "web.base.url", "http://odoo.example.com"
         )
         self.assertIsNone(self.company._voiceml_signed_url("/p"))
