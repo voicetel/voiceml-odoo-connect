@@ -403,10 +403,14 @@ class VoiceMLPhoneConference(models.Model):
         for participant in self.participant_ids:
             if not participant.call_sid or participant.call_sid in seen:
                 continue
+            ringing = participant.status in ("connecting", "ringing")
             if participant.status in ("connected", "on-hold") or (
-                participant.status in ("connecting", "ringing")
-                and participant.create_date < deadline
+                ringing and participant.create_date < deadline
             ):
+                if ringing:
+                    # VoiceTel lists joined members only: a leg still ringing,
+                    # given up here, must not join the room untracked later
+                    self._end_leg(sdk, participant.call_sid)
                 self._mark_left(participant)
         host = self.participant_ids.filtered(lambda participant: participant.is_host)[
             :1
@@ -521,8 +525,10 @@ class VoiceMLPhoneConference(models.Model):
                 number=destination,
                 status="connecting",
             )
+            # by the room's SID once known: by its name, a room that ended
+            # unnoticed would be started anew (VoiceTel), untracked
             created = sdk.conferences.create_participant(
-                self.name,
+                self.sid or self.name,
                 CreateParticipantRequest(
                     from_=caller_id,
                     to=destination,
