@@ -470,7 +470,8 @@ was sent:
     "language_switch": true,
     "recording_beep": false,
     "video_calls": false,
-    "sip_devices": false
+    "sip_devices": false,
+    "media_hosts": ["…"]
   }
 }
 ```

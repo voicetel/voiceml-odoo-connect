@@ -43,7 +43,8 @@ carries Twilio's Voice JavaScript SDK.
     "language_switch": true,
     "recording_beep": true,
     "video_calls": true,
-    "sip_devices": true
+    "sip_devices": true,
+    "media_hosts": []
   },
   "twilio": {
     "api_host": "api.twilio.com",
@@ -54,13 +55,14 @@ carries Twilio's Voice JavaScript SDK.
     "language_switch": true,
     "recording_beep": false,
     "video_calls": false,
-    "sip_devices": false
+    "sip_devices": false,
+    "media_hosts": ["mms.twiliocdn.com"]
   }
 }
 ```
 
 It is checked against `provider_profiles.schema.json` when the module is loaded. The
-schema requires both profiles and all nine keys in each, and allows no others. If the
+schema requires both profiles and all ten keys in each, and allows no others. If the
 file is missing or invalid, every operation that needs a profile fails with "The voice
 provider profile is invalid, calls are blocked", naming the problem. Nothing guesses a
 default.
@@ -78,6 +80,7 @@ default.
 | `recording_beep`      | boolean                            | Whether a recording the browser phone starts may ask the provider for a tone (`PlayBeep=true`), when the company's **Tone When Recording Starts** is on. The setting is shown under both profiles                                                                                                                                                |
 | `video_calls`         | boolean                            | Whether the provider joins the two browsers of a call directly when the TwiML asks for it, which a [video call between colleagues](browser-phone.md#video-calls) needs. Other providers show no **Video call** button                                                                                                                            |
 | `sip_devices`         | boolean                            | Whether the provider's SIP domains have settings for the devices registered on them, and say which devices are registered. Where they do not, those fields are hidden and never sent, and a call from an extension is taken only into a domain without an IP access list for calls. Extensions are rung and called either way. See [SIP](sip.md) |
+| `media_hosts`         | A list of bare hostnames           | Hosts a provider's inbound media resource may redirect to (Twilio: its CDN). Such a host is fetched once over https without the account's credentials; any other redirect is refused. See [SMS](sms.md)                                                                                                                                          |
 
 Only `url`, `dtmfDetection` and the `<Connect>` action are emitted whatever the profile
 says. `language`, `voice` and `welcomeGreeting` are emitted under the VoiceML profile
