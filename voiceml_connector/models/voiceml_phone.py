@@ -859,7 +859,12 @@ class VoiceMLPhoneCall(models.Model):
         even fetches the new document inside the request). A dial action it
         sets off then finds the row busy and is asked to retry, rather than
         ending the call under the control.
+
+        A queue call's entry is locked first, as the queue's webhooks lock it
+        before the row: the other order deadlocks with ``_agent_left``.
         """
+        for entry in self.queue_entry_id:
+            entry._wait_for_lock()
         if self.try_lock_for_update() != self:
             # the user's own action, not a webhook the provider sends again
             raise UserError(self.env._("Your calls are busy. Try again in a moment."))
@@ -936,7 +941,9 @@ class VoiceMLPhoneCall(models.Model):
         )
         self._end(defer_queue=True)
         self._log_transfer()
-        self.flush_recordset()
+        # everything, the call log too: a conflict must fail before the provider
+        # moves the party, or the request would run again and move it twice
+        self.env.flush_all()
         self._redirect(sdk, UpdateCallRequest(Url=url, Method="POST"))
 
     # parking
@@ -1171,7 +1178,7 @@ class VoiceMLPhoneCall(models.Model):
         # written first, as for a transfer: the dials that end wait for it
         with self.env.cr.savepoint():
             consult._end(defer_queue=True)
-            consult.flush_recordset()
+            self.env.flush_all()  # as for a transfer: fail before the provider acts
             consult._redirect(sdk, UpdateCallRequest(Twiml=room))
         try:
             with self.env.cr.savepoint():
@@ -1185,7 +1192,7 @@ class VoiceMLPhoneCall(models.Model):
                 )
                 self._end(defer_queue=True)
                 self._log_transfer()
-                self.flush_recordset()
+                self.env.flush_all()
                 self._redirect(sdk, UpdateCallRequest(Twiml=room))
         except voiceml.VoiceMLError:
             _logger.warning(

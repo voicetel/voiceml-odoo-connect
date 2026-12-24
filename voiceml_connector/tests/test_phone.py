@@ -809,6 +809,29 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 waited,
             )
 
+    def test_a_transfer_saves_everything_before_the_provider_moves_the_party(self):
+        """A conflict on any row, the call log too, fails before the redirect.
+
+        Saved only at commit, the call log could conflict after the provider
+        moved the party; Odoo would run the request again and move it twice.
+        """
+        self._connected()
+        calls = self.Call.with_user(self.user)
+        api, _updates = self._api()
+        original = type(self.Phone)._redirect
+        seen = []
+
+        def spy(row, sdk, body):
+            row.env.cr.execute(
+                "SELECT transferred_by_id FROM voiceml_call WHERE sid = %s", [LEG]
+            )
+            seen.append(row.env.cr.fetchone())
+            return original(row, sdk, body)
+
+        with api, patch.object(type(self.Phone), "_redirect", spy):
+            calls.action_browser_transfer(OTHER_NUMBER, BROWSER)
+        self.assertEqual(seen, [(self.user.id,)])
+
     def test_a_transfer_holds_its_row_until_it_commits(self):
         """A busy row is refused before anything is asked of the provider."""
         self._connected()

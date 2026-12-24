@@ -780,6 +780,35 @@ class TestQueues(VoiceMLHttpCase):
         self.assertEqual(agent_call.state, "held")
         self.assertEqual(agent_call.other_sid, second_sid)
 
+    def test_a_control_locks_the_entry_before_the_browser_row(self):
+        """The order the queue's webhooks lock in: the other one deadlocks."""
+        queue = self.queue()
+        api = QueueApi()
+        _response, entry = self.inbound(api, sid("CA", 625), queue)
+        self.pickup(api, entry)
+        agent_call = self.answer_pickup(api, entry, sid("CA", 626))
+        self.assertEqual(agent_call.queue_entry_id, entry)
+        order = []
+        wait, lock = (
+            type(self.Entry)._wait_for_lock,
+            type(self.Phone).try_lock_for_update,
+        )
+
+        def entry_first(record):
+            order.append(record._name)
+            return wait(record)
+
+        def row_then(record, **kwargs):
+            order.append(record._name)
+            return lock(record, **kwargs)
+
+        with (
+            patch.object(type(self.Entry), "_wait_for_lock", entry_first),
+            patch.object(type(self.Phone), "try_lock_for_update", row_then),
+        ):
+            agent_call._lock_for_control()
+        self.assertEqual(order, ["voiceml.queue.call", "voiceml.phone.call"])
+
     def test_control_redirects_preserve_hold_park_and_conference(self):
         queue = self.queue()
         api = QueueApi()
