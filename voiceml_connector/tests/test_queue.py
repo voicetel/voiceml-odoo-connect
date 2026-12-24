@@ -322,6 +322,22 @@ class TestQueues(VoiceMLHttpCase):
                 number=number,
             )
 
+    def test_cleanup_reaches_a_waiting_caller_behind_long_calls(self):
+        """Calls in progress cannot keep a timed-out caller from the fallback."""
+        queue = self.queue(max_size=5, wait_timeout=60)
+        api = QueueApi()
+        active = [self.inbound(api, sid("CA", 841 + n), queue)[1] for n in range(3)]
+        for entry in active:
+            entry.write({"state": "active"})
+        _, waiting = self.inbound(api, sid("CA", 845), queue)
+        waiting.enqueued_at -= timedelta(minutes=30)
+        with self.mock_api(api.handler):
+            self.Entry._cron_queue_cleanup(batch=3)
+        self.assertEqual(waiting.state, "timeout")
+        self.assertTrue(
+            any("/Members/" in r.url.path for r in api.requests), "sent to its fallback"
+        )
+
     def test_enqueue_retry_wait_timeout_abandon_and_provider_results(self):
         queue = self.queue(max_size=2, wait_timeout=60)
         api = QueueApi()
