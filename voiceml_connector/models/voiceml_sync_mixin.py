@@ -344,10 +344,20 @@ class VoiceMLSyncMixin(models.AbstractModel):
                 for child in self[name].filtered(lambda item: not item.sid):
                     for _accepted in child._voiceml_create_job(sdk):
                         pass
-        except voiceml.VoiceMLError:
-            # not half a resource: take back the one just made
-            with suppress(voiceml.VoiceMLError):
+        except Exception as exc:
+            # not half a resource: take back the one just made, whatever failed
+            try:
                 self._voiceml_resource(sdk, self._voiceml_parent_sid()).delete(sid)
+            except Exception:  # noqa: BLE001 - what to say is the first failure
+                error = exc.args[0] if isinstance(exc, UserError) else str(exc)
+                raise UserError(
+                    self.env._(
+                        "%(error)s\n\nThe provider had already made %(count)s of "
+                        "the changes. Load the SIP configuration to see them here.",
+                        error=error,
+                        count=1,
+                    )
+                ) from exc
             raise
         yield
 
