@@ -110,8 +110,8 @@ def webhook(path):
             except (LockError, MediaRetry):
                 # Contention and temporary media failures are retryable; never
                 # commit a partial post before asking the provider to retry.
-                env.clear()
-                request.env.clear()
+                env.transaction.clear()
+                request.env.transaction.clear()
                 return request.make_response("", status=503)
             if isinstance(result, bytes):
                 return request.make_response(result, [("Content-Type", "text/xml")])
