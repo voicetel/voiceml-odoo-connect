@@ -593,6 +593,97 @@ async def test_reconnect_restores_the_conversation(rig: Rig) -> None:
     ]
 
 
+async def test_out_of_order_reconnect_answers_keep_the_higher_attempt(
+    rig: Rig,
+) -> None:
+    class Socket:
+        def __init__(self) -> None:
+            self.closed: list[int] = []
+
+        async def close(self, code: int = 1000) -> None:
+            self.closed.append(code)
+
+    class FakeRelayOdoo:
+        def __init__(self) -> None:
+            self.lease = ""
+            self.first: Session | None = None
+            self.first_started = asyncio.Event()
+            self.release_first = asyncio.Event()
+            self.finishes: list[dict[str, Any]] = []
+
+        async def call(
+            self, method: str, payload: dict[str, Any], retry: bool = False
+        ) -> Any:
+            session = payload.get("context", {}).get("voiceml_relay_session")
+            if method == "voiceml_relay_start":
+                self.lease = session
+                if self.first is not None and session == self.first.session_id:
+                    self.first_started.set()
+                    await self.release_first.wait()
+                return {**start(rig.profile), "session": session}
+            if method == "voiceml_relay_state":
+                return True
+            if method == "voiceml_relay_finish":
+                if session == self.lease:
+                    self.finishes.append(payload)
+                return True
+            raise AssertionError(method)
+
+    odoo = FakeRelayOdoo()
+    registry = SessionRegistry()
+    initial = Session(
+        rig.config,
+        cast(Odoo, odoo),
+        cast(ServerConnection, Socket()),
+        1,
+        registry=registry,
+    )
+    initial.call_sid = CALL_SID
+    initial.provider_session_id = PROVIDER_SESSION
+    await registry.attach(initial, PROVIDER_SESSION, False)
+    first = Session(
+        rig.config,
+        cast(Odoo, odoo),
+        cast(ServerConnection, Socket()),
+        1,
+        registry=registry,
+    )
+    second = Session(
+        rig.config,
+        cast(Odoo, odoo),
+        cast(ServerConnection, Socket()),
+        1,
+        registry=registry,
+    )
+    odoo.first = first
+
+    async def setup(session: Session, attempt: int) -> None:
+        event: dict[str, Any] = {
+            "type": "setup",
+            "callSid": CALL_SID,
+            "sessionId": PROVIDER_SESSION,
+            "connectionType": "reconnect",
+            "reconnectAttempt": attempt,
+        }
+        await session._setup(event)
+
+    first_task = asyncio.create_task(setup(first, 1))
+    await odoo.first_started.wait()
+    second_task = asyncio.create_task(setup(second, 2))
+    await second_task
+    odoo.release_first.set()
+    await first_task
+
+    assert first.superseded
+    assert not second.superseded
+    second.transcript = ["Caller: two"]
+    await second.finish()
+    await first.finish()
+    assert len(odoo.finishes) == 1
+    assert odoo.finishes[0]["transcript"] == "Caller: two"
+    assert odoo.finishes[0]["context"]["voiceml_relay_session"] == second.session_id
+
+
 async def test_reconnect_restores_the_odoo_checkpoint(rig: Rig) -> None:
     rig.model.script = [text("First"), text("Second")]
     first = await opened(rig, PROVIDER_SESSION)
@@ -862,6 +953,19 @@ async def test_a_superseded_socket_is_closed(rig: Rig) -> None:
     await registry.attach(current, PROVIDER_SESSION, True)
     assert previous.superseded and previous.stop
     assert old.closed == 1000
+
+
+async def test_a_superseded_holder_still_saves_and_finishes(rig: Rig) -> None:
+    ws = await opened(rig, PROVIDER_SESSION)
+    session = rig.relay.sessions._sessions[(1, CALL_SID, PROVIDER_SESSION)]
+    before = len(rig.odoo.named("voiceml_relay_state"))
+    session.superseded = True
+    await session._save_state()
+    assert len(rig.odoo.named("voiceml_relay_state")) == before + 1
+    await ws.close()
+    final = await settled(rig.odoo)
+    assert final["context"]["voiceml_relay_session"] == session.session_id
+    assert final["outcome"] == "completed"
 
 
 async def test_tool_refused_by_odoo(rig: Rig) -> None:
