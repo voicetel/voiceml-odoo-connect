@@ -1,0 +1,184 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* voiceml_connector
+#
+# Only the prompts callers hear are translated here.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Language: fr\n"
+"Plural-Forms: \n"
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Call from %s. Press 1 to accept."
+msgstr "Appel : %s. Appuyez sur 1 pour accepter."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+#: code:addons/voiceml_connector/controllers/phone.py:0
+msgid "Goodbye."
+msgstr "Au revoir."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_queue.py:0
+msgid "No agent is available right now. Please try again later."
+msgstr "Aucun agent n'est disponible pour le moment. Veuillez réessayer plus tard."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "No one is available right now. Please leave a message after the tone."
+msgstr "Personne n'est disponible pour le moment. Veuillez laisser un message après le bip sonore."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+#: code:addons/voiceml_connector/models/voiceml_caller_id.py:0
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+#: code:addons/voiceml_connector/models/voiceml_sip.py:0
+msgid "Odoo's base URL must use https for the voice provider."
+msgstr "L'URL de base d'Odoo doit utiliser https pour le fournisseur vocal."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/phone.py:0
+#: code:addons/voiceml_connector/models/voiceml_queue.py:0
+msgid "Please hold."
+msgstr "Veuillez patienter."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_queue.py:0
+msgid "Please hold. You are number %s in the queue."
+msgstr "Veuillez patienter. Vous êtes en position %s dans la file d'attente."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+#: code:addons/voiceml_connector/controllers/phone.py:0
+msgid "Please leave a message after the tone."
+msgstr "Veuillez laisser un message après le bip sonore."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
+msgid "Press %(digit)s for %(label)s."
+msgstr "Pour %(label)s, appuyez sur %(digit)s."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+msgid "Press 1 to place your call."
+msgstr "Appuyez sur 1 pour passer votre appel."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
+msgid "Sorry, that is not a valid option."
+msgstr "Désolé, ce choix n'est pas valide."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Sorry, that number did not answer."
+msgstr "Désolé, ce numéro n'a pas répondu."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_agent.py:0
+msgid "Sorry, this call cannot be connected."
+msgstr "Désolé, impossible d'établir cet appel."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Sorry, this number cannot take calls right now."
+msgstr "Désolé, ce numéro ne peut pas recevoir d'appels pour le moment."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Sorry, this option is not available."
+msgstr "Désolé, ce choix n'est pas disponible."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+#: code:addons/voiceml_connector/models/voiceml_call.py:0
+#: code:addons/voiceml_connector/models/voiceml_conference.py:0
+#: code:addons/voiceml_connector/models/voiceml_queue.py:0
+msgid "Sync a number, choose a caller ID and use an https base URL first."
+msgstr "Synchronisez d'abord un numéro, choisissez un identifiant d'appelant et utilisez une URL de base en https."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Thank you for calling, goodbye."
+msgstr "Merci de votre appel, au revoir."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "Thank you, goodbye."
+msgstr "Merci, au revoir."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_menu.py:0
+msgid "Thanks for calling."
+msgstr "Merci de votre appel."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/phone.py:0
+msgid "The call has ended. Goodbye."
+msgstr "L'appel est terminé. Au revoir."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/phone.py:0
+msgid "The person you were transferred to is not available."
+msgstr "La personne vers qui votre appel a été transféré n'est pas disponible."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_phone.py:0
+msgid "The transfer could not be completed."
+msgstr "Le transfert n'a pas pu aboutir."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_phone.py:0
+msgid ""
+"This is a test call from Odoo. If you can hear this message, the sound of "
+"your phone reaches you."
+msgstr "Ceci est un appel de test d'Odoo. Si vous entendez ce message, le son de votre téléphone vous parvient."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_number.py:0
+msgid "We are closed right now. Please call back during business hours."
+msgstr "Nous sommes fermés pour le moment. Veuillez rappeler pendant nos heures d'ouverture."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/voiceml_queue.py:0
+msgid "Your estimated remaining wait is about %s seconds."
+msgstr "Votre temps d'attente restant est estimé à environ %s secondes."
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/controllers/main.py:0
+msgid "an unknown number"
+msgstr "numéro inconnu"

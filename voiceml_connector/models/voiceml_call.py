@@ -13,6 +13,7 @@ from odoo.tools import mute_logger
 from ..tools import audio as audio_tools
 from ..tools import client
 from ..tools.markup import E, response
+from ..tools.spoken import say
 from .voiceml_number import E164
 from .voiceml_recording_analysis import ANALYSIS_MIXIN
 
@@ -1214,10 +1215,11 @@ class VoiceMLCall(models.Model):
             )
         if user.voiceml_screen:
             screen = company._voiceml_signed_url(f"/voiceml/webhook/screen/{user.id}")
+            spoken = company._voiceml_spoken()
             twiml = response(
                 E(
                     "Gather",
-                    E("Say", self.env._("Press 1 to place your call.")),
+                    say(spoken, spoken._("Press 1 to place your call.")),
                     numDigits=1,
                     timeout=10,
                     action=screen,

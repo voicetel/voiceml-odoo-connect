@@ -13,6 +13,18 @@ from odoo.addons.base.models.res_partner import _tzs
 from ..tools import client
 from ..tools import media as media_tools
 
+
+# spoken defaults, in the language of ``env`` (see tools.spoken.spoken_text)
+def default_closed_message(env):
+    return env._("We are closed right now. Please call back during business hours.")
+
+
+def default_ring_greeting(env):
+    return env._(
+        "No one is available right now. Please leave a message after the tone."
+    )
+
+
 E164 = re.compile(r"^\+[1-9][0-9]{6,14}$")
 PHONE_SID = re.compile(r"^PN[0-9A-Za-z]{32}$")
 MESSAGE_SID = re.compile(r"^(SM|MM)[0-9A-Za-z]{32}$")
@@ -84,7 +96,7 @@ class VoiceMLNumber(models.Model):
     holiday_ids = fields.One2many("voiceml.holiday", "number_id", "Holidays", copy=True)
     closed_message = fields.Text(
         "Message When Closed",
-        default="We are closed right now. Please call back during business hours.",
+        default=lambda self: default_closed_message(self.env.company._voiceml_spoken()),
     )
     call_record = fields.Boolean(
         "Create a Record From Calls",
@@ -102,7 +114,7 @@ class VoiceMLNumber(models.Model):
     ring_timeout = fields.Integer("Rings For", default=20)
     ring_greeting = fields.Text(
         "Voicemail Greeting",
-        default="No one is available right now. Please leave a message after the tone.",
+        default=lambda self: default_ring_greeting(self.env.company._voiceml_spoken()),
     )
 
     _sid_uniq = models.Constraint("UNIQUE (sid)", "This number is already synced.")

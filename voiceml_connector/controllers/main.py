@@ -16,13 +16,20 @@ from ..models.sms import SMS_ERRORS, SMS_STATES
 from ..models.voiceml_app import JINJA
 from ..models.voiceml_call import CALL_SID, MACHINE_ANSWERS, STATUS_RANK, _validated_in
 from ..models.voiceml_menu import MAX_SILENT
-from ..models.voiceml_number import E164, MESSAGE_SID, PHONE_SID
+from ..models.voiceml_number import (
+    E164,
+    MESSAGE_SID,
+    PHONE_SID,
+    default_closed_message,
+    default_ring_greeting,
+)
 from ..tools import audio as audio_tools
 from ..tools import client
 from ..tools import media as media_tools
 from ..tools.jsonschema import SchemaError, validate
 from ..tools.markup import E, response
 from ..tools.media import MediaRetry
+from ..tools.spoken import say, spoken_text
 
 _logger = logging.getLogger(__name__)
 PARAM_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}$")
@@ -92,7 +99,10 @@ def webhook(path):
                 url, list(form.items(multi=True)), signature
             ):
                 return request.make_response("", status=403)
-            env = company._voiceml_technical_env("user_voiceml_webhook")
+            # what callers hear is in the company's spoken language
+            env = company._voiceml_spoken(
+                company._voiceml_technical_env("user_voiceml_webhook")
+            )
             args = {key: kwargs[key] for key in path_args}
             try:
                 with env.cr.savepoint():
@@ -138,7 +148,7 @@ def recording_callback(company, kind="recording"):
 
 
 def hangup(env, text=None):
-    return response(E("Say", text) if text else None, E("Hangup"))
+    return response(say(env, text) if text else None, E("Hangup"))
 
 
 class VoiceMLWebhooks(http.Controller):
@@ -591,10 +601,8 @@ class VoiceMLWebhooks(http.Controller):
     def _voiceml_closed(self, env, company, user, number):
         if number.closed_action == "voicemail":
             return self._voicemail(env, company, user)
-        message = (number.closed_message or "").strip() or env._(
-            "We are closed right now. Please call back during business hours."
-        )
-        return response(E("Say", message[:500]), E("Hangup"))
+        message = spoken_text(env, number.closed_message, default_closed_message)
+        return response(say(env, message[:500]), E("Hangup"))
 
     def _dial_group(self, env, company, number):
         """Every member at once, on their browser phone, extension and phone.
@@ -608,9 +616,7 @@ class VoiceMLWebhooks(http.Controller):
             lambda member: member._voiceml_reachable(company)
         )
         if not members:
-            greeting = number.ring_greeting or env._(
-                "No one is available right now. Please leave a message after the tone."
-            )
+            greeting = spoken_text(env, number.ring_greeting, default_ring_greeting)
             return self._voicemail_document(env, company, greeting)
         action = company._voiceml_signed_url(f"/voiceml/webhook/ring/dial/{number.id}")
         per_member = []
@@ -649,7 +655,7 @@ class VoiceMLWebhooks(http.Controller):
             record["transcribeCallback"] = company._voiceml_signed_url(
                 "/voiceml/webhook/transcription"
             )
-        return response(E("Say", greeting[:500]), E("Record", **record))
+        return response(say(env, greeting[:500]), E("Record", **record))
 
     def _voicemail(self, env, company, user):
         greeting = user.voiceml_greeting or env._(
@@ -718,7 +724,7 @@ class VoiceMLWebhooks(http.Controller):
             caller = call.partner_id.name or other or env._("an unknown number")
             prompt = env._("Call from %s. Press 1 to accept.", caller)
             gather = E(
-                "Gather", E("Say", prompt[:300]), numDigits=1, timeout=10, action=url
+                "Gather", say(env, prompt[:300]), numDigits=1, timeout=10, action=url
             )
             return response(gather, E("Hangup"))
         if digits != "1":
@@ -771,9 +777,7 @@ class VoiceMLWebhooks(http.Controller):
         if missed:
             _call(env, params.get("CallSid")).missed = True
         if missed or params.get("DialBridged") == "false":
-            greeting = number.ring_greeting or env._(
-                "No one is available right now. Please leave a message after the tone."
-            )
+            greeting = spoken_text(env, number.ring_greeting, default_ring_greeting)
             return self._voicemail_document(env, company, greeting)
         return hangup(env)
 

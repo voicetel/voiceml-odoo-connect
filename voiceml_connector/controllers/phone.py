@@ -6,6 +6,7 @@ from odoo.exceptions import LockError
 from ..models.voiceml_call import CALL_SID, STATUS_RANK
 from ..tools import client
 from ..tools.markup import E, response
+from ..tools.spoken import say
 from .main import VoiceMLWebhooks, hangup, recording_callback, webhook
 
 _logger = logging.getLogger(__name__)
@@ -204,7 +205,7 @@ class VoiceMLPhone(http.Controller):
             or (item.state != "held" and not _waited_less(waited, 30))
         ):
             return response(E("Leave"))
-        return response(E("Say", env._("Please hold.")), E("Pause", length=20))
+        return response(say(env, env._("Please hold.")), E("Pause", length=20))
 
     @webhook("/voiceml/webhook/phone/held/<int:session_id>")
     def held(self, env, company, params, session_id):
@@ -249,7 +250,7 @@ class VoiceMLPhone(http.Controller):
             or (item.state != "parked" and not _waited_less(waited, 30))
         ):
             return response(E("Leave"))
-        return response(E("Say", env._("Please hold.")), E("Pause", length=20))
+        return response(say(env, env._("Please hold.")), E("Pause", length=20))
 
     @webhook("/voiceml/webhook/phone/unparked/<int:session_id>")
     def unparked(self, env, company, params, session_id):
