@@ -134,13 +134,14 @@ class TestPhoneRegistration(VoiceMLCase):
             {"name": "Other", "voiceml_provider": "twilio"}
         )
         self.phone_user.company_ids += other
-        self.assertEqual(self.registration(other), {"sdk": "twilio", "practice": True})
+        own = {"practice": True, "own_phone": bool(self.phone_user.voiceml_phone)}
+        self.assertEqual(self.registration(other), {"sdk": "twilio", **own})
         self.company.voiceml_phone_enabled = False
-        self.assertEqual(self.registration(), {"sdk": PROVIDER, "practice": True})
+        self.assertEqual(self.registration(), {"sdk": PROVIDER, **own})
         self.company.write(
             {"voiceml_phone_enabled": True, "voiceml_phone_app_sid": False}
         )
-        self.assertEqual(self.registration(), {"sdk": PROVIDER, "practice": True})
+        self.assertEqual(self.registration(), {"sdk": PROVIDER, **own})
 
     def test_sid_validation(self):
         for values in (
@@ -1106,7 +1107,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
             )
         # every browser phone user of the company is told, the taker too
         told = {call.args[0] for call in sent.call_args_list}
-        self.assertLessEqual({self.user.partner_id, taker.partner_id}, told)
+        self.assertLessEqual({self.user, taker}, told)
         ((leg, body),) = updates
         self.assertEqual(leg, LEG, "the other party is moved, not the browser")
         (enqueue,) = ET.fromstring(body["Twiml"])
@@ -1472,7 +1473,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
         (payload,) = [
             call.args[2]
             for call in sent.call_args_list
-            if call.args[0] == colleague.partner_id and call.args[2]["kind"] == "invite"
+            if call.args[0] == colleague and call.args[2]["kind"] == "invite"
         ]
         self.assertEqual(payload["company_id"], conference.company_id.id)
         invite = self.Phone.search(
@@ -1644,6 +1645,8 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 self.Call.with_user(other).action_browser_conference_accept(
                     conference.id
                 )
+            # the refusal rolls back; the invitation is ended by the clean-up
+            conference._expire_invitations()
         self.assertEqual(expired.state, "done")
         self.assertEqual(
             conference.participant_ids.filtered(
@@ -2729,7 +2732,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
         with api, patch.object(type(self.env["bus.bus"]), "_sendone") as sent:
             self.Call.with_user(self.user).action_browser_park(BROWSER, 1)
         self.assertIn(
-            (boss.partner_id, "voiceml_phone/parked", {}),
+            (boss, "voiceml_phone/parked", {}),
             [call.args for call in sent.call_args_list],
         )
 
@@ -3238,7 +3241,8 @@ class TestPhoneCalls(VoiceMLHttpCase):
         with api:
             self.Call._cron_fetch_audio()
         self.assertEqual(
-            log.recording_ids.attachment_id.mapped("raw"), [b"audio", b"audio"]
+            [audio.raw.content for audio in log.recording_ids.attachment_id],
+            [b"audio", b"audio"],
         )
         self.assertEqual(
             set(log.recording_ids.attachment_id.mapped("res_id")), {log.id}
