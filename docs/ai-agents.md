@@ -19,7 +19,7 @@ agent's fields are listed in [Configuration](configuration.md#agents).
 2. The relay asks Odoo for the session: system prompt, limits, tools, language model
    settings and what Odoo knows about the caller. Odoo gives the call to that session
    and to no other while it lasts; see
-   [One session per call](relay.md#one-session-per-call).
+   [One session per call](relay.md#one-logical-session-one-socket-at-a-time).
 3. Each time the caller finishes speaking, the provider sends the transcribed text. The
    relay adds it to the conversation and asks the language model for a reply, streaming
    the text back as it arrives so speech starts early.
