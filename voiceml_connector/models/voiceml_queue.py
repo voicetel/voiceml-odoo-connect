@@ -11,7 +11,7 @@ from psycopg2.errors import UniqueViolation
 from voiceml.models import CreateQueueRequest, DequeueRequest, UpdateQueueRequest
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import ConcurrencyError, UserError, ValidationError
 
 from ..tools import client
 from ..tools.markup import E, response
@@ -272,7 +272,14 @@ class VoiceMLQueue(models.Model):
             entry = Entry.search(
                 [("company_id", "=", company.id), ("call_sid", "=", sid)], limit=1
             )
-            if not entry or entry.queue_id != self or not entry._consistent():
+            if not entry:
+                # It committed after this transaction began (REPEATABLE READ):
+                # only a fresh transaction sees it. Nothing was asked of the
+                # provider yet, so the webhook runs again and replays it.
+                raise ConcurrencyError(
+                    f"Queue entry of {sid} was made by a concurrent request"
+                ) from None
+            if entry.queue_id != self or not entry._consistent():
                 return hangup(env)
             return self._replay(env, entry)
         if not self.active or not any(
