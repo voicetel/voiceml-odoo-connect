@@ -475,6 +475,16 @@ class Session:
             self._abandon_setup(call_sid)
             raise
         except OdooError as exc:
+            if not exc.status and not isinstance(
+                exc.__cause__, (httpx.ConnectError, httpx.ConnectTimeout)
+            ):
+                # Sent, and the answer lost (a read timeout, a dropped
+                # connection): Odoo may have granted the lease. Release it as
+                # after a timeout, or the call stays held for its whole maximum
+                # duration. A request that never connected granted nothing.
+                self.log("start_lost", logging.WARNING, requested_call_sid=call_sid)
+                self._abandon_setup(call_sid)
+                return
             self.log("start_refused", logging.WARNING, status=exc.status)
             self.stop = True
             return
