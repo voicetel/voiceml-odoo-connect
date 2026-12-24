@@ -10,7 +10,14 @@ from odoo.exceptions import LockError, UserError, ValidationError
 from odoo.http import request as http_request
 from odoo.tests import Form, new_test_user, tagged
 
-from .common import ACCOUNT_SID, BASE_URL, VoiceMLHttpCase, json_response, sid
+from .common import (
+    ACCOUNT_SID,
+    BASE_URL,
+    PROVIDER,
+    VoiceMLHttpCase,
+    json_response,
+    sid,
+)
 
 CALLER = "+18029886911"
 LINE = "+15005550006"
@@ -226,6 +233,64 @@ class TestQueues(VoiceMLHttpCase):
             )
         self.assertEqual(response.status_code, 200)
         return entry.agent_call_id
+
+    def test_cleanup_goes_company_by_company_in_batches(self):
+        """One company's unreachable provider holds up nobody else."""
+        queue = self.queue(max_size=5, wait_timeout=600)
+        api = QueueApi()
+        mine = [self.inbound(api, sid("CA", 801 + n), queue)[1] for n in range(3)]
+        far_sid = "AC" + "f" * 32
+        far = self.env["res.company"].create(
+            {
+                "name": "Far",
+                "voiceml_provider": PROVIDER,
+                "voiceml_account_sid": far_sid,
+                "voiceml_api_key": "far-key",
+            }
+        )
+        far_queue = self.Queue.create({"name": "Far queue", "company_id": far.id})
+        far_call = self.Call.sudo().create(
+            {"sid": sid("CA", 890), "company_id": far.id, "direction": "inbound"}
+        )
+        theirs = self.Entry.create(
+            {
+                "queue_id": far_queue.id,
+                "company_id": far.id,
+                "call_id": far_call.id,
+                "call_sid": far_call.sid,
+                "state": "waiting",
+            }
+        )
+        asked = []
+
+        def handler(request):
+            asked.append(request.url.path)
+            if ACCOUNT_SID in request.url.path:
+                raise httpx.ConnectError("unreachable", request=request)
+            return json_response({"sid": far_call.sid, "status": "completed"})
+
+        with self.mock_api(handler):
+            self.Entry._cron_queue_cleanup()
+        self.assertNotIn(theirs.state, ("waiting", "ringing", "active"))
+        self.assertEqual([entry.state for entry in mine], ["waiting"] * 3)
+        self.assertEqual(
+            {path.rsplit("/", 1)[-1] for path in asked if ACCOUNT_SID in path},
+            {f"{mine[0].call_sid}.json"},
+            "asked about its first entry only, then left for the next run",
+        )
+        # a reachable provider, in batches: the oldest first
+        for entry in mine:
+            api.call_details[entry.call_sid] = {
+                "sid": entry.call_sid,
+                "status": "completed",
+            }
+        with self.mock_api(api.handler):
+            self.Entry._cron_queue_cleanup(batch=2)
+            self.assertEqual(
+                [entry.state == "waiting" for entry in mine], [False, False, True]
+            )
+            self.Entry._cron_queue_cleanup(batch=2)
+        self.assertFalse(any(entry.state == "waiting" for entry in mine))
 
     def test_enqueue_retry_wait_timeout_abandon_and_provider_results(self):
         queue = self.queue(max_size=2, wait_timeout=60)
