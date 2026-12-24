@@ -414,8 +414,11 @@ class VoiceMLRelay(models.Model):
         )
         if "company_id" in model._fields:
             values["company_id"] = call.company_id.id
-        # made by the relay's technical user: nobody owns it unless the defaults say so
-        record = model.create(agent._voiceml_owner(model, values))
+        # made by the relay's technical user: nobody owns it unless the defaults
+        # say so; in the call's company, which defaults and sequences read
+        record = model.with_company(call.company_id).create(
+            agent._voiceml_owner(model, values)
+        )
         return {"id": record.id, "model": model._name, "name": record.name}
 
     def _voiceml_handoff_user(self, call, user_id, reachable=False):

@@ -1104,6 +1104,53 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
             1,
         )
 
+    def test_a_record_target_takes_the_rights_of_who_sets_it(self):
+        admin = new_test_user(
+            self.env,
+            "vml_target_admin",
+            groups="base.group_user,base.group_partner_manager,"
+            "voiceml_connector.group_voiceml_admin",
+        )
+        agent = self.agent.with_user(admin)
+        model = self.env["ir.model"]._get
+        # a model they may not create in, for a number's records (the same rule)
+        number = self.env["voiceml.number"].create(
+            {"phone": "+15005550077", "sid": sid("PN", 77)}
+        )
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            number.with_user(admin).target_model_id = model("mail.blacklist")
+        # a record they may not read, as a default
+        far = self.env["res.company"].create({"name": "Far"})
+        hidden = self.env["res.partner"].create({"name": "Far", "company_id": far.id})
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            agent.write(
+                {
+                    "target_model_id": model("res.partner").id,
+                    "target_defaults": f"{{'parent_id': {hidden.id}}}",
+                }
+            )
+        # their own rights are enough
+        agent.write({"target_model_id": model("res.partner").id})
+        # the superuser, as an install or an upgrade, is not asked
+        number.target_model_id = model("mail.blacklist")
+
+    def test_create_record_runs_in_the_calls_company(self):
+        self.agent.target_model_id = self.env["ir.model"]._get("res.partner")
+        self.agent_call(6, partner_id=self.partner.id, from_number=CALLER)
+        seen = []
+        create = type(self.env["res.partner"]).create
+
+        def spy(records, vals_list):
+            seen.append(records.env.company)
+            return create(records, vals_list)
+
+        with patch.object(type(self.env["res.partner"]), "create", spy):
+            self.tool(
+                "create_record", {"name": "Visit", "description": "x"}, sid("CA", 6)
+            )
+        self.assertIn(self.agent.company_id, seen)
+        self.assertEqual(seen[-1], self.agent.company_id)
+
     def test_update_contact_spares_logins(self):
         self.agent_call(1, partner_id=self.target.partner_id.id)
         before = self.target.partner_id.email

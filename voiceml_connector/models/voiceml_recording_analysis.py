@@ -74,18 +74,31 @@ class VoiceMLRecordingAnalysis(models.AbstractModel):
             limit=limit,
         )
         with httpx.Client(timeout=60) as http:
-            for call in calls.try_lock_for_update():
+            for call in calls:
+                locked = call.try_lock_for_update()
+                if not locked:
+                    continue
+                # the attempt counts, and is committed, before any paid request:
+                # a worker stopped half way (its time limit) does not have the
+                # same call again at once, and gives up after MAX_ATTEMPTS
+                locked._analysis_attempt(now)
+                self._analysis_commit()
                 try:
                     # each call stands alone: one failing never undoes another
                     with self.env.cr.savepoint():
-                        call._analyze_recording(http, now)
+                        locked._analyze_recording(http, now)
                 except Exception:
                     _logger.exception("Recording analysis of %s broke", call.sid)
-                    call._analysis_failed(now)
+                self._analysis_commit()
         if len(calls) == limit:
-            # more may wait: go on in a new transaction, so that a stopped
-            # worker loses the paid work of one small batch at most
+            # more may wait: go on in a new run
             self.env.ref("voiceml_connector.cron_analyze_recordings").sudo()._trigger()
+
+    @api.model
+    def _analysis_commit(self):
+        """Keep what was done so far, when running as the scheduled job."""
+        if self.env.context.get("cron_id"):
+            self.env["ir.cron"]._commit_progress()
 
     def _analyze_recording(self, http, now):
         self.ensure_one()
@@ -128,14 +141,15 @@ class VoiceMLRecordingAnalysis(models.AbstractModel):
                 result.json()["choices"][0]["message"]["content"]
             )[:MAX_SUMMARY_CHARS]
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            # the attempt was counted before it began
             _logger.warning(
                 "Recording analysis failed for %s (%s)", self.sid, type(exc).__name__
             )
-            self._analysis_failed(now)
         else:
             self.write({"analysis_state": "completed", "analysis_retry_at": False})
 
-    def _analysis_failed(self, now):
+    def _analysis_attempt(self, now):
+        """Count one attempt, and when the next may come if this one fails."""
         attempts = self.analysis_attempts + 1
         self.write(
             {
