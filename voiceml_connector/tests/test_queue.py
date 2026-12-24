@@ -585,6 +585,16 @@ class TestQueues(VoiceMLHttpCase):
         _, other = self.inbound(api, sid("CA", 726), queue)
         panel = queue._panel_data(self.user)["waiting"]
         self.assertEqual([item["estimated_wait"] for item in panel], [30, 60])
+        self.assertEqual([item["position"] for item in panel], [1, 2])
+        # A caller whose agent document was sent has left the provider queue:
+        # no position, and the callers after them move up, as they hear it.
+        waiting.write({"state": "ringing", "agent_document": "<Response/>"})
+        panel = queue._panel_data(self.user)["waiting"]
+        self.assertEqual(
+            [(item["position"], item["estimated_wait"]) for item in panel],
+            [(None, None), (1, 30)],
+        )
+        waiting.write({"state": "waiting", "agent_document": False})
         wait = self.post(
             f"/voiceml/webhook/queue/wait/{other.id}",
             {"CallSid": other.call_sid, "QueuePosition": "2", "AvgQueueTime": "5"},

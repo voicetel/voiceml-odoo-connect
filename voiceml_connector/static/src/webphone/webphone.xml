@@ -991,8 +991,14 @@
                                     class="o_voiceml_queue_entry d-flex align-items-center gap-2 small"
                                 >
                                     <span
+                                        t-if="entry.position"
                                         class="badge text-bg-secondary"
                                         t-out="entry.position"
+                                    />
+                                    <i
+                                        t-else=""
+                                        class="fa fa-phone"
+                                        title="Ringing an agent"
                                     />
                                     <span class="flex-grow-1 overflow-hidden">
                                         <span
