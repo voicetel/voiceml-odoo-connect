@@ -519,3 +519,13 @@ No migration and nothing to do after the upgrade.
   provider's refusal (for example an answer without a SID), the parent made at the
   provider is taken back too. When it cannot be, the error says to load the SIP
   configuration.
+
+### Upgrading to 20.0.2.63.0
+
+No migration. Load the SIP configuration once after the upgrade to see the lists below.
+
+- A domain's **Credential Lists for Calls** and **IP Access Lists for Calls** now also
+  show the lists mapped under **Auth › Calls** at the provider, as both providers'
+  consoles map them. Before, Odoo did not show them, and with **Route Calls to Odoo**
+  refused the calls of extensions in such a credential list. A list taken away in Odoo
+  is now removed from both sets.
