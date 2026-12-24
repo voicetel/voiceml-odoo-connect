@@ -503,3 +503,19 @@ VoiceTel.
 - After the upgrade: desk phones whose calls go through Odoo need a domain that admits
   calls by credentials only, with no IP access list for calls and no IP record. Odoo
   refuses the calls of its extensions on any other domain.
+
+### Upgrading to 20.0.2.62.0
+
+No migration and nothing to do after the upgrade.
+
+- A new SIP user name, in **New Extension** or a new credential, has letters, digits or
+  `. _ ~ ! $ & ' ( ) * + = , -` only and does not start with `+`. Before, `?` and other
+  characters were accepted, and the extension could then neither call through Odoo nor
+  be called, and a name such as `+15551234567` was dialed as a phone number. User names
+  already at the provider still load.
+- **New Extension** checks the user name before it makes a credential list at the
+  provider: a refused name no longer leaves an empty list there.
+- When a SIP record made with its parts fails half way for another reason than the
+  provider's refusal (for example an answer without a SID), the parent made at the
+  provider is taken back too. When it cannot be, the error says to load the SIP
+  configuration.

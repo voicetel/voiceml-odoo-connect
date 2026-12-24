@@ -5,8 +5,8 @@ For everyone deciding whether to deploy, and for anyone who hits a limit. Before
 numbers are below.
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 20.0.2.61.0 on the
-[20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch (19.0.2.61.0
+page describes the current version, 20.0.2.62.0 on the
+[20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch (19.0.2.62.0
 on the [19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch, for
 Odoo 19).
 
@@ -27,7 +27,7 @@ prose below explains how the behaviour works.
 | Ring group members                              | At most ten                                                                                                            | [Out of scope by design](#out-of-scope-by-design)                  |
 | Business hours in a number's schedule           | Seven open/close pairs (one per weekday), in one timezone                                                              | [Out of scope by design](#out-of-scope-by-design)                  |
 | An extension of digits                          | At most 6 digits                                                                                                       | [Out of scope by design](#out-of-scope-by-design)                  |
-| A SIP user name                                 | 1 to 32 characters                                                                                                     | [Credential lists](sip.md#credential-lists)                        |
+| A SIP user name                                 | 1 to 32 letters, digits or `. _ ~ ! $ & ' ( ) * + = , -`, not starting with `+`                                        | [Credential lists](sip.md#credential-lists)                        |
 | Scheduled SIP configuration load                | Off by default; every hour or every day (checked hourly)                                                               | [SIP schedule](sip.md#how-it-stays-in-step-with-the-provider)      |
 | Parking slots                                   | 0 to 20 per company, six by default                                                                                    | [Calls](#calls)                                                    |
 | A parked call rings its parker back             | Three minutes                                                                                                          | [Calls](#calls)                                                    |

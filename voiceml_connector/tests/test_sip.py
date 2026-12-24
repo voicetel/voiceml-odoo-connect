@@ -583,6 +583,30 @@ class TestSipIpLists(SipCase):
         self.assertFalse(self.api.items[self.LISTS])
         self.assertFalse(self.env["voiceml.sip.ip.list"].search([]))
 
+    def test_an_address_made_without_a_sid_takes_the_new_list_back(self):
+        path = f"{self.LISTS}/{sid('AL', 1)}/IpAddresses"
+        made = {"ip_address": "192.0.2.1", "cidr_prefix_length": 32, "sid": None}
+        self.api.refusals["POST", path] = (201, made)
+        self.refused("returned no SID", self._save, ("A", "192.0.2.1", 32))
+        self.assertFalse(self.api.items[self.LISTS])
+        self.assertIn(("DELETE", f"{self.LISTS}/{sid('AL', 1)}", {}), self.api.sent)
+        # an answer the SDK cannot read at all: the list is taken back too
+        self.api.sent.clear()
+        self.api.refusals["POST", f"{self.LISTS}/{sid('AL', 2)}/IpAddresses"] = (
+            201,
+            {"message": "made"},
+        )
+        with self.assertRaises(Exception), self.env.cr.savepoint():  # noqa: B017
+            self._save(("A", "192.0.2.1", 32))
+        self.assertFalse(self.api.items[self.LISTS])
+        self.assertIn(("DELETE", f"{self.LISTS}/{sid('AL', 2)}", {}), self.api.sent)
+
+    def test_a_list_that_cannot_be_taken_back_says_to_load(self):
+        self.api.refuse("POST", f"{self.LISTS}/{sid('AL', 1)}/IpAddresses", "not this")
+        self.api.refuse("DELETE", f"{self.LISTS}/{sid('AL', 1)}", "busy", status=500)
+        self.refused("Load the SIP configuration", self._save, ("A", "192.0.2.1", 32))
+        self.assertTrue(self.api.items[self.LISTS], "left at the provider, and said so")
+
     def test_addresses_are_checked(self):
         for address, bits in (
             ("192.0.2", 32),
@@ -817,7 +841,9 @@ class TestSipExtensions(SipCase):
         for name, message in (
             ("101", "already has an extension"),
             ("6313530000", "at most 6 digits"),
-            ("a b", "without spaces"),
+            ("a b", "does not start with"),
+            ("a?b", "does not start with"),
+            ("+15551234567", "does not start with"),
         ):
             self.refused(message, self._new, name)
         self.domain.sip_registration = False
@@ -829,6 +855,16 @@ class TestSipExtensions(SipCase):
         other = self.env["voiceml.sip.credential.list"].create({"friendly_name": "X"})
         wizard.credential_list_id = other
         self.refused("by that list", wizard.action_create)
+
+    def test_a_bad_name_asks_the_provider_nothing(self):
+        self.api.sent.clear()
+        self.refused("does not start with", self._new, "john doe")
+        self.assertFalse(self.api.sent)
+        self.assertFalse(self.api.items.get("SIP/CredentialLists"))
+        # a name Odoo would refuse still loads from the provider as it is
+        there = self.api.add("SIP/CredentialLists", friendly_name="Old")
+        self.api.add(f"SIP/CredentialLists/{there['sid']}/Credentials", username="a#1")
+        self.counts(added=2)
 
     def test_a_refused_extension_leaves_no_list(self):
         self.api.refuse(
