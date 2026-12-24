@@ -1117,6 +1117,22 @@ class TestPhoneCalls(VoiceMLHttpCase):
             self.Phone.search([("browser_sid", "=", theirs)]).other_sid, LEG
         )
 
+    def test_a_join_records_the_room_under_always(self):
+        """The browser leaves both calls: the room records what it recorded."""
+        self.company.voiceml_browser_recording = "always"
+        row = self._connected()
+        self._consulted()
+        api, updates = self._api()
+        with api:
+            self.assertTrue(
+                self.Call.with_user(self.user).action_browser_join(CONSULT, BROWSER)
+            )
+        room = self._room(updates[0][1])
+        self.assertEqual(
+            (room.get("record"), room.get("recordingStatusCallback")),
+            ("record-from-start", f"{BASE_URL}/voiceml/webhook/phone/joined/{row.id}"),
+        )
+
     def test_a_transfer_that_fails_changes_nothing_or_keeps_the_caller(self):
         row = self._connected()
         calls = self.Call.with_user(self.user)
@@ -3668,6 +3684,35 @@ class TestPhoneCalls(VoiceMLHttpCase):
             )
         self.assertEqual((state["recording"], state["automatic"]), (True, True))
         self.assertFalse(updates, "no second recording")
+        # The colleague sends the caller on to a third colleague. The caller's
+        # <Dial> ended with the redirect: the transfer's <Dial> records the rest.
+        third = self._colleague("vml_recorded_third", voiceml_screen=False)
+        third.voiceml_ring_browser = True
+        api, updates = self._api({colleague_leg: leg})
+        with api:
+            self.Call.with_user(colleague).action_browser_transfer(
+                False, colleague_leg, user_id=third.id
+            )
+        ((moved, body),) = updates
+        self.assertEqual(moved, caller_leg)
+        route, query = body["Url"].removeprefix(BASE_URL).split("?")
+        (dial,) = ET.fromstring(
+            self.post(route, {"CallSid": caller_leg}, query=query).text
+        )
+        self.assertEqual(dial.get("record"), "record-from-answer")
+        self.assertEqual(
+            dial.get("recordingStatusCallback"),
+            f"{BASE_URL}/voiceml/webhook/recording?part=transfer",
+        )
+        # the third colleague's panel says so, and starts no recording of its own
+        third_leg = sid("CA", 332)
+        api, updates = self._api(
+            {third_leg: {**leg, "to": f"client:{self.identity(third)}"}}
+        )
+        with api:
+            state = self.Call.with_user(third).action_browser_recording(third_leg)
+        self.assertEqual((state["recording"], state["automatic"]), (True, True))
+        self.assertFalse(updates, "recorded at the transfer's dial")
 
     def test_a_number_that_records_shows_the_recording(self):
         number = self.env["voiceml.number"].create(
