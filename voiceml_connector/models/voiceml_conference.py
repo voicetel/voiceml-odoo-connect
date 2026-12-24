@@ -540,7 +540,13 @@ class VoiceMLPhoneConference(models.Model):
             participant.write({"call_sid": created.call_sid, "status": "ringing"})
             host = self._host_call()
             values = {"user_id": self.user_id.id}
-            if host and host.record_model_id:
+            # the host's lead goes with the room; the host's contact is the
+            # host's own other party, not this participant's
+            if (
+                host
+                and host.record_model_id
+                and host.record_model_id.model != ("res.partner")
+            ):
                 values.update(
                     record_model_id=host.record_model_id.id,
                     record_res_id=host.record_res_id,

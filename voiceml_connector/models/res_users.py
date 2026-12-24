@@ -141,18 +141,19 @@ class ResUsers(models.Model):
                 )
 
     @api.model
-    def voiceml_dial_number(self, number):
+    def voiceml_dial_number(self, number, origin=False):
         """What the browser phone dials for ``number``, or False.
 
-        An E.164 number, formatted like click-to-call does (from the company's
-        country).
+        An E.164 number, formatted like click-to-call does: in the country of the
+        record it is dialed from (``origin``, ``[model, id]``), else the company's.
         """
         if not self.env.user.has_group(
             "voiceml_connector.group_voiceml_user"
         ) or not isinstance(number, str):
             return False
-        number = number.strip()[:64]
-        destination = number and self._phone_format(number=number)
+        calls = self.env["voiceml.call"]
+        record = calls._voiceml_origin_record(origin, self.env.user) if origin else None
+        destination = calls._voiceml_origin_format(number, record)
         return destination if destination and E164.fullmatch(destination) else False
 
     @api.model

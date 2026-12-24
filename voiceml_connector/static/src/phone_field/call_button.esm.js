@@ -6,6 +6,8 @@ import {patch} from "@web/core/utils/patch";
 import {user} from "@web/core/user";
 
 const isVoiceMLUser = () => user.hasGroup("voiceml_connector.group_voiceml_user");
+// The records a call is placed from (voiceml.call._voiceml_origin_models)
+const ORIGIN_MODELS = ["crm.lead", "res.partner"];
 let calling = false;
 
 /**
@@ -25,7 +27,12 @@ export const voicemlCallHandler = {
         try {
             const request = {
                 number: phoneNumber,
-                leadId: resModel === "crm.lead" ? resId : false,
+                // The record called from: the number is read in its country,
+                // and a lead or contact whose number it is gets the call
+                origin:
+                    ORIGIN_MODELS.includes(resModel) && resId
+                        ? [resModel, resId]
+                        : false,
                 handled: false,
             };
             env.bus.trigger("voiceml:dial", request);
@@ -42,7 +49,7 @@ export const voicemlCallHandler = {
             const result = await env.services.orm.call(
                 "voiceml.call",
                 "action_click_to_call",
-                [phoneNumber, request.leadId || false]
+                [phoneNumber, request.origin || false]
             );
             env.services.action.doAction(result);
             return true;

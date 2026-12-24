@@ -255,6 +255,22 @@ class VoiceMLCall(models.Model):
         except UniqueViolation:
             return self.search([("sid", "=", sid)], limit=1)._voiceml_fill(values)
 
+    @api.model
+    def _voiceml_contact_origin(self, values):
+        """A call placed from a contact is that contact's call, not a linked record.
+
+        For the leg dialed from the contact only: a conference participant or any
+        other leg has its own other party.
+        """
+        if not values.get("record_model_id"):
+            return values
+        if values["record_model_id"] != self.env["ir.model"]._get_id("res.partner"):
+            return values
+        values = dict(values)
+        values.pop("record_model_id")
+        values["partner_id"] = values.pop("record_res_id", False) or False
+        return values
+
     def _voiceml_fill(self, values):
         """Keep what a later request knows and the logged call still lacks."""
         missing = {
@@ -670,21 +686,83 @@ class VoiceMLCall(models.Model):
 
     @api.model
     def action_click_to_call(self, number, lead_id=False):
-        """Ring the user's phone, then ``number``; from a lead, the lead's call."""
-        record = None
-        if lead_id:
-            destination = isinstance(number, str) and self._phone_format(number=number)
-            if destination and E164.fullmatch(destination):
-                record = self._voiceml_browser_origin(
-                    destination, lead_id, self.env.user
-                )
-        return self._voiceml_click_to_call(number, record=record)
+        """Ring the user's phone, then ``number``; from a record, that record's call.
 
-    # the browser phone
+        ``lead_id`` names the record the call is placed from: ``[model, id]``, or a
+        lead's id (see :meth:`_voiceml_origin_record`).
+        """
+        origin = self._voiceml_origin_record(lead_id, self.env.user)
+        destination = isinstance(number, str) and self._voiceml_origin_format(
+            number, origin
+        )
+        record = None
+        if destination and E164.fullmatch(destination):
+            record = self._voiceml_browser_origin(destination, lead_id, self.env.user)
+        return self._voiceml_click_to_call(number, record=record, origin=origin)
+
+    # the record a call is placed from
+
+    @api.model
+    def _voiceml_origin_models(self):
+        """The models whose records a call can be placed from, and linked to."""
+        return ("res.partner", "crm.lead")
+
+    @api.model
+    def _voiceml_origin_record(self, origin, user):
+        """The record ``origin`` names, if ``user`` may read it in this company.
+
+        ``origin`` is ``[model, id]`` from a form's Call button, or a lead's id,
+        as pages sent before contacts could be named. Anything else is None.
+        """
+        if isinstance(origin, int) and not isinstance(origin, bool):
+            origin = ["crm.lead", origin]
+        if not (
+            isinstance(origin, (list, tuple))
+            and len(origin) == 2
+            and origin[0] in self._voiceml_origin_models()
+            and origin[0] in self.env
+            and isinstance(origin[1], int)
+            and not isinstance(origin[1], bool)
+            and origin[1] > 0
+        ):
+            return None
+        model, res_id = origin
+        company = self.env.company
+        records = (
+            self.env[model]
+            .with_user(user)
+            .with_context(allowed_company_ids=[company.id])
+        )
+        if company not in user.sudo().company_ids or not records.has_access("read"):
+            return None
+        domain = [("id", "=", res_id)]
+        if "company_id" in records._fields:
+            domain.append(("company_id", "in", [False, company.id]))
+        return records.search(domain, limit=1) or None
+
+    @api.model
+    def _voiceml_origin_format(self, number, origin):
+        """``number`` in E.164 form, read in the country of ``origin`` if it has one.
+
+        A number on a record is written as its country writes it: a Belgian
+        lead's 0470 12 34 56 is +32470123456 for a French company too.
+        """
+        number = number.strip()[:64] if isinstance(number, str) else ""
+        if not number:
+            return False
+        country = origin and origin.sudo()._phone_get_country().get(origin.id)
+        return self._phone_format(number=number, country=country or False)
 
     @api.model
     def _voiceml_browser_origin(self, number, lead_id, user):
-        """Optional business record related to an outgoing browser call."""
+        """The record the call to ``number`` is placed from, to link it to.
+
+        Only a record ``user`` may read, of this company, whose number it is.
+        """
+        origin = self._voiceml_origin_record(lead_id, user)
+        if origin and "phone_sanitized" in origin._fields:
+            if origin.phone_sanitized == number:
+                return origin
         return None
 
     @api.model
@@ -698,9 +776,9 @@ class VoiceMLCall(models.Model):
         return user
 
     @api.model
-    def _voiceml_destination(self, number):
+    def _voiceml_destination(self, number, origin=None):
         number = number.strip()[:64] if isinstance(number, str) else ""
-        destination = number and self._phone_format(number=number)
+        destination = number and self._voiceml_origin_format(number, origin)
         if not destination or not E164.fullmatch(destination):
             raise UserError(self.env._("%s is not a valid phone number.", number))
         return destination
@@ -740,7 +818,9 @@ class VoiceMLCall(models.Model):
         elif user_id:
             colleague = user._voiceml_transfer_target(user_id, company)
         else:
-            destination = self._voiceml_destination(number)
+            destination = self._voiceml_destination(
+                number, self._voiceml_origin_record(lead_id, user)
+            )
         if video and not (
             colleague
             and company._voiceml_phone_video()
@@ -1097,12 +1177,12 @@ class VoiceMLCall(models.Model):
         return True
 
     @api.model
-    def _voiceml_click_to_call(self, number, record=None):
+    def _voiceml_click_to_call(self, number, record=None, origin=None):
         user = self.env.user
         company = self.env.company
         if not user.has_group("voiceml_connector.group_voiceml_user"):
             raise AccessError(self.env._("Only VoiceML users can place calls."))
-        destination = number and self._phone_format(number=number)
+        destination = number and self._voiceml_origin_format(number, origin or record)
         if not destination or not E164.fullmatch(destination):
             raise UserError(self.env._("%s is not a valid phone number.", number))
         if not user.voiceml_phone:
@@ -1160,6 +1240,7 @@ class VoiceMLCall(models.Model):
                 record_model_id=self.env["ir.model"]._get_id(record._name),
                 record_res_id=record.id,
             )
+        values = self._voiceml_contact_origin(values)
         self.sudo()._voiceml_log(
             company, call.sid, "outbound", caller_id.phone, destination, **values
         )
