@@ -2291,10 +2291,13 @@ class TestPhoneCalls(VoiceMLHttpCase):
         as the provider's application error.
         """
         row = self._connected()
-        with patch(
-            "odoo.addons.voiceml_connector.controllers.phone.VoiceMLPhone._wait_for_row",
-            return_value=False,
-        ), self.assertLogs("odoo.addons.voiceml_connector.controllers.phone", "INFO"):
+        with (
+            patch(
+                "odoo.addons.voiceml_connector.controllers.phone.VoiceMLPhone._wait_for_row",
+                return_value=False,
+            ),
+            self.assertLogs("odoo.addons.voiceml_connector.controllers.phone", "INFO"),
+        ):
             response = self._action()
         self.assertEqual((response.status_code, tags(response)), (200, []))
         self.assertEqual(row.state, "active", "left to the control that holds it")
