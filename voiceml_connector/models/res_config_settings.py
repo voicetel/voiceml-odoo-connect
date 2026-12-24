@@ -1,10 +1,15 @@
+import logging
+
+import voiceml
 from voiceml.models import CreateApplicationRequest, UpdateApplicationRequest
 
 from odoo import fields, models
 from odoo.exceptions import UserError
 
 from ..tools import client
-from .res_company import APP_PATH
+from .res_company import APP_PATH, APP_SID
+
+_logger = logging.getLogger(__name__)
 
 
 class ResConfigSettings(models.TransientModel):
@@ -105,14 +110,21 @@ class ResConfigSettings(models.TransientModel):
             "StatusCallbackMethod": "POST",
         }
         with client.client(company) as sdk:
-            if settings.voiceml_phone_app_sid:
-                sdk.applications.update(
-                    settings.voiceml_phone_app_sid,
-                    UpdateApplicationRequest(
-                        VoiceUrl=url, VoiceMethod="POST", **events
-                    ),
-                )
-            else:
+            known = settings.voiceml_phone_app_sid
+            if known:
+                try:
+                    sdk.applications.update(
+                        known,
+                        UpdateApplicationRequest(
+                            VoiceUrl=url, VoiceMethod="POST", **events
+                        ),
+                    )
+                    known = True
+                except voiceml.NotFoundError:
+                    # gone from the account (another provider, say): a new one
+                    _logger.info("TwiML App %s is gone, creating one", known)
+                    known = False
+            if not known:
                 app = sdk.applications.create(
                     CreateApplicationRequest(
                         FriendlyName=f"Odoo browser phone: {company.name}"[:64],
@@ -121,6 +133,18 @@ class ResConfigSettings(models.TransientModel):
                         **events,
                     )
                 )
+                if not APP_SID.fullmatch(app.sid or ""):
+                    # Odoo cannot keep it: remove it rather than leave it behind
+                    try:
+                        sdk.applications.delete(app.sid)
+                    except voiceml.VoiceMLError as exc:
+                        _logger.warning("TwiML App %s left behind: %s", app.sid, exc)
+                    raise UserError(
+                        self.env._(
+                            "The provider answered a TwiML App SID Odoo cannot use: %s",
+                            app.sid,
+                        )
+                    )
                 settings.voiceml_phone_app_sid = app.sid
         return company._voiceml_notify(
             self.env._("The TwiML App now routes browser calls to Odoo.")

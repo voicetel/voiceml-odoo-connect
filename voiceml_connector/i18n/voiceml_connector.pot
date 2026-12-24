@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261215\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 18:55+0000\n"
-"PO-Revision-Date: 2026-12-24 18:55+0000\n"
+"POT-Creation-Date: 2026-12-24 19:54+0000\n"
+"PO-Revision-Date: 2026-12-24 19:54+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -8803,6 +8803,12 @@ msgstr ""
 #: code:addons/voiceml_connector/models/voiceml_sip_ip.py:0
 #: code:addons/voiceml_connector/models/voiceml_sip_trunk.py:0
 msgid "The prefix length of %(address)s is 1 to %(bits)s."
+msgstr ""
+
+#. module: voiceml_connector
+#. odoo-python
+#: code:addons/voiceml_connector/models/res_config_settings.py:0
+msgid "The provider answered a TwiML App SID Odoo cannot use: %s"
 msgstr ""
 
 #. module: voiceml_connector
