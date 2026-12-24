@@ -193,19 +193,23 @@ Answers `204`. A call keeps its first transcription; later ones are ignored.
 
 ### `POST /voiceml/webhook/call-status`
 
-| Reads                     | Use                                                                       |
-| ------------------------- | ------------------------------------------------------------------------- |
-| `CallSid`                 | Must match the Call SID pattern                                           |
-| `ParentCallSid`           | When the leg SID is unknown, finds the parent call instead                |
-| `CallStatus`              | Must be one of the nine known statuses                                    |
-| `CallDuration`            | Stored on a final status (digits only, fewer than seven)                  |
-| `Direction`, `To`, `From` | Used to create the record for an unknown inbound call to a company number |
-| `AnsweredBy`              | On an agent call, a value starting with `machine` or `fax` ends the call  |
+| Reads                     | Use                                                                        |
+| ------------------------- | -------------------------------------------------------------------------- |
+| `CallSid`                 | Must match the Call SID pattern                                            |
+| `ParentCallSid`           | When the leg SID is unknown, finds the parent call instead                 |
+| `CallStatus`              | Must be one of the nine known statuses                                     |
+| `CallDuration`            | Stored on a final status (digits only, fewer than seven)                   |
+| `Direction`, `To`, `From` | Used to create the record for an unknown inbound call to a company number  |
+| `AnsweredBy`              | On an agent call, a value starting with `machine` or `fax` ends the call   |
+| `DialCallStatus`          | Present when the route is the `<Dial action>` of a SIP number or extension |
 
-Answers `204` always. If `CallSid` is unknown, `ParentCallSid` locates the original call
-so a leg's status updates that call. See [Call status](call-routing.md#call-status). A
-final status also clears a browser phone call whose other party this leg was, held or
-not.
+Answers `204`, except as the `<Dial action>` of a SIP number or extension (the request
+carries `DialCallStatus`): then `<Response><Hangup/></Response>`, so a caller still on
+the line is hung up cleanly. An empty answer there would be a document error (12100),
+and the provider would play its application error. If `CallSid` is unknown,
+`ParentCallSid` locates the original call so a leg's status updates that call. See
+[Call status](call-routing.md#call-status). A final status also clears a browser phone
+call whose other party this leg was, held or not.
 
 It is also the status callback of the browser phone's TwiML App (`POST`), which **Route
 Browser Calls to Odoo** sets: it receives the browser legs' own status. An internal

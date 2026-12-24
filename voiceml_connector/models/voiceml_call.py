@@ -446,15 +446,21 @@ class VoiceMLCall(models.Model):
         if not self or not user:
             return
         self.ensure_one()
-        locked = self.try_lock_for_update()
-        if not locked:
+        # Wait for a request that holds the row (the status callback of the same
+        # call): skipping it lost the notice. Under REPEATABLE READ a row that
+        # request changed raises a serialization failure, and Odoo runs this
+        # one again.
+        self.flush_recordset(["missed"])
+        self.env.cr.execute(
+            f'SELECT missed FROM "{self._table}" WHERE id = %s FOR UPDATE', [self.id]
+        )
+        row = self.env.cr.fetchone()
+        self.invalidate_recordset(["missed"])
+        if not row or row[0] or not self._voiceml_routed_to(user):
             return
-        locked.invalidate_recordset()
-        if locked.missed or not locked._voiceml_routed_to(user):
-            return
-        locked.missed = True
-        locked.flush_recordset(["missed"])
-        caller = locked._voiceml_caller_label() or "?"
+        self.missed = True
+        self.flush_recordset(["missed"])
+        caller = self._voiceml_caller_label() or "?"
         self.env["mail.thread"].sudo().message_notify(
             partner_ids=user.sudo().partner_id.ids,
             subject=self.env._("Missed call"),
