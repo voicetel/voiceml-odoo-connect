@@ -208,6 +208,44 @@ class TestCompany(VoiceMLCase):
         settings.execute()
         self.assertTrue(self.company.voiceml_fetch_prices)
 
+    def test_a_users_phone_and_call_preferences_are_their_own(self):
+        owner = new_test_user(
+            self.env,
+            "vml_prefs_owner",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        owner.write({"voiceml_phone": "+15005550006", "voiceml_greeting": "Hi"})
+        colleague = new_test_user(
+            self.env,
+            "vml_prefs_colleague",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+        )
+        private = [
+            "voiceml_phone",
+            "voiceml_greeting",
+            "voiceml_dnd_until",
+            "voiceml_screen",
+            "voiceml_ring_timeout",
+            "voiceml_caller_id_id",
+        ]
+        for field in private:
+            with self.subTest(field=field), self.assertRaises(AccessError):
+                owner.with_user(colleague).read([field])
+        # each user reads and writes their own, as in their preferences
+        mine = owner.with_user(owner)
+        self.assertEqual(
+            mine.read(["voiceml_phone"])[0]["voiceml_phone"], "+15005550006"
+        )
+        mine.write({"voiceml_greeting": "Hello", "voiceml_ring_timeout": 30})
+        self.assertEqual(
+            (owner.voiceml_greeting, owner.voiceml_ring_timeout), ("Hello", 30)
+        )
+        # and the preferences form still shows them to the user
+        view = self.env.ref("base.view_users_form_simple_modif")
+        arch = mine.get_view(view.id)["arch"]
+        for field in private:
+            self.assertIn(f'name="{field}"', arch, field)
+
     def test_endpoints_need_a_system_administrator(self):
         manager = new_test_user(
             self.env,
@@ -220,6 +258,7 @@ class TestCompany(VoiceMLCase):
         for field, value in (
             ("voiceml_api_host", "api.example.com"),
             ("voiceml_llm_url", "https://llm.example.com/v1"),
+            ("voiceml_llm_model", "another-model"),
             ("voiceml_relay_url", "wss://relay.example.com"),
             # where call audio goes: whether at all, and as what
             ("voiceml_analyze_calls", True),

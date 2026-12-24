@@ -6,14 +6,14 @@ Before: [Architecture](architecture.md). Next: [Known limitations](limitations.m
 
 ## Trust boundaries
 
-| Party          | Reaches                                                                                                                  | Trusted for                                                                                                  | How it is authenticated                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Provider       | `/voiceml/webhook/*`, the relay's `/ws/`                                                                                 | That a request really concerns the account                                                                   | `X-Twilio-Signature` (HMAC-SHA1 with the API key)                          |
-| Caller         | Nothing directly                                                                                                         | Nothing. Speech, key presses and SMS text are data.                                                          | Not authenticated; caller ID can be forged                                 |
-| Language model | Nothing directly                                                                                                         | Nothing. Its output is validated before any effect.                                                          |                                                                            |
-| Relay          | Four methods on `voiceml.call`                                                                                           | Running tools for calls that exist                                                                           | An API key of the relay technical user                                     |
-| Browser phone  | The `voiceml_phone_*` methods and `voiceml_dial_number` on `res.users`, the `action_browser_*` methods on `voiceml.call` | Nothing. Each call needs a single-use ticket from Odoo, and what is logged comes from the provider's events. | The Odoo session of its user; at the provider, an access token Odoo signed |
-| Odoo users     | The Odoo interface                                                                                                       | What their groups allow                                                                                      | Odoo sign-in                                                               |
+| Party          | Reaches                                                                                                                                                                          | Trusted for                                                                                                  | How it is authenticated                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Provider       | `/voiceml/webhook/*`, the relay's `/ws/`                                                                                                                                         | That a request really concerns the account                                                                   | `X-Twilio-Signature` (HMAC-SHA1 with the API key)                          |
+| Caller         | Nothing directly                                                                                                                                                                 | Nothing. Speech, key presses and SMS text are data.                                                          | Not authenticated; caller ID can be forged                                 |
+| Language model | Nothing directly                                                                                                                                                                 | Nothing. Its output is validated before any effect.                                                          |                                                                            |
+| Relay          | Four methods on `voiceml.call`                                                                                                                                                   | Running tools for calls that exist                                                                           | An API key of the relay technical user                                     |
+| Browser phone  | The `voiceml_phone_*` methods and `voiceml_dial_number` on `res.users`, `voiceml_phone_extensions` on `voiceml.sip.credential`, the `action_browser_*` methods on `voiceml.call` | Nothing. Each call needs a single-use ticket from Odoo, and what is logged comes from the provider's events. | The Odoo session of its user; at the provider, an access token Odoo signed |
+| Odoo users     | The Odoo interface                                                                                                                                                               | What their groups allow                                                                                      | Odoo sign-in                                                               |
 
 ## Groups
 
@@ -29,24 +29,28 @@ administrators.
 
 Some actions need more than the group that can open the form:
 
-| Action                                                                                                 | Needs                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sync Account**, **Get Balance**, **Route Browser Calls to Odoo**                                     | VoiceML / Administrator by the method's own check; the buttons are in **Settings › VoiceML**, which opens for system administrators only |
-| **Load SIP Configuration**                                                                             | VoiceML / Administrator                                                                                                                  |
-| **Ring Browser Phone** on a user                                                                       | VoiceML / Administrator, with the right to edit users (a system administrator, or Odoo's **Access Rights**)                              |
-| Reading or writing the API key, the LLM API key or the browser phone settings (signing key, TwiML App) | Settings (system administrator)                                                                                                          |
-| Changing the provider, the API host, the LLM base URL or the relay URL                                 | Settings (system administrator)                                                                                                          |
+| Action                                                                                                                                                          | Needs                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sync Account**, **Get Balance**, **Route Browser Calls to Odoo**                                                                                              | VoiceML / Administrator by the method's own check; the buttons are in **Settings › VoiceML**, which opens for system administrators only |
+| **Load SIP Configuration**                                                                                                                                      | VoiceML / Administrator                                                                                                                  |
+| **Ring Browser Phone** on a user                                                                                                                                | VoiceML / Administrator, with the right to edit users (a system administrator, or Odoo's **Access Rights**)                              |
+| Reading or writing the API key, the LLM API key or the browser phone settings (signing key, TwiML App)                                                          | Settings (system administrator)                                                                                                          |
+| Changing the provider, the API host, the LLM base URL or model, the relay URL, or the transcription of recorded calls (the switch and the Speech-to-Text Model) | Settings (system administrator)                                                                                                          |
 
 The company's settings are fields of the company. They are shown in **Settings ›
 VoiceML**, to system administrators only; through Odoo's API, a user with **Access
 Rights** can also write those that have no restriction of their own, such as the parking
 slots or **Record Browser Calls**. The keys and the browser phone's settings are
-restricted to system administrators, and so are the four values of the last row, because
-they decide where the API key and the language model key are sent: someone who could
-point the API host or the LLM base URL at a server of their own would receive a key they
-are not allowed to read. A change by anyone else is refused with "Only system
-administrators can change the provider, the API host, the LLM base URL and the relay
-URL."
+restricted to system administrators, and so are the values of the last row, because they
+decide where the API key, the language model key and call audio are sent: someone who
+could point the API host or the LLM base URL at a server of their own would receive a
+key they are not allowed to read. A change by anyone else is refused with "Only system
+administrators can change the provider, the API host, the LLM base URL, the relay URL
+and the transcription of recorded calls."
+
+A user's **VoiceML Phone**, voicemail greeting, Do Not Disturb, screening, ring timeout
+and outgoing caller ID are theirs and the VoiceML administrators': each user reads and
+writes their own in their preferences, and colleagues cannot read them.
 
 ## Access rights
 
@@ -69,7 +73,7 @@ R = read, W = write, C = create, D = delete.
 | `voiceml.phone.conference`, `voiceml.phone.conference.participant`                                                                                                                                                                                     |      |               |         |       | RWCD     |
 | `voiceml.queue`                                                                                                                                                                                                                                        | R    | RWCD          |         |       |          |
 | `voiceml.queue.call`                                                                                                                                                                                                                                   |      | RWCD          | RWC     |       |          |
-| `voiceml.sip.credential.wizard`, `voiceml.sip.password`, `voiceml.sip.extension.wizard`                                                                                                                                                                |      | RWCD          |         |       |          |
+| `voiceml.sip.credential.wizard`, `voiceml.sip.password`, `voiceml.sip.extension.wizard`, `voiceml.sip.activation.wizard`, `voiceml.sip.activation.code`                                                                                                |      | RWCD          |         |       |          |
 | `voiceml.sip.credential.list`, `voiceml.sip.credential`, `voiceml.sip.ip.list`, `voiceml.sip.ip.address`, `voiceml.sip.ip.record`, `voiceml.sip.source.mapping`, `voiceml.connection.policy`, `voiceml.connection.policy.target`, `voiceml.byoc.trunk` |      | RWCD          |         |       |          |
 | `voiceml.sip.domain`                                                                                                                                                                                                                                   |      | RWCD          |         |       |          |
 | `voiceml.sip.sync`                                                                                                                                                                                                                                     |      | R             |         |       |          |

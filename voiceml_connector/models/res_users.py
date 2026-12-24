@@ -62,7 +62,13 @@ USER_FIELDS = [
 class ResUsers(models.Model):
     _inherit = "res.users"
 
-    voiceml_phone = fields.Char("VoiceML Phone", help="Your own phone, in E.164 form.")
+    # A user's own phone and call preferences are theirs and the administrators':
+    # each user reads and writes their own (USER_FIELDS), colleagues do not.
+    voiceml_phone = fields.Char(
+        "VoiceML Phone",
+        help="Your own phone, in E.164 form.",
+        groups="voiceml_connector.group_voiceml_admin",
+    )
     voiceml_ring_browser = fields.Boolean(
         "Ring Browser Phone",
         company_dependent=True,
@@ -87,22 +93,29 @@ class ResUsers(models.Model):
         groups="voiceml_connector.group_voiceml_admin",
         help="The extension to ring in addition to this user's phone and browser.",
     )
-    voiceml_ring_timeout = fields.Integer("Ring Timeout", default=20)
+    voiceml_ring_timeout = fields.Integer(
+        "Ring Timeout", default=20, groups="voiceml_connector.group_voiceml_admin"
+    )
     voiceml_caller_id_id = fields.Many2one(
         "voiceml.caller.id",
         "Outgoing Caller ID",
         domain="[('state', '=', 'validated'), ('company_id', 'in', company_ids)]",
+        groups="voiceml_connector.group_voiceml_admin",
     )
-    voiceml_greeting = fields.Text("Voicemail Greeting")
+    voiceml_greeting = fields.Text(
+        "Voicemail Greeting", groups="voiceml_connector.group_voiceml_admin"
+    )
     voiceml_dnd_until = fields.Datetime(
         "Do Not Disturb Until",
         copy=False,
+        groups="voiceml_connector.group_voiceml_admin",
         help="Until then nothing rings you: calls to you go to your voicemail; "
         "ring groups, transfers, agent handoffs and colleagues' calls pass you by.",
     )
     voiceml_screen = fields.Boolean(
         "Screen Calls",
         default=True,
+        groups="voiceml_connector.group_voiceml_admin",
         help="Hear who is calling and press 1 to accept, so your mobile's "
         "voicemail never takes the call.",
     )
