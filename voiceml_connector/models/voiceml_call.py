@@ -4,12 +4,12 @@ import re
 from datetime import timedelta
 
 import voiceml
-from psycopg2.errors import UniqueViolation
+from psycopg2.errors import LockNotAvailable, UniqueViolation
 from voiceml.models import CreateCallRequest, UpdateCallRequest
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ConcurrencyError, UserError
-from odoo.tools import mute_logger
+from odoo.tools import SQL, mute_logger
 
 from ..tools import audio as audio_tools
 from ..tools import client
@@ -61,6 +61,8 @@ MAX_PRICE_TRIES = 12
 STALE_CALL = timedelta(minutes=15)
 STALE_RECHECK = timedelta(minutes=30)
 STALE_FOR = timedelta(days=1)
+# how long the missed-call notice waits for a call row another request holds
+MISSED_LOCK_WAIT = "5s"
 DURATION = re.compile(r"[0-9]{1,6}")
 # per kind of audio: the fields that say it was given up on, and how often it failed
 AUDIO_STATE = {
@@ -466,10 +468,27 @@ class VoiceMLCall(models.Model):
         # request changed raises a serialization failure, and Odoo runs this
         # one again.
         self.flush_recordset(["missed"])
-        self.env.cr.execute(
-            f'SELECT missed FROM "{self._table}" WHERE id = %s FOR UPDATE', [self.id]
-        )
-        row = self.env.cr.fetchone()
+        cr = self.env.cr
+        try:
+            # no longer than the queue's webhooks wait: a scheduled job may hold
+            # the row across a provider request
+            with cr.savepoint():
+                cr.execute(SQL("SET LOCAL lock_timeout = %s", MISSED_LOCK_WAIT))
+                cr.execute(
+                    SQL(
+                        "SELECT missed FROM %s WHERE id = %s FOR UPDATE",
+                        SQL.identifier(self._table),
+                        self.id,
+                    )
+                )
+                row = cr.fetchone()
+                cr.execute(SQL("SET LOCAL lock_timeout = DEFAULT"))
+        except LockNotAvailable:
+            # this answer is the caller's voicemail: never an error for it
+            _logger.info(
+                "Call %s was busy; its missed-call notice is skipped", self.sid
+            )
+            return
         self.invalidate_recordset(["missed"])
         if not row or row[0] or not self._voiceml_routed_to(user):
             return
@@ -745,13 +764,20 @@ class VoiceMLCall(models.Model):
                     for call in calls:
                         call._voiceml_reconcile(sdk)
             except UserError as exc:  # one company's settings must not stop the rest
+                # an unreachable provider too: the rest waits for the next run
                 _logger.warning("Statuses of %s not read: %s", company.name, exc)
+            if self.env.context.get("cron_id"):
+                # keep this company's results and release its calls before the
+                # next company's provider is asked
+                self.env["ir.cron"]._commit_progress(len(calls))
 
     def _voiceml_reconcile(self, sdk):
         self.ensure_one()
         self.status_checked_at = fields.Datetime.now()
         try:
             remote = sdk.calls.get(self.sid)
+        except voiceml.APIConnectionError:
+            raise  # not answering: asking about the next call would only wait again
         except voiceml.VoiceMLError:  # gone, or a failure: a later run retries
             return
         status = str(remote.status or "")
