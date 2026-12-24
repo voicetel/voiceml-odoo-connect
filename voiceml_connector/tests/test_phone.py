@@ -1159,6 +1159,22 @@ class TestPhoneCalls(VoiceMLHttpCase):
         with self.assertRaisesRegex(UserError, "Someone else"):
             calls.action_browser_pick_up(2)
         self.assertEqual(row.user_id, taker)
+        # the taker's browser could not start the call: only the taker's own,
+        # unused ticket frees the slot, for a colleague at once
+        self.assertFalse(calls.action_browser_pick_up_release(2, picked["ticket"]))
+        self.assertFalse(
+            self.Call.with_user(taker).action_browser_pick_up_release(2, "x" * 32)
+        )
+        self.assertTrue(
+            self.Call.with_user(taker).action_browser_pick_up_release(
+                2, picked["ticket"]
+            )
+        )
+        self.assertFalse(row.ticket)
+        self.assertEqual(row.state, "parked")
+        again = calls.action_browser_pick_up(2)
+        self.assertTrue(calls.action_browser_pick_up_release(2, again["ticket"]))
+        picked = self.Call.with_user(taker).action_browser_pick_up(2)
         taken = sid("CA", 153)
         response = self.post(
             APP,
@@ -1404,9 +1420,17 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 .sudo()
                 .browse(started["conference"]["id"])
             )
-            invited = calls.action_browser_conference_invite(
-                conference.id, user_id=colleague.id
-            )
+            with patch.object(type(self.env["bus.bus"]), "_sendone") as sent:
+                invited = calls.action_browser_conference_invite(
+                    conference.id, user_id=colleague.id
+                )
+        # the invite names its company: a tab in another one leaves it alone
+        (payload,) = [
+            call.args[2]
+            for call in sent.call_args_list
+            if call.args[0] == colleague and call.args[2]["kind"] == "invite"
+        ]
+        self.assertEqual(payload["company_id"], conference.company_id.id)
         invite = self.Phone.search(
             [("conference_id", "=", conference.id), ("user_id", "=", colleague.id)]
         )

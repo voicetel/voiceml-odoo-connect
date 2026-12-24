@@ -1079,6 +1079,13 @@ class VoiceMLCall(models.Model):
         return self.env["voiceml.phone.call"].sudo()._pick_up(company, user, slot)
 
     @api.model
+    def action_browser_pick_up_release(self, slot, ticket):
+        """Give up this user's pickup of ``slot``: the browser call did not start."""
+        user = self._voiceml_phone_user()
+        Phone = self.env["voiceml.phone.call"].sudo()
+        return Phone._release_pick_up(self.env.company, user, slot, ticket)
+
+    @api.model
     def action_browser_hangup_held(self, session_id):
         """End the call on hold."""
         user = self._voiceml_phone_user()

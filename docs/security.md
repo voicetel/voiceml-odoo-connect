@@ -307,8 +307,9 @@ token, and for each call a ticket.
 - **Several tabs** share the call's state (its status, the caller's name or number, the
   duration, mute and hold, the other line and a call waiting) and the commands of the
   following tabs through a BroadcastChannel, which reaches the tabs of the same browser
-  and Odoo address only. Nothing of it goes to Odoo or to the provider, and a following
-  tab holds no token.
+  and Odoo address only. Nothing of it goes to Odoo or to the provider. Every Odoo tab
+  of a VoiceML user fetches the registration, with a short-lived token, when it loads;
+  only the tab with the phone signs a device in with it.
 
 ### Recorded-call analysis
 
