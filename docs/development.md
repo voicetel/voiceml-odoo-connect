@@ -219,6 +219,14 @@ pinned image), and Odoo CI on `20.0` also runs Python 3.12 from OCA's pinned
 `py3.12-odoo20.0` and `py3.12-ocb20.0` images. Python 3.10 (end-of-life 2026-10-01) is
 legacy / best-effort: it is not used by Odoo CI or the Odoo image on this branch.
 
+The `production images` workflow also builds the actual Odoo production image and its
+derived browser-test image, then runs both provider profiles from that artifact. It
+checks production dependency imports, the declared `voiceml` Python package and non-root
+execution. A second job builds the relay image and checks its imports, runtime user,
+HTTP health endpoint and Docker healthcheck, and validates `docker compose config`.
+These gates catch image-only dependency, entrypoint and health-check regressions that
+the OCA and hosted-Python jobs cannot see.
+
 To check coexistence with Odoo's Twilio SMS module by hand, install both:
 `-i voiceml_connector,sms_twilio`. The `tests` workflow does so in a matrix entry of its
 own.
