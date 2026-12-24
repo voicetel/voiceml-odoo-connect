@@ -3,7 +3,7 @@ import logging
 import voiceml
 from voiceml.models import CreateApplicationRequest, UpdateApplicationRequest
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 from ..tools import client
@@ -14,6 +14,19 @@ _logger = logging.getLogger(__name__)
 
 class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        # The form writes the provider, the SID and the key one field at a time,
+        # in no set order: check the switch here, where all three are known.
+        for vals in vals_list:
+            company = self.env["res.company"].browse(
+                vals.get("company_id") or self.env.company.id
+            )
+            company._voiceml_check_provider_switch(vals)
+        return super(
+            ResConfigSettings, self.with_context(voiceml_provider_checked=True)
+        ).create(vals_list)
 
     voiceml_provider = fields.Selection(
         related="company_id.voiceml_provider", readonly=False, required=True

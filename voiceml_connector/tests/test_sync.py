@@ -161,6 +161,27 @@ class TestSync(VoiceMLCase):
             "vml_u",
             groups="base.group_user,voiceml_connector.group_voiceml_user",
         )
-        for action in ("action_voiceml_sync", "action_voiceml_balance"):
-            with self.assertRaises(AccessError):
-                getattr(self.company.with_user(user), action)()
+        # a VoiceML administrator who is not a system administrator, and a
+        # system administrator of another company: refused, nothing is asked
+        admin = new_test_user(
+            self.env,
+            "vml_voiceml_admin",
+            groups="base.group_user,voiceml_connector.group_voiceml_admin",
+        )
+        far = self.env["res.company"].create({"name": "Far"})
+        stranger = new_test_user(
+            self.env,
+            "vml_far_system",
+            groups="base.group_user,base.group_system",
+            company_id=far.id,
+            company_ids=[(6, 0, far.ids)],
+        )
+        for who in (user, admin, stranger):
+            for action in ("action_voiceml_sync", "action_voiceml_balance"):
+                with (
+                    self.subTest(user=who.login, action=action),
+                    self.mock_api(FakeApi()) as requests,
+                    self.assertRaises(AccessError),
+                ):
+                    getattr(self.company.with_user(who), action)()
+                self.assertFalse(requests)
