@@ -48,10 +48,37 @@ CALL_WINDOW = timedelta(hours=4)
 # how long the panel's Do Not Disturb lasts, in minutes, at most a day
 MAX_DND = 24 * 60
 IDENTITY = re.compile(r"^(?:client:)?odoo_([0-9a-f]{16})_([0-9]{1,9})_([0-9]{1,9})$")
+# A user's own phone and call preferences: theirs and the VoiceML administrators'.
+# Odoo 20 restricts fields per model, not per record, so a reader is checked here
+PRIVATE_FIELDS = frozenset(
+    {
+        "voiceml_phone",
+        "voiceml_greeting",
+        "voiceml_dnd_until",
+        "voiceml_screen",
+        "voiceml_ring_timeout",
+        "voiceml_caller_id_id",
+    }
+)
 
 
 class ResUsers(models.Model):
     _inherit = "res.users"
+
+    def _read_format(self, fnames, load="_classic_read"):
+        self._voiceml_check_private(fnames)
+        return super()._read_format(fnames, load)
+
+    def _voiceml_check_private(self, fnames):
+        """Colleagues do not read a user's VoiceML phone and call preferences."""
+        if self.env.su or not PRIVATE_FIELDS.intersection(fnames or ()):
+            return
+        if self.env.user.has_group("voiceml_connector.group_voiceml_admin"):
+            return
+        if any(user.id != self.env.uid for user in self):
+            raise AccessError(
+                self.env._("Only the user and VoiceML administrators may read this.")
+            )
 
     voiceml_phone = fields.Char(
         "VoiceML Phone",
