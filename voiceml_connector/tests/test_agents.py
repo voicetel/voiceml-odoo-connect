@@ -1,6 +1,7 @@
 import json
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from unittest import TestCase
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -127,7 +128,7 @@ class AgentSetup:
         cls.relay_user = cls.env.ref("voiceml_connector.user_voiceml_relay")
         # the calls these tests make without a relay secret count as logged
         # before the upgrade that gave calls one (see the binding test)
-        cls.env["ir.config_parameter"].sudo().set_param(
+        cls.env["ir.config_parameter"].sudo().set_str(
             BINDING_SINCE, "2999-01-01 00:00:00"
         )
 
@@ -490,10 +491,10 @@ class TestAgents(AgentSetup, VoiceMLCase):
             self.refused("Sync a number")
         self.number.with_context(voiceml_sync=True).ignored = False
         param = self.env["ir.config_parameter"].sudo()
-        param.set_param("web.base.url", "http://odoo.example.com")
+        param.set_str("web.base.url", "http://odoo.example.com")
         with at(12):
             self.refused("https base URL")
-        param.set_param("web.base.url", BASE_URL)
+        param.set_str("web.base.url", BASE_URL)
         self.company.voiceml_relay_url = False
         with at(12):
             self.refused("relay URL")
@@ -945,7 +946,7 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         # that gave calls one (the moment its migration recorded)
         self.agent_call(2, partner_id=self.partner.id)
         params = self.env["ir.config_parameter"].sudo()
-        params.set_param(BINDING_SINCE, False)  # a fresh install records none
+        params.set_str(BINDING_SINCE, "")  # a fresh install records none
         with self.assertRaisesRegex(UserError, "not for this call"):
             self.relay().voiceml_relay_start(sid("CA", 2), self.company.id)
         # nor with a well-formed secret: a refusal, not a server error
@@ -953,10 +954,10 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
             self.relay(**{BINDING_KEY: "e" * 64}).voiceml_relay_start(
                 sid("CA", 2), self.company.id
             )
-        params.set_param(BINDING_SINCE, "2000-01-01 00:00:00")
+        params.set_str(BINDING_SINCE, "2000-01-01 00:00:00")
         with self.assertRaisesRegex(UserError, "not for this call"):
             self.relay().voiceml_relay_start(sid("CA", 2), self.company.id)
-        params.set_param(BINDING_SINCE, "2999-01-01 00:00:00.123456")
+        params.set_str(BINDING_SINCE, "2999-01-01 00:00:00.123456")
         with self.mock_api(no_provider_call):
             self.relay().voiceml_relay_start(sid("CA", 2), self.company.id)
 
@@ -1746,7 +1747,9 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
         with (
             self.meanwhile(call, relay_session=FIRST, relay_lease_until=until),
             self.mock_api(no_provider_call),
-            self.assertRaisesRegex(UserError, "Another relay session"),
+            # the other session's row is committed: the plain assertion, since
+            # the test case's own rolls back to a savepoint, and that row with it
+            TestCase.assertRaisesRegex(self, UserError, "Another relay session"),
         ):
             self.start(SECOND)
         call.invalidate_recordset()
