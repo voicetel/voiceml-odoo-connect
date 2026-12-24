@@ -603,3 +603,14 @@ No migration and nothing to do after the upgrade.
   cannot join the room unnoticed later.
 - Invitations go to the conference by its SID once Odoo knows it. By its name, a room
   that had ended without Odoo noticing was started anew at VoiceTel, untracked.
+
+### Upgrading to 20.0.2.70.0
+
+No migration and nothing to do after the upgrade.
+
+- A user's **VoiceML Phone**, voicemail greeting, Do Not Disturb, screening, ring
+  timeout and outgoing caller ID can now be read only by that user (in their
+  preferences) and by VoiceML administrators. Before, any internal user could read every
+  colleague's, their personal mobile number included.
+- The **LLM Model** can now be changed only by a system administrator, like the LLM base
+  URL: it decides which model receives call transcripts.

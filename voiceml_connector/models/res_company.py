@@ -40,6 +40,8 @@ ENDPOINT_FIELDS = (
     "voiceml_provider",  # changing it moves the API host to the profile's
     "voiceml_api_host",
     "voiceml_llm_url",
+    # which model at that host receives the transcripts
+    "voiceml_llm_model",
     "voiceml_relay_url",
     # whether call audio goes to the model API at all, and as what
     "voiceml_analyze_calls",
