@@ -624,3 +624,14 @@ No migration and nothing to do after the upgrade.
   not read it, and the caller took the queue's fallback as if the provider had refused
   the call (a burst of callers made it likely). Odoo now asks the provider for
   uncompressed answers. A dequeue could fail the same way and is fixed too.
+
+### Upgrading to 20.0.2.72.0
+
+No migration and nothing to do after the upgrade. Existing numbers keep their timezone.
+
+- A new number's business hours default to the company's timezone (that of its contact),
+  instead of UTC.
+- Documented: an evening that runs past midnight keeps the number open into a holiday's
+  early hours; users who see a call can play its audio and read its transcript; and on
+  VoiceTel any device authenticated on a domain can call through Odoo as any extension
+  of it.

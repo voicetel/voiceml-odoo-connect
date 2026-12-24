@@ -98,6 +98,13 @@ a user name found in two of the domain's lists, and a caller Odoo cannot be sure
 - With VoiceTel, also an extension that is not registered (as last refreshed on the
   **Extensions** page).
 
+Odoo trusts the extension that the user part of `From` names among the devices the
+provider let in. VoiceTel checks a device's password on a call into a domain, but not
+that `From` names the same extension. So on VoiceTel, any device authenticated on a
+domain can call through Odoo as any extension of that domain, with that extension's user
+and caller ID. Give **Route Calls to Odoo** only to domains whose devices you trust
+alike.
+
 ## Domains
 
 A domain is where SIP devices sign in and where SIP calls arrive.

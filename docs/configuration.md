@@ -152,10 +152,10 @@ the recording is stored on the call like voicemail.
 
 **Answer Within Hours** routes calls to the number's **Ring User** only inside a weekly
 schedule: an opening and a closing hour per weekday (0 to 24) and a timezone. The
-default is 9 to 17 from Monday to Friday and closed at the weekend. It has no effect on
-a number routed to an app, an agent, a ring group, a menu or a queue, except when a
-queue sends the caller to its **Fallback User**: that call keeps to the number's
-schedule.
+default is 9 to 17 from Monday to Friday and closed at the weekend, in the company's
+timezone (that of its contact; UTC when it has none). It has no effect on a number
+routed to an app, an agent, a ring group, a menu or a queue, except when a queue sends
+the caller to its **Fallback User**: that call keeps to the number's schedule.
 
 - Equal opening and closing hours mean closed all day.
 - A closing hour earlier than the opening hour means the day closes after midnight: the
@@ -164,6 +164,9 @@ schedule.
   the hours equal to close the whole day, or give the date its own hours; a closing hour
   earlier than the opening closes after midnight, as on a weekday. A date has one
   holiday, and holidays apply only while **Answer Within Hours** is on.
+- An evening that runs past midnight keeps the number open the next morning up to its
+  closing hour, also when the next day is a holiday: the holiday's own hours start after
+  that.
 - When closed, the caller hears the **Message When Closed** (the first 500 characters)
   and the call ends, or goes to the user's voicemail when **When Closed** is set to
   that.

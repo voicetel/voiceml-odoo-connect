@@ -55,7 +55,12 @@ class VoiceMLNumber(models.Model):
         "Answer Within Hours",
         help="Answer calls to a user only inside the weekly schedule.",
     )
-    business_hours_tz = fields.Selection(_tzs, "Timezone", default="UTC", required=True)
+    business_hours_tz = fields.Selection(
+        _tzs,
+        "Timezone",
+        default=lambda self: self._default_business_hours_tz(),
+        required=True,
+    )
     open_mon = fields.Float("Monday Opens", default=9.0)
     close_mon = fields.Float("Monday Closes", default=17.0)
     open_tue = fields.Float("Tuesday Opens", default=9.0)
@@ -158,6 +163,12 @@ class VoiceMLNumber(models.Model):
                 raise ValidationError(
                     self.env._("The ring timeout is 5 to 600 seconds.")
                 )
+
+    @api.model
+    def _default_business_hours_tz(self):
+        """The company's own time zone (its contact's), else UTC."""
+        tz = self.env.company.partner_id.tz
+        return tz if tz in dict(_tzs) else "UTC"
 
     @api.constrains(*HOUR_FIELDS, "business_hours_tz")
     def _check_hours(self):

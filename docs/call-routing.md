@@ -99,7 +99,9 @@ else in the user branch, in the number's timezone:
   open from the opening hour to midnight, and the next morning up to the closing hour.
 - A **holiday** replaces the weekday's hours for its date, taken in the number's
   timezone: closed all day, or open between its own hours. A date has one holiday. A
-  holiday without hours has no evening that runs past midnight.
+  holiday without hours has no evening that runs past midnight. The evening before a
+  holiday still owns the early hours it runs into: a Dec 24 open 18:00-02:00 answers at
+  01:00 on a closed Dec 25.
 - Outside the schedule the answer is `<Say>` with the **Message When Closed** and
   `<Hangup/>`, or the user's voicemail document when **When Closed** is set to
   voicemail.
