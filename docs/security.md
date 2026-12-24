@@ -107,6 +107,11 @@ users and by VoiceML administrators. Other calls answered by an agent are visibl
 VoiceML administrators. A user sees the browser recordings of exactly the calls they
 see.
 
+Seeing a call includes its recordings, its voicemail and its transcript. That is
+intended: the user who transferred a call can play the recording of its later part with
+the colleague, and every member of a ring group can play and read a call that another
+member answered.
+
 Odoo 20 keeps access rights and these rules in one list, `security/ir.access.csv`: a
 line with a group allows an operation on the records of its domain, and a line without
 one restricts everybody to the records of their companies. A module update brings the
