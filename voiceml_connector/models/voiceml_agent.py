@@ -12,6 +12,7 @@ from odoo.addons.base.models.res_partner import _tzs
 
 from ..tools import client, profile
 from ..tools.markup import E, response
+from ..tools.spoken import say
 
 _logger = logging.getLogger(__name__)
 BCP47 = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
@@ -268,8 +269,9 @@ class VoiceMLAgent(models.Model):
             agent_id=self.id,
         )
         if not call or not self.active or not self.company_id.sudo().voiceml_relay_url:
+            spoken = self.company_id._voiceml_spoken()
             return response(
-                E("Say", self.env._("Sorry, this call cannot be connected.")),
+                say(spoken, spoken._("Sorry, this call cannot be connected.")),
                 E("Hangup"),
             )
         binding = call.sudo().relay_binding
