@@ -295,9 +295,10 @@ When a session that was set up ends, for any reason, the relay:
 
 A session that was never set up sends Odoo nothing when no setup arrived, the Call SID
 was malformed, or `voiceml_relay_start` was refused. If the start request timed out or
-was cancelled after being sent, the relay makes a best-effort `voiceml_relay_finish`
-with an empty transcript and `disconnected`, releasing a lease Odoo may have accepted.
-An abandoned reconnect is delivered as a new result delivery, so it preserves the prior
+was cancelled after being sent, or its answer was lost on the way, the relay makes a
+best-effort `voiceml_relay_finish` with an empty transcript and `disconnected` (`error`
+when the provider sent no `sessionId`), releasing a lease Odoo may have accepted. An
+abandoned reconnect is delivered as a new result delivery, so it preserves the prior
 checkpoint instead of replacing it with an empty one.
 
 When the socket closes before the session has ended in a way of its own (a tool that
