@@ -3,6 +3,7 @@
 import logging
 from contextlib import contextmanager
 
+import httpx
 import voiceml
 
 from odoo.exceptions import UserError
@@ -13,6 +14,18 @@ _logger = logging.getLogger(__name__)
 TIMEOUT = 15.0
 # tests replace this with an httpx.Client on an httpx.MockTransport
 HTTP_CLIENT = None
+
+
+def _http_client():
+    """The HTTP client of one API session: it asks for uncompressed answers.
+
+    VoiceTel passes a request for a call or a queue to the node that runs it,
+    and an answer the other node compressed is compressed again on the way
+    back under one ``Content-Encoding``: the JSON then fails to decode, and a
+    caller is refused at enqueue as by the provider. Uncompressed answers are
+    small and avoid it (callBroadcast ``relayToPeer`` with ``WrapGzip``).
+    """
+    return httpx.Client(timeout=TIMEOUT, headers={"Accept-Encoding": "identity"})
 
 
 def _trusted_user(env):
@@ -83,14 +96,19 @@ def client(company, voice=False):
         host = current["voice_host"]
     if not settings.voiceml_account_sid or not settings.voiceml_api_key:
         raise UserError(company.env._("Set the Account SID and API key first."))
+    own = None if HTTP_CLIENT else _http_client()
     try:
         with voiceml.Client(
             account_sid=settings.voiceml_account_sid,
             api_key=settings.voiceml_api_key,
             base_url=f"https://{host}",
             timeout=TIMEOUT,
-            http_client=HTTP_CLIENT,
+            http_client=HTTP_CLIENT or own,
         ) as sdk:
             yield sdk
     except voiceml.VoiceMLError as exc:
         raise UserError(error_message(company.env, exc)) from exc
+    finally:
+        # an injected client is not closed by the SDK
+        if own is not None:
+            own.close()

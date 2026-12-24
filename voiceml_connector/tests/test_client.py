@@ -1,4 +1,5 @@
 import base64
+from unittest.mock import patch
 
 import httpx
 import voiceml
@@ -118,3 +119,32 @@ class TestClient(VoiceMLCase):
             message,
             "The provider refused the request: Domain example.com already exists.",
         )
+
+    def test_answers_are_asked_uncompressed_and_the_client_is_closed(self):
+        """VoiceTel compressed relayed answers twice: Odoo asks for none at all."""
+        made = client._http_client()
+        self.addCleanup(made.close)
+        self.assertEqual(made.headers["Accept-Encoding"], "identity")
+        seen, opened = [], []
+
+        def handler(request):
+            seen.append(request.headers.get("Accept-Encoding"))
+            return json_response(
+                {"account_sid": ACCOUNT_SID, "balance": "1.50", "currency": "USD"}
+            )
+
+        def factory():
+            own = httpx.Client(
+                transport=httpx.MockTransport(handler), headers=made.headers
+            )
+            opened.append(own)
+            return own
+
+        with (
+            patch.object(client, "HTTP_CLIENT", None),
+            patch.object(client, "_http_client", factory),
+        ):
+            with client.client(self.company) as sdk:
+                sdk.balance.fetch()
+        self.assertEqual(seen, ["identity"])
+        self.assertTrue(opened[0].is_closed, "the client Odoo made is closed")
