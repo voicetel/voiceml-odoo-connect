@@ -221,6 +221,9 @@ class TestCompany(VoiceMLCase):
             ("voiceml_api_host", "api.example.com"),
             ("voiceml_llm_url", "https://llm.example.com/v1"),
             ("voiceml_relay_url", "wss://relay.example.com"),
+            # where call audio goes: whether at all, and as what
+            ("voiceml_analyze_calls", True),
+            ("voiceml_speech_model", "speech-test"),
         ):
             with (
                 self.subTest(field=field),

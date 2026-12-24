@@ -212,10 +212,13 @@ dials a user, dials a number, opens another menu or hangs up. Build menus under
 record for each call to it, whatever the destination (user, app, agent, ring group, menu
 or queue): an unknown caller becomes a contact, and the record is linked to both the
 contact and the call. The **Create Record** button on a call does the same on demand.
-When the target model has a responsible user (`user_id`, the salesperson of a lead) and
-**Default Values** does not set it, a record made for a call or a text message belongs
-to the number's **Ring User**, or to nobody when it has none; it never belongs to the
-technical user that created it.
+Whoever sets the **Target Model** and **Default Values** must be allowed to create such
+records, to set those fields, and to read a record a default points at: the records are
+created later for a webhook or an agent, without the caller's rights, and in the call's
+company. When the target model has a responsible user (`user_id`, the salesperson of a
+lead) and **Default Values** does not set it, a record made for a call or a text message
+belongs to the number's **Ring User**, or to nobody when it has none; it never belongs
+to the technical user that created it.
 
 A number with no destination answers "Sorry, this number cannot take calls right now."
 and hangs up.
@@ -705,7 +708,11 @@ writes the summary) and **LLM API Key**. The key is optional here: without one, 
 are sent without an `Authorisation` header. The API behind the base URL must offer both
 `/audio/transcriptions` and `/chat/completions`.
 
-A scheduled job runs every five minutes and handles two calls per run. For each call:
+A scheduled job runs every five minutes. It takes two calls at a time and starts again
+at once while more wait, so every pending call is handled back to back. Each call's
+attempt is counted, and saved, before anything is sent: a job stopped half way (for
+example by the worker's time limit) does not send the same call again at once. For each
+call:
 
 1. If the provider already has a completed transcription of that recording, its text is
    used.
@@ -723,7 +730,7 @@ Which calls are analysed, and the limits:
 | Attempts        | 4. A failed attempt is tried again after 15, 30, then 45 minutes; after the fourth failure the call is marked Failed.                                                           |
 | Transcript kept | The first 100,000 characters                                                                                                                                                    |
 | Summary kept    | The first 8,000 characters                                                                                                                                                      |
-| Request timeout | 60 seconds                                                                                                                                                                      |
+| Request timeout | 60 seconds for each phase of a request (connecting, sending, reading); a large upload can take longer in all                                                                    |
 
 Switching the analysis on never sends the whole call history: only calls of the last
 seven days qualify. The recordings and transcripts of those calls do leave Odoo for the

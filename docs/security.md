@@ -324,7 +324,8 @@ behind the company's LLM base URL:
 Only completed calls with a stored recording that were created in the last seven days
 and were not answered by an AI agent are sent. Decide whether that API may receive call
 audio before you switch the analysis on, and tell callers what the law requires. Because
-the LLM base URL decides where recordings go, only a system administrator can change it.
+the LLM base URL and the switch decide whether and where recordings go, only a system
+administrator can change them (and the Speech-to-Text Model).
 
 ## Webhook authentication
 
@@ -354,7 +355,7 @@ the LLM base URL decides where recordings go, only a system administrator can ch
 | Markup templates               | Rendered in `jinja2.sandbox.SandboxedEnvironment` with autoescaping                                                                                                                            |
 | Python apps                    | Run through Odoo's `safe_eval` with only `E` and `params`, and `response` for the result                                                                                                       |
 | Method apps                    | The method name must match `voiceml_route_*`; it runs as the webhook user                                                                                                                      |
-| Default values                 | Parsed with `ast.literal_eval`; only stored scalar fields of the target model                                                                                                                  |
+| Default values                 | Parsed with `ast.literal_eval`; only stored scalar fields of the target model, which whoever sets them may create and write; a record a default points at must be readable to them             |
 | Tool arguments                 | JSON-Schema checked in the relay and again in Odoo                                                                                                                                             |
 | TwiML output                   | Built with `xml.etree`; characters XML 1.0 cannot carry are removed                                                                                                                            |
 

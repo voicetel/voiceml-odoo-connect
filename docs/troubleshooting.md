@@ -866,7 +866,8 @@ parameter's value is invalid and the default of 50 MB is used.
    **Listen** has no stored recording.
 3. Only calls created in the last seven days are analysed, and never calls answered by
    an AI agent.
-4. The job "VoiceML: transcribe and summarize recorded calls" handles two calls per run.
+4. The job "VoiceML: transcribe and summarize recorded calls" takes two calls at a time
+   and starts again at once while more wait. An attempt counts as soon as it starts.
 5. The state on the call says what happened: **Pending** means an attempt failed and
    will be repeated (after 15, 30, then 45 minutes); **Failed** means four attempts
    failed; **Recording too large or empty** means the file is over 25 MB or empty.
