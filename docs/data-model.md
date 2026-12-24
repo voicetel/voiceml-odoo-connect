@@ -44,7 +44,7 @@ Created and removed by Sync. Record name: the number.
 | Field                         | Type                     | Notes                                                                                                     |
 | ----------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
 | `phone`                       | Char, required           | E.164. Read-only.                                                                                         |
-| `sid`                         | Char, required, unique   | `PN…`. Read-only.                                                                                         |
+| `sid`                         | Char, required, unique   | `PN…`, unique per company. Read-only.                                                                     |
 | `friendly_name`               | Char                     | From the provider. Read-only.                                                                             |
 | `voiceml_sms_capable`         | Boolean                  | Provider says this number can send SMS; set on sync or first MMS send. Read-only                          |
 | `voiceml_mms_capable`         | Boolean                  | Provider says this number can send picture messages (MMS); gates outbound MMS. Read-only                  |

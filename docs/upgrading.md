@@ -866,3 +866,12 @@ No migration and nothing to do after the upgrade.
   on this branch (the 19.0 fix of 2026-12-22 had not been carried over): those answers
   are now permanent misses, as 400, 404 and 410 are. The text is kept without that
   medium.
+
+### Upgrading to 20.0.2.93.0
+
+No migration script; the upgrade replaces a database constraint by itself.
+
+- A number's SID was unique across all companies. A provider keeps a number's SID when
+  it moves between accounts, so the new owner's **Sync Account** failed with "This
+  number is already synced." until the old owner synced. It is now unique within a
+  company.
