@@ -377,8 +377,13 @@ class VoiceMLCall(models.Model):
     def _voiceml_post_summary(self):
         if not self.partner_id:
             return
+        partner = self.partner_id.sudo()
+        # the webhook speaks to callers; the contact's record keeps its language
+        env = self._voiceml_lang_env(partner.lang)
         # the webhook user may not write partners; this posts a plain log note
-        self.partner_id.sudo()._message_log(body=self._voiceml_summary_body())
+        partner.with_env(env)._message_log(
+            body=self.with_env(env)._voiceml_summary_body()
+        )
 
     def _voiceml_summary_body(self):
         return self.env._(
@@ -494,10 +499,13 @@ class VoiceMLCall(models.Model):
         self.missed = True
         self.flush_recordset(["missed"])
         caller = self._voiceml_caller_label() or "?"
-        self.env["mail.thread"].sudo().message_notify(
-            partner_ids=user.sudo().partner_id.ids,
-            subject=self.env._("Missed call"),
-            body=self.env._("Missed call from %s.", caller),
+        user = user.sudo()
+        # the webhook speaks to callers; the notice follows the recipient
+        env = self._voiceml_lang_env(user.lang)
+        env["mail.thread"].sudo().message_notify(
+            partner_ids=user.partner_id.ids,
+            subject=env._("Missed call"),
+            body=env._("Missed call from %s.", caller),
         )
 
     def _voiceml_transcribe(self, text):
@@ -515,15 +523,25 @@ class VoiceMLCall(models.Model):
             return
         targets = self._voiceml_voicemail_targets()
         if targets:
-            # the webhook user may not notify; this tells the user and nothing else
-            self.env["mail.thread"].sudo().message_notify(
-                partner_ids=targets.sudo().mapped("partner_id").ids,
-                subject=self.env._("New voicemail"),
-                body=self.env._(
-                    "New voicemail from %s.",
-                    self._voiceml_caller_label() or "?",
-                ),
-            )
+            caller = self._voiceml_caller_label() or "?"
+            # each member is told in their own language
+            grouped = targets.sudo().grouped(lambda user: user.lang or "en_US")
+            for lang, users in grouped.items():
+                env = self._voiceml_lang_env(lang)
+                # the webhook user may not notify; this tells the user and nothing else
+                env["mail.thread"].sudo().message_notify(
+                    partner_ids=users.mapped("partner_id").ids,
+                    subject=env._("New voicemail"),
+                    body=env._("New voicemail from %s.", caller),
+                )
+
+    def _voiceml_lang_env(self, lang):
+        """This environment in ``lang`` for a note or notice, not the spoken one.
+
+        A language deactivated since it was set would make ``env._`` fail: English.
+        """
+        active = lang and self.env["res.lang"]._get_data(code=lang).code
+        return self.env(context=dict(self.env.context, lang=active or "en_US"))
 
     def _voiceml_voicemail_targets(self):
         """Who to tell about a voicemail: the call's user, or its ring group."""
