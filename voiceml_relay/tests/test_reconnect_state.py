@@ -30,16 +30,25 @@ def test_settle_answers_the_tool_calls_a_cut_turn_left_open() -> None:
     assert Session._settle(answered) == answered
 
 
-def _socket(company: int, call: str) -> Any:
+def _socket(company: int, call: str, attempt: int = 0) -> Any:
     inherited: list[Any] = []
+    closed: list[int] = []
+
+    async def close(code: int) -> None:
+        closed.append(code)
+
     return SimpleNamespace(
         company_id=company,
         call_sid=call,
+        reconnect_attempt=attempt,
         superseded=False,
+        stop=False,
         turn=None,
         _cancel_turn=lambda: None,
         _inherit=inherited.append,
         inherited=inherited,
+        ws=SimpleNamespace(close=close),
+        closed=closed,
     )
 
 
@@ -58,5 +67,22 @@ def test_a_reconnect_never_takes_another_calls_session() -> None:
         await registry.attach(again, "provider-session", True)
         assert first.superseded
         assert again.inherited == [first]
+
+    asyncio.run(run())
+
+
+def test_a_lower_attempt_does_not_displace_a_higher_one() -> None:
+    async def run() -> None:
+        registry = SessionRegistry()
+        call = "CA" + "1" * 32
+        higher = _socket(1, call, 2)
+        lower = _socket(1, call, 1)
+        await registry.attach(higher, "provider-session", True)
+        await registry.attach(lower, "provider-session", True)
+        assert not higher.superseded
+        assert lower.superseded and lower.stop
+        assert lower.closed == [1000]
+        assert not lower.inherited
+        assert registry._sessions[(1, call, "provider-session")] is higher
 
     asyncio.run(run())
