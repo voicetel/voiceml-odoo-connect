@@ -23,8 +23,8 @@ from voiceml.models import (
 )
 
 from odoo import api, fields, models
-from odoo.tools import SQL
 from odoo.exceptions import LockError, UserError
+from odoo.tools import SQL
 
 from ..tools import client, profile
 from ..tools.markup import E, response
