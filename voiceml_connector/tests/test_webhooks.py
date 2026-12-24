@@ -4,9 +4,12 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
+from psycopg2 import IntegrityError
+
 from odoo import Command, fields
 from odoo.exceptions import LockError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
+from odoo.tools import mute_logger
 
 from ..controllers.main import VoiceMLWebhooks
 from ..tools.media import MediaRetry
@@ -993,6 +996,76 @@ class TestWebhooks(VoiceMLHttpCase):
         for subject in ("Missed call", "New voicemail"):
             notice = self.env["mail.message"].search([("subject", "=", subject)])
             self.assertEqual(notice.partner_ids, self.user.partner_id, subject)
+
+    def test_a_silent_caller_hears_the_menu_again_then_goodbye(self):
+        menu = self._menu(action="hangup")
+        silent = f"{BASE_URL}/voiceml/webhook/menu/{menu.id}/silent"
+        root = self.inbound()
+        self.assertEqual([element.tag for element in root], ["Gather", "Redirect"])
+        self.assertEqual(root[1].text, f"{silent}/1")
+        for attempt in (1, 2):
+            root = self.call(
+                f"/voiceml/webhook/menu/{menu.id}/silent/{attempt}",
+                CallSid=sid("CA", 1),
+            )
+            self.assertEqual([element.tag for element in root], ["Gather", "Redirect"])
+            self.assertEqual(root[1].text, f"{silent}/{attempt + 1}")
+            self.assertNotIn("not a valid", root[0][0].text, "silence is no mistake")
+        root = self.call(
+            f"/voiceml/webhook/menu/{menu.id}/silent/3", CallSid=sid("CA", 1)
+        )
+        self.assertEqual([element.tag for element in root], ["Say", "Hangup"])
+        # a key still routes, whenever it comes
+        root = self.call(
+            f"/voiceml/webhook/menu/{menu.id}", CallSid=sid("CA", 1), Digits="1"
+        )
+        self.assertEqual([element.tag for element in root], ["Hangup"])
+
+    @mute_logger("odoo.sql_db")
+    def test_an_option_never_leads_nowhere(self):
+        menu = self._menu(user_id=self.user.id)
+        more = self.env["voiceml.menu"].create({"name": "More"})
+        self.env["voiceml.menu.option"].create(
+            {"menu_id": menu.id, "digit": "2", "label": "More", "submenu_id": more.id}
+        )
+        # a menu an option opens stays
+        with self.assertRaises(IntegrityError), self.cr.savepoint():
+            more.unlink()
+        # the option's user is gone (deleted, the link set to null)
+        self.env.flush_all()
+        self.env.cr.execute(
+            "UPDATE voiceml_menu_option SET user_id = NULL WHERE menu_id = %s "
+            "AND digit = '1'",
+            (menu.id,),
+        )
+        self.env.invalidate_all()
+        (gather, _again) = self.inbound()
+        self.assertNotIn("Press 1", gather[0].text)
+        self.assertIn("Press 2 for More.", gather[0].text)
+        (gather, _again) = self.call(
+            f"/voiceml/webhook/menu/{menu.id}", CallSid=sid("CA", 1), Digits="1"
+        )
+        self.assertEqual(gather.tag, "Gather")
+        self.assertTrue(gather[0].text.startswith(menu.invalid))
+
+    def test_a_menu_or_app_keeps_the_company_of_its_numbers(self):
+        menu = self._menu(action="hangup")
+        far = self.env["res.company"].create({"name": "Far"})
+        with self.assertRaises(UserError), self.cr.savepoint():
+            menu.company_id = far
+        foreign = self.env["voiceml.menu"].create(
+            {"name": "Far menu", "company_id": far.id}
+        )
+        with self.assertRaises(UserError), self.cr.savepoint():
+            self.number.with_context(voiceml_sync=True).menu_id = foreign
+        app = self.env["voiceml.app"].create(
+            {"name": "Hello", "markup": "<Response><Say>Hi</Say></Response>"}
+        )
+        self.number.with_context(voiceml_sync=True).write(
+            {"menu_id": False, "app_id": app.id}
+        )
+        with self.assertRaises(UserError), self.cr.savepoint():
+            app.company_id = far
 
     def test_menu_survives_bad_data(self):
         menu = self._menu(phone="+15005550999")

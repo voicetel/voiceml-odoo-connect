@@ -110,11 +110,16 @@ class VoiceMLNumber(models.Model):
                     self.env._("Choose a target model to create records from calls.")
                 )
 
-    @api.constrains("queue_id", "company_id")
+    @api.constrains("queue_id", "menu_id", "app_id", "company_id")
     def _check_queue_company(self):
         # check_company on a field supplies a form domain; the number model
         # doesn't opt into automatic company checks on every write.
-        self._check_company(["queue_id"])
+        self._check_destination_company()
+
+    def _check_destination_company(self):
+        # another company's menu or app could not be read by the webhook, which
+        # answers in the number's company
+        self._check_company(["queue_id", "menu_id", "app_id"])
 
     @api.constrains("phone", "sid")
     def _check_identity(self):
