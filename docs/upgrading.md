@@ -460,3 +460,19 @@ No migration and nothing to do after the upgrade.
   Do Not Disturb or had nothing to ring.
 - A recording whose download hits a broken redirect is retried, instead of being given
   up as "too large".
+
+### Upgrading to 20.0.2.59.0
+
+No migration and nothing to do after the upgrade. The browser phone's script changes:
+users reload Odoo to get it.
+
+- A tab that takes over the phone when the tab holding it is closed now reads the
+  server's state: a call left on hold there shows **Resume**, and the token is a new
+  one. Before, it used what it read when it was opened, possibly hours earlier.
+- A browser phone that fails to start (its script does not load, or the sign-in fails)
+  tries again by itself, from 2 s up to every minute, instead of staying **Offline**
+  until **Reconnect** or a reload.
+- A conference invitation shows only in tabs working in the conference's company, where
+  **Accept** can find it.
+- A parked call whose pickup does not get through in the browser is free again for
+  colleagues at once, instead of after two minutes.
