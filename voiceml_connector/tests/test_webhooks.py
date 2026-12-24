@@ -64,18 +64,36 @@ class TestWebhooks(VoiceMLHttpCase):
         self.sip_domains = {}
         # what the provider says of a domain's IP access lists for calls
         self.sip_ip_lists = []
+        # the same, on one of the two endpoints only: "calls" or "domain"
+        self.sip_ip_lists_on = None
         self.sip_ip_error = False
+        # an answer without the expected member, as from another API version
+        self.sip_ip_shape = True
+        # the account's IP records with a domain (source IP mappings)
+        self.sip_source_mappings = []
 
     def _sip_provider(self, request):
         path = request.url.path
-        if "IpAccessControlListMappings" not in path:
-            return json_response({"message": "not found", "code": 20404}, 404)
         if self.sip_ip_error:
             return json_response({"message": "unavailable", "code": 20500}, 500)
-        key = (
-            "contents" if "/Auth/Calls/" in path else "ip_access_control_list_mappings"
+        if path.endswith("/v1/SourceIpMappings"):
+            return json_response(
+                {
+                    "source_ip_mappings": self.sip_source_mappings,
+                    "meta": {"next_page_url": None},
+                }
+            )
+        if "IpAccessControlListMappings" not in path:
+            return json_response({"message": "not found", "code": 20404}, 404)
+        calls = "/Auth/Calls/" in path
+        key = "contents" if calls else "ip_access_control_list_mappings"
+        if not self.sip_ip_shape:
+            key = "mappings"
+        on = self.sip_ip_lists_on
+        lists = (
+            self.sip_ip_lists if on in (None, "calls" if calls else "domain") else []
         )
-        return json_response({key: self.sip_ip_lists, "next_page_uri": None})
+        return json_response({key: lists, "next_page_uri": None})
 
     def sip_call(self, **params):
         """A call placed from an extension, into the domain the provider names."""
@@ -399,31 +417,73 @@ class TestWebhooks(VoiceMLHttpCase):
         else:
             # Twilio does not say; it authenticated the caller by its credentials
             self.assertEqual([element.tag for element in root], ["Dial"])
-            # an IP access list at the provider lets in callers it has not
-            # authenticated, also one Odoo has not loaded
-            self.sip_ip_lists = [{"sid": "AL" + "1" * 32, "friendly_name": "Office"}]
+        # an IP access list at the provider lets in callers it has not
+        # authenticated, also one Odoo has not loaded, on both providers: a
+        # registered extension is refused too
+        caller = known if PROVIDER == "voiceml" else unregistered
+        self.sip_ip_lists = [{"sid": "AL" + "1" * 32, "friendly_name": "Office"}]
+        root = self.sip_call(
+            CallSid=sid("CA", 42),
+            From=f"sip:{caller.username}@sip.example.com",
+            To="+15005550999",
+        )
+        self.assertEqual([element.tag for element in root], ["Hangup"])
+        self.assertFalse(self.env["voiceml.call"].search([("sid", "=", sid("CA", 42))]))
+        # a provider that cannot say refuses the call too
+        self.sip_ip_lists = []
+        self.sip_ip_error = True
+        with self.assertLogs(
+            "odoo.addons.voiceml_connector.models.voiceml_sip_credential", "WARNING"
+        ):
             root = self.sip_call(
-                CallSid=sid("CA", 42),
-                From=f"sip:{unregistered.username}@sip.example.com",
+                CallSid=sid("CA", 43),
+                From=f"sip:{caller.username}@sip.example.com",
                 To="+15005550999",
             )
-            self.assertEqual([element.tag for element in root], ["Hangup"])
-            self.assertFalse(
-                self.env["voiceml.call"].search([("sid", "=", sid("CA", 42))])
+        self.assertEqual([element.tag for element in root], ["Hangup"])
+        self.sip_ip_error = False
+        # a list on either endpoint is enough to refuse
+        self.sip_ip_lists = [{"sid": "AL" + "2" * 32, "friendly_name": "PBX"}]
+        for index, on in enumerate(("calls", "domain"), start=45):
+            self.sip_ip_lists_on = on
+            root = self.sip_call(
+                CallSid=sid("CA", index),
+                From=f"sip:{caller.username}@sip.example.com",
+                To="+15005550999",
             )
-            # a provider that cannot say refuses the call too
-            self.sip_ip_lists = []
-            self.sip_ip_error = True
-            with self.assertLogs(
-                "odoo.addons.voiceml_connector.models.voiceml_sip_credential", "WARNING"
-            ):
-                root = self.sip_call(
-                    CallSid=sid("CA", 43),
-                    From=f"sip:{unregistered.username}@sip.example.com",
-                    To="+15005550999",
-                )
-            self.assertEqual([element.tag for element in root], ["Hangup"])
-            self.sip_ip_error = False
+            self.assertEqual([element.tag for element in root], ["Hangup"], on)
+        self.sip_ip_lists, self.sip_ip_lists_on = [], None
+        # an IP record whose calls go to this domain lets in any name too; one
+        # for another domain does not
+        domain = self.sip_domains[caller.username]
+        record = {"sid": "IB" + "3" * 32, "ip_record_sid": "IL" + "3" * 32}
+        self.sip_source_mappings = [{**record, "sip_domain_sid": domain.sid}]
+        root = self.sip_call(
+            CallSid=sid("CA", 47),
+            From=f"sip:{caller.username}@sip.example.com",
+            To="+15005550999",
+        )
+        self.assertEqual([element.tag for element in root], ["Hangup"])
+        self.sip_source_mappings = [{**record, "sip_domain_sid": sid("SD", 499)}]
+        # an answer that names no list member says nothing: refused, and logged
+        self.sip_ip_shape = False
+        with self.assertLogs(
+            "odoo.addons.voiceml_connector.models.voiceml_sip_credential", "WARNING"
+        ):
+            root = self.sip_call(
+                CallSid=sid("CA", 48),
+                From=f"sip:{caller.username}@sip.example.com",
+                To="+15005550999",
+            )
+        self.assertEqual([element.tag for element in root], ["Hangup"])
+        self.sip_ip_shape = True
+        # without a list, the registered extension's call goes through
+        root = self.sip_call(
+            CallSid=sid("CA", 44),
+            From=f"sip:{caller.username}@sip.example.com",
+            To="+15005550999",
+        )
+        self.assertEqual([element.tag for element in root], ["Dial"])
         unassigned = self._sip_extension("103", registered=True)
         root = self.sip_call(
             CallSid=sid("CA", 41),
