@@ -704,6 +704,14 @@ class VoiceMLQueue(models.Model):
             # Intentional control redirects are not call termination.
             entry._notify()
             return response()
+        if (
+            not bridged
+            and STATUS_RANK.get(params.get("CallStatus", ""), -1) == 4
+        ):
+            # The caller hung up while the agent rang: no fallback for a call
+            # that has ended.
+            entry._finish("abandoned", "hangup")
+            return response()
         call = entry.call_id
         if bridged:
             if entry.state == "ringing" and entry.agent_id:
