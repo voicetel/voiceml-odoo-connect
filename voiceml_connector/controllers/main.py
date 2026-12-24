@@ -9,7 +9,7 @@ import voiceml
 from odoo import Command, http
 from odoo.exceptions import LockError, UserError
 from odoo.http import request
-from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
+from odoo.sql_db import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools.safe_eval import safe_eval
 
 from ..models.res_users import IDENTITY
@@ -112,8 +112,8 @@ def webhook(path):
             except (LockError, MediaRetry):
                 # Contention and temporary media failures are retryable; never
                 # commit a partial post before asking the provider to retry.
-                env.clear()
-                request.env.clear()
+                env.transaction.clear()
+                request.env.transaction.clear()
                 return request.make_response("", status=503)
             if isinstance(result, bytes):
                 return request.make_response(result, [("Content-Type", "text/xml")])

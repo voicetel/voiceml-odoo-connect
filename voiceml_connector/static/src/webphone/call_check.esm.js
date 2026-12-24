@@ -1,4 +1,11 @@
-import {Component, onWillUnmount, onWillUpdateProps, useState} from "@odoo/owl";
+import {
+    Component,
+    onWillUnmount,
+    onWillUpdateProps,
+    proxy,
+    t,
+    useProps,
+} from "@odoo/owl";
 import {CALL_ERRORS} from "./call_errors.esm";
 import {_t} from "@web/core/l10n/translation";
 import {useService} from "@web/core/utils/hooks";
@@ -16,11 +23,11 @@ const SIGN_IN_REFUSED = new Set([20101, 20104, 31201, 31202, 31203, 31205, 31207
  */
 export class CallCheck extends Component {
     static template = "voiceml_connector.CallCheck";
-    static props = {Device: Function, inCall: Boolean};
+    props = useProps({Device: t.function(), inCall: t.boolean()});
 
     setup() {
         this.orm = useService("orm");
-        this.state = useState({running: false, connected: false, result: false});
+        this.state = proxy({running: false, connected: false, result: false});
         onWillUpdateProps((next) => {
             if (next.inCall && this.state.running) {
                 this.end();
