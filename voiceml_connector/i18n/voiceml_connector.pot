@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0-20261215\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 15:26+0000\n"
-"PO-Revision-Date: 2026-12-24 15:26+0000\n"
+"POT-Creation-Date: 2026-12-24 16:45+0000\n"
+"PO-Revision-Date: 2026-12-24 16:45+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -8151,6 +8151,11 @@ msgid "Status Method"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_call__status_checked_at
+msgid "Status Read"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_byoc_trunk__status_callback_url
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_sip_domain__status_callback_url
 msgid "Status URL"
@@ -10165,6 +10170,11 @@ msgid "VoiceML: read call prices"
 msgstr ""
 
 #. module: voiceml_connector
+#: model:ir.actions.server,name:voiceml_connector.cron_reconcile_status_ir_actions_server
+msgid "VoiceML: read unfinished call statuses"
+msgstr ""
+
+#. module: voiceml_connector
 #: model:ir.actions.server,name:voiceml_connector.cron_queue_cleanup_ir_actions_server
 msgid "VoiceML: redirect queue callers whose wait timed out"
 msgstr ""
@@ -10325,6 +10335,11 @@ msgstr ""
 #. module: voiceml_connector
 #: model:ir.model.fields,field_description:voiceml_connector.field_voiceml_number__closed_action
 msgid "When Closed"
+msgstr ""
+
+#. module: voiceml_connector
+#: model:ir.model.fields,help:voiceml_connector.field_voiceml_call__status_checked_at
+msgid "When the job last read the status."
 msgstr ""
 
 #. module: voiceml_connector

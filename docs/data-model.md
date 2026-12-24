@@ -182,6 +182,7 @@ webhooks, by click-to-call, by the analysis job and by the relay.
 | `price_unit`                   | Char                   | Currency code                                                                                                                                     |
 | `price_done`                   | Boolean                | The price has been read, or given up                                                                                                              |
 | `price_tries`                  | Integer                | Polls that found no price yet; given up at 12                                                                                                     |
+| `status_checked_at`            | Datetime               | Status Read: when the job last read the call's status from the provider                                                                           |
 | `recording_sid`                | Char                   | `RE…`                                                                                                                                             |
 | `recording_id`                 | Many2one ir.attachment | The downloaded recording                                                                                                                          |
 | `recording_requested`          | Boolean                | The provider was asked to record this agent call                                                                                                  |
