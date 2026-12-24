@@ -694,3 +694,14 @@ No migration and nothing to do after the upgrade.
   the call (for example a caller hanging up while Odoo put them in a queue): the call
   then stayed in progress, with no end or duration. The number, SIP and status webhooks
   now run again in a fresh transaction when that happens.
+
+### Upgrading to 20.0.2.77.0
+
+No migration and nothing to do after the upgrade.
+
+- A call to a SIP number or extension that was not answered (no answer, busy, failed)
+  ended with the provider's "an application error has occurred" message: Odoo answered
+  the `<Dial>` action with an empty `204`, which the providers read as a broken
+  document. It now hangs up cleanly.
+- A missed-call notice was skipped when another request was updating the same call at
+  that moment. The dial action now waits for it.
