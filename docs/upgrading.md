@@ -728,3 +728,14 @@ No migration and nothing to do after the upgrade.
 - A transfer or a join holds its rows until it is saved, so the dial action it sets off
   is retried instead of ending the call under it. Two transfers of the same call at
   once: the second is refused with "Your calls are busy. Try again in a moment."
+
+### Upgrading to 20.0.2.80.0
+
+No migration and nothing to do after the upgrade.
+
+- The queue clean-up ("VoiceML: redirect queue callers whose wait timed out") goes
+  company by company, up to 100 entries each per run, and saves each company's results
+  before asking the next company's provider. A provider that does not answer is left for
+  the next run after its first failure, instead of being asked about every entry, 15
+  seconds each. One company's slow or unreachable provider no longer holds up the
+  clean-up of the others, which could leave ended entries open and their queues full.
