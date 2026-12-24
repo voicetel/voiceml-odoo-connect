@@ -1,4 +1,4 @@
-from odoo import api, models
+from odoo import models
 from odoo.exceptions import LockError, UserError
 
 from odoo.addons.voiceml_connector.models.voiceml_call import STATUS_RANK
@@ -11,27 +11,6 @@ TERMINAL_STATUSES = frozenset(
 
 class VoiceMLCall(models.Model):
     _inherit = "voiceml.call"
-
-    @api.model
-    def _voiceml_browser_origin(self, number, lead_id, user):
-        if not isinstance(lead_id, int) or lead_id <= 0:
-            return super()._voiceml_browser_origin(number, lead_id, user)
-        company = self.env.company
-        leads = (
-            self.env["crm.lead"]
-            .with_user(user)
-            .with_context(allowed_company_ids=[company.id])
-        )
-        if company not in user.sudo().company_ids or not leads.has_access("read"):
-            return leads.browse()
-        return leads.search(
-            [
-                ("id", "=", lead_id),
-                ("company_id", "in", [False, company.id]),
-                ("phone_sanitized", "=", number),
-            ],
-            limit=1,
-        )
 
     def _voiceml_matching_lead(self):
         self.ensure_one()

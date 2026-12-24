@@ -144,17 +144,32 @@ test("VoiceML handler fallback passes the lead ID from a CRM lead", async () => 
     );
     expect(result).toBe(true);
     expect(calls).toEqual([
-        ["voiceml.call", "action_click_to_call", ["+16315550104", 42]],
+        ["voiceml.call", "action_click_to_call", ["+16315550104", ["crm.lead", 42]]],
     ]);
 });
 
-test("VoiceML handler fallback passes false for a non-lead record", async () => {
+test("VoiceML handler fallback names a contact it is called from", async () => {
     await startServer();
     onRpc("has_group", () => true);
     const {env, calls} = mockHandlerEnv();
     const result = await voicemlCallHandler.execute(
         env,
         {phoneNumber: "+16315550104", resModel: "res.partner", resId: 7},
+        {fallback: () => "fallback"}
+    );
+    expect(result).toBe(true);
+    expect(calls).toEqual([
+        ["voiceml.call", "action_click_to_call", ["+16315550104", ["res.partner", 7]]],
+    ]);
+});
+
+test("VoiceML handler fallback names no record of another model", async () => {
+    await startServer();
+    onRpc("has_group", () => true);
+    const {env, calls} = mockHandlerEnv();
+    const result = await voicemlCallHandler.execute(
+        env,
+        {phoneNumber: "+16315550104", resModel: "res.company", resId: 1},
         {fallback: () => "fallback"}
     );
     expect(result).toBe(true);

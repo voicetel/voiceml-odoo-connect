@@ -194,9 +194,10 @@ works the same with VoiceTel and Twilio.
   on your phone.
 - **The Call button** next to phone numbers in Odoo rings your phone first as well.
 - **A colleague** is still called from the browser.
-- **A call from a lead's activity** is not logged on that lead directly, as it is from
-  the browser. With VoiceML CRM it is linked automatically when its number matches one
-  lead; see [Calls on leads and opportunities](#calls-on-leads-and-opportunities).
+- **A call from a lead's or contact's activity**, or from the **Call** button on its
+  form, is that record's call, as from the browser: linked to the lead (with VoiceML
+  CRM) or logged on the contact, when the record has that number and you may read it.
+  See [Calls on leads and opportunities](#calls-on-leads-and-opportunities).
 
 Without a **VoiceML Phone** there is no laptop icon and calls go from the browser. After
 you set or clear your **VoiceML Phone**, reload the page for the panel to see it.
@@ -863,9 +864,12 @@ With the **VoiceML CRM** add-on installed, and if you have both CRM and VoiceML 
   number_" and links it. On a call linked to something else you see "This call is
   already linked to a record." If the call is being updated at that moment you see "This
   call is being updated. Try again in a moment."
-- Clicking **Call** on a lead's phone field with the browser phone links that call to
-  the lead, provided the lead has that number and you may read it when you place the
-  call.
+- Clicking **Call** on a lead's phone field, from the browser phone or by callback,
+  links that call to the lead, provided the lead has that number and you may read it
+  when you place the call. Likewise a call from a contact's form is logged on that
+  contact, also when other contacts share its number.
+- A number on a lead or contact is read in the record's country: a Belgian lead's
+  `0470 12 34 56` is dialled as +32 470 12 34 56 for a company in France too.
 
 ## Send a text message
 

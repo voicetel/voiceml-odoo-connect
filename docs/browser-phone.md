@@ -390,7 +390,8 @@ pass by ID and label, never SIP URI (which stays on the server). Wire sequence:
    country (skipped for colleague, video and extension calls, which pass ids).
 2. `voiceml.call.action_browser_call(number, lead_id=False, user_id=False, video=False, extension_id=False)`
    ([Data model](data-model.md#voicemlcall-the-call-log)) checks user, browser phone
-   readiness, caller ID and record `lead_id` and returns `{ticket, to}` (extension:
+   readiness, caller ID and the origin `lead_id` (`[model, id]` of a lead or contact the
+   user may read in the company, or a lead's id) and returns `{ticket, to}` (extension:
    `{ticket, to, extension_id}`; colleague below). The single-use ticket lives two
    minutes on a `voiceml.phone.call` row
    ([Data model](data-model.md#voicemlphonecall-browser-phone-calls)) naming user,
@@ -431,8 +432,9 @@ number card, a thread or an activity call
 panel clears `state.entry`, shows "Calling you on _phone_." and creates no browser call
 (in-call controls do not apply); the provider rings the user's **VoiceML Phone** with
 screening, then dials with their caller ID and logs the user's leg as a click-to-call.
-For a lead's activity `lead_id` links the call to the lead directly only when the lead
-has that number and the user may read it (with `voiceml_crm`); otherwise it is created
+For a lead's or contact's activity the origin (`[model, id]`, the `lead_id` argument)
+links the call to the lead, or makes the contact the call's contact, only when the
+record has that number and the user may read it in the company; otherwise it is created
 unlinked and can still match later
 ([Calls on leads](user-guide.md#calls-on-leads-and-opportunities)).
 
@@ -1015,7 +1017,9 @@ caught), which disables **Call**. Re-read on tab open and after reschedule/done.
 
 `_voiceml_activity_number` tries record `phone_sanitized`, `mobile`, `phone` (via
 `_phone_format` where present) for an E.164 match, else `partner_id.phone_sanitized`. A
-`crm.lead` activity passes `lead_id` so the call logs on the lead.
+`crm.lead` or `res.partner` activity passes `[model, id]` so the call logs on that lead
+or contact, and the number is read in its country
+(`voiceml_dial_number(number, origin)`).
 
 ### Rescheduling
 
@@ -1157,7 +1161,7 @@ and Odoo origin via a Web Lock and `BroadcastChannel` both named
   (`PhoneTabs.supported()` false) no channel opens and every tab becomes leader and
   registers its own `Device`.
 - **Acknowledged `ask`.** Only phone-field **Call** buttons use
-  `ask("dial", {number, leadId})` (call-control buttons use unacknowledged, addressed
+  `ask("dial", {number, origin})` (call-control buttons use unacknowledged, addressed
   `command` messages). Every message carries `from` (per-tab random id). With no known
   leader (`this.phone`, learned from `state.from`) `ask` resolves `false` immediately.
   Otherwise it posts `{type: "ask", id, to, name: "dial", args, until}` with
@@ -1226,7 +1230,7 @@ layout are in [the guide](user-guide.md#several-tabs).
   tones, transfer, consult, park, record, Hold and dial and mini phone stay there too.
 - **Call button on phone fields.** Follower checks `canDialForTab(state.away)`
   (`status === "registered"`, `!busy`, `!practice`, `!callsFromPhone`), normalises via
-  `res.users.voiceml_dial_number` and awaits `ask("dial", {number, leadId})`;
+  `res.users.voiceml_dial_number` and awaits `ask("dial", {number, origin})`;
   `dialForTab` re-checks `canDialForTab` on the leader and dials. Any failed check,
   normalisation failure, refusal or timeout places the follower's own callback.
 - **Texts.** `voiceml_phone/sms` reaches every tab and followers read unread counts on

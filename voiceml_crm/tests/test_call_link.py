@@ -117,6 +117,138 @@ class TestVoiceMLCallLink(VoiceMLCase):
         self.assertFalse(self._notes(first))
         self.assertEqual(len(self._notes(second)), 1)
 
+    def test_a_number_is_read_in_the_country_of_its_lead(self):
+        self.company.country_id = self.env.ref("base.fr")
+        # as an import or the website form leaves it: no onchange formatting
+        lead = self._lead(
+            "Belgian", phone="0470 12 34 56", country_id=self.env.ref("base.be").id
+        )
+        self.assertEqual(lead.phone_sanitized, "+32470123456")
+        for n, origin in ((3, ["crm.lead", lead.id]), (4, lead.id)):
+            call = self._click(n, "0470 12 34 56", origin)
+            self.assertEqual(call.to_number, "+32470123456", origin)
+            self.assertEqual(call.record_res_id, lead.id, origin)
+        users = self.env["res.users"].with_user(self.user)
+        self.assertEqual(
+            users.voiceml_dial_number("0470 12 34 56", ["crm.lead", lead.id]),
+            "+32470123456",
+        )
+        # with no record, the company's country, as before
+        self.assertEqual(users.voiceml_dial_number("0470 12 34 56"), "+33470123456")
+
+    def test_a_call_from_a_contact_is_that_contacts(self):
+        Partner = self.env["res.partner"]
+        switchboard = Partner.create({"name": "Acme", "phone": CUSTOMER})
+        person = Partner.create({"name": "Ada", "phone": CUSTOMER})
+        call = self._click(5, CUSTOMER, ["res.partner", person.id])
+        self.assertEqual(call.partner_id, person)
+        self.assertFalse(call.record_model_id, "a contact is the call's contact")
+        # without a record, the oldest contact with the number, as before
+        self.assertEqual(self._click(6, CUSTOMER).partner_id, switchboard)
+        # a contact whose number it is not is not taken for it
+        other = Partner.create({"name": "Bea", "phone": "+15005550111"})
+        call = self._click(7, CUSTOMER, ["res.partner", other.id])
+        self.assertEqual(call.partner_id, switchboard)
+
+    def test_a_record_the_user_cannot_read_names_nothing(self):
+        far = self.env["res.company"].create({"name": "Far"})
+        lead = self.Lead.create(
+            {
+                "name": "Far lead",
+                "type": "lead",
+                "company_id": far.id,
+                "phone": CUSTOMER,
+            }
+        )
+        call = self._click(9, CUSTOMER, ["crm.lead", lead.id])
+        self.assertFalse(call.record_model_id)
+        # a lead of this company that record rules hide from the salesman
+        other = new_test_user(
+            self.env, "vml_call_link_other", groups="sales_team.group_sale_salesman"
+        )
+        hidden = self._lead(
+            "Hidden",
+            phone="0470 12 34 56",
+            country_id=self.env.ref("base.be").id,
+            user_id=other.id,
+        )
+        self.assertIsNone(
+            self.Call._voiceml_origin_record(["crm.lead", hidden.id], self.user)
+        )
+        self.company.country_id = self.env.ref("base.fr")
+        users = self.env["res.users"].with_user(self.user)
+        self.assertEqual(
+            users.voiceml_dial_number("0470 12 34 56", ["crm.lead", hidden.id]),
+            "+33470123456",
+            "a record the user cannot read says nothing, its country included",
+        )
+        for origin in (
+            ["res.users", self.user.id],
+            ["crm.lead", "1"],
+            ["crm.lead", 1.0],
+            ["crm.lead", 0],
+            ["crm.lead", -1],
+            ["crm.lead", True],
+            ("crm.lead", lead.id, 1),
+            [["crm.lead", lead.id]],
+            [1, 2],
+            True,
+            1.5,
+        ):
+            self.assertIsNone(
+                self.Call._voiceml_origin_record(origin, self.user), origin
+            )
+
+    def test_a_browser_call_from_a_contact_is_that_contacts(self):
+        self.company.write(
+            {
+                "voiceml_phone_enabled": True,
+                "voiceml_signing_key_sid": "SK" + "2" * 32,
+                "voiceml_signing_key_secret": "test-signing-secret",
+                "voiceml_phone_app_sid": "AP" + "3" * 32,
+            }
+        )
+        Partner = self.env["res.partner"]
+        Partner.create({"name": "Acme", "phone": CUSTOMER})
+        person = Partner.create({"name": "Ada", "phone": CUSTOMER})
+        ticket = self.Call.with_user(self.user).action_browser_call(
+            CUSTOMER_FORMATTED, ["res.partner", person.id]
+        )["ticket"]
+        phone = self.env["voiceml.phone.call"].sudo().search([("ticket", "=", ticket)])
+        self.assertEqual(phone.record_model_id.model, "res.partner")
+        env = self.company._voiceml_technical_env("user_voiceml_webhook")
+        call = phone.with_env(env)._log(
+            env, sid("CA", 90020), {"From": CALLER_ID, "To": CUSTOMER}
+        )
+        self.assertEqual(call.partner_id, person)
+        self.assertFalse(call.record_model_id)
+
+    def test_a_merge_across_companies_leaves_the_other_companys_calls(self):
+        far = self.env["res.company"].create({"name": "Far"})
+        kept = self._lead("Kept")
+        near = self._lead("Near")
+        away = self.Lead.create(
+            {
+                "name": "Far lead",
+                "type": "lead",
+                "company_id": far.id,
+                "phone": CUSTOMER,
+            }
+        )
+        near_call = self._call(
+            10, record_model_id=self.lead_model_id, record_res_id=near.id
+        )
+        far_call = self._call(
+            11,
+            company_id=far.id,
+            record_model_id=self.lead_model_id,
+            record_res_id=away.id,
+        )
+        kept._merge_dependences(near | away)
+        self.assertEqual(near_call.record_res_id, kept.id)
+        self.assertFalse(far_call.record_model_id)
+        self.assertFalse(far_call.record_res_id)
+
     def test_fallback_without_lead_id_leaves_duplicates_unlinked(self):
         first = self._lead("First duplicate")
         second = self._lead("Second duplicate")
