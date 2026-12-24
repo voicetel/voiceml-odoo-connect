@@ -3935,6 +3935,35 @@ class TestPhoneCalls(VoiceMLHttpCase):
         self.assertTrue(request.url.path.endswith("/Applications.json"))
         self.assertEqual(form(request)["VoiceUrl"], f"{BASE_URL}{APP}")
         self.assertEqual(self.company.voiceml_phone_app_sid, made)
+        # an app the account no longer has (another provider): a new one
+        fresh = "AP" + "5" * 32
+
+        def gone_then_made(request):
+            if request.url.path.endswith(f"/Applications/{made}.json"):
+                return json_response({"message": "not found", "code": 20404}, 404)
+            return json_response({"sid": fresh})
+
+        with self.mock_api(gone_then_made) as requests:
+            settings.action_voiceml_phone_route_app()
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(self.company.voiceml_phone_app_sid, fresh)
+        # a SID Odoo would refuse to keep: the new app is removed, not left behind
+        self.company.voiceml_phone_app_sid = False
+        odd = "AP" + "z" * 32
+
+        def odd_sid(request):
+            return json_response({"sid": odd})
+
+        with (
+            self.mock_api(odd_sid) as requests,
+            self.assertRaisesRegex(UserError, "cannot use"),
+        ):
+            settings.action_voiceml_phone_route_app()
+        self.assertEqual(
+            [(r.method, r.url.path.rsplit("/", 1)[-1]) for r in requests],
+            [("POST", "Applications.json"), ("DELETE", f"{odd}.json")],
+        )
+        self.assertFalse(self.company.voiceml_phone_app_sid)
         outsider = new_test_user(self.env, "vml_phone_reader", groups="base.group_user")
         with self.assertRaises(AccessError):
             settings.with_user(outsider).action_voiceml_phone_route_app()
