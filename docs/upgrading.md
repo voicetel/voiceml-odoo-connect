@@ -488,3 +488,18 @@ users reload Odoo to get it.
   the call over." A request that reaches the tab with the phone too late moves nothing.
 - **Practice** cannot be switched on while a call is being dialed or a queue caller
   picked up: it released the device the provider was about to ring.
+
+### Upgrading to 20.0.2.61.0
+
+No migration. **Security fix**: upgrade if a SIP domain has **Route Calls to Odoo** on
+VoiceTel.
+
+- A desk phone's call through Odoo (**Route Calls to Odoo**) is now refused, on VoiceTel
+  as on Twilio, when its domain has an IP access list for calls or an IP record sends
+  calls to it. Both providers let such calls in without a password, whatever extension
+  they name. Before, on VoiceTel, Odoo trusted any extension that was registered, so a
+  device in the list's address range could call as another user with their caller ID.
+  Odoo asks the provider at each call and refuses the call when it cannot answer.
+- After the upgrade: desk phones whose calls go through Odoo need a domain that admits
+  calls by credentials only, with no IP access list for calls and no IP record. Odoo
+  refuses the calls of its extensions on any other domain.
