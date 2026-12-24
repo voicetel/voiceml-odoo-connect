@@ -347,15 +347,53 @@ class ResCompany(models.Model):
                 for company in self
             )
         )
+        if not self.env.context.get("voiceml_provider_checked"):
+            self._voiceml_check_provider_switch(vals)
         return super().write(vals)
 
     def _voiceml_check_admin(self):
         if not self.env.user.has_group("voiceml_connector.group_voiceml_admin"):
             raise AccessError(self.env._("Only VoiceML administrators can do this."))
 
+    def _voiceml_check_provider_switch(self, vals):
+        """A new provider needs the new account's SID or key in the same save.
+
+        The stored ones belong to the other company: the next request (a job
+        every few minutes) would send them to the new provider's host.
+        """
+        provider = vals.get("voiceml_provider")
+        if not provider:
+            return
+        for company in self.sudo():
+            if company.voiceml_provider == provider or not company.voiceml_account_sid:
+                continue
+            sid = vals.get("voiceml_account_sid", company.voiceml_account_sid)
+            key = vals.get("voiceml_api_key", company.voiceml_api_key)
+            if sid == company.voiceml_account_sid and key == company.voiceml_api_key:
+                raise UserError(
+                    self.env._(
+                        "Enter the Account SID and API key of the new voice provider "
+                        "with it."
+                    )
+                )
+
+    def _voiceml_check_account_admin(self):
+        """The account itself, for a system administrator of this company."""
+        self.ensure_one()
+        if self.env.su:
+            return
+        if not self.env.user.has_group("base.group_system"):
+            raise AccessError(
+                self.env._("Only system administrators can use the account.")
+            )
+        if self not in self.env.user.company_ids:
+            raise AccessError(
+                self.env._("You can only use the account of your own companies.")
+            )
+
     def action_voiceml_balance(self):
         self.ensure_one()
-        self._voiceml_check_admin()
+        self._voiceml_check_account_admin()
         with client.client(self) as sdk:
             balance = sdk.balance.fetch()
         amount, currency = (
@@ -375,7 +413,7 @@ class ResCompany(models.Model):
         URL instead of being created twice.
         """
         self.ensure_one()
-        self._voiceml_check_admin()
+        self._voiceml_check_account_admin()
         self._voiceml_account_lock()
         env = self.with_context(voiceml_sync=True).with_company(self).env
         pages = env["voiceml.sync.mixin"]._voiceml_pages
