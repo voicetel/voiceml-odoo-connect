@@ -9,11 +9,12 @@ import voiceml
 from odoo import Command, http
 from odoo.exceptions import LockError, UserError
 from odoo.http import request
+from odoo.sql_db import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools.safe_eval import safe_eval
 
 from ..models.res_users import IDENTITY
 from ..models.sms import SMS_ERRORS, SMS_STATES
-from ..models.voiceml_app import JINJA
+from ..models.voiceml_app import MAX_DOCUMENT, render_markup
 from ..models.voiceml_call import CALL_SID, MACHINE_ANSWERS, STATUS_RANK, _validated_in
 from ..models.voiceml_menu import MAX_SILENT
 from ..models.voiceml_number import (
@@ -27,7 +28,7 @@ from ..tools import audio as audio_tools
 from ..tools import client
 from ..tools import media as media_tools
 from ..tools.jsonschema import SchemaError, validate
-from ..tools.markup import E, response
+from ..tools.markup import E, clean, response
 from ..tools.media import MediaRetry
 from ..tools.spoken import say, spoken_text
 
@@ -63,7 +64,8 @@ def _params():
     """The form fields with plausible names and sizes; everything else dropped."""
     form = request.httprequest.form
     return {
-        key: value[: MAX_VALUES.get(key, MAX_VALUE)]
+        # characters XML 1.0 cannot carry: a markup app would render them
+        key: clean(value)[: MAX_VALUES.get(key, MAX_VALUE)]
         for key, value in list(form.items())[:MAX_PARAMS]
         if PARAM_NAME.fullmatch(key)
     }
@@ -668,8 +670,9 @@ class VoiceMLWebhooks(http.Controller):
         try:
             with env.cr.savepoint():
                 return self._run_app(env, app, params)
-        except (LockError, MediaRetry):
-            # Retryable webhook conditions must reach the outer handler (503).
+        except (LockError, MediaRetry, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
+            # Retryable conditions must reach the outer handler (503), or Odoo,
+            # which runs the request again in a fresh transaction.
             raise
         except Exception:
             _logger.exception("App %s failed", app.id)
@@ -677,7 +680,12 @@ class VoiceMLWebhooks(http.Controller):
 
     def _run_app(self, env, app, params):
         if app.app_type == "markup":
-            xml = JINJA.from_string(app.markup or "").render(params=params).encode()
+            xml = render_markup(app.markup, params)
+            if xml is None:
+                _logger.warning(
+                    "App %s rendered more than %s bytes", app.id, MAX_DOCUMENT
+                )
+                return hangup(env)
             try:
                 valid = ET.fromstring(xml).tag == "Response"
             except ET.ParseError:
@@ -696,7 +704,11 @@ class VoiceMLWebhooks(http.Controller):
         if not all(isinstance(verb, ET.Element) for verb in verbs):
             _logger.warning("App %s returned something other than elements", app.id)
             return hangup(env)
-        return response(*verbs)
+        document = response(*verbs)
+        if len(document) > MAX_DOCUMENT:
+            _logger.warning("App %s returned more than %s bytes", app.id, MAX_DOCUMENT)
+            return hangup(env)
+        return document
 
     @webhook("/voiceml/webhook/app/<int:app_id>")
     def app(self, env, company, params, app_id):

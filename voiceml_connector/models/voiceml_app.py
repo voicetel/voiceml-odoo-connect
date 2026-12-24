@@ -3,23 +3,69 @@ import re
 
 import voiceml
 from jinja2 import TemplateError, select_autoescape
+from jinja2.exceptions import SecurityError
 from jinja2.sandbox import SandboxedEnvironment
 from voiceml.models import CreateApplicationRequest, UpdateApplicationRequest
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tools.safe_eval import test_python_expr
 
 _logger = logging.getLogger(__name__)
 ROUTE_METHOD = re.compile(r"^voiceml_route_[a-z0-9_]{1,50}$")
+# the longest document an app may answer with: Twilio's limit for TwiML
+MAX_DOCUMENT = 64 * 1024
+# the largest integer a template may compute with * or **
+MAX_BITS = 4096
+
+
+class AppSandbox(SandboxedEnvironment):
+    """The markup apps' sandbox: no repetition or power beyond a document.
+
+    The output is cut at MAX_DOCUMENT while it renders; the operators that
+    build a huge value in one step are refused before they run.
+    """
+
+    intercepted_binops = frozenset(["*", "**"])
+
+    def call_binop(self, context, operator, left, right):
+        ints = isinstance(left, int) and isinstance(right, int)
+        if operator == "**":
+            too_big = ints and right > 0 and left.bit_length() * right > MAX_BITS
+        elif ints:
+            too_big = left.bit_length() + right.bit_length() > MAX_BITS
+        else:
+            too_big = any(
+                isinstance(seq, str | bytes | list | tuple)
+                and isinstance(count, int)
+                and len(seq) * count > MAX_DOCUMENT
+                for seq, count in ((left, right), (right, left))
+            )
+        if too_big:
+            raise SecurityError("the value would be too large for a call")
+        return super().call_binop(context, operator, left, right)
+
+
 # Templates always render TwiML/XML, including when compiled from a string.
 # Jinja escapes &, <, >, " and ' with numeric references, which are valid in
 # both element text and attribute values.
-JINJA = SandboxedEnvironment(
+JINJA = AppSandbox(
     autoescape=select_autoescape(
         enabled_extensions=("xml",), default_for_string=True, default=True
     )
 )
+JINJA.globals.pop("lipsum", None)  # paragraphs of filler, unbounded
+
+
+def render_markup(markup, params):
+    """The template's output as bytes, or None once it passes MAX_DOCUMENT."""
+    size, parts = 0, []
+    for part in JINJA.from_string(markup or "").generate(params=params):
+        size += len(part)
+        if size > MAX_DOCUMENT:
+            return None
+        parts.append(part)
+    return "".join(parts).encode()
 
 
 class VoiceMLApp(models.Model):
@@ -47,6 +93,28 @@ class VoiceMLApp(models.Model):
     method_model_id = fields.Many2one("ir.model", ondelete="cascade")
     method_name = fields.Char("Method", help="A method named voiceml_route_*.")
     sid = fields.Char("Remote SID", readonly=True, copy=False)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self._check_code_writer(vals_list)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if "code" in vals and any(
+            (app.code or "") != (vals["code"] or "") for app in self
+        ):
+            self._check_code_writer([vals])
+        return super().write(vals)
+
+    def _check_code_writer(self, vals_list):
+        """A Python app's code runs on every call with no time limit, like a
+        server action's: only system administrators write it."""
+        if self.env.is_superuser() or self.env.user.has_group("base.group_system"):
+            return
+        if any(vals.get("code") for vals in vals_list):
+            raise AccessError(
+                self.env._("Only system administrators can write a Python app's code.")
+            )
 
     @api.constrains("company_id")
     def _check_numbers_company(self):
