@@ -291,7 +291,8 @@ class VoiceMLRelay(models.Model):
         if not expected and self._voiceml_relay_before_binding():
             return  # logged before the upgrade that gave calls one (mid-call)
         if not (
-            isinstance(given, str)
+            expected  # a call made since then without one: refused, not an error
+            and isinstance(given, str)
             and BINDING.fullmatch(given)
             and hmac.compare_digest(given, expected)
         ):
