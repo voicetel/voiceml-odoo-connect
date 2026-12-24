@@ -581,3 +581,13 @@ No migration and nothing to do after the upgrade.
   colleague's, their personal mobile number included.
 - The **LLM Model** can now be changed only by a system administrator, like the LLM base
   URL: it decides which model receives call transcripts.
+
+### Upgrading to 19.0.2.71.0
+
+No migration and nothing to do after the upgrade.
+
+- Queue callers on VoiceTel are no longer refused at random. VoiceTel sometimes
+  compressed an answer twice when it relayed the request between its servers, Odoo could
+  not read it, and the caller took the queue's fallback as if the provider had refused
+  the call (a burst of callers made it likely). Odoo now asks the provider for
+  uncompressed answers. A dequeue could fail the same way and is fixed too.
