@@ -808,6 +808,23 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 waited,
             )
 
+    def test_a_transfer_holds_its_row_until_it_commits(self):
+        """A busy row is refused before anything is asked of the provider."""
+        self._connected()
+        calls = self.Call.with_user(self.user)
+        api, updates = self._api()
+        with (
+            api,
+            patch.object(
+                type(self.Phone),
+                "try_lock_for_update",
+                return_value=self.Phone.browse(),
+            ),
+        ):
+            with self.assertRaisesRegex(UserError, "busy"):
+                calls.action_browser_transfer(OTHER_NUMBER, BROWSER)
+        self.assertFalse(updates)
+
     def test_transfer_a_live_or_held_call(self):
         row = self._connected()
         calls = self.Call.with_user(self.user)
@@ -817,13 +834,33 @@ class TestPhoneCalls(VoiceMLHttpCase):
         ((leg, body),) = updates
         self.assertEqual(leg, LEG)
         transfer = f"/voiceml/webhook/phone/transfer/{row.id}"
-        self.assertEqual(body, {"Url": BASE_URL + transfer, "Method": "POST"})
-        # the provider asks Odoo what the transferred party does
-        (dial,) = ET.fromstring(self.post(transfer, {"CallSid": LEG}).text)
+        target = "number=%2B12165280911"
+        self.assertEqual(
+            body, {"Url": f"{BASE_URL}{transfer}?{target}", "Method": "POST"}
+        )
+        # the provider asks Odoo what the transferred party does; VoiceTel asks
+        # before the transfer commits, when the row names no target yet: the
+        # signed URL carries it
+        stored = (row.transfer_user_id, row.transfer_number)
+        row.write({"transfer_user_id": False, "transfer_number": False})
+        (dial,) = ET.fromstring(
+            self.post(transfer, {"CallSid": LEG}, query=target).text
+        )
         self.assertEqual(
             (dial.tag, dial.get("callerId"), dial[0].tag, dial[0].text),
             ("Dial", CALLER, "Number", OTHER_NUMBER),
         )
+        self.assertEqual(
+            tags(self.post(transfer, {"CallSid": LEG}, query="number=abc")),
+            ["Hangup"],
+            "a target that is not a number",
+        )
+        row.write(
+            dict(zip(("transfer_user_id", "transfer_number"), stored, strict=False))
+        )
+        # a URL from before the target travelled in it: the row decides
+        (dial,) = ET.fromstring(self.post(transfer, {"CallSid": LEG}).text)
+        self.assertEqual(dial[0].text, OTHER_NUMBER)
         self.assertIsNone(dial.get("record"), "an outbound call was not recorded")
         transferred = f"/voiceml/webhook/phone/transferred/{row.id}"
         self.assertEqual(dial.get("action"), BASE_URL + transferred)
@@ -2512,8 +2549,11 @@ class TestPhoneCalls(VoiceMLHttpCase):
             calls.action_browser_transfer(DESTINATION, child)
         row = self.Phone.search([("browser_sid", "=", child)])
         transfer = f"/voiceml/webhook/phone/transfer/{row.id}"
-        self.assertEqual(updates[0][1]["Url"], BASE_URL + transfer)
-        (dial,) = ET.fromstring(self.post(transfer, {"CallSid": parent}).text)
+        target = "number=%2B16313530000"
+        self.assertEqual(updates[0][1]["Url"], f"{BASE_URL}{transfer}?{target}")
+        (dial,) = ET.fromstring(
+            self.post(transfer, {"CallSid": parent}, query=target).text
+        )
         self.assertIsNone(dial.get("callerId"))
         # a caller nobody took is offered the voicemail of the user they called
         missed = ET.fromstring(
@@ -2719,13 +2759,16 @@ class TestPhoneCalls(VoiceMLHttpCase):
         row = self.Phone.search([("browser_sid", "=", child)])
         ((moved, body),) = updates
         self.assertEqual(moved, parent)
+        target = f"user={colleague.id}"
         self.assertEqual(
-            body["Url"], f"{BASE_URL}/voiceml/webhook/phone/transfer/{row.id}"
+            body["Url"], f"{BASE_URL}/voiceml/webhook/phone/transfer/{row.id}?{target}"
         )
         # the colleague is rung like any call to them, and recording goes on
         (dial,) = ET.fromstring(
             self.post(
-                f"/voiceml/webhook/phone/transfer/{row.id}", {"CallSid": parent}
+                f"/voiceml/webhook/phone/transfer/{row.id}",
+                {"CallSid": parent},
+                query=target,
             ).text
         )
         self.assertEqual(

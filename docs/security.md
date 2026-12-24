@@ -269,7 +269,9 @@ token, and for each call a ticket.
 - **The transfer webhook.** The provider fetches the transferred party's instructions
   from `/voiceml/webhook/phone/transfer/<id>`, signed like every webhook. Odoo answers
   only when the request names the other party's leg of that browser call, and hangs up
-  anything else; the destination is read from the row, never from the request.
+  anything else. The destination is the `user` or `number` of the URL Odoo gave the
+  provider, which the signature covers, never a form field: a colleague must belong to
+  the company, a number must be E.164.
 - **Audio devices and tests.** The microphone test opens the microphone for three
   seconds, measures its level in the browser (Web Audio) and closes it; nothing is
   recorded, stored or sent. **Allow the microphone** opens it once, only for the browser

@@ -12,6 +12,7 @@ import logging
 import re
 import secrets
 from datetime import timedelta
+from urllib.parse import quote
 
 import voiceml
 from psycopg2.errors import UniqueViolation
@@ -808,6 +809,18 @@ class VoiceMLPhoneCall(models.Model):
         self.ensure_one()
         sdk.calls.update(self.other_sid, body)
 
+    def _lock_for_control(self):
+        """Hold these rows until the control commits.
+
+        The provider acts on a redirect before the control commits (VoiceTel
+        even fetches the new document inside the request). A dial action it
+        sets off then finds the row busy and is asked to retry, rather than
+        ending the call under the control.
+        """
+        if self.try_lock_for_update() != self:
+            # the user's own action, not a webhook the provider sends again
+            raise UserError(self.env._("Your calls are busy. Try again in a moment."))
+
     def _hold(self, sdk):
         self.ensure_one()
         # One call on hold per user. Two of their live calls put on hold at
@@ -857,11 +870,15 @@ class VoiceMLPhoneCall(models.Model):
         when nobody answers, and keeps recording a call that was recorded.
         """
         self.ensure_one()
+        # The target travels in the signed URL: the provider fetches it before
+        # this transaction commits, when the row still names no target.
+        target = f"user={colleague.id}" if colleague else f"number={quote(destination)}"
         url = self.company_id._voiceml_signed_url(
-            f"/voiceml/webhook/phone/transfer/{self.id}"
+            f"/voiceml/webhook/phone/transfer/{self.id}", target
         )
         if not url:
             raise UserError(self.env._("Odoo's base URL must use https."))
+        self._lock_for_control()
         self.write(
             {
                 "transfer_user_id": colleague.id if colleague else False,
@@ -870,6 +887,7 @@ class VoiceMLPhoneCall(models.Model):
         )
         self._end(defer_queue=True)
         self._log_transfer()
+        self.flush_recordset()
         self._redirect(sdk, UpdateCallRequest(Url=url, Method="POST"))
 
     # parking
@@ -1097,9 +1115,11 @@ class VoiceMLPhoneCall(models.Model):
         )
         # a colleague takes the call: the one consulted, or the one who called
         colleague = consult._colleague()
+        (self | consult)._lock_for_control()
         # written first, as for a transfer: the dials that end wait for it
         with self.env.cr.savepoint():
             consult._end(defer_queue=True)
+            consult.flush_recordset()
             consult._redirect(sdk, UpdateCallRequest(Twiml=room))
         try:
             with self.env.cr.savepoint():
@@ -1113,6 +1133,7 @@ class VoiceMLPhoneCall(models.Model):
                 )
                 self._end(defer_queue=True)
                 self._log_transfer()
+                self.flush_recordset()
                 self._redirect(sdk, UpdateCallRequest(Twiml=room))
         except voiceml.VoiceMLError:
             _logger.warning(

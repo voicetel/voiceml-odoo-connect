@@ -2,8 +2,10 @@ import logging
 
 from odoo import http
 from odoo.exceptions import LockError
+from odoo.http import request
 
 from ..models.voiceml_call import CALL_SID, STATUS_RANK
+from ..models.voiceml_number import E164
 from ..tools import client
 from ..tools.markup import E, response
 from ..tools.spoken import say
@@ -364,21 +366,22 @@ class VoiceMLPhone(http.Controller):
         item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
         if not item or item.other_sid != params.get("CallSid"):
             return hangup(env)
+        colleague, number = self._transfer_target(env, company, item)
         record = item._recorded()
-        if item.transfer_user_id:
+        if colleague:
             # like any call to them: phone and browser, screening, voicemail
             return VoiceMLWebhooks()._dial_user(
                 env,
                 company,
-                item.transfer_user_id,
+                colleague,
                 record=record,
                 recording="transfer_recording",
             )
-        if not item.transfer_number:
+        if not number:
             return hangup(env)
         dial = E(
             "Dial",
-            E("Number", item.transfer_number),
+            E("Number", number),
             action=company._voiceml_signed_url(
                 f"/voiceml/webhook/phone/transferred/{item.id}"
             ),
@@ -391,6 +394,24 @@ class VoiceMLPhone(http.Controller):
             else None,
         )
         return response(dial)
+
+    def _transfer_target(self, env, company, item):
+        """The colleague or the number a transfer sends the party to.
+
+        From the signed URL: the provider asks for it before the transfer
+        commits, when the row still names no target. A URL made before the
+        target travelled in it falls back to the row.
+        """
+        args = request.httprequest.args
+        users = env["res.users"].sudo()
+        user_id = args.get("user", "")
+        if user_id.isascii() and user_id.isdigit() and len(user_id) <= 9:
+            user = users.browse(int(user_id)).exists()
+            return (user if user and company in user.company_ids else users), False
+        number = args.get("number", "")
+        if number:
+            return users, number if E164.fullmatch(number) else False
+        return item.transfer_user_id, item.transfer_number
 
     @webhook("/voiceml/webhook/phone/transferred/<int:session_id>")
     def transferred(self, env, company, params, session_id):
