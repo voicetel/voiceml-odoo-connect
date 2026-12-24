@@ -82,6 +82,9 @@ class TestMenus(VoiceMLHttpCase):
         self.assertEqual(dial.tag, "Dial", "press 1 dials a user")
         (dial,) = self.call(path, CallSid=sid("CA", 1), Digits="2")
         self.assertEqual(dial[0].text, "+15005550999", "press 2 dials a number")
+        self.assertEqual(
+            dial.get("action"), f"{BASE_URL}/voiceml/webhook/menu/{self.menu.id}/dialed"
+        )
         (gather, _again) = self.call(path, CallSid=sid("CA", 1), Digits="3")
         self.assertEqual(gather[0].text, "Submenu.", "press 3 opens the submenu")
         (hangup,) = self.call(path, CallSid=sid("CA", 1), Digits="9")
@@ -94,6 +97,39 @@ class TestMenus(VoiceMLHttpCase):
         )
         (hangup,) = self.call(f"/voiceml/webhook/menu/{far.id}", Digits="1")
         self.assertEqual(hangup.tag, "Hangup", "a foreign menu is not reachable")
+
+    def test_a_number_that_does_not_answer_brings_the_menu_back(self):
+        path = f"/voiceml/webhook/menu/{self.menu.id}/dialed"
+        for params in (
+            {"DialCallStatus": "no-answer"},
+            {"DialCallStatus": "busy"},
+            {"DialCallStatus": "failed"},
+            {"DialCallStatus": "completed", "DialBridged": "false"},
+        ):
+            (gather, _again) = self.call(path, CallSid=sid("CA", 1), **params)
+            self.assertEqual(gather.tag, "Gather", params)
+            self.assertTrue(
+                gather[0].text.startswith("Sorry, that number did not answer."), params
+            )
+        for params in (
+            {"DialCallStatus": "completed", "DialBridged": "true"},
+            {"DialCallStatus": "completed"},
+            {"DialCallStatus": "canceled"},
+        ):
+            (hangup,) = self.call(path, CallSid=sid("CA", 1), **params)
+            self.assertEqual(hangup.tag, "Hangup", params)
+        # another company's menu is never played
+        far = self.env["voiceml.menu"].create(
+            {
+                "name": "Far",
+                "welcome": "X",
+                "company_id": self.env["res.company"].create({"name": "Far"}).id,
+            }
+        )
+        (hangup,) = self.call(
+            f"/voiceml/webhook/menu/{far.id}/dialed", DialCallStatus="busy"
+        )
+        self.assertEqual(hangup.tag, "Hangup")
 
     def test_hash_and_star_are_digits(self):
         self.menu.option_ids = [
