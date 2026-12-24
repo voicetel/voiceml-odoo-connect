@@ -482,8 +482,8 @@ The same on both providers. On a live call (held in the call or not) or on the c
 the hold queue, the user sends the other party on to a phone number typed in the panel
 (**Transfer**) or to a colleague picked in the dial field's search or from a list
 (**Transfer to a colleague**). Odoo redirects the other party's leg with a REST call
-update to `/voiceml/webhook/phone/transfer/<id>`, and the provider asks Odoo there what
-to do. The browser leg ends.
+update to `/voiceml/webhook/phone/transfer/<id>`, whose query names the colleague or the
+number, and the provider asks Odoo there what to do. The browser leg ends.
 
 ```mermaid
 sequenceDiagram
