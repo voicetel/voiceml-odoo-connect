@@ -469,6 +469,20 @@ class TestRecords(VoiceMLCase):
             holidays[:1].with_user(self.user).write({"name": "Mine"})
 
     @mute_logger("odoo.sql_db")
+    def test_a_number_sid_is_unique_per_company(self):
+        """A number moved to another account keeps its SID at the provider."""
+        Number = self.env["voiceml.number"].with_context(voiceml_sync=True)
+        far = self.env["res.company"].create({"name": "Far"})
+        moved = Number.create(
+            {"phone": "+15005550991", "sid": self.number.sid, "company_id": far.id}
+        )
+        self.assertEqual(moved.sid, self.number.sid)
+        with self.assertRaises(IntegrityError), self.cr.savepoint():
+            Number.create(
+                {"phone": "+15005550992", "sid": self.number.sid, "company_id": far.id}
+            )
+
+    @mute_logger("odoo.sql_db")
     def test_holiday_date_unique(self):
         from datetime import date
 
