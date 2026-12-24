@@ -804,11 +804,11 @@ per message. See [Sending](sms.md#sending) and
 - **SIP:** domains, credentials, extensions, IP access lists, trunking and BYOC load and
   save from Odoo on Twilio too (see [SIP](#8-sip) and [SIP](sip.md)), and extensions are
   called from the browser phone, rung with their user and route their own calls through
-  Odoo. A desk phone's call goes through Odoo on Twilio only from a domain that admits
-  calls by credentials alone, without an IP access list. VoiceTel only: **Activation
-  Code** provisioning and **Registered** device status. Odoo calls do not go out over a
-  BYOC trunk; on Twilio enter extension, domain and password in the phone. See
-  [Out of scope by design](limitations.md#out-of-scope-by-design).
+  Odoo. A desk phone's call goes through Odoo, on both providers, only from a domain
+  that admits calls by credentials alone, without an IP access list. VoiceTel only:
+  **Activation Code** provisioning and **Registered** device status. Odoo calls do not
+  go out over a BYOC trunk; on Twilio enter extension, domain and password in the phone.
+  See [Out of scope by design](limitations.md#out-of-scope-by-design).
 - **Hold:** a hold queue moved through the API, not in-call hold: one call on hold per
   user and company (up to 15 minutes), no switching between two live calls and no **Hold
   and dial**. A browser recording ends when its call enters the hold queue. See
