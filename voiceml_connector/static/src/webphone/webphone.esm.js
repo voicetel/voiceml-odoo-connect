@@ -299,7 +299,7 @@ export class Webphone extends Component {
         useBus(this.env.bus, "voiceml:dial", ({detail}) => {
             if (this.state.elsewhere) {
                 // The tab with the phone places the call, when it can
-                detail.handled = this.dialElsewhere(detail.number, detail.leadId);
+                detail.handled = this.dialElsewhere(detail.number, detail.origin);
                 return;
             }
             if (this.state.status !== "registered" && !this.session) {
@@ -308,7 +308,7 @@ export class Webphone extends Component {
             // The click is handled only when the number can be dialed here;
             // calls from the user's phone are the Call button's own callback
             if (!this.callsFromPhone) {
-                detail.handled = this.dialFromField(detail.number, detail.leadId);
+                detail.handled = this.dialFromField(detail.number, detail.origin);
             }
         });
         this.miniRef = useRef("mini");
@@ -3086,20 +3086,20 @@ export class Webphone extends Component {
      * user's phone; otherwise the button places its own callback. That tab
      * has the last word, for its phone may be busy by the time it is asked.
      */
-    async dialElsewhere(value, leadId) {
+    async dialElsewhere(value, origin) {
         if (!this.state.away || !this.canDialForTab(this.state.away)) {
             return false;
         }
         let number = false;
         try {
-            number = await this.normalize(value);
+            number = await this.normalize(value, origin);
         } catch {
             // The callback can still place the call.
         }
         if (!number) {
             return false;
         }
-        return this.tabs.ask("dial", {number, leadId});
+        return this.tabs.ask("dial", {number, origin});
     }
 
     /** Whether a phone, here or as its tab tells it, is free for that call. */
@@ -3108,7 +3108,7 @@ export class Webphone extends Component {
     }
 
     /** Another tab's Call button: true once this phone takes the call on. */
-    dialForTab({number, leadId}) {
+    dialForTab({number, origin}) {
         const {status, practice} = this.state;
         const {phoneBusy: busy, callsFromPhone} = this;
         if (
@@ -3119,7 +3119,7 @@ export class Webphone extends Component {
         ) {
             return false;
         }
-        this.dial(number, leadId || false);
+        this.dial(number, origin || false);
         return true;
     }
 
@@ -3467,7 +3467,8 @@ export class Webphone extends Component {
 
     /** Call the number of an activity's record; a lead is the call's record. */
     callActivity(number, model, resId) {
-        return this.dial(number, model === "crm.lead" ? resId : false);
+        const origin = ["crm.lead", "res.partner"].includes(model) && resId;
+        return this.dial(number, origin ? [model, resId] : false);
     }
 
     // Inbound queues: waiting callers and agent pickup
@@ -4017,7 +4018,7 @@ export class Webphone extends Component {
     }
 
     /** The user's phone rings first, then the number: Odoo's callback. */
-    async callBack(number, leadId = false) {
+    async callBack(number, origin = false) {
         if (this.dialing) {
             return;
         }
@@ -4025,7 +4026,7 @@ export class Webphone extends Component {
         try {
             const action = await this.orm.call("voiceml.call", "action_click_to_call", [
                 String(number).trim(),
-                leadId || false,
+                origin || false,
             ]);
             this.state.entry = "";
             await this.action.doAction(action);
@@ -4132,25 +4133,26 @@ export class Webphone extends Component {
      * @param {String} value
      * @returns {Promise<String|Boolean>}
      */
-    async normalize(value) {
+    async normalize(value, origin = false) {
         if (!String(value || "").trim()) {
             return false;
         }
+        // A record's number is read in the record's country
         const dialable = await this.orm.silent.call(
             "res.users",
             "voiceml_dial_number",
-            [String(value)]
+            origin ? [String(value), origin] : [String(value)]
         );
         return typeof dialable === "string" && dialable ? dialable : false;
     }
 
-    async dialFromField(value, leadId = false) {
+    async dialFromField(value, origin = false) {
         if (this.state.conference || this.state.conferencePending) {
             return false;
         }
         let number = false;
         try {
-            number = await this.normalize(value);
+            number = await this.normalize(value, origin);
         } catch {
             // The callback can still place the call.
         }
@@ -4160,7 +4162,7 @@ export class Webphone extends Component {
         if (this.state.status !== "registered" && !this.session) {
             return false;
         }
-        this.dial(number, leadId);
+        this.dial(number, origin);
         return true;
     }
 
@@ -4191,7 +4193,7 @@ export class Webphone extends Component {
 
     async dial(
         value,
-        leadId = false,
+        origin = false,
         userId = false,
         video = false,
         extensionId = false
@@ -4237,7 +4239,7 @@ export class Webphone extends Component {
             !this.other &&
             !this.state.held
         ) {
-            await this.callBack(value, leadId);
+            await this.callBack(value, origin);
             return;
         }
         this.dialing = true;
@@ -4251,7 +4253,7 @@ export class Webphone extends Component {
                     ? [false, false, false, false, extensionId]
                     : userId
                       ? [false, false, userId, ...(video ? [true] : [])]
-                      : [String(value).trim(), leadId || false]
+                      : [String(value).trim(), origin || false]
             );
             if (!authorized) {
                 this.notification.add(_t("The browser phone is not set up."), {

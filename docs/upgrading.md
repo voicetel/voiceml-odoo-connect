@@ -517,3 +517,16 @@ No migration and nothing to do after the upgrade.
 - A phone menu's **Dial a Number** option that is busy, not answered or fails now says
   "Sorry, that number did not answer." and plays the menu again. Before, the call ended
   in silence.
+
+### Upgrading to 19.0.2.66.0
+
+No migration. The browser phone's script changes: users reload Odoo to get it.
+
+- **Call** on a lead or contact reads the number in the record's country, by browser
+  phone and by callback. Before, a number written without its country code (an import,
+  the website form) was read in the company's country: a Belgian lead's `0470 12 34 56`
+  was dialled as a French number by a company in France.
+- A call placed from a contact's form or activity is logged and noted on that contact,
+  also when other contacts share its number. Before, it went to the oldest of them.
+- Merging leads of different companies (VoiceML CRM) no longer moves a call into the
+  other company's lead: such calls are left unlinked.

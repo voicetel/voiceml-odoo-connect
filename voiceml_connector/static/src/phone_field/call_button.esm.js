@@ -5,6 +5,9 @@ import {patch} from "@web/core/utils/patch";
 import {useService} from "@web/core/utils/hooks";
 import {user} from "@web/core/user";
 
+// The records a call is placed from (voiceml.call._voiceml_origin_models)
+const ORIGIN_MODELS = ["crm.lead", "res.partner"];
+
 export class VoiceMLCallButton extends Component {
     static template = "voiceml_connector.CallButton";
     static props = ["*"];
@@ -26,7 +29,12 @@ export class VoiceMLCallButton extends Component {
             const record = this.props.record;
             const request = {
                 number,
-                leadId: record.resModel === "crm.lead" ? record.resId : false,
+                // The record called from: the number is read in its country,
+                // and a lead or contact whose number it is gets the call
+                origin:
+                    ORIGIN_MODELS.includes(record.resModel) && record.resId
+                        ? [record.resModel, record.resId]
+                        : false,
                 handled: false,
             };
             this.env.bus.trigger("voiceml:dial", request);
@@ -37,7 +45,7 @@ export class VoiceMLCallButton extends Component {
             }
             const result = await this.orm.call("voiceml.call", "action_click_to_call", [
                 number,
-                request.leadId || false,
+                request.origin || false,
             ]);
             this.action.doAction(result);
         } finally {

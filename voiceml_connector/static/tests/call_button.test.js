@@ -80,11 +80,11 @@ test("VoiceML call button fallback RPC passes the CRM lead ID", async () => {
     });
     await contains(".o_field_phone_voiceml").click();
     expect(dialed).toHaveLength(1);
-    expect(dialed[0].leadId).toBe(42);
-    expect(calls).toEqual([["+16313530000", 42]]);
+    expect(dialed[0].origin).toEqual(["crm.lead", 42]);
+    expect(calls).toEqual([["+16313530000", ["crm.lead", 42]]]);
 });
 
-test("VoiceML call button fallback RPC passes false for a non-lead record", async () => {
+test("VoiceML call button names a contact it is clicked on", async () => {
     onRpc("has_group", () => true);
     const calls = [];
     onRpc("voiceml.call", "action_click_to_call", ({args}) => {
@@ -100,6 +100,25 @@ test("VoiceML call button fallback RPC passes false for a non-lead record", asyn
         },
     });
     await contains(".o_field_phone_voiceml").click();
+    expect(calls).toEqual([["+16313530000", ["res.partner", 7]]]);
+});
+
+test("VoiceML call button names no record of another model", async () => {
+    onRpc("has_group", () => true);
+    const calls = [];
+    onRpc("voiceml.call", "action_click_to_call", ({args}) => {
+        calls.push(args);
+        return {type: "ir.actions.act_window_close"};
+    });
+    const env = await makeMockEnv();
+    await mountWithCleanup(VoiceMLCallButton, {
+        env,
+        props: {
+            name: "phone",
+            record: {data: {phone: "+16313530000"}, resModel: "res.company", resId: 1},
+        },
+    });
+    await contains(".o_field_phone_voiceml").click();
     expect(calls).toEqual([["+16313530000", false]]);
 });
 
@@ -111,9 +130,9 @@ test("VoiceML call button skips fallback RPC when the browser phone handles", as
         return {type: "ir.actions.act_window_close"};
     });
     const env = await makeMockEnv();
-    const leadIds = [];
+    const origins = [];
     env.bus.addEventListener("voiceml:dial", (ev) => {
-        leadIds.push(ev.detail.leadId);
+        origins.push(ev.detail.origin);
         ev.detail.handled = Promise.resolve(true);
     });
     await mountWithCleanup(VoiceMLCallButton, {
@@ -124,6 +143,6 @@ test("VoiceML call button skips fallback RPC when the browser phone handles", as
         },
     });
     await contains(".o_field_phone_voiceml").click();
-    expect(leadIds).toEqual([42]);
+    expect(origins).toEqual([["crm.lead", 42]]);
     expect(calls).toEqual([]);
 });

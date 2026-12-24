@@ -176,6 +176,9 @@ phoneSDKs.add("fake", async () => ({Device: FakeDevice}), {force: true});
 // The unread texts the server reports, for the tests of conversations
 const unreadTexts = {count: 0};
 
+/** The record a call is placed from, in a step: its model, or a lead's bare id. */
+const originModel = (origin) => (Array.isArray(origin) ? origin[0] : origin);
+
 function mockPhone({token = "tok", held = false, sdk = "fake", ...more} = {}) {
     created.length = 0;
     onRpc("res.users", "voiceml_phone_registration", () => {
@@ -197,12 +200,12 @@ function mockPhone({token = "tok", held = false, sdk = "fake", ...more} = {}) {
             expect.step(`ticket for colleague:${args[2]}`);
             return {ticket: TICKET, to: "Ada", colleague_id: args[2]};
         }
-        expect.step(`ticket:${args[0]}:${args[1]}`);
+        expect.step(`ticket:${args[0]}:${originModel(args[1])}`);
         return {ticket: TICKET, to: DESTINATION};
     });
     // A callback is a step of its own: a test that expects none fails on it
     onRpc("voiceml.call", "action_click_to_call", ({args}) => {
-        expect.step(`callback:${args[0]}:${args[1] || false}`);
+        expect.step(`callback:${args[0]}:${originModel(args[1] || false)}`);
         return {type: "ir.actions.act_window_close"};
     });
     onRpc("res.users", "voiceml_phone_unread", () => unreadTexts.count);
@@ -395,7 +398,7 @@ test("with a registered device the Call button dials from the browser", async ()
     phone.session.answered();
     await until(enabled(HOLD));
     expect(TRANSFER).toHaveCount(1);
-    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+    expect.verifySteps([`ticket:${DESTINATION}:res.partner`, `connect:${TICKET}`]);
 });
 
 test("without a token the Call button falls back to click-to-call", async () => {
@@ -453,7 +456,7 @@ test("a call Odoo refuses says why once, places no callback and leaves the phone
             expect.step("refused");
             throw makeServerError({message: REFUSAL});
         }
-        expect.step(`ticket:${args[0]}:${args[1]}`);
+        expect.step(`ticket:${args[0]}:${originModel(args[1])}`);
         return {ticket: TICKET, to: DESTINATION};
     });
     await mountPartner();
@@ -484,7 +487,7 @@ test("a call Odoo refuses says why once, places no callback and leaves the phone
     refused = false;
     await contains(".o_field_phone_voiceml").click();
     await waitFor(REMOTE);
-    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+    expect.verifySteps([`ticket:${DESTINATION}:res.partner`, `connect:${TICKET}`]);
 });
 
 test("a call the device cannot start from a Call button is told once, with no callback", async () => {
@@ -502,12 +505,12 @@ test("a call the device cannot start from a Call button is told once, with no ca
     expect(phone.session).toBe(null);
     await animationFrame();
     expect(".modal").toHaveCount(0);
-    expect.verifySteps([`ticket:${DESTINATION}:false`, "notify:warning"]);
+    expect.verifySteps([`ticket:${DESTINATION}:res.partner`, "notify:warning"]);
     phone.device.connect = connect;
     await contains(".o_field_phone_voiceml").click();
     await waitFor(REMOTE);
     expect(notifications.shown).toBe(1);
-    expect.verifySteps([`ticket:${DESTINATION}:false`, `connect:${TICKET}`]);
+    expect.verifySteps([`ticket:${DESTINATION}:res.partner`, `connect:${TICKET}`]);
 });
 
 test("a call error clears the call and a lost connection takes the phone offline", async () => {
@@ -2608,7 +2611,7 @@ test("call activities are filtered, called, rescheduled and marked done", async 
     expect.verifySteps([
         "reschedule:3:2026-12-30",
         "done:1:Reached:true:false",
-        `ticket:${CALLER}:7`,
+        `ticket:${CALLER}:crm.lead`,
         `connect:${TICKET}`,
     ]);
 });
@@ -2632,7 +2635,7 @@ test("calls go from the user's phone when chosen, and the choice is remembered",
     await until(() => phone.state.entry === "");
     expect(phone.session).toBe(null);
     // A Call button on a form is left to its own callback
-    const request = {number: CALLER, leadId: false, handled: false};
+    const request = {number: CALLER, origin: false, handled: false};
     phone.env.bus.trigger("voiceml:dial", request);
     expect(request.handled).toBe(false);
     // A lead's call keeps its lead
