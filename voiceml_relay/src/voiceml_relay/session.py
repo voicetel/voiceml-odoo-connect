@@ -156,6 +156,12 @@ class SessionRegistry:
             if previous.turn is not None:
                 await asyncio.gather(previous.turn, return_exceptions=True)
             session._inherit(previous)
+            # an old socket still open would go on answering the caller
+            previous.stop = True
+            try:
+                await previous.ws.close(1000)
+            except Exception:  # noqa: BLE001 - it may be gone already
+                pass
         self._sessions[key] = session
         return previous
 
@@ -308,7 +314,7 @@ class Session:
                 frame = await self.ws.recv()
                 try:
                     event = json.loads(frame)
-                except ValueError:
+                except (ValueError, RecursionError):
                     event = None
                 if not isinstance(event, dict) or not isinstance(
                     event.get("type"), str
@@ -573,7 +579,11 @@ class Session:
         max_turns = state.get("max_turns", self.max_turns)
         deadline_at = state.get("deadline_at")
         if not isinstance(history, list) or any(
-            not isinstance(message, dict) for message in history
+            not isinstance(message, dict)
+            or message.get("role") not in ("system", "user", "assistant", "tool")
+            or "content" not in message
+            or not isinstance(message["content"], (str, type(None)))
+            for message in history
         ):
             return False
         if not isinstance(transcript, list) or any(
@@ -665,9 +675,17 @@ class Session:
         deadline_at = None
         if math.isfinite(self.deadline):
             deadline_at = time.time() + max(0.0, self.deadline - time.monotonic())
+        # the latest lines that fit what Odoo keeps of a transcript: the state
+        # must stay under Odoo's limit, or every later save is refused
+        lines, size = [], 0
+        for line in reversed(self.transcript):
+            size += len(line) + 1
+            if size > TRANSCRIPT_CHARS:
+                break
+            lines.append(line)
         return {
             "history": self._settle(copy.deepcopy(self.history)),
-            "transcript": list(self.transcript),
+            "transcript": lines[::-1],
             "summary": self.summary,
             "turns": self.turns,
             "max_turns": self.max_turns,
@@ -798,14 +816,16 @@ class Session:
     async def _complete(
         self, content: str, calls: list[dict[str, Any]], spoken: str
     ) -> None:
-        if spoken:
-            await self._text(spoken, last=True)
-        self.sent = ""
+        # The reply is the last one before its last piece is sent: an interrupt
+        # while it goes out cuts this reply, not the one before.
         if content.strip():
             self._record(f"Agent: {content}")
         message: dict[str, Any] = {"role": "assistant", "content": content[:CHARS]}
         self.history.append(message)
         self.last = message
+        if spoken:
+            await self._text(spoken, last=True)
+        self.sent = ""
         if not calls:
             return
         # one call past the cap stays, to carry the news that the rest were not run
@@ -840,6 +860,8 @@ class Session:
             )
         except ValueError as exc:
             return {"error": f"invalid arguments ({exc})"}
+        except RecursionError:  # nested deeper than Python parses
+            return {"error": "invalid arguments (nested too deeply)"}
         self._record(f"Agent: used {name}")
         try:
             result = await self.odoo.call(
