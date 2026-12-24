@@ -795,3 +795,15 @@ No migration and nothing to do after the upgrade.
 - An account that already has duplicate Applications from earlier failed syncs keeps
   them; delete the extra ones at the provider (each points at
   `/voiceml/webhook/app/<id>`).
+
+### Upgrading to 20.0.2.86.0
+
+No migration and nothing to do after the upgrade.
+
+- A transfer or a join from the browser phone saved part of its changes (the call's
+  transfer details) only after the provider had moved the party. When another request
+  changed the call meanwhile, Odoo ran the transfer again and the colleague or number
+  could ring twice. Everything is now saved before the provider is asked.
+- On a queue call, a transfer or a join locks the queue entry before the browser call,
+  in the same order as the queue's webhooks; the other order could make the transfer
+  fail after the caller had already been moved.
