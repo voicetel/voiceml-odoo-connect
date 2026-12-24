@@ -4,6 +4,7 @@ from odoo import http
 from odoo.exceptions import LockError
 
 from ..models.voiceml_call import CALL_SID, STATUS_RANK
+from ..tools import client
 from ..tools.markup import E, response
 from .main import VoiceMLWebhooks, hangup, recording_callback, webhook
 
@@ -11,6 +12,28 @@ _logger = logging.getLogger(__name__)
 
 # why a party left a queue: Odoo moved it on itself, with a call update
 MOVED_ON = ("redirected", "redirected-from-bridged")
+
+
+def _waited_less(waited, seconds):
+    """Whether the queue's ``QueueTime`` (seconds, as sent) is under ``seconds``."""
+    return waited.isascii() and waited.isdigit() and int(waited) < seconds
+
+
+def _taken_back(item, params):
+    """Whether the party waiting in a queue was just resumed or picked up.
+
+    Its ticket was redeemed moments ago (still within its life), on a new
+    browser leg (a first call's leg is its parent), for the party that is
+    asking: that leg is about to take it from the queue.
+    """
+    return bool(
+        item
+        and item.state == "active"
+        and item.other_sid == params.get("CallSid")
+        and item.browser_sid
+        and item.browser_sid != item.parent_sid
+        and item._fresh()
+    )
 
 
 def browser_app_response(env, company, params):
@@ -131,8 +154,16 @@ class VoiceMLPhone(http.Controller):
                 )
                 item.logged = True
             if item.conference_id and not item.conference_invite:
-                # The host's endConferenceOnExit ends the room for everyone.
-                item.conference_id._finish()
+                conference = item.conference_id
+                host = conference.participant_ids.filtered("is_host")[:1]
+                if host.joined:
+                    # The host's endConferenceOnExit ends the room for everyone.
+                    conference._finish()
+                else:
+                    # a host leg that never joined ends nothing at the provider:
+                    # the others would stay in a room nobody ends
+                    with client.client(company) as sdk:
+                        conference._leave(sdk)
             else:
                 item._end()
                 if item.conference_id:
@@ -160,6 +191,9 @@ class VoiceMLPhone(http.Controller):
         """The hold queue's wait URL, asked again and again while the party waits."""
         item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
         waited = params.get("QueueTime", "")
+        if _taken_back(item, params):
+            # resumed: the party waits for the new browser leg, on its way
+            return response(E("Pause", length=2))
         if (
             not item
             or item.other_sid != params.get("CallSid")
@@ -167,10 +201,7 @@ class VoiceMLPhone(http.Controller):
             or (item.state == "held" and not item._holding())
             # the hold is written just before the provider is asked to make
             # it, so its first request may come before the hold is committed
-            or (
-                item.state != "held"
-                and not (waited.isascii() and waited.isdigit() and int(waited) < 30)
-            )
+            or (item.state != "held" and not _waited_less(waited, 30))
         ):
             return response(E("Leave"))
         return response(E("Say", env._("Please hold.")), E("Pause", length=20))
@@ -189,6 +220,9 @@ class VoiceMLPhone(http.Controller):
             # The word on a hold that was resumed, which can come once the call
             # is held again. The browser leg's own <Dial> action ends the row.
             return hangup(env)
+        if result == "leave" and _taken_back(item, params):
+            # taken back meanwhile: the browser leg's own <Dial> action ends it
+            return hangup(env)
         was_held = item.state == "held"
         item._end()
         if result == "leave" and was_held and item.direction == "inbound":
@@ -203,16 +237,16 @@ class VoiceMLPhone(http.Controller):
         """A parking slot's wait URL, asked again and again while the party waits."""
         item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
         waited = params.get("QueueTime", "")
+        if _taken_back(item, params):
+            # picked up: the party waits for the taker's browser leg
+            return response(E("Pause", length=2))
         if (
             not item
             or item.other_sid != params.get("CallSid")
             or item.state == "done"
             or (item.state == "parked" and not item._parking())
             # the parking is written just before the provider is asked to make it
-            or (
-                item.state != "parked"
-                and not (waited.isascii() and waited.isdigit() and int(waited) < 30)
-            )
+            or (item.state != "parked" and not _waited_less(waited, 30))
         ):
             return response(E("Leave"))
         return response(E("Say", env._("Please hold.")), E("Pause", length=20))
@@ -230,6 +264,9 @@ class VoiceMLPhone(http.Controller):
         if params.get("QueueResult") in MOVED_ON:
             return response()  # as for the hold queue: it may be parked again
         if params.get("QueueResult") == "bridged":
+            return hangup(env)
+        if params.get("QueueResult") == "leave" and _taken_back(item, params):
+            # picked up meanwhile: the taker's browser leg ends the row
             return hangup(env)
         was_parked = item.state == "parked"
         parker = item.parked_by_id

@@ -1194,6 +1194,15 @@ class TestPhoneCalls(VoiceMLHttpCase):
         )
         log = self.Call.search([("sid", "=", LEG)])
         self.assertEqual(log.user_id, taker, "the taker handles the call now")
+        # the party still waits for the taker's leg: a late wait request holds
+        # it, and its leaving the queue then does not end the taken call
+        self.assertEqual(
+            tags(self.post(wait, {"CallSid": LEG, "QueueTime": "100"})), ["Pause"]
+        )
+        self.assertEqual(
+            tags(self.post(left, {"CallSid": LEG, "QueueResult": "leave"})), ["Hangup"]
+        )
+        self.assertEqual(row.state, "active")
         self.assertIn("picked up by", partner.message_ids[0].body)
         self.assertFalse(
             any(
@@ -1284,10 +1293,14 @@ class TestPhoneCalls(VoiceMLHttpCase):
         invited_sid = sid("CA", 202)
         host_sid = sid("CA", 203)
         requests = []
+        # the provider has no such participant yet (not joined): the kick is 404
+        kick = {"missing": False}
 
         def handler(request):
             requests.append(request)
             path = request.url.path
+            if request.method == "DELETE" and kick["missing"]:
+                return json_response({"message": "not found", "code": 20404}, 404)
             if request.method == "POST" and path.endswith(f"/Calls/{LEG}.json"):
                 return json_response({"sid": LEG, "status": "in-progress"})
             if request.method == "POST" and path.endswith("/Participants.json"):
@@ -1393,8 +1406,40 @@ class TestPhoneCalls(VoiceMLHttpCase):
             state = calls.action_browser_conference_state(conference.id)
             self.assertEqual(state["id"], conference.id)
             self.assertEqual(conference.sid, conference_sid)
-            # Removing a participant uses its stable Odoo id.
+            # Removing a participant uses its stable Odoo id; one the room does
+            # not have yet is hung up, so that it cannot join unlisted
+            kick["missing"] = True
+            requests.clear()
             calls.action_browser_conference_remove(conference.id, participant.id)
+            self.assertEqual(participant.status, "completed")
+            self.assertTrue(
+                any(
+                    request.method == "POST"
+                    and request.url.path.endswith(f"/Calls/{invited_sid}.json")
+                    and form(request).get("Status") == "completed"
+                    for request in requests
+                )
+            )
+            # and should its leg join all the same, it is put out
+            kick["missing"] = False
+            requests.clear()
+            self.post(
+                f"/voiceml/webhook/phone/conference/{conference.id}",
+                {
+                    "ConferenceSid": conference_sid,
+                    "FriendlyName": conference.name,
+                    "CallSid": invited_sid,
+                    "ParticipantLabel": participant.marker,
+                    "StatusCallbackEvent": "participant-join",
+                },
+            )
+            self.assertTrue(
+                any(
+                    request.method == "DELETE" and invited_sid in request.url.path
+                    for request in requests
+                ),
+                "a removed participant that joins is kicked",
+            )
             self.assertEqual(participant.status, "completed")
             self.assertNotIn(
                 participant.id,
@@ -1792,6 +1837,52 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 for request in requests
             ),
             "a redeemed host leg which never joined is also hung up",
+        )
+
+    def test_a_host_leg_that_never_joined_ends_the_room_at_the_provider(self):
+        row = self._connected()
+        calls = self.Call.with_user(self.user)
+        with self.mock_api(
+            lambda request: json_response({"sid": LEG, "status": "in-progress"})
+        ):
+            started = calls.action_browser_conference(BROWSER)
+        conference = (
+            self.env["voiceml.phone.conference"]
+            .sudo()
+            .browse(started["conference"]["id"])
+        )
+        host_sid = sid("CA", 904)
+        self.post(
+            APP,
+            {
+                "CallSid": host_sid,
+                "From": f"client:{self.identity()}",
+                "Ticket": started["ticket"],
+            },
+        )
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            if request.method == "GET" and request.url.path.endswith(
+                "/Conferences.json"
+            ):
+                return json_response({"conferences": []})
+            return json_response({"sid": LEG, "status": "completed"})
+
+        # the host's leg fails before it joins: its <Dial> action comes
+        with self.mock_api(handler):
+            self._action(browser=host_sid, DialCallStatus="completed")
+        self.assertEqual(conference.state, "done")
+        self.assertEqual(row.state, "done")
+        self.assertTrue(
+            any(
+                request.method == "POST"
+                and request.url.path.endswith(f"/Calls/{LEG}.json")
+                and form(request).get("Status") == "completed"
+                for request in requests
+            ),
+            "the other party is not left in a room nobody ends",
         )
 
     def test_conference_refresh_ends_provider_before_local_cleanup(self):

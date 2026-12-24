@@ -579,3 +579,17 @@ No migration. Existing targets and settings are kept as they are.
 - The recorded-call analysis counts an attempt, and saves it, before it sends anything.
   A job stopped by the worker's time limit used to start over with the same calls and
   pay for their transcription again on every run.
+
+### Upgrading to 20.0.2.68.0
+
+No migration and nothing to do after the upgrade.
+
+- A conference whose host's browser leg fails before it joins is now ended at the
+  provider. Before, Odoo marked it done and the other party, and any invited numbers,
+  stayed in a silent room.
+- A participant removed before its leg joined the room is hung up, and put out should it
+  join after all. Before, it could join unlisted and listen.
+- A call picked up from parking or resumed from hold is no longer dropped when the
+  provider asks the queue's wait URL just before the new browser leg connects.
+- Two invitations at once can no longer take a conference past ten participants, and a
+  call moved to a conference is audio only.
