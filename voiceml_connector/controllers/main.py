@@ -803,7 +803,11 @@ class VoiceMLWebhooks(http.Controller):
                 call.user_id = option.user_id
             return self._dial_user(env, company, option.user_id)
         if option.phone:
-            return response(E("Dial", E("Number", option.phone)))
+            # back to the menu when nobody takes the call
+            action = company._voiceml_signed_url(
+                f"/voiceml/webhook/menu/{option.menu_id.id}/dialed"
+            )
+            return response(E("Dial", E("Number", option.phone), action=action))
         if option.submenu_id.company_id == company:
             return option.submenu_id._voiceml_document(company)
         if option.submenu_id:  # a menu of another company is never played
@@ -812,6 +816,23 @@ class VoiceMLWebhooks(http.Controller):
             return hangup(env)
         # its user was deleted: the key is not offered any more
         return option.menu_id._voiceml_document(company, invalid=True)
+
+    @webhook("/voiceml/webhook/menu/<int:menu_id>/dialed")
+    def menu_dialed(self, env, company, params, menu_id):
+        """A number a menu dialed: the menu again when it did not answer."""
+        menu = env["voiceml.menu"].search(
+            [("id", "=", menu_id), ("company_id", "=", company.id)], limit=1
+        )
+        status = params.get("DialCallStatus")
+        unanswered = status in ("no-answer", "busy", "failed") or (
+            status == "completed" and params.get("DialBridged") == "false"
+        )
+        if not menu or not unanswered:
+            # talked, or the caller hung up: nothing more to say
+            return hangup(env)
+        return menu._voiceml_document(
+            company, notice=env._("Sorry, that number did not answer.")
+        )
 
     @webhook("/voiceml/webhook/menu/<int:menu_id>/silent/<int:attempt>")
     def menu_silent(self, env, company, params, menu_id, attempt):
