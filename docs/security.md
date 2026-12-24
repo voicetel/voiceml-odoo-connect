@@ -11,7 +11,7 @@ Before: [Architecture](architecture.md). Next: [Known limitations](limitations.m
 | Provider       | `/voiceml/webhook/*`, the relay's `/ws/`                                                                                                                                         | That a request really concerns the account                                                                   | `X-Twilio-Signature` (HMAC-SHA1 with the API key)                          |
 | Caller         | Nothing directly                                                                                                                                                                 | Nothing. Speech, key presses and SMS text are data.                                                          | Not authenticated; caller ID can be forged                                 |
 | Language model | Nothing directly                                                                                                                                                                 | Nothing. Its output is validated before any effect.                                                          |                                                                            |
-| Relay          | Four methods on `voiceml.call`                                                                                                                                                   | Running tools for calls that exist                                                                           | An API key of the relay technical user                                     |
+| Relay          | Five methods on `voiceml.call`                                                                                                                                                   | Running tools for calls that exist                                                                           | An API key of the relay technical user                                     |
 | Browser phone  | The `voiceml_phone_*` methods and `voiceml_dial_number` on `res.users`, `voiceml_phone_extensions` on `voiceml.sip.credential`, the `action_browser_*` methods on `voiceml.call` | Nothing. Each call needs a single-use ticket from Odoo, and what is logged comes from the provider's events. | The Odoo session of its user; at the provider, an access token Odoo signed |
 | Odoo users     | The Odoo interface                                                                                                                                                               | What their groups allow                                                                                      | Odoo sign-in                                                               |
 
@@ -412,7 +412,7 @@ administrator can change them (and the Speech-to-Text Model).
 
 ## The relay's surface in Odoo
 
-The relay can call four methods and nothing else:
+The relay can call five methods and nothing else (verify, start, state, tool, finish):
 
 1. Each method first checks that the caller holds the VoiceML Relay group.
 2. The Call SID must match the SID pattern.
@@ -475,7 +475,8 @@ write, and each place is narrow:
   number. `update_contact` never changes a contact that has an Odoo login; for other
   contacts, enable it only where a wrong or forged caller ID cannot do harm.
 - **Admin-authored code.** Python and method apps run code an administrator wrote,
-  inside a call. Only VoiceML administrators can create apps.
+  inside a call. Only VoiceML administrators can create apps; only system administrators
+  can write a Python app's code.
 - **Outbound destinations.** Click-to-call and the browser phone dial any valid number.
   Restrict international or premium destinations in the provider's console.
 - **Recordings and the model API.** Recorded-call analysis uploads call audio and

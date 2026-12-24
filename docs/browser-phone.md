@@ -1337,12 +1337,13 @@ hold." and, when reported, position; hang-up marks abandoned. At timeout it answ
 whose timeout action was lost via a signed `/voiceml/webhook/queue/fallback/<id>` URL
 rather than only updating Odoo rows.
 
-Each waiting row shows the permitted contact name and caller number, queue position,
-elapsed wait, and, when available, an estimated remaining wait. The estimate is a
-forecast based on at least four verified pickups in the last 30 minutes, with the most
-recent within five minutes; it is rounded up to 15 seconds and never extends past the
-queue deadline. If no reliable estimate exists, the panel says "Estimate unavailable".
-Agents can pick callers out of order; the first agent to pick up gets the call.
+Each waiting row shows the permitted contact name and caller number, queue position (a
+phone for a caller already ringing an agent, who has left the provider queue), elapsed
+wait, and, when available, an estimated remaining wait. The estimate is a forecast based
+on at least four verified pickups in the last 30 minutes, with the most recent within
+five minutes; it is rounded up to 15 seconds and never extends past the queue deadline.
+If no reliable estimate exists, the panel says "Estimate unavailable". Agents can pick
+callers out of order; the first agent to pick up gets the call.
 
 Provider `CurrentSize` and Odoo's waiting entries both enforce `MaxSize` (a full queue
 does not enqueue). Full, inactive or unreachable-agent queues and provider errors take

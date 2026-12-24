@@ -65,7 +65,7 @@
                         </setting>
                         <setting
                             company_dependent="1"
-                            help="What callers hear: the built-in prompts are spoken in Spanish, French, German, Portuguese (Brazil), Italian or Dutch, by a voice of that language; in any other language they stay English. Empty: the company's own language."
+                            help="What callers hear: the built-in prompts are spoken in Spanish, French, German, Portuguese (Brazil), Italian or Dutch, by a voice of that language; in any other language they stay English, read by the account's default voice. Empty: the company's own language."
                         >
                             <field name="voiceml_spoken_language" />
                         </setting>
