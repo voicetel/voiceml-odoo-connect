@@ -623,9 +623,10 @@ that browser call, with the destination from that URL (else hangs up;
 [Security](security.md#the-browser-phone)). The destination travels in the URL because
 the provider asks for it before the transfer commits (VoiceTel even inside the REST
 request), when the row names no target yet. The row is locked meanwhile: the browser
-leg's dial action that the redirect sets off is answered `503` rather than ending the
-call under the transfer, and the transfer ends the browser leg either way. Browser leg
-ends ("The call was transferred.").
+leg's dial action that the redirect sets off waits up to five seconds for the transfer
+to be saved, then finds the browser call done; it is never answered with an error, which
+the provider would play to the user as an application error. Browser leg ends ("The call
+was transferred.").
 
 - **To a number.** `/transfer/<id>` returns
   `<Dial action="/voiceml/webhook/phone/transferred/<id>"><Number>`: outbound presents
