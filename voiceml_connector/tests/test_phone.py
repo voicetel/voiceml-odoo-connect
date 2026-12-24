@@ -2287,13 +2287,23 @@ class TestPhoneCalls(VoiceMLHttpCase):
         with self.assertRaisesRegex(UserError, "at most 10"):
             conference._check_capacity()
 
-    def test_dial_lock_contention_is_retryable(self):
-        self._connected()
-        with patch.object(
-            type(self.Phone), "try_lock_for_update", return_value=self.Phone.browse()
+    def test_a_busy_browser_call_still_answers_its_dial_action(self):
+        """A control holding the row past the wait: the leg ends, without an error.
+
+        The answer is run on the browser leg; a 503 would be played to the user
+        as the provider's application error.
+        """
+        row = self._connected()
+        with (
+            patch(
+                "odoo.addons.voiceml_connector.controllers.phone.VoiceMLPhone._wait_for_row",
+                return_value=False,
+            ),
+            self.assertLogs("odoo.addons.voiceml_connector.controllers.phone", "INFO"),
         ):
             response = self._action()
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual((response.status_code, tags(response)), (200, []))
+        self.assertEqual(row.state, "active", "left to the control that holds it")
 
     def test_ticket_redemption_checks_the_row_lock(self):
         row = self.Phone.create(
