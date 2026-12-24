@@ -826,3 +826,13 @@ No migration and nothing to do after the upgrade.
 - An agent call that had no relay secret (logged since the upgrade to 20.0.2.73.0 by a
   route that could not give it one) answered the relay with a server error instead of
   "This relay session is not for this call."
+
+### Upgrading to 20.0.2.89.0
+
+No migration and nothing to do after the upgrade.
+
+- **Route Browser Calls to Odoo** stopped with "The provider does not know this
+  resource" when the TwiML App had gone from the account (after a provider switch, say);
+  it now creates a new one. A new app whose SID Odoo cannot keep is removed at the
+  provider at once, with "The provider answered a TwiML App SID Odoo cannot use: …",
+  instead of being left behind on every press.
