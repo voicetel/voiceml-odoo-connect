@@ -28,6 +28,14 @@ MAX_SUMMARY_BYTES = 262144  # JSON response read for the call summary
 Event = tuple[str, Any]  # ("delta", text) while speaking, then ("reply", {...})
 
 
+def _loads(raw: bytes) -> Any:
+    """JSON from the model; nested deeper than Python parses is not JSON."""
+    try:
+        return json.loads(raw)
+    except RecursionError as exc:
+        raise LLMError("model sent JSON nested too deeply") from exc
+
+
 class LLMError(Exception):
     """The model endpoint failed, or answered something unreadable."""
 
@@ -234,7 +242,7 @@ class LLM:
                     raw = b"\n".join(data)
                     if raw.strip() == b"[DONE]":
                         return
-                    chunk = json.loads(raw)
+                    chunk = _loads(raw)
                     if isinstance(chunk, dict):
                         yield chunk
                 data = []
@@ -252,7 +260,7 @@ class LLM:
         if data:
             raw = b"\n".join(data)
             if raw.strip() != b"[DONE]":
-                chunk = json.loads(raw)
+                chunk = _loads(raw)
                 if isinstance(chunk, dict):
                     yield chunk
 
