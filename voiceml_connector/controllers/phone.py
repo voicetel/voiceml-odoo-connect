@@ -1,13 +1,20 @@
+import hmac
 import logging
+import re
 
 from odoo import http
 from odoo.exceptions import LockError
+from odoo.http import request
 
 from ..models.voiceml_call import CALL_SID, STATUS_RANK
+from ..models.voiceml_number import E164
 from ..tools import client
 from ..tools.markup import E, response
 from ..tools.spoken import say
 from .main import VoiceMLWebhooks, hangup, recording_callback, webhook
+
+# the mark on a transfer target (``voiceml.phone.call._transfer_token``)
+TOKEN = re.compile(r"^[0-9a-f]{64}$")
 
 _logger = logging.getLogger(__name__)
 
@@ -364,21 +371,22 @@ class VoiceMLPhone(http.Controller):
         item = env["voiceml.phone.call"].sudo()._for_session(company, session_id)
         if not item or item.other_sid != params.get("CallSid"):
             return hangup(env)
+        colleague, number = self._transfer_target(env, company, item)
         record = item._recorded()
-        if item.transfer_user_id:
+        if colleague:
             # like any call to them: phone and browser, screening, voicemail
             return VoiceMLWebhooks()._dial_user(
                 env,
                 company,
-                item.transfer_user_id,
+                colleague,
                 record=record,
                 recording="transfer_recording",
             )
-        if not item.transfer_number:
+        if not number:
             return hangup(env)
         dial = E(
             "Dial",
-            E("Number", item.transfer_number),
+            E("Number", number),
             action=company._voiceml_signed_url(
                 f"/voiceml/webhook/phone/transferred/{item.id}"
             ),
@@ -391,6 +399,31 @@ class VoiceMLPhone(http.Controller):
             else None,
         )
         return response(dial)
+
+    def _transfer_target(self, env, company, item):
+        """The colleague or the number a transfer sends the party to.
+
+        From the URL Odoo gave the provider, marked by ``t``: the provider asks
+        for it before the transfer commits, when the row still names no target.
+        A URL made before the target travelled in it falls back to the row.
+        """
+        args = request.httprequest.args
+        users = env["res.users"].sudo()
+        user_id, number = args.get("user"), args.get("number")
+        if user_id is None and number is None:
+            return item.transfer_user_id, item.transfer_number
+        target = f"user={user_id}" if user_id is not None else f"number={number}"
+        expected = item._transfer_token(target)
+        token = args.get("t", "")
+        if not (
+            expected and TOKEN.fullmatch(token) and hmac.compare_digest(expected, token)
+        ):
+            return users, False
+        if user_id is not None:
+            user = users.browse(int(user_id)).exists()  # digits: Odoo marked it
+            return (user if user and company in user.company_ids else users), False
+        number = f"+{number}"
+        return users, number if E164.fullmatch(number) else False
 
     @webhook("/voiceml/webhook/phone/transferred/<int:session_id>")
     def transferred(self, env, company, params, session_id):
