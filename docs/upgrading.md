@@ -833,3 +833,13 @@ No migration script; the upgrade replaces a database constraint by itself.
   it moves between accounts, so the new owner's **Sync Account** failed with "This
   number is already synced." until the old owner synced. It is now unique within a
   company.
+
+### Upgrading to 19.0.2.93.0
+
+No migration script.
+
+- Since 19.0.2.74.0 the webhook works in the company's spoken language, and the notes
+  and notices it wrote followed it: a user whose language is Spanish got the missed-call
+  and voicemail notices in the company's French. The call summary on a contact, the
+  missed-call notice and the voicemail notice are now in the language of the contact or
+  user they are for. A language deactivated since it was chosen falls back to English.

@@ -1,3 +1,4 @@
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from odoo import Command
@@ -226,3 +227,38 @@ class TestSpokenLanguage(VoiceMLHttpCase):
         self.company.voiceml_spoken_language = False
         spoken = self.company.with_env(user_env)._voiceml_spoken()
         self.assertEqual(spoken._(hold), hold)
+
+    def test_notices_follow_the_recipient_not_the_spoken_language(self):
+        """Callers hear the company's language; a user reads their own."""
+        self.company.voiceml_spoken_language = "fr_FR"
+        self.user.lang = "es_MX"
+        webhook = self.company._voiceml_spoken(
+            self.company._voiceml_technical_env("user_voiceml_webhook")
+        )
+        call = (
+            webhook["voiceml.call"]
+            .sudo()
+            .create(
+                {
+                    "sid": sid("CA", 70),
+                    "company_id": self.company.id,
+                    "direction": "inbound",
+                    "user_id": self.user.id,
+                }
+            )
+        )
+        self.assertEqual(call.env.lang, "fr_FR")
+        thread = type(self.env["mail.thread"])
+        original = thread.message_notify
+        seen = []
+
+        def spy(record, **kwargs):
+            seen.append(record.env.lang)
+            return original(record, **kwargs)
+
+        with patch.object(thread, "message_notify", spy):
+            call._voiceml_notify_missed(self.user)
+        self.assertEqual(seen, ["es_MX"])
+        # a language no longer active falls back to English instead of failing
+        self.assertEqual(call._voiceml_lang_env("de_DE").lang, "en_US")
+        self.assertEqual(call._voiceml_lang_env(False).lang, "en_US")
