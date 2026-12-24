@@ -7,12 +7,12 @@ other party's leg with the REST API for hold and transfer. No SIP credential
 and no call data ever reach the browser.
 """
 
+import hmac
 import json
 import logging
 import re
 import secrets
 from datetime import timedelta
-from urllib.parse import quote
 
 import voiceml
 from psycopg2.errors import UniqueViolation
@@ -809,6 +809,19 @@ class VoiceMLPhoneCall(models.Model):
         self.ensure_one()
         sdk.calls.update(self.other_sid, body)
 
+    def _transfer_token(self, target):
+        """Odoo's own mark on a transfer target of this row (``user=…``/``number=…``).
+
+        The provider signs whatever URL it fetches; this binds the target to
+        the transfer Odoo made, whatever other documents the call runs.
+        """
+        self.ensure_one()
+        key = self.company_id.sudo().voiceml_api_key
+        if not key:
+            return ""
+        payload = f"transfer:{self.company_id.id}:{self.id}:{target}"
+        return hmac.new(key.encode(), payload.encode(), "sha256").hexdigest()
+
     def _lock_for_control(self):
         """Hold these rows until the control commits.
 
@@ -870,11 +883,17 @@ class VoiceMLPhoneCall(models.Model):
         when nobody answers, and keeps recording a call that was recorded.
         """
         self.ensure_one()
-        # The target travels in the signed URL: the provider fetches it before
-        # this transaction commits, when the row still names no target.
-        target = f"user={colleague.id}" if colleague else f"number={quote(destination)}"
-        url = self.company_id._voiceml_signed_url(
-            f"/voiceml/webhook/phone/transfer/{self.id}", target
+        # The target travels in the URL: the provider fetches it before this
+        # transaction commits, when the row still names no target. Digits only,
+        # so no provider has to agree with Odoo on how to encode a "+".
+        target = (
+            f"user={colleague.id}"
+            if colleague
+            else f"number={(destination or '').removeprefix('+')}"
+        )
+        token = self._transfer_token(target)
+        url = token and self.company_id._voiceml_signed_url(
+            f"/voiceml/webhook/phone/transfer/{self.id}", f"{target}&t={token}"
         )
         if not url:
             raise UserError(self.env._("Odoo's base URL must use https."))

@@ -821,9 +821,32 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 return_value=self.Phone.browse(),
             ),
         ):
-            with self.assertRaisesRegex(UserError, "busy"):
+            with self.assertRaises(UserError) as refused:
                 calls.action_browser_transfer(OTHER_NUMBER, BROWSER)
+        self.assertEqual(
+            str(refused.exception), "Your calls are busy. Try again in a moment."
+        )
         self.assertFalse(updates)
+
+    def test_a_transfer_target_is_an_internal_user_of_the_company(self):
+        """Even a target Odoo marked rings nobody who could not take the call."""
+        row = self._connected()
+        transfer = f"/voiceml/webhook/phone/transfer/{row.id}"
+        far = self.env["res.company"].create({"name": "Far"})
+        portal = new_test_user(
+            self.env, "vml_transfer_portal", groups="base.group_portal"
+        )
+        stranger = self._colleague(
+            "vml_transfer_far", company_id=far.id, company_ids=[(6, 0, far.ids)]
+        )
+        archived = self._colleague("vml_transfer_archived")
+        archived.active = False
+        for user in (portal, stranger, archived):
+            target = f"user={user.id}"
+            query = f"{target}&t={row._transfer_token(target)}"
+            answer = tags(self.post(transfer, {"CallSid": LEG}, query=query))
+            self.assertNotIn("Dial", answer, user.login)
+            self.assertIn("Hangup", answer, user.login)
 
     def test_transfer_a_live_or_held_call(self):
         row = self._connected()
@@ -834,7 +857,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
         ((leg, body),) = updates
         self.assertEqual(leg, LEG)
         transfer = f"/voiceml/webhook/phone/transfer/{row.id}"
-        target = "number=%2B12165280911"
+        target = f"number=12165280911&t={row._transfer_token('number=12165280911')}"
         self.assertEqual(
             body, {"Url": f"{BASE_URL}{transfer}?{target}", "Method": "POST"}
         )
@@ -850,11 +873,18 @@ class TestPhoneCalls(VoiceMLHttpCase):
             (dial.tag, dial.get("callerId"), dial[0].tag, dial[0].text),
             ("Dial", CALLER, "Number", OTHER_NUMBER),
         )
-        self.assertEqual(
-            tags(self.post(transfer, {"CallSid": LEG}, query="number=abc")),
-            ["Hangup"],
-            "a target that is not a number",
-        )
+        for forged in (
+            "number=12165280912&" + target.split("&")[1],  # another number
+            "number=12165280911",  # no mark
+            "number=12165280911&t=" + "0" * 64,
+            "number=12165280911&t=%C3%A9",
+            "user=abc",  # a malformed target is not the row's
+        ):
+            self.assertEqual(
+                tags(self.post(transfer, {"CallSid": LEG}, query=forged)),
+                ["Hangup"],
+                forged,
+            )
         row.write(
             dict(zip(("transfer_user_id", "transfer_number"), stored, strict=False))
         )
@@ -2549,7 +2579,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
             calls.action_browser_transfer(DESTINATION, child)
         row = self.Phone.search([("browser_sid", "=", child)])
         transfer = f"/voiceml/webhook/phone/transfer/{row.id}"
-        target = "number=%2B16313530000"
+        target = f"number=16313530000&t={row._transfer_token('number=16313530000')}"
         self.assertEqual(updates[0][1]["Url"], f"{BASE_URL}{transfer}?{target}")
         (dial,) = ET.fromstring(
             self.post(transfer, {"CallSid": parent}, query=target).text
@@ -2760,6 +2790,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
         ((moved, body),) = updates
         self.assertEqual(moved, parent)
         target = f"user={colleague.id}"
+        target += f"&t={row._transfer_token(target)}"
         self.assertEqual(
             body["Url"], f"{BASE_URL}/voiceml/webhook/phone/transfer/{row.id}?{target}"
         )

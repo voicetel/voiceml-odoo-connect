@@ -1,4 +1,6 @@
+import hmac
 import logging
+import re
 
 from odoo import http
 from odoo.exceptions import LockError
@@ -10,6 +12,9 @@ from ..tools import client
 from ..tools.markup import E, response
 from ..tools.spoken import say
 from .main import VoiceMLWebhooks, hangup, recording_callback, webhook
+
+# the mark on a transfer target (``voiceml.phone.call._transfer_token``)
+TOKEN = re.compile(r"^[0-9a-f]{64}$")
 
 _logger = logging.getLogger(__name__)
 
@@ -398,20 +403,27 @@ class VoiceMLPhone(http.Controller):
     def _transfer_target(self, env, company, item):
         """The colleague or the number a transfer sends the party to.
 
-        From the signed URL: the provider asks for it before the transfer
-        commits, when the row still names no target. A URL made before the
-        target travelled in it falls back to the row.
+        From the URL Odoo gave the provider, marked by ``t``: the provider asks
+        for it before the transfer commits, when the row still names no target.
+        A URL made before the target travelled in it falls back to the row.
         """
         args = request.httprequest.args
         users = env["res.users"].sudo()
-        user_id = args.get("user", "")
-        if user_id.isascii() and user_id.isdigit() and len(user_id) <= 9:
-            user = users.browse(int(user_id)).exists()
+        user_id, number = args.get("user"), args.get("number")
+        if user_id is None and number is None:
+            return item.transfer_user_id, item.transfer_number
+        target = f"user={user_id}" if user_id is not None else f"number={number}"
+        expected = item._transfer_token(target)
+        token = args.get("t", "")
+        if not (
+            expected and TOKEN.fullmatch(token) and hmac.compare_digest(expected, token)
+        ):
+            return users, False
+        if user_id is not None:
+            user = users.browse(int(user_id)).exists()  # digits: Odoo marked it
             return (user if user and company in user.company_ids else users), False
-        number = args.get("number", "")
-        if number:
-            return users, number if E164.fullmatch(number) else False
-        return item.transfer_user_id, item.transfer_number
+        number = f"+{number}"
+        return users, number if E164.fullmatch(number) else False
 
     @webhook("/voiceml/webhook/phone/transferred/<int:session_id>")
     def transferred(self, env, company, params, session_id):
