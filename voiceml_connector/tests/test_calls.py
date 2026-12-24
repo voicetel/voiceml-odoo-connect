@@ -452,6 +452,26 @@ class TestCalls(VoiceMLCase):
                     self.Call._cron_reconcile_status()
             self.assertEqual(len(requests), 2, "the two still unfinished")
 
+    def test_reconcile_stops_at_an_unreachable_provider(self):
+        """One call asked, not every one waiting out its timeout."""
+        from datetime import timedelta
+
+        self._call(11, status="ringing")
+        self._call(12, status="ringing")
+        asked = []
+
+        def unreachable(request):
+            asked.append(request.url.path.rsplit("/", 1)[-1])
+            raise httpx.ConnectError("unreachable", request=request)
+
+        with (
+            patch(f"{CALL}.STALE_CALL", timedelta(minutes=-1)),
+            self.mock_api(unreachable),
+            self.assertLogs(CALL, "WARNING"),
+        ):
+            self.Call._cron_reconcile_status()
+        self.assertEqual(set(asked), {f"{sid('CA', 11)}.json"})
+
     def test_fetch_prices(self):
         now = fields.Datetime.now()
         priced, pending, old = (
