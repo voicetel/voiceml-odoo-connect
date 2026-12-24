@@ -824,3 +824,12 @@ No migration and nothing to do after the upgrade.
 - Changing **Voice Provider** without entering the new account's SID or key is refused:
   the old provider's credentials would have been sent to the new provider's host by the
   next request.
+
+### Upgrading to 19.0.2.92.0
+
+No migration script; the upgrade replaces a database constraint by itself.
+
+- A number's SID was unique across all companies. A provider keeps a number's SID when
+  it moves between accounts, so the new owner's **Sync Account** failed with "This
+  number is already synced." until the old owner synced. It is now unique within a
+  company.

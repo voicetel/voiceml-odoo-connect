@@ -117,7 +117,11 @@ class VoiceMLNumber(models.Model):
         default=lambda self: default_ring_greeting(self.env.company._voiceml_spoken()),
     )
 
-    _sid_uniq = models.Constraint("UNIQUE (sid)", "This number is already synced.")
+    # per company, as for the SIP resources: a provider keeps a number's SID when
+    # it moves between accounts, and each company's sync only sees its own
+    _sid_uniq = models.Constraint(
+        "UNIQUE (company_id, sid)", "This number is already synced."
+    )
 
     @api.constrains("call_record", "target_model_id")
     def _check_call_target(self):
