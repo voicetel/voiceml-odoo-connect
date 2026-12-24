@@ -1613,10 +1613,22 @@ class TestPhoneCalls(VoiceMLHttpCase):
             {"StatusCallbackEvent": "participant-leave", "CallStatus": "ringing"},
             {"CallStatus": "completed"},
         ):
-            with self.subTest(callback=event):
+            # a departed guest who "joins" again is put out of the room; here
+            # the provider answers that the leg is already gone
+            answer = self.mock_api(
+                lambda request: json_response(
+                    {"code": 20404, "message": "not found"}, 404
+                )
+            )
+            with self.subTest(callback=event), answer as sent:
                 self.post(callback, {**common, **event})
                 self.assertEqual(participant.status, "completed")
                 self.assertEqual(invite.state, "done")
+                if event == {"StatusCallbackEvent": "participant-join"}:
+                    self.assertTrue(sent, "the stale join is undone at the provider")
+                    self.assertTrue(
+                        all(guest_sid in str(request.url) for request in sent)
+                    )
         self.assertNotIn(
             participant.id, [item["id"] for item in conference._data()["participants"]]
         )

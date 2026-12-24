@@ -19,6 +19,26 @@ API_KEY = "test-api-key"
 BASE_URL = "https://odoo.example.com"
 
 
+# requests that reached the provider's stand-in outside ``mock_api``
+UNMOCKED = []
+
+
+class Offline(httpx.BaseTransport):
+    """The provider as the suites see it outside ``mock_api``: unreachable.
+
+    A test that reaches it would otherwise send a request to the provider's
+    real API, and depend on the network answering or failing fast. Each such
+    request is refused at once and fails the test (``VoiceMLSetup``).
+    """
+
+    def handle_request(self, request):
+        UNMOCKED.append(f"{request.method} {request.url}")
+        raise httpx.ConnectError("no provider in the tests", request=request)
+
+
+OFFLINE = httpx.Client(transport=Offline())
+
+
 class VoiceMLSetup:
     @classmethod
     def _voiceml_setup(cls):
@@ -32,6 +52,16 @@ class VoiceMLSetup:
         )
         cls.env["ir.config_parameter"].sudo().set_param("web.base.url", BASE_URL)
         cls.env.flush_all()
+        cls.startClassPatcher(patch.object(client, "HTTP_CLIENT", OFFLINE))
+
+    def setUp(self):
+        super().setUp()
+        # also catches a class's setup: the first test reports it
+        self.addCleanup(self._voiceml_nothing_unmocked)
+
+    def _voiceml_nothing_unmocked(self):
+        sent, UNMOCKED[:] = list(UNMOCKED), []
+        self.assertFalse(sent, "requests to the provider outside mock_api")
 
     @contextmanager
     def mock_api(self, handler):
