@@ -150,18 +150,31 @@ class SessionRegistry:
             return None
         key = (session.company_id, session.call_sid, provider_session)
         previous = self._sessions.get(key)
-        if reconnect and previous is not None and not previous.superseded:
-            previous.superseded = True
-            previous._cancel_turn()
-            if previous.turn is not None:
-                await asyncio.gather(previous.turn, return_exceptions=True)
-            session._inherit(previous)
-            # an old socket still open would go on answering the caller
-            previous.stop = True
-            try:
-                await previous.ws.close(1000)
-            except Exception:  # noqa: BLE001 - it may be gone already
-                pass
+        if reconnect and previous is not None:
+            if session.reconnect_attempt < previous.reconnect_attempt:
+                # A later start answer can arrive after a newer reconnect. Keep
+                # the newer session current instead of superseding it with an
+                # older response; Odoo still decides which socket holds the call.
+                session.superseded = True
+                session.stop = True
+                session._cancel_turn()
+                try:
+                    await session.ws.close(1000)
+                except Exception:  # noqa: BLE001 - it may be gone already
+                    pass
+                return previous
+            if not previous.superseded:
+                previous.superseded = True
+                previous._cancel_turn()
+                if previous.turn is not None:
+                    await asyncio.gather(previous.turn, return_exceptions=True)
+                session._inherit(previous)
+                # an old socket still open would go on answering the caller
+                previous.stop = True
+                try:
+                    await previous.ws.close(1000)
+                except Exception:  # noqa: BLE001 - it may be gone already
+                    pass
         self._sessions[key] = session
         return previous
 
@@ -694,12 +707,7 @@ class Session:
 
     async def _save_state(self) -> None:
         """Checkpoint without making a provider outage stall the call."""
-        if (
-            not self.call_sid
-            or not self.provider_session_id
-            or not self.leased
-            or self.superseded
-        ):
+        if not self.call_sid or not self.provider_session_id or not self.leased:
             return
         try:
             await asyncio.wait_for(
@@ -938,12 +946,10 @@ class Session:
             self.turn.cancel()
 
     async def finish(self) -> None:
-        """Deliver one result, unless a reconnect has taken over this socket."""
+        """Offer this socket's result; Odoo refuses a socket that lost the lease."""
         if not self.call_sid:
             return
         try:
-            if self.superseded:
-                return
             summary = self.summary if self.connection_type == "reconnect" else ""
             if self.llm and self.turns:
                 self.history = self._settle(self.history)
@@ -956,8 +962,6 @@ class Session:
                 except asyncio.TimeoutError:
                     self.log("summary_timeout", logging.WARNING)
             self.summary = summary
-            if self.superseded:
-                return
             if self.setup_complete and self.outcome == "disconnected":
                 # only a dropped socket may come back for it; an ended call is gone
                 await self._save_state()
