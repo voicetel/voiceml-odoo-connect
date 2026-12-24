@@ -5,9 +5,10 @@ from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
 from psycopg2 import IntegrityError
+from psycopg2.errors import UniqueViolation
 
 from odoo import Command, fields
-from odoo.exceptions import LockError, UserError, ValidationError
+from odoo.exceptions import ConcurrencyError, LockError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 from odoo.tools import mute_logger
 
@@ -1191,6 +1192,32 @@ class TestWebhooks(VoiceMLHttpCase):
         )
         self.assertEqual(raced, call)
         self.assertEqual(Call.search_count([("sid", "=", sid("CA", 1))]), 1)
+
+    def test_a_call_logged_by_a_concurrent_request_runs_the_request_again(self):
+        """The SID is taken, by a row this transaction cannot see yet.
+
+        A concurrent request logged it and committed after this transaction
+        began (REPEATABLE READ): only a fresh transaction sees it, so a webhook
+        that has asked nothing of the provider yet runs again.
+        """
+        Call = self.env["voiceml.call"]
+
+        def taken_elsewhere(self, vals_list):
+            raise UniqueViolation()
+
+        with patch.object(type(Call), "create", taken_elsewhere):
+            with self.assertRaises(ConcurrencyError):
+                Call._voiceml_log(
+                    self.company, sid("CA", 7), "inbound", CALLER, LINE, retry=True
+                )
+            # elsewhere, nothing is dropped silently
+            with self.assertLogs(
+                "odoo.addons.voiceml_connector.models.voiceml_call", "WARNING"
+            ):
+                logged = Call._voiceml_log(
+                    self.company, sid("CA", 7), "inbound", CALLER, LINE
+                )
+        self.assertFalse(logged)
 
     def test_strict_numbers_in_requests(self):
         """Digits of other scripts pass str.isdigit; they are not numbers."""

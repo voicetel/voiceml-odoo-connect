@@ -260,12 +260,14 @@ class VoiceMLAgent(models.Model):
 
     def _voiceml_connect(self, params):
         self.ensure_one()
+        # retry: called first by the number webhook, before any provider request
         call = self.env["voiceml.call"]._voiceml_log(
             self.company_id,
             params.get("CallSid"),
             "inbound",
             params.get("From"),
             params.get("To"),
+            retry=True,
             agent_id=self.id,
         )
         if not call or not self.active or not self.company_id.sudo().voiceml_relay_url:

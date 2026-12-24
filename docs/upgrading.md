@@ -652,3 +652,12 @@ No migration and nothing to do after the upgrade.
   hanging up.
 - A menu's or number's default text stored in one spoken language is spoken in the
   current one when the company's language changes.
+
+### Upgrading to 19.0.2.76.0
+
+No migration and nothing to do after the upgrade.
+
+- A call's status could be lost when its status callback raced the request that logged
+  the call (for example a caller hanging up while Odoo put them in a queue): the call
+  then stayed in progress, with no end or duration. The number, SIP and status webhooks
+  now run again in a fresh transaction when that happens.
