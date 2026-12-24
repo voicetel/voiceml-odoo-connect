@@ -165,18 +165,46 @@ def _transport(sdk):
     return transport
 
 
-def _open(sdk, url):
-    """Open a streaming GET with the SDK's authentication and headers."""
+def _media_host(company, url):
+    """Whether ``url`` is on a host the provider's media redirect to.
+
+    Twilio answers a media resource with a redirect to its CDN. Such a host is
+    fetched once, over https and without the account's credentials.
+    """
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return False
+    hosts = profile.get(company.env, company.sudo().voiceml_provider)["media_hosts"]
+    return bool(
+        parts.scheme == "https"
+        and parts.hostname
+        and parts.hostname.lower().rstrip(".") in hosts
+        and port in (None, 443)
+        and not parts.username
+        and not parts.password
+    )
+
+
+def _open(sdk, url, authenticated=True):
+    """Open a streaming GET with the SDK's headers, and its credentials only
+    when ``authenticated``."""
     transport = _transport(sdk)
     http = transport._http
-    request = http.build_request(
-        "GET", url, headers=transport._headers("*/*", json_body=False)
-    )
+    headers = transport._headers("*/*", json_body=False)
+    if not authenticated:
+        headers = {
+            key: value
+            for key, value in headers.items()
+            if key.lower() != "authorization"
+        }
+    request = http.build_request("GET", url, headers=headers)
     try:
         return http.send(
             request,
             stream=True,
-            auth=transport._auth(True),
+            auth=transport._auth(True) if authenticated else None,
             follow_redirects=False,
         )
     except httpx.TransportError as exc:
@@ -188,20 +216,25 @@ def _download(sdk, company, url, message_sid, sid, remaining):
     if remaining <= 0:
         return None
     current = url
+    on_cdn = False
     for _ in range(6):
-        response = _open(sdk, current)
+        response = _open(sdk, current, authenticated=not on_cdn)
         try:
             status = response.status_code
             if status in (301, 302, 303, 307, 308):
                 location = response.headers.get("location", "")
-                if not location:
-                    return None
+                if not location or on_cdn:
+                    return None  # the media host does not redirect again
                 current = urljoin(current, location)
-                # Never follow a cross-host or path-changing redirect. The
-                # new target is validated before any request is made to it.
-                if _media_sid(company, current, message_sid) != sid:
-                    return None
-                continue
+                # Never follow a cross-host or path-changing redirect, except to
+                # the provider's media host. The new target is validated before
+                # any request is made to it.
+                if _media_sid(company, current, message_sid) == sid:
+                    continue
+                if _media_host(company, current):
+                    on_cdn = True
+                    continue
+                return None
             if not 200 <= status < 300:
                 raise voiceml.ApiError(f"HTTP {status}", status_code=status)
             length = response.headers.get("content-length", "")
