@@ -1,10 +1,10 @@
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import LockError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
@@ -692,6 +692,67 @@ class TestWebhooks(VoiceMLHttpCase):
             Command.set([empty.id])
         ]
         self.assertEqual([e.tag for e in self.inbound(2)], ["Say", "Record"])
+
+    def test_ring_group_voicemail_reaches_members_who_were_not_rung(self):
+        later = fields.Datetime.now() + timedelta(hours=1)
+        away = new_test_user(
+            self.env,
+            "vml_ring_away",
+            groups="base.group_user,voiceml_connector.group_voiceml_user",
+            voiceml_phone="+15005550202",
+        )
+        away.voiceml_dnd_until = later
+        self.number.with_context(voiceml_sync=True).write(
+            {"user_id": False, "ring_user_ids": [Command.set([self.user.id, away.id])]}
+        )
+        (dial,) = self.inbound()
+        self.assertEqual([leg.text for leg in dial], ["+15005550200"], "DND not rung")
+        call = self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))])
+        self.assertEqual(call.ring_user_ids, self.user | away)
+        self.assertEqual(self.env["voiceml.call"].with_user(away).search([]), call)
+        # everyone in Do Not Disturb: the group greeting, and every member is told
+        self.user.voiceml_dnd_until = later
+        self.assertEqual([e.tag for e in self.inbound(2)], ["Say", "Record"])
+        self.post(
+            "/voiceml/webhook/voicemail",
+            {
+                "CallSid": sid("CA", 2),
+                "RecordingSid": sid("RE", 8),
+                "RecordingStatus": "completed",
+            },
+        )
+        notice = self.env["mail.message"].search([("subject", "=", "New voicemail")])
+        self.assertEqual(
+            set(notice.partner_ids.ids),
+            set((self.user.partner_id | away.partner_id).ids),
+        )
+
+    def test_a_full_ring_group_stays_within_ten_dial_legs(self):
+        self.company.write(
+            {
+                "voiceml_phone_enabled": True,
+                "voiceml_signing_key_sid": "SK" + "2" * 32,
+                "voiceml_signing_key_secret": "test-signing-secret",
+                "voiceml_phone_app_sid": "AP" + "3" * 32,
+            }
+        )
+        members = self.env["res.users"]
+        for index in range(10):
+            member = new_test_user(
+                self.env,
+                f"vml_ring_full_{index}",
+                groups="base.group_user,voiceml_connector.group_voiceml_user",
+                voiceml_phone=f"+150055503{index:02d}",
+            )
+            member.voiceml_ring_browser = True
+            members |= member
+        self.number.with_context(voiceml_sync=True).write(
+            {"user_id": False, "ring_user_ids": [Command.set(members.ids)]}
+        )
+        (dial,) = self.inbound()
+        # both providers refuse an eleventh noun: one leg for each member
+        self.assertEqual(len(dial), 10)
+        self.assertEqual({leg.tag for leg in dial}, {"Client"})
 
     def test_missed_call_notification(self):
         self.inbound()  # log the call, so the missed notice names the caller
