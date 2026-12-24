@@ -14,7 +14,7 @@ VoiceML/TwiML connector
     :target: https://odoo-community.org/page/development-status
     :alt: Beta
 .. |badge2| image:: https://img.shields.io/badge/github-voicetel%2Fvoiceml--odoo--connect-lightgray.png?logo=github
-    :target: https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/voiceml_connector
+    :target: https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector
     :alt: voicetel/voiceml-odoo-connect
 
 |badge1| |badge2|
@@ -117,7 +117,7 @@ Bug Tracker
 Bugs are tracked on `GitHub Issues <https://github.com/voicetel/voiceml-odoo-connect/issues>`_.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
-`feedback <https://github.com/voicetel/voiceml-odoo-connect/issues/new?body=module:%20voiceml_connector%0Aversion:%2019.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
+`feedback <https://github.com/voicetel/voiceml-odoo-connect/issues/new?body=module:%20voiceml_connector%0Aversion:%2020.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
 
 Do not contact contributors directly about support or help with technical issues.
 
@@ -132,6 +132,6 @@ Authors
 Maintainers
 -----------
 
-This module is part of the `voicetel/voiceml-odoo-connect <https://github.com/voicetel/voiceml-odoo-connect/tree/19.0/voiceml_connector>`_ project on GitHub.
+This module is part of the `voicetel/voiceml-odoo-connect <https://github.com/voicetel/voiceml-odoo-connect/tree/20.0/voiceml_connector>`_ project on GitHub.
 
 You are welcome to contribute.
