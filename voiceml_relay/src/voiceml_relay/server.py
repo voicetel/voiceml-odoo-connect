@@ -51,6 +51,8 @@ from .odoo import Odoo, OdooError
 from .session import Session, SessionRegistry
 
 PATH = re.compile(r"^/ws/([1-9][0-9]{0,8})$")
+# Odoo's per-call secret for the call's handshake, the one query a path may have
+QUERY = re.compile(r"^t=([0-9a-f]{64})$")
 SIGNATURE = re.compile(r"^[A-Za-z0-9+/]{27}=$")  # Base64 of an HMAC-SHA1
 IPV6_CHARS = re.compile(r"[0-9A-Fa-f:.]+")
 HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9_-]{0,61}[a-z0-9])?", re.IGNORECASE)
@@ -62,9 +64,18 @@ MAX_VERIFY_SECONDS = 20.0
 
 
 def company_of(path: str) -> int | None:
-    """The company id of ``/ws/<id>``, or None for any other path."""
-    found = PATH.fullmatch(path.split("?", 1)[0])
-    return int(found[1]) if found else None
+    """The company id of ``/ws/<id>`` or ``/ws/<id>?t=<binding>``, else None."""
+    bare, _, query = path.partition("?")
+    found = PATH.fullmatch(bare)
+    if not found or (query and not QUERY.fullmatch(query)) or path.endswith("?"):
+        return None
+    return int(found[1])
+
+
+def binding_of(path: str) -> str:
+    """The call's secret in a ``/ws/<id>?t=<binding>`` path, or ``""``."""
+    found = QUERY.fullmatch(path.partition("?")[2])
+    return found[1] if found else ""
 
 
 def _is_port(port: str) -> bool:
@@ -263,6 +274,7 @@ class Relay:
             company_id,
             self.llm_transport,
             registry=self.sessions,
+            binding=binding_of(request.path) if request else "",
         )
         try:
             try:

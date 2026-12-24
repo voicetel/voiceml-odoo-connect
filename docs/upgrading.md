@@ -635,3 +635,20 @@ No migration and nothing to do after the upgrade. Existing numbers keep their ti
   early hours; users who see a call can play its audio and read its transcript; and on
   VoiceTel any device authenticated on a domain can call through Odoo as any extension
   of it.
+
+### Upgrading to 20.0.2.73.0
+
+No migration. **Upgrade the relay first, then Odoo.**
+
+- Each agent call's relay URL now carries a secret of that call (`?t=…`). The relay
+  passes it back to Odoo when a session starts, and Odoo refuses a session whose secret
+  is not the call's. Before, one captured handshake signature was valid for every call
+  of the company.
+- **Order:** the new relay works with an older Odoo, which sends no secret. An older
+  relay with the new Odoo cannot start agent calls: it accepts the handshake but does
+  not pass the secret back, so Odoo refuses the session. Deploy the relay from this
+  release first, then upgrade the module. Agent calls logged before the upgrade have no
+  secret and still start (the migration records the moment); any call logged after it
+  must carry its own.
+- The secret is in the relay URL's query: do not log query strings at the TLS proxy in
+  front of the relay.

@@ -215,8 +215,11 @@ class VoiceMLAgent(models.Model):
         )
         return (text, link) if link and text and "name" in fields_map else None
 
-    def _voiceml_twiml(self):
-        """The <Connect> document: call data is resolved through Odoo, never markup."""
+    def _voiceml_twiml(self, binding=None):
+        """The <Connect> document: call data is resolved through Odoo, never markup.
+
+        ``binding`` is the call's relay secret, sent in the relay URL.
+        """
         self.ensure_one()
         # the relay URL and provider are not secrets; the webhook user may not
         # read res.company, so they are read here explicitly
@@ -225,7 +228,8 @@ class VoiceMLAgent(models.Model):
             raise UserError(self.env._("Set the company's public relay URL first."))
         current = profile.get(self.env, company.voiceml_provider)
         attrs = {
-            "url": f"{company.voiceml_relay_url.rstrip('/')}/ws/{company.id}",
+            "url": f"{company.voiceml_relay_url.rstrip('/')}/ws/{company.id}"
+            + (f"?t={binding}" if binding else ""),
             "language": self.language,
             "voice": self.voice or None,
             "welcomeGreeting": self.welcome_greeting,
@@ -268,7 +272,11 @@ class VoiceMLAgent(models.Model):
                 E("Say", self.env._("Sorry, this call cannot be connected.")),
                 E("Hangup"),
             )
-        return self._voiceml_twiml()
+        binding = call.sudo().relay_binding
+        if not binding:
+            binding = call._voiceml_relay_new_binding()
+            call.sudo().relay_binding = binding
+        return self._voiceml_twiml(binding)
 
     def _voiceml_start_recording(self, call):
         """Reserve recording under the call lock, then ask after commit.
