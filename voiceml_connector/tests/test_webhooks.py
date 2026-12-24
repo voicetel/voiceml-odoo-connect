@@ -877,6 +877,15 @@ class TestWebhooks(VoiceMLHttpCase):
         self.call(path, CallSid=sid("CA", 6), DialCallStatus="failed")
         self.assertEqual(len(missed_notices(self.user)), 3)
 
+    def test_business_hours_default_to_the_companys_timezone(self):
+        Number = self.env["voiceml.number"].with_context(voiceml_sync=True)
+        self.company.partner_id.tz = "Europe/Brussels"
+        made = Number.create({"phone": "+15005550077", "sid": sid("PN", 77)})
+        self.assertEqual(made.business_hours_tz, "Europe/Brussels")
+        self.company.partner_id.tz = False
+        made = Number.create({"phone": "+15005550078", "sid": sid("PN", 78)})
+        self.assertEqual(made.business_hours_tz, "UTC")
+
     def test_business_hours_closed(self):
         self.number.with_context(voiceml_sync=True).write(
             {
