@@ -1263,16 +1263,18 @@ leg. An explicit hang-up while the start request is still pending cancels the re
 ends a room already created on the server; the expected disconnect from the redirect is
 not a cancellation.
 
-If the replacement browser leg fails to connect, the panel keeps the room snapshot and
-offers refresh and leave; participant changes need that live host leg. A one-minute
-scheduled check ends a room whose host never confirmed a join after five minutes, and
-provider events clean up established rooms.
+If the replacement browser leg fails to connect, the room ends: when that leg's `<Dial>`
+action comes and the host never joined, Odoo ends the room at the provider (or, without
+a room yet, each leg it knows), since `endConferenceOnExit` acts only for a host that
+joined. A one-minute scheduled check ends a room whose host never confirmed a join after
+five minutes, and provider events clean up established rooms.
 
 ### Participants and invitations
 
 The room snapshot lists live participants (name or number, state, mute, hold); finished
 participants leave it. Only the host can remove a participant other than itself (ringing
-or joined), refresh the room or leave (ending it for everyone). Ordinary hold, transfer,
+or joined; one the room does not have yet is hung up, and put out should it join after
+all), refresh the room or leave (ending it for everyone). Ordinary hold, transfer,
 parking, second-line and recording controls are neither shown for a conference leg nor
 accepted by the server.
 
