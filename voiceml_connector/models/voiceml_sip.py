@@ -19,23 +19,50 @@ RECORDING_MODES = [
     ("record-from-answer-dual", "From the Answer, Two Channels"),
 ]
 # which lists a domain accepts. A mapping has the SID of the list it maps:
-# {field: (the SDK's resource, the member of its pages, the argument)}
+# {field: ((the SDK's resource, the member of its pages), ...), the argument)}
+# Calls are admitted by two sets of mappings, which both providers keep apart:
+# the domain's own and its Auth/Calls ones. Odoo shows their union, makes new
+# ones in the first and takes a list away from both.
 MAPPINGS = {
     "call_credential_list_ids": (
-        lambda sdk, sid: sdk.sip.domains.credential_list_mappings(sid),
-        "credential_list_mappings",
+        (
+            (
+                lambda sdk, sid: sdk.sip.domains.credential_list_mappings(sid),
+                "credential_list_mappings",
+            ),
+            (
+                lambda sdk, sid: sdk.sip.domains.auth.calls.credential_list_mappings(
+                    sid
+                ),
+                "contents",
+            ),
+        ),
         "credential_list_sid",
     ),
     "call_ip_list_ids": (
-        lambda sdk, sid: sdk.sip.domains.ip_access_control_list_mappings(sid),
-        "ip_access_control_list_mappings",
+        (
+            (
+                lambda sdk, sid: sdk.sip.domains.ip_access_control_list_mappings(sid),
+                "ip_access_control_list_mappings",
+            ),
+            (
+                lambda sdk, sid: (
+                    sdk.sip.domains.auth.calls.ip_access_control_list_mappings(sid)
+                ),
+                "contents",
+            ),
+        ),
         "ip_access_control_list_sid",
     ),
     "register_credential_list_ids": (
-        lambda sdk, sid: sdk.sip.domains.auth.registrations.credential_list_mappings(
-            sid
+        (
+            (
+                lambda sdk, sid: (
+                    sdk.sip.domains.auth.registrations.credential_list_mappings(sid)
+                ),
+                "contents",
+            ),
         ),
-        "contents",
         "credential_list_sid",
     ),
 }
@@ -287,12 +314,13 @@ class VoiceMLSipDomain(models.Model):
 
     def _voiceml_read_extras(self, sdk, sid, links):
         values = super()._voiceml_read_extras(sdk, sid, links)
-        for name, (resource, items, _argument) in MAPPINGS.items():
-            values[name] = [
-                links[name][mapping.sid]
-                for mapping in self._voiceml_pages(resource(sdk, sid), items)
-                if mapping.sid in links[name]
-            ]
+        for name, (sources, _argument) in MAPPINGS.items():
+            found = {}
+            for resource, items in sources:
+                for mapping in self._voiceml_pages(resource(sdk, sid), items):
+                    if mapping.sid in links[name]:
+                        found.setdefault(mapping.sid, links[name][mapping.sid])
+            values[name] = list(found.values())
         if self._voiceml_profile()["sip_devices"]:
             recording = sdk.sip.domains.recording(sid).fetch()
             for name, value, fallback in (
@@ -312,17 +340,19 @@ class VoiceMLSipDomain(models.Model):
         if recording and self._voiceml_profile()["sip_devices"]:
             sdk.sip.domains.recording(self.sid).update(**recording)
             yield
-        for name, (resource, _items, argument) in MAPPINGS.items():
+        for name, (sources, argument) in MAPPINGS.items():
             if name not in old:
                 continue
-            mappings = resource(sdk, self.sid)
+            resources = [resource(sdk, self.sid) for resource, _items in sources]
             # the new ones first: the domain is never left without any
             for item in self[name] - old[name]:
-                mappings.create(**{argument: item.sid})
+                resources[0].create(**{argument: item.sid})
                 yield
             for item in old[name] - self[name]:
-                with suppress(voiceml.NotFoundError, voiceml.GoneError):
-                    mappings.delete(item.sid)
+                # mapped in either set, or both: gone from each
+                for mappings in resources:
+                    with suppress(voiceml.NotFoundError, voiceml.GoneError):
+                        mappings.delete(item.sid)
                 yield
 
     @api.constrains("domain_name", *URLS)
