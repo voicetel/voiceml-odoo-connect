@@ -8,7 +8,9 @@ domains and extensions. Before: [Configuration](configuration.md). Next:
 from Odoo. It is for VoiceML administrators.
 
 The browser phone needs none of this: it signs in with an access token, and no SIP
-password is ever sent to a browser. See [Browser phone](browser-phone.md).
+password is ever sent to it. An administrator sees a SIP password in the browser only
+once, when New Credential or New Password shows it. See
+[Browser phone](browser-phone.md).
 
 SIP management is covered by automated tests with a simulated provider and has also been
 verified against a live VoiceTel account.
@@ -84,12 +86,17 @@ user, and it must name one extension of that domain's credential lists for calls
 Refused are unknown and unassigned callers, a call that names no domain of the company,
 a user name found in two of the domain's lists, and a caller Odoo cannot be sure of:
 
-- With VoiceTel, an extension that is not registered.
-- With Twilio, which does not say which extensions are registered, any call into a
-  domain that has an IP access list for calls. Odoo asks Twilio at each call, not its
-  own copy, which may be older, and refuses the call when Twilio cannot answer. Without
-  such a list, Twilio has authenticated the caller with the credential of the extension
-  it names; an IP access list lets in devices that name any extension.
+- Any call into a domain that has an IP access list for calls, with either provider: the
+  provider lets a device whose address is in the list in without a password, whatever
+  extension it names. Odoo asks the provider at each call, not its own copy, which may
+  be older, and refuses the call when the provider cannot answer. Without such a list,
+  the provider has authenticated the caller with the credential of the extension it
+  names.
+- Any call into a domain that an IP record sends calls to (see [Trunking](#trunking)):
+  the calls of that address reach the domain whatever extension they name. Odoo reads
+  the account's IP records at each call, likewise.
+- With VoiceTel, also an extension that is not registered (as last refreshed on the
+  **Extensions** page).
 
 ## Domains
 

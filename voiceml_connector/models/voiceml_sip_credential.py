@@ -207,27 +207,45 @@ class VoiceMLSipCredential(models.Model):
     def _voiceml_trusted_caller(self, domain):
         """Whether a call from this extension into ``domain`` is its own.
 
-        Where the provider reports registrations, the extension must be registered.
-        Where it does not (Twilio), the domain must admit calls by credentials only:
-        the provider then authenticates the caller as the user in ``From``, which an
-        IP access list does not."""
+        Both providers let a call from an address in one of the domain's IP access
+        lists for calls in unchallenged, whatever user ``From`` names, and send the
+        calls of an IP record's address to the record's domain likewise: such a
+        domain trusts no extension. Otherwise the provider has authenticated the
+        caller by its credentials; where it reports registrations (VoiceTel), the
+        extension must also be registered."""
         self.ensure_one()
-        if self._voiceml_profile()["sip_devices"]:
-            return self.registered
+        if self._voiceml_profile()["sip_devices"] and not self.registered:
+            return False
         # Odoo's copy of the domain can be out of date: ask the provider now, and
         # trust nothing it cannot answer
         try:
             with client.client(domain.company_id) as sdk:
-                return not any(
-                    getattr(page, "ip_access_control_list_mappings", None)
-                    or getattr(page, "contents", None)
-                    for page in (
-                        resource(domain.sid).list(page_size=1)
-                        for resource in (
-                            sdk.sip.domains.ip_access_control_list_mappings,
-                            sdk.sip.domains.auth.calls.ip_access_control_list_mappings,
-                        )
+                lists = (
+                    (
+                        sdk.sip.domains.ip_access_control_list_mappings,
+                        "ip_access_control_list_mappings",
+                    ),
+                    (
+                        sdk.sip.domains.auth.calls.ip_access_control_list_mappings,
+                        "contents",
+                    ),
+                )
+                for resource, member in lists:
+                    found = getattr(
+                        resource(domain.sid).list(page_size=1), member, None
                     )
+                    if found is None:
+                        # an answer of another shape says nothing: not trusted
+                        raise ValueError(f"no {member} in the provider's answer")
+                    if found:
+                        return False
+                # every IP record of the account, for the list has no domain filter
+                records = self.env["voiceml.sip.source.mapping"]._voiceml_pages(
+                    sdk.voice_v1.source_ip_mappings
+                )
+                return not any(
+                    getattr(item, "sip_domain_sid", None) == domain.sid
+                    for item in records
                 )
         except Exception as exc:  # noqa: BLE001 - any doubt refuses the call
             _logger.warning(
