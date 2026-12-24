@@ -117,16 +117,23 @@ Before anything else works, Odoo's base URL must be public `https://`; see
 
 **Sync Account** does four things, in this order:
 
-1. **Apps.** Each app defined in Odoo is created or updated as an Application on the
-   account, with its voice URL pointing at Odoo. An Application that was deleted on the
-   account is created again.
-2. **Numbers.** Every phone number on the account becomes a `voiceml.number` record. A
+1. **Numbers.** Every phone number on the account becomes a `voiceml.number` record. A
    number that has left the account is deleted in Odoo and named in the result message.
    A number marked **Ignored** is never touched.
-3. **Caller IDs.** One caller ID per account number, plus the account's verified
+2. **Caller IDs.** One caller ID per account number, plus the account's verified
    outgoing caller IDs. Validated entries that are no longer on the account are removed.
+3. **Apps.** Each app defined in Odoo is created or updated as an Application on the
+   account, with its voice URL pointing at Odoo. An Application of the account that
+   already points at the app is used; one that was deleted on the account is created
+   again.
 4. **SIP.** Domains, extensions and trunks, as **Load SIP Configuration** does; see
    [SIP](#8-sip).
+
+Each list is read whole before Odoo changes anything from it, and a list that does not
+end ("The provider's list does not end.") changes nothing. The apps come after
+everything that could still fail, so a sync that fails leaves no Application behind; a
+second sync of the same account while one runs is refused ("The account is being synced
+already.").
 
 Sync is idempotent: running it twice changes nothing the second time. Apart from
 registering apps, it never pushes anything to the provider; routing is pushed when you
