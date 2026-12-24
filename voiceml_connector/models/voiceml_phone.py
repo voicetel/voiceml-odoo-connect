@@ -15,7 +15,7 @@ import secrets
 from datetime import timedelta
 
 import voiceml
-from psycopg2.errors import UniqueViolation
+from psycopg2.errors import LockNotAvailable, UniqueViolation
 from voiceml.models import (
     StartRecordingRequest,
     UpdateCallRequest,
@@ -24,12 +24,13 @@ from voiceml.models import (
 
 from odoo import api, fields, models
 from odoo.exceptions import LockError, UserError
+from odoo.tools import SQL
 
 from ..tools import client, profile
 from ..tools.markup import E, response
 from ..tools.spoken import say
 from .voiceml_call import CALL_SID
-from .voiceml_queue_call import TERMINAL_QUEUE_STATES
+from .voiceml_queue_call import LOCK_WAIT, TERMINAL_QUEUE_STATES
 
 _logger = logging.getLogger(__name__)
 
@@ -579,7 +580,9 @@ class VoiceMLPhoneCall(models.Model):
 
     def _lock_queue_control(self, entry, user, parent, item=None):
         """Lock and revalidate a queue row after all provider HTTP is done."""
-        entry.lock_for_update()
+        # wait a little for a webhook or a control that holds it, as queue
+        # webhooks do: an error answer to the provider would drop the caller
+        entry._wait_for_lock()
         entry.invalidate_recordset()
         if (
             entry.call_sid != parent
@@ -807,6 +810,29 @@ class VoiceMLPhoneCall(models.Model):
         return False
 
     # call control
+
+    def _wait_for_lock(self):
+        """Lock this row, waiting up to LOCK_WAIT for whoever holds it.
+
+        When that one committed a change, Postgres refuses the lock with a
+        serialization failure and Odoo runs the request again on fresh data.
+        """
+        self.ensure_one()
+        cr = self.env.cr
+        try:
+            with cr.savepoint():
+                cr.execute(SQL("SET LOCAL lock_timeout = %s", LOCK_WAIT))
+                cr.execute(
+                    SQL(
+                        "SELECT id FROM %s WHERE id = %s FOR UPDATE",
+                        SQL.identifier(self._table),
+                        self.id,
+                    )
+                )
+                cr.execute(SQL("SET LOCAL lock_timeout = DEFAULT"))
+        except LockNotAvailable as exc:
+            raise LockError("The browser call is busy; retry the request.") from exc
+        return self
 
     def _redirect(self, sdk, body):
         """Give the other party's leg new instructions."""

@@ -596,9 +596,11 @@ Transfer**. See [Browser phone](browser-phone.md#conferencing).
 
 The same on both providers. A number with a **Queue** destination logs the inbound call
 and answers `<Enqueue>` with signed wait and action URLs. The provider queue is found or
-created on first use, with the company's capacity. `CurrentSize` and Odoo's waiting
-entries both enforce full; no reachable agent, an inactive queue, timeout, abandon or a
-provider error takes the optional fallback user or a goodbye.
+created on first use, with the queue's **Maximum Size**. `CurrentSize` and Odoo's
+waiting entries both enforce full; no reachable agent, an inactive queue, a timeout or a
+provider error takes the optional fallback user or a goodbye. A caller who hangs up
+(abandon) is simply let go. The browser panel numbers the callers as the provider counts
+them: a caller already ringing an agent has left the queue and shows no number.
 
 ```mermaid
 sequenceDiagram

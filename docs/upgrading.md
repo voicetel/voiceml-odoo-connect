@@ -734,3 +734,16 @@ No migration and nothing to do after the upgrade.
   action could be answered with an error while Odoo was still saving the control; the
   provider then played "an application error has occurred" to the user. It now waits up
   to five seconds for the control and never answers with an error.
+
+### Upgrading to 19.0.2.84.0
+
+No migration and nothing to do after the upgrade.
+
+- The queue panel numbered a caller already ringing an agent, so the callers after them
+  showed one place too far back, with a longer estimate than they heard. Positions are
+  now the provider's: a caller ringing an agent shows a phone instead of a number.
+- The queue's `agent-left` callback and the controls on a queue call wait up to five
+  seconds for a row another request holds, as the other queue webhooks do, instead of
+  failing at once.
+- Corrected in the docs: the provider queue gets the queue's own **Maximum Size**, and a
+  caller who hangs up is let go rather than sent to the fallback.
