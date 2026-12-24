@@ -300,11 +300,20 @@ class VoiceMLQueueCall(models.Model):
         for company in companies:
             if limit and dequeued >= limit:
                 break
+            # Callers still waiting or ringing first: their timeout and fallback
+            # cannot wait behind long calls in progress, which fill the rest.
+            mine = [("company_id", "=", company.id)]
             entries = self.search(
-                [*live, ("company_id", "=", company.id)],
+                [*mine, ("state", "in", ("waiting", "ringing"))],
                 order="enqueued_at, id",
                 limit=batch,
             )
+            if len(entries) < batch:
+                entries |= self.search(
+                    [*mine, ("state", "=", "active")],
+                    order="enqueued_at, id",
+                    limit=batch - len(entries),
+                )
             pending, count = self._cron_check(
                 company, entries, limit - dequeued if limit else 0
             )

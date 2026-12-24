@@ -803,3 +803,11 @@ No migration and nothing to do after the upgrade.
   it now creates a new one. A new app whose SID Odoo cannot keep is removed at the
   provider at once, with "The provider answered a TwiML App SID Odoo cannot use: …",
   instead of being left behind on every press.
+
+### Upgrading to 19.0.2.90.0
+
+No migration and nothing to do after the upgrade.
+
+- The queue clean-up took each company's oldest live entries, calls in progress
+  included: enough long calls kept a caller whose wait had run out from reaching the
+  fallback. Callers still waiting or ringing now come first.
