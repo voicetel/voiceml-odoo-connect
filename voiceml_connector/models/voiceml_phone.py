@@ -1094,8 +1094,10 @@ class VoiceMLPhoneCall(models.Model):
                     ]
                 )
             )
-            for partner in users.partner_id:
-                self.env["bus.bus"].sudo()._sendone(partner, "voiceml_phone/parked", {})
+            for recipient in users:
+                self.env["bus.bus"].sudo()._sendone(
+                    recipient, "voiceml_phone/parked", {}
+                )
 
     def _join(self, sdk, consult):
         """Transfer this call's other party to ``consult``'s; the browser leaves both.
@@ -1379,9 +1381,7 @@ class VoiceMLPhoneCall(models.Model):
     def _notify(self):
         """Tell the user's tabs that the call on hold changed."""
         for item in self:
-            self.env["bus.bus"].sudo()._sendone(
-                item.user_id.partner_id, "voiceml_phone/held", {}
-            )
+            self.env["bus.bus"].sudo()._sendone(item.user_id, "voiceml_phone/held", {})
 
     def _log(self, env, sid, params):
         """The call log entry of the dialed leg ``sid``, made the first time."""
