@@ -65,13 +65,18 @@ class CrmLead(models.Model):
         """
         model = self.env["ir.model"]._get_id(self._name)
         links = [("record_model_id", "=", model), ("record_res_id", "in", self.ids)]
-        values = (
-            {"record_res_id": target.id}
-            if target
-            else {"record_model_id": False, "record_res_id": 0}
-        )
+        unlink = {"record_model_id": False, "record_res_id": 0}
         for kind in ("voiceml.call", "voiceml.phone.call"):
-            self.env[kind].sudo().search(links).write(values)
+            calls = self.env[kind].sudo().search(links)
+            # a call follows only into a lead its company may have: a merge
+            # across companies leaves the other company's calls unlinked
+            moved = calls.filtered(
+                lambda call: target
+                and (not target.company_id or call.company_id == target.company_id)
+            )
+            if moved:
+                moved.write({"record_res_id": target.id})
+            (calls - moved).write(unlink)
 
     def _merge_dependences(self, opportunities):
         result = super()._merge_dependences(opportunities)

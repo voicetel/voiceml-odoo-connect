@@ -1351,6 +1351,7 @@ class VoiceMLPhoneCall(models.Model):
                 record_model_id=self.record_model_id.id,
                 record_res_id=self.record_res_id,
             )
+        values = calls._voiceml_contact_origin(values)
         try:
             with env.cr.savepoint():
                 return calls._voiceml_log(

@@ -5,8 +5,8 @@ For everyone deciding whether to deploy, and for anyone who hits a limit. Before
 numbers are below.
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.65.0 on the
-[19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.65.0
+page describes the current version, 19.0.2.66.0 on the
+[19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.66.0
 on the [20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch, for
 Odoo 20).
 
@@ -274,7 +274,8 @@ prose below explains how the behaviour works.
   tone.", the screening prompt, the goodbye, "Press N for …" in a menu) are not
   translated at call time and carry no language attribute.
 - **Contact matching** uses the oldest contact of the company, or without a company,
-  whose phone number equals the other party's number.
+  whose phone number equals the other party's number, except for a call placed from a
+  contact's form or activity, which is that contact's.
 - **Calls can create contacts.** With **Create a Record From Calls** on, or when a user
   presses **Create Record**, an unknown other party becomes a contact named after the
   number. Without either, a voice call never creates a contact.
