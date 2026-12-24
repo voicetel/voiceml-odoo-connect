@@ -725,3 +725,12 @@ No migration and nothing to do after the upgrade.
   putting the caller in the queue, could hang the caller up: the retry could not see the
   entry the first request had just saved. It now runs again and replays the stored
   document.
+
+### Upgrading to 19.0.2.83.0
+
+No migration and nothing to do after the upgrade.
+
+- During a transfer, a join or a hold from the browser phone, the browser leg's dial
+  action could be answered with an error while Odoo was still saving the control; the
+  provider then played "an application error has occurred" to the user. It now waits up
+  to five seconds for the control and never answers with an error.
