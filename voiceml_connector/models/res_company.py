@@ -35,6 +35,8 @@ TOKEN_TTL = 3600
 MMS_MEDIA_TTL = 3600
 SIGNING_KEY_SID = re.compile(r"^SK[0-9a-fA-F]{32}$")
 APP_SID = re.compile(r"^AP[0-9a-fA-F]{32}$")
+# an Application SID as the provider's listings may give it (cf. the sync mixin)
+LISTED_APP_SID = re.compile(r"^AP[0-9A-Za-z]{32}$")
 MMS_TOKEN = re.compile(r"^[0-9a-f]{64}$")
 APP_PATH = "/voiceml/webhook/phone/app"
 TECHNICAL_USERS = ("user_voiceml_webhook", "user_voiceml_relay")
@@ -364,27 +366,43 @@ class ResCompany(models.Model):
         return self._voiceml_notify(self.env._("Balance: %s", self.voiceml_balance))
 
     def action_voiceml_sync(self):
-        """Apps, numbers, caller IDs, then SIP; idempotent, never pushes back."""
+        """Numbers, caller IDs, then apps and SIP; one sync of an account at once.
+
+        Each listing is read whole, within ``MAX_PAGES``, before Odoo changes
+        anything from it. The apps are mirrored last: the only step that
+        creates something at the provider comes after every step that could
+        still fail, and an app a failed run created is found again by its Voice
+        URL instead of being created twice.
+        """
         self.ensure_one()
         self._voiceml_check_admin()
+        self._voiceml_account_lock()
         env = self.with_context(voiceml_sync=True).with_company(self).env
+        pages = env["voiceml.sync.mixin"]._voiceml_pages
         with client.client(self) as sdk:
-            apps = env["voiceml.app"].search([("company_id", "=", self.id)])
-            for app in apps:
-                app._voiceml_mirror(sdk)
             remote = {
                 n.sid: n
-                for n in sdk.incoming_phone_numbers.iter()
+                for n in pages(sdk.incoming_phone_numbers, "incoming_phone_numbers")
                 if PHONE_SID.fullmatch(n.sid or "")
                 and E164.fullmatch(n.phone_number or "")
             }
-            removed, added = self._voiceml_sync_numbers(env, remote)
             caller_ids = [
                 c
-                for c in sdk.outgoing_caller_ids.iter()
+                for c in pages(sdk.outgoing_caller_ids, "outgoing_caller_ids")
                 if E164.fullmatch(c.phone_number or "")
             ]
-        self._voiceml_sync_caller_ids(env, caller_ids)
+            removed, added = self._voiceml_sync_numbers(env, remote)
+            self._voiceml_sync_caller_ids(env, caller_ids)
+            apps = env["voiceml.app"].search([("company_id", "=", self.id)])
+            if apps:
+                known = {
+                    a.voice_url: a.sid
+                    for a in pages(sdk.applications, "applications")
+                    if getattr(a, "voice_url", None)
+                    and LISTED_APP_SID.fullmatch(a.sid or "")
+                }
+                for app in apps:
+                    app._voiceml_mirror(sdk, known)
         message = self.env._(
             "Synced %(apps)s apps and %(numbers)s numbers (%(added)s new).",
             apps=len(apps),
@@ -417,6 +435,15 @@ class ResCompany(models.Model):
             "voiceml.connection.policy.target",
             "voiceml.byoc.trunk",
         ]
+
+    def _voiceml_account_lock(self):
+        """One Sync Account of an account at a time; two would create apps twice."""
+        self.env.cr.execute(
+            "SELECT pg_try_advisory_xact_lock(hashtext(%s))",
+            [f"voiceml_account_sync:{self.id}"],
+        )
+        if not self.env.cr.fetchone()[0]:
+            raise UserError(self.env._("The account is being synced already."))
 
     def _voiceml_sync_lock(self):
         """One load of an account at a time; two would create everything twice."""

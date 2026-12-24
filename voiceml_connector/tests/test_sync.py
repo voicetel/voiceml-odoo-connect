@@ -1,7 +1,14 @@
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 
-from .common import FakeApi, VoiceMLCase, json_response, number_payload, sid
+from .common import (
+    ACCOUNT_SID,
+    FakeApi,
+    VoiceMLCase,
+    json_response,
+    number_payload,
+    sid,
+)
 
 
 @tagged("post_install", "-at_install")
@@ -10,6 +17,53 @@ class TestSync(VoiceMLCase):
         with self.mock_api(api) as requests:
             result = self.company.action_voiceml_sync()
         return result, requests
+
+    def test_a_failed_sync_leaves_nothing_at_the_provider(self):
+        """Apps are mirrored last: a listing that fails creates no Application."""
+        app = self.env["voiceml.app"].create({"name": "Menu"})
+        api = FakeApi(numbers=[number_payload(1)])
+        broken = {"caller_ids": True}
+
+        def handler(request):
+            if broken["caller_ids"] and "OutgoingCallerIds" in request.url.path:
+                return json_response({"message": "busy", "code": 20429}, 500)
+            return api(request)
+
+        with self.assertRaises(UserError), self.mock_api(handler):
+            self.company.action_voiceml_sync()
+        self.assertFalse(api.apps, "no Application made by a run that failed")
+        broken["caller_ids"] = False
+        self._sync(handler)
+        self.assertEqual(list(api.apps), [app.sid])
+
+    def test_sync_adopts_the_application_a_failed_run_made(self):
+        app = self.env["voiceml.app"].create({"name": "Menu"})
+        api = FakeApi()
+        url = f"https://odoo.example.com/voiceml/webhook/app/{app.id}"
+        api.apps[sid("AP", 77)] = {"VoiceUrl": url}
+        api.apps[sid("AP", 78)] = {"VoiceUrl": "https://elsewhere.example.com/x"}
+        self._sync(api)
+        self.assertEqual(app.sid, sid("AP", 77))
+        self.assertEqual(api.app_count, 0, "nothing created")
+        self.assertEqual(api.apps[sid("AP", 77)]["FriendlyName"], "Menu")
+
+    def test_a_number_listing_that_does_not_end_removes_nothing(self):
+        api = FakeApi()
+        self._sync(FakeApi(numbers=[number_payload(1)]))
+        numbers = self.env["voiceml.number"].search([])
+        self.assertEqual(len(numbers), 1)
+
+        def endless(request):
+            if request.url.path.endswith("IncomingPhoneNumbers.json"):
+                base = f"/2010-04-01/Accounts/{ACCOUNT_SID}/IncomingPhoneNumbers.json"
+                return json_response(
+                    {"incoming_phone_numbers": [], "next_page_uri": f"{base}?Page=1"}
+                )
+            return api(request)
+
+        with self.assertRaisesRegex(UserError, "does not end"), self.mock_api(endless):
+            self.company.action_voiceml_sync()
+        self.assertTrue(numbers.exists())
 
     def test_sync(self):
         app = self.env["voiceml.app"].create({"name": "Menu"})

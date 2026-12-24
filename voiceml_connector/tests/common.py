@@ -149,6 +149,12 @@ class FakeApi:
             return json_response(
                 {"phone_number": form["PhoneNumber"], "validation_code": "123456"}
             )
+        if path == "Applications.json" and request.method == "GET":
+            apps = [
+                {"sid": app_sid, "voice_url": form.get("VoiceUrl")}
+                for app_sid, form in self.apps.items()
+            ]
+            return json_response({"applications": apps, "next_page_uri": None})
         if path == "Applications.json":
             self.app_count += 1
             app_sid = sid("AP", self.app_count)

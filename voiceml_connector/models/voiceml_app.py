@@ -155,17 +155,26 @@ class VoiceMLApp(models.Model):
         self.ensure_one()
         return self.company_id._voiceml_signed_url(f"/voiceml/webhook/app/{self.id}")
 
-    def _voiceml_mirror(self, sdk):
+    def _voiceml_mirror(self, sdk, known=None):
+        """Make the provider's Application of this app point at Odoo.
+
+        ``known``: the account's Applications by Voice URL. One already pointing
+        at this app (made by a sync that failed later) is used, not duplicated.
+        """
         self.ensure_one()
         fields_ = {
             "FriendlyName": self.name[:64],
             "VoiceUrl": self._voiceml_url(),
             "VoiceMethod": "POST",
         }
-        if self.sid:
+        candidates = [self.sid, (known or {}).get(fields_["VoiceUrl"])]
+        for sid in dict.fromkeys(filter(None, candidates)):
             try:
-                sdk.applications.update(self.sid, UpdateApplicationRequest(**fields_))
-                return
+                sdk.applications.update(sid, UpdateApplicationRequest(**fields_))
             except voiceml.NotFoundError:
-                _logger.info("Remote application %s is gone, recreating it", self.sid)
+                _logger.info("Remote application %s is gone", sid)
+                continue
+            if sid != self.sid:
+                self.sid = sid
+            return
         self.sid = sdk.applications.create(CreateApplicationRequest(**fields_)).sid

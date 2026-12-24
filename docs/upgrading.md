@@ -780,3 +780,18 @@ No migration and nothing to do after the upgrade.
   failing at once.
 - Corrected in the docs: the provider queue gets the queue's own **Maximum Size**, and a
   caller who hangs up is let go rather than sent to the fallback.
+
+### Upgrading to 20.0.2.85.0
+
+No migration and nothing to do after the upgrade.
+
+- **Sync Account** registered the apps at the provider first. When a later step failed
+  (the caller ID list, for one), Odoo forgot the Applications it had just created and
+  the next sync created them again. The apps now come after the numbers and caller IDs,
+  and an Application already pointing at an app is used rather than duplicated. Two
+  syncs of the same account at once: the second is refused.
+- The number and caller ID lists are read within the same page limit as the SIP
+  configuration: a list that does not end changes nothing.
+- An account that already has duplicate Applications from earlier failed syncs keeps
+  them; delete the extra ones at the provider (each points at
+  `/voiceml/webhook/app/<id>`).
