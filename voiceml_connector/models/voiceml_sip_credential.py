@@ -14,7 +14,9 @@ from ..tools import client
 
 _logger = logging.getLogger(__name__)
 
-USERNAME = re.compile(r"[^\s@:;<>\"]{1,32}")
+# the characters a SIP URI's user part takes unescaped, without a leading "+",
+# which routing reads as a phone number
+USERNAME = re.compile(r"(?!\+)[A-Za-z0-9._~!$&'()*+=,-]{1,32}")
 # characters that are told apart when a password is typed into a phone
 LETTERS = "abcdefghijkmnopqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789"
 PASSWORD_LENGTH = 20
@@ -184,12 +186,13 @@ class VoiceMLSipCredential(models.Model):
             return
         for credential in self:
             if not USERNAME.fullmatch(credential.username):
-                raise ValidationError(
-                    self.env._(
-                        "A user name has 1 to 32 characters, without spaces or "
-                        'any of @ : ; < > ".'
-                    )
-                )
+                raise ValidationError(credential._voiceml_username_rule())
+
+    def _voiceml_username_rule(self):
+        return self.env._(
+            "A user name has 1 to 32 letters, digits or any of . _ ~ ! $ & ' ( ) * + "
+            "= , - and does not start with +."
+        )
 
     @api.model
     def _voiceml_resource(self, sdk, parent_sid):
