@@ -331,11 +331,20 @@ class ResUsers(models.Model):
         Else the one contact with the number, else a new contact named after
         it, as an inbound text from an unknown number makes one.
         """
+        company = self.env.company
         for message in self._voiceml_sms_messages(number, limit=MAX_THREAD_MESSAGES):
             if message.model and message.res_id and message.model in self.env:
                 record = self.env[message.model].browse(message.res_id).exists()
-                if record and hasattr(record, "_message_sms"):
-                    return record
+                if not record or not hasattr(record, "_message_sms"):
+                    continue
+                # a record since moved to another company is not this panel's:
+                # the text would go out from that company's number
+                if "company_id" in record._fields and record.company_id not in (
+                    company,
+                    self.env["res.company"],
+                ):
+                    continue
+                return record
         partners = self.env["res.partner"].search(
             [
                 ("phone_sanitized", "=", number),

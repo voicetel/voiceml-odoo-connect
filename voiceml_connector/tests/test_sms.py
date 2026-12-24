@@ -1613,6 +1613,64 @@ class TestSms(VoiceMLHttpCase):
         self.inbound(2)
         self.assertEqual(Users.voiceml_phone_unread(), 1)
 
+    def test_a_panel_reply_stays_with_the_panels_company(self):
+        far = self.env["res.company"].create({"name": "Far"})
+        user = self.texter()
+        user.company_ids |= far
+        self.partner.company_id = self.company
+        self.inbound()  # the conversation's record is the contact, in this company
+        self.partner.company_id = far  # and has moved since
+        sent = []
+
+        def handler(request):
+            sent.append(dict(httpx.QueryParams(request.content.decode())))
+            return message_response(sent[-1], len(sent))
+
+        with self.mock_api(handler):
+            self.env["res.users"].with_user(user).voiceml_phone_text(
+                CUSTOMER, "Reply here"
+            )
+            self.env["sms.sms"].sudo().search([("state", "=", "outgoing")]).send()
+        # it goes out from this company's number, not the moved contact's company
+        self.assertEqual((sent[0]["To"], sent[0]["From"]), (CUSTOMER, LINE))
+        moved = self.partner.message_ids.filtered(
+            lambda message: "Reply here" in (message.body or "")
+        )
+        self.assertFalse(moved)
+
+    def test_inbound_media_behind_the_providers_media_host(self):
+        url = self.media_url(66, 1)
+        seen = []
+
+        def handler(request):
+            seen.append(request)
+            if request.url.host == "mms.twiliocdn.com":
+                return httpx.Response(
+                    200, content=b"image", headers={"Content-Type": "image/jpeg"}
+                )
+            return httpx.Response(
+                307, headers={"Location": "https://mms.twiliocdn.com/v3/media/66"}
+            )
+
+        with self.mock_api(handler):
+            self.inbound(66, **self.media_params([(url, "image/jpeg")]))
+        stored = (
+            self.env["mail.message"]
+            .search(
+                [("message_id", "=", f"<voiceml-{sid('SM', 66)}@{self.company.id}>")]
+            )
+            .attachment_ids
+        )
+        if PROVIDER == "twilio":
+            # Twilio's media resource redirects to its CDN: fetched without
+            # the account's credentials
+            self.assertEqual(len(seen), 2)
+            self.assertNotIn("authorization", seen[1].headers)
+            self.assertEqual(stored.raw, b"image")
+        else:
+            self.assertEqual(len(seen), 1, "no media host for this provider")
+            self.assertFalse(stored)
+
     def test_panel_texts_to_a_new_number_and_refusals(self):
         user = self.texter()
         Users = self.env["res.users"].with_user(user)
