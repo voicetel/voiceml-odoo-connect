@@ -62,7 +62,7 @@ class VoiceMLMenu(models.Model):
         ]
         return " ".join(parts).strip()
 
-    def _voiceml_document(self, company, invalid=False, silent=0):
+    def _voiceml_document(self, company, invalid=False, silent=0, notice=None):
         """The <Gather> document for this menu, or for one of its options.
 
         A caller who presses nothing hears it again, ``MAX_SILENT`` times in all:
@@ -70,8 +70,10 @@ class VoiceMLMenu(models.Model):
         """
         self.ensure_one()
         prompt = (
-            f"{self.invalid} " if invalid and self.invalid else ""
-        ) + self._voiceml_prompt()
+            (f"{notice} " if notice else "")
+            + (f"{self.invalid} " if invalid and self.invalid else "")
+            + self._voiceml_prompt()
+        )
         action = company._voiceml_signed_url(f"/voiceml/webhook/menu/{self.id}")
         again = company._voiceml_signed_url(
             f"/voiceml/webhook/menu/{self.id}/silent/{silent + 1}"

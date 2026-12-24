@@ -509,3 +509,11 @@ No migration and nothing to do after the upgrade.
 - A menu or an app can no longer move to another company while a number answers with it,
   and a number can no longer be set to another company's menu or app. Its calls failed
   with an application error.
+
+### Upgrading to 19.0.2.65.0
+
+No migration and nothing to do after the upgrade.
+
+- A phone menu's **Dial a Number** option that is busy, not answered or fails now says
+  "Sorry, that number did not answer." and plays the menu again. Before, the call ended
+  in silence.

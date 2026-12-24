@@ -121,16 +121,16 @@ follows only when no key was pressed.
 
 ![A menu with its greeting and four options](images/menu.png)
 
-| Key pressed                                                                                   | Odoo answers                                                                                                     |
-| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| An option that dials a user                                                                   | The same document as a call to that user (screening, ring timeout, voicemail). The user becomes the call's user. |
-| An option that dials a number                                                                 | `<Dial><Number>` to that number                                                                                  |
-| An option that opens a menu                                                                   | That menu's `<Gather>`                                                                                           |
-| An option that hangs up                                                                       | `<Hangup/>`                                                                                                      |
-| An option whose submenu belongs to another company                                            | "Sorry, this option is not available." and `<Hangup/>`                                                           |
-| An option whose user is archived, is not an internal user or no longer belongs to the company | "Sorry, this option is not available." and `<Hangup/>`                                                           |
-| A key with no option, or an option whose user was deleted (no longer announced)               | The invalid message, then the menu again                                                                         |
-| No key before the timeout                                                                     | The menu again; after the third time, "Goodbye." and `<Hangup/>`                                                 |
+| Key pressed                                                                                   | Odoo answers                                                                                                                                                |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An option that dials a user                                                                   | The same document as a call to that user (screening, ring timeout, voicemail). The user becomes the call's user.                                            |
+| An option that dials a number                                                                 | `<Dial><Number>` to that number, with the caller's number as caller ID. Busy, unanswered or failed: "Sorry, that number did not answer." and the menu again |
+| An option that opens a menu                                                                   | That menu's `<Gather>`                                                                                                                                      |
+| An option that hangs up                                                                       | `<Hangup/>`                                                                                                                                                 |
+| An option whose submenu belongs to another company                                            | "Sorry, this option is not available." and `<Hangup/>`                                                                                                      |
+| An option whose user is archived, is not an internal user or no longer belongs to the company | "Sorry, this option is not available." and `<Hangup/>`                                                                                                      |
+| A key with no option, or an option whose user was deleted (no longer announced)               | The invalid message, then the menu again                                                                                                                    |
+| No key before the timeout                                                                     | The menu again; after the third time, "Goodbye." and `<Hangup/>`                                                                                            |
 
 Each key can be used once in a menu, and an option's user and submenu must belong to the
 menu's company; both are checked when the menu is saved. A menu that an option opens
