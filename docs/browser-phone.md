@@ -1052,11 +1052,11 @@ registers the `practice` SDK registry entry (`static/src/webphone/practice.esm.j
 provider SDK bundle, Odoo token or microphone. Leaving releases it and re-registers the
 real phone with a fresh registration (like **Reconnect**).
 
-Switching is refused during any on-screen, waiting or held call ("Finish the current
-call before switching."). State is page-memory only (reload starts real phone). Practice
-runs only in [the tab holding the phone](#several-tabs); **Use this tab** takeover or
-losing leadership ends it (takeover refused mid-call), and no tab rings for the user
-meanwhile.
+Switching is refused during any on-screen, waiting or held call, and while a call is
+being dialed or a queue caller picked up ("Finish the current call before switching.").
+State is page-memory only (reload starts real phone). Practice runs only in
+[the tab holding the phone](#several-tabs); **Use this tab** takeover or losing
+leadership ends it (takeover refused mid-call), and no tab rings for the user meanwhile.
 
 ### Calls in practice
 
@@ -1175,13 +1175,14 @@ Offered on followers when the leader's broadcast `canHandOver` holds: `canContro
 or `conference`) and no `otherLine`, `waiting`, `dialing`, `held` or `practice`.
 Walkthrough in [Several tabs](user-guide.md#several-tabs).
 
-1. Follower posts `{type: "handoff", id, idle: false}` and arms `handoffTimer`
-   (`HANDOFF_WAIT = 15000` ms). Leader re-checks `canHandOver` (refusing immediately if
-   a handoff is already running, so simultaneous tabs cannot both win) and calls
-   `voiceml.call.action_browser_hold(call_sid)` — even with VoiceTel, moving the party
-   to the [hold queue](#hold-queue-twilio) — then disconnects its browser `Call` and
-   posts `{type: "handoff-ready", id, muted, onHold, held}`. A failed hold posts
-   `handoff-refused` with `reason` and leaves the call untouched.
+1. Follower posts `{type: "handoff", id, idle: false, until}` and arms `handoffTimer`
+   (`HANDOFF_WAIT = 15000` ms; `until` is when it gives up). A leader that gets the
+   request after `until` refuses it and moves nothing. Leader re-checks `canHandOver`
+   (refusing immediately if a handoff is already running, so simultaneous tabs cannot
+   both win) and calls `voiceml.call.action_browser_hold(call_sid)` — even with
+   VoiceTel, moving the party to the [hold queue](#hold-queue-twilio) — then disconnects
+   its browser `Call` and posts `{type: "handoff-ready", id, muted, onHold, held}`. A
+   failed hold posts `handoff-refused` with `reason` and leaves the call untouched.
 2. The follower matching `id` stores `{held, muted, onHold}` and calls `tabs.takeOver()`
    to steal the lock and register its `Device`.
 3. On becoming leader `finishHandoff()` calls `resume()` (`action_browser_resume`
@@ -1191,7 +1192,9 @@ Walkthrough in [Several tabs](user-guide.md#several-tabs).
 The remote leg, `voiceml.call` and its rights survive; only the browser leg is new, so
 the panel timer restarts and user-started [recording](#recording) ends with the old leg.
 Refusal, 15 s timeout or failed resume leaves the party held or in place with the
-guide's warning and manual **Resume**.
+guide's warning and manual **Resume**. A hold that completes after the follower's
+timeout (a slow provider) still ends in `handoff-ready`: the follower that asked, still
+following and asking nothing else, takes the call over after all.
 
 SDK `handoffCall()` and `connectToken` are not used: the platform ends the first browser
 leg and runs the TwiML App for the new one, so no reconnect credential is read, stored

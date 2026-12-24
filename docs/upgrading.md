@@ -443,3 +443,15 @@ users reload Odoo to get it.
   **Accept** can find it.
 - A parked call whose pickup does not get through in the browser is free again for
   colleagues at once, instead of after two minutes.
+
+### Upgrading to 19.0.2.60.0
+
+No migration and nothing to do after the upgrade. The browser phone's script changes:
+users reload Odoo to get it.
+
+- **Continue this call in this tab** with a slow provider: when the call reaches the
+  hold queue after the asking tab stopped waiting (15 s), that tab now takes it over
+  after all, instead of leaving the caller on hold behind "The other tab did not hand
+  the call over." A request that reaches the tab with the phone too late moves nothing.
+- **Practice** cannot be switched on while a call is being dialed or a queue caller
+  picked up: it released the device the provider was about to ring.

@@ -843,6 +843,23 @@ test("a phone whose SDK fails to start tries again by itself", async () => {
     expect(created).toHaveLength(1);
 });
 
+test("practice waits for a call being dialed or picked up from a queue", async () => {
+    mockPhone();
+    const phone = await mountRegistered();
+    mockNotifications(phone);
+    const device = phone.device;
+    phone.dialing = true;
+    phone.togglePractice();
+    expect(phone.state.practice).toBe(false);
+    expect(phone.device).toBe(device);
+    phone.dialing = false;
+    phone.queuePickup = {entryId: 3};
+    phone.togglePractice();
+    expect(phone.device).toBe(device);
+    phone.queuePickup = null;
+    expect.verifySteps(["notify:info", "notify:info"]);
+});
+
 test("a failed registration request is retried with backoff", async () => {
     created.length = 0;
     let failures = 2;
@@ -3274,9 +3291,10 @@ test("while the phone moves, a command is carried out once, by the tab it is for
 /** Two tabs, the first with an answered call, for the second to take over. */
 async function twoTabsWithCall() {
     mockPhone();
-    const holding = {refused: false};
-    onRpc("voiceml.call", "action_browser_hold", ({args}) => {
+    const holding = {refused: false, wait: null};
+    onRpc("voiceml.call", "action_browser_hold", async ({args}) => {
         expect.step(`hold:${args[0]}`);
+        await holding.wait;
         if (holding.refused) {
             throw makeServerError({message: "You already have a call on hold."});
         }
@@ -3382,6 +3400,38 @@ test("a call continues in another tab, muted as it was", async () => {
         `connect:${RESUME}`,
         "mute:true",
     ]);
+    closeTabs(first, second);
+});
+
+test("a call held after the asking tab gave up still comes to it", async () => {
+    const {first, second, holding} = await twoTabsWithCall();
+    let held = null;
+    holding.wait = new Promise((resolve) => {
+        held = resolve;
+    });
+    mockNotifications(second);
+    await contains(TAKE).click();
+    await expect.waitForSteps([`hold:${LEG}`]);
+    // The provider is slow: the asking tab stops waiting and says so
+    await advanceTime(15000);
+    await expect.waitForSteps(["notify:warning"]);
+    expect(second.state.taking).toBe(false);
+    // The caller reaches the hold queue anyway: the call comes over
+    held();
+    await until(() => Boolean(second.session) && first.state.elsewhere);
+    expect(first.session).toBe(null);
+    expect.verifySteps(["disconnect", "registration", "resume:7", `connect:${RESUME}`]);
+    closeTabs(first, second);
+});
+
+test("a handoff asked too long ago moves nothing", async () => {
+    const {first, second} = await twoTabsWithCall();
+    const posted = [];
+    patchWithCleanup(first.tabs, {post: (message) => posted.push(message)});
+    await first.handOver("old", false, Date.now() - 1);
+    expect(posted).toEqual([{type: "handoff-refused", id: "old", reason: undefined}]);
+    expect(Boolean(first.session)).toBe(true);
+    expect.verifySteps([]);
     closeTabs(first, second);
 });
 
