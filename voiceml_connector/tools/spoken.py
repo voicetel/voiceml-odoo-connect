@@ -6,6 +6,8 @@ company speaking any other language keeps English prompts and an English voice,
 rather than a French voice reading English text.
 """
 
+from odoo.tools.translate import code_translations
+
 from .markup import E
 
 # context key: the BCP-47 tag every <Say> built from the environment carries
@@ -21,6 +23,8 @@ SPOKEN_TAGS = {
     "nl": "nl-NL",
     "pt_BR": "pt-BR",
 }
+# the module's .po files (i18n/<name>.po)
+SHIPPED = ("es", "fr", "de", "it", "nl", "pt_BR")
 
 
 def spoken_tag(code):
@@ -51,11 +55,20 @@ def spoken_text(env, value, default):
     """What a caller hears for a stored text with a translatable default.
 
     ``default(env)`` gives the default in ``env``'s language. A text left at
-    its English default (a record made before the company chose a language,
-    or by a user working in English) is spoken translated.
+    its default, in English or in any shipped language (a record made before
+    the company chose or changed its language, or made from another company),
+    is spoken in ``env``'s language.
     """
     value = (value or "").strip()
-    english = default(env(context=dict(env.context, lang="en_US")))
-    if not value or value == english:
+    if not value or value in _defaults(env, default):
         return default(env)
     return value
+
+
+def _defaults(env, default):
+    english = default(env(context=dict(env.context, lang="en_US")))
+    known = {english}
+    for lang in SHIPPED:
+        found = code_translations.get_python_translations("voiceml_connector", lang)
+        known.add(found.get(english, english))
+    return known
