@@ -252,7 +252,7 @@ Odoo logs the call with the agent, then answers:
 <Response>
   <Connect action="https://odoo.example.com/voiceml/webhook/agent/3/done">
     <ConversationRelay
-      url="wss://relay.example.com/ws/1"
+      url="wss://relay.example.com/ws/1?t=…"
       language="en-US"
       welcomeGreeting="Hello, you are speaking with an AI assistant. How can I help you?"
       dtmfDetection="true"
@@ -261,6 +261,9 @@ Odoo logs the call with the agent, then answers:
   </Connect>
 </Response>
 ```
+
+`?t=` is the call's own secret (`relay_binding`): the relay passes it back to Odoo when
+the session starts, and Odoo refuses a session whose secret is not the call's.
 
 `voice` is added when the agent has one. `url` and `dtmfDetection` are always sent;
 every other attribute is sent only when the [provider profile](provider-profiles.md)
@@ -628,9 +631,9 @@ and dequeue are separate RPCs, so the claim's row lock is released before provid
 The first agent wins; same-agent retry uses the dequeue RPC and is idempotent at the
 provider. The answered webhook and inbound-control check link the entry to the agent's
 browser row and assign the call log, even with recording off. `/queue/agent-left`
-handles `DialCallStatus` and `DialBridged`, including no-answer fallback. Hold, park and
-conference redirects preserve their control sessions; a redirect alone does not finish
-the call.
+handles `DialCallStatus` and `DialBridged`, including no-answer fallback; a caller who
+hangs up while the agent rings is let go. Hold, park and conference redirects preserve
+their control sessions; a redirect alone does not finish the call.
 
 A one-minute cron reads provider call status, removes ended legs, and uses
 `dequeue_member` for waiting callers whose timeout action was lost, with the signed

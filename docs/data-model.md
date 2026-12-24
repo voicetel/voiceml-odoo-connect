@@ -135,7 +135,7 @@ one option per key in a menu.
 | `company_id`      | Many2one res.company | Required                                                            |
 | `app_type`        | Selection            | `markup`, `python`, `method`. Default `markup`.                     |
 | `markup`          | Text                 | Jinja2 TwiML template                                               |
-| `code`            | Text                 | Python snippet                                                      |
+| `code`            | Text                 | Python snippet; written by system administrators only               |
 | `method_model_id` | Many2one ir.model    | For `method` apps                                                   |
 | `method_name`     | Char                 | Must match `^voiceml_route_[a-z0-9_]{1,50}$` and exist on the model |
 | `sid`             | Char                 | The remote Application's SID. Read-only.                            |
@@ -208,6 +208,7 @@ webhooks, by click-to-call, by the analysis job and by the relay.
 | `transfer_number`              | Char                   | Transferred To Number: the number a browser phone user transferred the call to                                                                    |
 | `missed`                       | Boolean                | Missed: nobody took the call where it rang. Set by the `<Dial>` action of a call to a user or a ring group on no answer, busy or failed           |
 | `agent_outcome`                | Selection              | `completed`, `hangup`, `transfer`, `machine`, `max_duration`, `max_turns`, `idle`, `disconnected` (not final), `error`                            |
+| `relay_binding`                | Char                   | The secret in this agent call's relay URL (`?t=`). System administrators only                                                                     |
 | `relay_finished_at`            | Datetime               | When the relay last delivered a session's result                                                                                                  |
 | `relay_session`                | Char                   | The id of the current relay socket that holds the agent call, or held it last. System administrators only                                         |
 | `relay_provider_session`       | Char                   | The provider's stable ConversationRelay `sessionId`, shared by reconnecting sockets. System administrators only                                   |

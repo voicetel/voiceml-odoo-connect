@@ -279,9 +279,9 @@ relay closed the connection as going away (code 1001), and as `error` when the
 connection dropped.
 
 From this release a call has one relay session at a time; see
-[One session per call](relay.md#one-session-per-call). This needs both the connector and
-the relay of this release, but they can be upgraded in either order, and the runbook's
-order (Odoo, then the relay) is fine:
+[One session per call](relay.md#one-logical-session-one-socket-at-a-time). This needs
+both the connector and the relay of this release, but they can be upgraded in either
+order, and the runbook's order (Odoo, then the relay) is fine:
 
 | Connector | Relay | What happens                                                                                                                                |
 | --------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -638,7 +638,8 @@ No migration and nothing to do after the upgrade. Existing numbers keep their ti
 
 ### Upgrading to 20.0.2.73.0
 
-No migration. **Upgrade the relay first, then Odoo.**
+A migration records the time of the upgrade (`voiceml_connector.relay_binding_since`);
+nothing to do after it. **Upgrade the relay first, then Odoo.**
 
 - Each agent call's relay URL now carries a secret of that call (`?t=…`). The relay
   passes it back to Odoo when a session starts, and Odoo refuses a session whose secret
