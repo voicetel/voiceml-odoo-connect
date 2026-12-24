@@ -13,10 +13,42 @@ from .common import ACCOUNT_SID, API_KEY, BASE_URL, VoiceMLCase
 @tagged("post_install", "-at_install")
 class TestCompany(VoiceMLCase):
     def test_host_follows_provider(self):
-        self.company.voiceml_provider = "twilio"
-        self.assertEqual(self.company.voiceml_api_host, "api.twilio.com")
-        self.company.voiceml_provider = "voiceml"
-        self.assertEqual(self.company.voiceml_api_host, "voiceml.voicetel.com")
+        for provider, host, n in (
+            ("twilio", "api.twilio.com", 1),
+            ("voiceml", "voiceml.voicetel.com", 2),
+        ):
+            self.company.write(
+                {
+                    "voiceml_provider": provider,
+                    "voiceml_account_sid": "AC" + f"{n}" * 32,
+                    "voiceml_api_key": f"key-{n}",
+                }
+            )
+            self.assertEqual(self.company.voiceml_api_host, host)
+
+    def test_a_new_provider_needs_new_credentials(self):
+        """The stored SID and key would be sent to the other provider's host."""
+        other = "twilio" if self.company.voiceml_provider == "voiceml" else "voiceml"
+        with self.assertRaisesRegex(UserError, "of the new voice provider"):
+            self.company.voiceml_provider = other
+        with self.assertRaisesRegex(UserError, "of the new voice provider"):
+            self.env["res.config.settings"].create({"voiceml_provider": other})
+        # the form writes them one at a time: all three in one save is a switch
+        settings = self.env["res.config.settings"].create(
+            {
+                "voiceml_provider": other,
+                "voiceml_account_sid": "AC" + "9" * 32,
+                "voiceml_api_key": "the-new-key",
+            }
+        )
+        settings.execute()
+        self.assertEqual(
+            (self.company.voiceml_provider, self.company.voiceml_account_sid),
+            (other, "AC" + "9" * 32),
+        )
+        # a company without an account yet chooses freely
+        fresh = self.env["res.company"].create({"name": "Fresh"})
+        fresh.voiceml_provider = other
 
     def test_constraints(self):
         for field, value in (

@@ -811,3 +811,15 @@ No migration and nothing to do after the upgrade.
 - The queue clean-up took each company's oldest live entries, calls in progress
   included: enough long calls kept a caller whose wait had run out from reaching the
   fallback. Callers still waiting or ringing now come first.
+
+### Upgrading to 19.0.2.91.0
+
+No migration and nothing to do after the upgrade.
+
+- **Sync Account** and **Get Balance** checked only that the user was a VoiceML
+  administrator. They now need a system administrator who belongs to that company, as
+  the settings page already did; a call from outside the settings is refused the same
+  way.
+- Changing **Voice Provider** without entering the new account's SID or key is refused:
+  the old provider's credentials would have been sent to the new provider's host by the
+  next request.
