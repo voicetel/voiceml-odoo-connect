@@ -4,7 +4,18 @@ from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
 from ..tools.markup import E, response
+from ..tools.spoken import say, spoken_text
 from .voiceml_number import E164
+
+
+# spoken defaults, in the language of ``env`` (see tools.spoken.spoken_text)
+def default_welcome(env):
+    return env._("Thanks for calling.")
+
+
+def default_invalid(env):
+    return env._("Sorry, that is not a valid option.")
+
 
 DIGIT = re.compile(r"^[0-9*#]$")
 # times the menu is played to a caller who presses nothing, before goodbye
@@ -25,10 +36,11 @@ class VoiceMLMenu(models.Model):
     welcome = fields.Text(
         "Welcome Message",
         required=True,
-        default="Thanks for calling.",
+        default=lambda self: default_welcome(self.env.company._voiceml_spoken()),
     )
     invalid = fields.Text(
-        "Invalid Message", default="Sorry, that is not a valid option."
+        "Invalid Message",
+        default=lambda self: default_invalid(self.env.company._voiceml_spoken()),
     )
     timeout = fields.Integer("Gather Timeout", default=5)
     option_ids = fields.One2many("voiceml.menu.option", "menu_id", "Options")
@@ -52,11 +64,13 @@ class VoiceMLMenu(models.Model):
             [("menu_id", "in", self.ids)]
         )._check_destination_company()
 
-    def _voiceml_prompt(self):
+    def _voiceml_prompt(self, env=None):
+        """The welcome and the options, in ``env``'s language (the spoken one)."""
         self.ensure_one()
-        parts = [self.welcome or ""]
+        env = env if env is not None else self.company_id._voiceml_spoken()
+        parts = [spoken_text(env, self.welcome, default_welcome)]
         parts += [
-            f"Press {o.digit} for {o.label}."
+            env._("Press %(digit)s for %(label)s.", digit=o.digit, label=o.label)
             for o in self.option_ids
             if o._voiceml_leads_somewhere()
         ]
@@ -69,10 +83,14 @@ class VoiceMLMenu(models.Model):
         without the <Redirect> the call would end after the timeout, unsaid.
         """
         self.ensure_one()
+        env = company._voiceml_spoken(self.env)
+        sorry = (
+            invalid and self.invalid and spoken_text(env, self.invalid, default_invalid)
+        )
         prompt = (
             (f"{notice} " if notice else "")
-            + (f"{self.invalid} " if invalid and self.invalid else "")
-            + self._voiceml_prompt()
+            + (f"{sorry} " if sorry else "")
+            + self._voiceml_prompt(env)
         )
         action = company._voiceml_signed_url(f"/voiceml/webhook/menu/{self.id}")
         again = company._voiceml_signed_url(
@@ -81,7 +99,7 @@ class VoiceMLMenu(models.Model):
         return response(
             E(
                 "Gather",
-                E("Say", prompt[:1600]),
+                say(env, prompt[:1600]),
                 numDigits=1,
                 finishOnKey="",  # # is a selectable menu option
                 timeout=self.timeout,

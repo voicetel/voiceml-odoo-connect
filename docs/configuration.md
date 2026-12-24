@@ -56,6 +56,7 @@ relay URL."
 | Account SID       | `AC` followed by 32 letters or digits. One account can be linked to one company only.                                                                                                 |
 | API Key           | The account's API key. It authenticates REST requests and is the key webhooks are signed with. On Twilio this is the Auth Token. Readable and writable by system administrators only. |
 | Fetch Call Prices | Read the price of finished calls every five minutes.                                                                                                                                  |
+| Spoken Language   | The language callers hear the built-in prompts in. Empty: the company's own language (that of its contact). See [Spoken language](#spoken-language).                                  |
 | Balance           | The last balance read with **Get Balance**.                                                                                                                                           |
 | SIP Configuration | **Off** (the default), **Every Hour** or **Every Day**: load the account's SIP configuration by itself. **Loaded** shows when it was last loaded. See [SIP](#8-sip).                  |
 
@@ -66,6 +67,38 @@ Buttons:
 
 For a Twilio account from first credentials to a test call and text, see
 [Starting on Twilio](#starting-on-twilio).
+
+### Spoken language
+
+The add-on's built-in prompts ("Please hold.", "Please leave a message after the tone.",
+"Press 1 for Sales.", the goodbyes) are spoken in Spanish, French, German, Portuguese
+(Brazil), Italian or Dutch when that is the company's spoken language, and every `<Say>`
+Odoo sends then carries the language, so the provider reads it with a voice of that
+language. Any other language gets English prompts and no `language` attribute: the
+account's default voice, as before.
+
+| Odoo language                         | `language` on `<Say>`                     |
+| ------------------------------------- | ----------------------------------------- |
+| Spanish (Spain)                       | `es-ES`                                   |
+| Any other Spanish (Mexico, Latin Am.) | `es-MX`                                   |
+| French; French (CA)                   | `fr-FR`; `fr-CA`                          |
+| German, Italian, Dutch                | `de-DE`, `it-IT`, `nl-NL`                 |
+| Portuguese (BR)                       | `pt-BR` (Portuguese of Portugal: English) |
+| English, or any other language        | none, English prompts                     |
+
+- The language must be installed (**Settings › Languages**); one that is deactivated
+  speaks English.
+- What callers hear is always the company's language, also for a prompt made by a user's
+  action (click-to-call, the call check, a failed transfer), whatever language that user
+  works in.
+- Texts administrators write (a menu's welcome and labels, a closed message, a voicemail
+  greeting) are spoken as written, in the company's language. A new menu or number
+  starts with its default texts in that language; a text left at its English default, as
+  in records made before, is spoken translated.
+- Custom apps' TwiML is sent as the app wrote it. AI voice agents use their own language
+  setting.
+- Which voice reads a language is the provider's choice: on Twilio, the account's
+  text-to-speech settings name a default voice per language.
 
 **Settings › VoiceML › Voicemail**
 

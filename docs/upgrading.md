@@ -652,3 +652,18 @@ No migration. **Upgrade the relay first, then Odoo.**
   must carry its own.
 - The secret is in the relay URL's query: do not log query strings at the TLS proxy in
   front of the relay.
+
+### Upgrading to 20.0.2.74.0
+
+No migration and nothing to do after the upgrade, except to choose a language.
+
+- **Settings › VoiceML › Account › Spoken Language** is new: the language callers hear
+  the built-in prompts in. Empty, it is the company's own language (that of its
+  contact). See [Spoken language](configuration.md#spoken-language).
+- The prompts are translated into Spanish, French, German, Portuguese (Brazil), Italian
+  and Dutch, and each `<Say>` then carries the language (for example `fr-FR`).
+- **What changes at once:** a company whose contact's language is one of these six now
+  hears its prompts in that language, by a voice of that language, also for menus and
+  numbers whose texts were left at their English defaults. To keep English, set **Spoken
+  Language** to English. Texts administrators wrote are spoken as written.
+- Every other company hears what it heard before.

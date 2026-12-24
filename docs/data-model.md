@@ -555,6 +555,7 @@ values are plain: text, numbers, booleans or `None`.
 | `voiceml_speech_model`         | Char                             | Speech-to-Text Model                                                                          |
 | `voiceml_fetch_prices`         | Boolean                          |                                                                                               |
 | `voiceml_balance`              | Char                             | Read-only                                                                                     |
+| `voiceml_spoken_language`      | Selection (installed languages)  | Spoken Language. Empty: the company contact's language                                        |
 | `voiceml_transcribe_voicemail` | Boolean                          | Transcribe Voicemail                                                                          |
 | `voiceml_sms`                  | Boolean                          | Send SMS via the Voice Provider                                                               |
 | `voiceml_sms_number_id`        | Many2one voiceml.number          | Default SMS Number                                                                            |

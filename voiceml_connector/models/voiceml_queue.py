@@ -15,6 +15,7 @@ from odoo.exceptions import UserError, ValidationError
 
 from ..tools import client
 from ..tools.markup import E, response
+from ..tools.spoken import say
 from .voiceml_call import CALL_SID, DURATION, STATUS_RANK
 from .voiceml_number import E164
 from .voiceml_queue_call import TERMINAL_QUEUE_STATES, _error_status
@@ -370,7 +371,7 @@ class VoiceMLQueue(models.Model):
             return response(E("Leave"))
         if entry.agent_document or entry.state == "active":
             # A late wait poll must not tear down the agent call being established.
-            return response(E("Say", env._("Please hold.")), E("Pause", length=20))
+            return response(say(env, env._("Please hold.")), E("Pause", length=20))
         position = self._wait_position(company, params, entry)
         remaining = entry._remaining()
         elapsed = params.get("QueueTime", "")
@@ -386,7 +387,7 @@ class VoiceMLQueue(models.Model):
                 message += " " + env._(
                     "Your estimated remaining wait is about %s seconds.", estimate
                 )
-        return response(E("Say", message), E("Pause", length=min(20, remaining)))
+        return response(say(env, message), E("Pause", length=min(20, remaining)))
 
     def _left_bridged(self, entry, params, terminal):
         call = entry.call_id
