@@ -372,7 +372,9 @@ class VoiceMLPhone(http.Controller):
         if not item or item.other_sid != params.get("CallSid"):
             return hangup(env)
         colleague, number = self._transfer_target(env, company, item)
-        record = item._recorded()
+        # a recorded call stays recorded, and so does every browser call under
+        # Always: the <Dial> that ended with the redirect recorded it
+        record = item._recorded() or item._recording_policy() == "always"
         if colleague:
             # like any call to them: phone and browser, screening, voicemail
             return VoiceMLWebhooks()._dial_user(

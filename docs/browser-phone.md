@@ -640,13 +640,17 @@ ends ("The call was transferred.").
   the caller's number (inbound) or company number (outbound) and screening names the
   party Odoo called.
 
-**Recording and log.** Numbers with **Record User Calls** record after transfer from the
-new `<Dial>`'s `record-from-answer`, reported to `/voiceml/webhook/recording` with
-`?part=transfer` into **Recording After Transfer**, played from
-`/voiceml/audio/<call>/transfer_recording` ([Webhooks](webhooks.md)). Log fields
-**Transferred By**, **Transferred To** and **Transferred To Number** and chatter follow
-the guide; the receiving colleague may read the call and gets its voicemail notice
-([Security](security.md#the-browser-phone)). Browser recordings end with their leg.
+**Recording and log.** Numbers with **Record User Calls**, and every browser call under
+**Record Browser Calls** **Always**, record after transfer from the new `<Dial>`'s
+`record-from-answer` (a joined room: `record-from-start`), reported to
+`/voiceml/webhook/recording` with `?part=transfer` into **Recording After Transfer**,
+played from `/voiceml/audio/<call>/transfer_recording` ([Webhooks](webhooks.md)). Log
+fields **Transferred By**, **Transferred To** and **Transferred To Number** and chatter
+follow the guide; the receiving colleague may read the call and gets its voicemail
+notice ([Security](security.md#the-browser-phone)). Browser recordings end with their
+leg. Under **Always**, a colleague who answers a transferred call in the browser starts
+no recording of their own: the transfer's `<Dial>` records it, and their panel shows the
+company's recording.
 
 Sources: VoiceML RTC SDK README and CHANGELOG 0.4.1 (`call.hold()`); TwiML
 [`<Enqueue>`](https://www.twilio.com/docs/voice/twiml/enqueue) and
