@@ -89,8 +89,10 @@ renewal per device. If Odoo is temporarily unreachable, renewal retries with bac
 while the SDK keeps its current token. A response for a device that has been replaced or
 signed out is ignored. A sign-in the platform refuses (20101, 31201, 31202,
 31203, 31207) shows "Sign-in refused" with a **Retry** button. The SDK reconnects by
-itself after a network loss; the panel shows **Offline** until it is registered again.
-`closeProtection` asks before a tab with a call is closed.
+itself after a network loss; the panel shows **Offline** until it is registered again. A
+start that fails before that (the SDK script does not load, or `register()` rejects) is
+tried again with a new registration after 2 s, doubling to at most 60 s, until the
+device registers. `closeProtection` asks before a tab with a call is closed.
 
 ## The panel
 
@@ -824,7 +826,9 @@ TwiML App answers
 
 - **Race.** `action_browser_pick_up` locks the row and reserves its ticket to one user
   for the ticket's life (two minutes) against all others (parker included); a
-  free/expired slot refuses (strings in the guide).
+  free/expired slot refuses (strings in the guide). When the browser call cannot start,
+  the panel gives the ticket back (`action_browser_pick_up_release(slot, ticket)`, the
+  user's own unused ticket only), so a colleague can pick the call up at once.
 - **Ownership.** Call log `user_id` becomes the taker (their controls and visibility);
   chatter notes pick-up except by the parker. **Always** records from the answer.
 
@@ -1140,8 +1144,11 @@ and Odoo origin via a Web Lock and `BroadcastChannel` both named
   ends, behind `closeProtection`).
 - **Demotion and takeover.** `followPhone()` releases this tab's `Device`, clears
   conference state and `practice` (losing leadership ends practice), sets
-  `status: "elsewhere"`, posts `{type: "hello"}` and refreshes unread counts; it never
-  calls `voiceml_phone_registration()` and holds no token
+  `status: "elsewhere"`, posts `{type: "hello"}` and refreshes unread counts. A
+  following tab registers no `Device`; the registration fetched at the page's load (with
+  its token) stays in the page's service. A tab that becomes the phone after following,
+  or by **Use this tab**, fetches a new registration first, so its held call,
+  invitation, Do Not Disturb and token are the server's as of then
   ([Security model](security.md#the-browser-phone)). `takeOver()` (**Use this tab**)
   aborts its queued `wait()` and requests `{steal: true}`; the old leader's lock
   callback aborts and re-queues as a follower. Between calls only: refused when
@@ -1267,11 +1274,12 @@ availability check as transfer. Phone numbers and colleagues' phones are called 
 provider's Create Participant REST resource with the company's caller ID and logged as
 outbound calls. A colleague with a browser phone gets an invitation
 (`voiceml_phone/conference` on the bus, plus registration `conference_invite` and the
-panel) carrying only conference id and host name and expiring with the two-minute ticket
-life, never an unauthenticated `<Client>` call to the TwiML App. **Accept** redeems the
-single-use ticket to join as guest; decline, expiry or removal ends the invite and frees
-its place. Pending invitees get no participant snapshot; joined guests get authorised
-read-only snapshots and their **Hang up** leaves only their leg.
+panel) carrying only conference id, host name and company, shown only by tabs working in
+that company, and expiring with the two-minute ticket life, never an unauthenticated
+`<Client>` call to the TwiML App. **Accept** redeems the single-use ticket to join as
+guest; decline, expiry or removal ends the invite and frees its place. Pending invitees
+get no participant snapshot; joined guests get authorised read-only snapshots and their
+**Hang up** leaves only their leg.
 
 ### Events, recording and tabs
 

@@ -985,6 +985,29 @@ class VoiceMLPhoneCall(models.Model):
         locked.user_id = user
         return {"ticket": locked._reissue(), "remote": locked.remote or ""}
 
+    def _release_pick_up(self, company, user, slot, ticket):
+        """Free ``slot`` for colleagues when ``user``'s pickup did not connect.
+
+        Only the user's own ticket, unused: a colleague's, or one the provider
+        already redeemed, is left alone.
+        """
+        row = self._parked_in(company).get(slot) if isinstance(slot, int) else None
+        if (
+            not row
+            or not row._parking()
+            or not ticket
+            or row.ticket != ticket
+            or row.user_id != user
+        ):
+            return False
+        locked = row.try_lock_for_update()
+        if locked:
+            locked.invalidate_recordset()
+        if not locked or locked.ticket != ticket or not locked._parking():
+            return False
+        locked.write({"ticket": False, "ticket_date": False})
+        return True
+
     def _log_park(self):
         self.ensure_one()
         call = self._call_log()
