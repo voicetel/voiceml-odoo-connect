@@ -115,7 +115,9 @@ browser phone.
 
 Odoo logs the call, then answers with `<Gather numDigits="1">`: the welcome message plus
 "Press N for ..." per option. The gather waits for the menu's **Gather Timeout** (1 to
-30 seconds, default 5) and posts the key to `/voiceml/webhook/menu/<menu_id>`.
+30 seconds, default 5) and posts the key to `/voiceml/webhook/menu/<menu_id>`. After it
+comes a `<Redirect>` to `/voiceml/webhook/menu/<menu_id>/silent/<n>`, which the provider
+follows only when no key was pressed.
 
 ![A menu with its greeting and four options](images/menu.png)
 
@@ -127,13 +129,15 @@ Odoo logs the call, then answers with `<Gather numDigits="1">`: the welcome mess
 | An option that hangs up                                                                       | `<Hangup/>`                                                                                                      |
 | An option whose submenu belongs to another company                                            | "Sorry, this option is not available." and `<Hangup/>`                                                           |
 | An option whose user is archived, is not an internal user or no longer belongs to the company | "Sorry, this option is not available." and `<Hangup/>`                                                           |
-| A key with no option                                                                          | The invalid message, then the menu again                                                                         |
+| A key with no option, or an option whose user was deleted (no longer announced)               | The invalid message, then the menu again                                                                         |
+| No key before the timeout                                                                     | The menu again; after the third time, "Goodbye." and `<Hangup/>`                                                 |
 
 Each key can be used once in a menu, and an option's user and submenu must belong to the
-menu's company; both are checked when the menu is saved. A user reached through a menu
-owns the call from then on: it is in their call list, and a voicemail left for them
-notifies them. The number's **Record User Calls** and business hours do not apply to a
-user reached through a menu.
+menu's company; both are checked when the menu is saved. A menu that an option opens
+cannot be deleted, and a menu or an app cannot move to another company while a number
+answers with it. A user reached through a menu owns the call from then on: it is in
+their call list, and a voicemail left for them notifies them. The number's **Record User
+Calls** and business hours do not apply to a user reached through a menu.
 
 ### To a ring group
 

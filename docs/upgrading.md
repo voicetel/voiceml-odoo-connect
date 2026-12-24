@@ -529,3 +529,16 @@ No migration. Load the SIP configuration once after the upgrade to see the lists
   consoles map them. Before, Odoo did not show them, and with **Route Calls to Odoo**
   refused the calls of extensions in such a credential list. A list taken away in Odoo
   is now removed from both sets.
+
+### Upgrading to 20.0.2.64.0
+
+No migration and nothing to do after the upgrade.
+
+- A caller who presses nothing at a phone menu hears it again, three times in all, then
+  "Goodbye.". Before, the call ended in silence after the **Gather Timeout**.
+- A menu that an option opens can no longer be deleted (remove the option first). An
+  option whose user was deleted is no longer announced, and its key replays the menu
+  with the invalid message, instead of hanging up in silence.
+- A menu or an app can no longer move to another company while a number answers with it,
+  and a number can no longer be set to another company's menu or app. Its calls failed
+  with an application error.
