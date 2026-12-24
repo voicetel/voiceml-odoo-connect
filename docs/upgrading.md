@@ -672,3 +672,13 @@ No migration and nothing to do after the upgrade.
   document. It now hangs up cleanly.
 - A missed-call notice was skipped when another request was updating the same call at
   that moment. The dial action now waits for it.
+
+### Upgrading to 19.0.2.78.0
+
+No migration and nothing to do after the upgrade.
+
+- A new scheduled job, "VoiceML: read unfinished call statuses", reads from the provider
+  the status of calls that still have no final status 15 minutes after they were logged.
+  A click-to-call that failed at once, before Odoo logged it, used to stay in progress
+  for good.
+- Calls logged in the day before the upgrade that never got a final status are read too.
