@@ -177,7 +177,9 @@ The message is posted on the first of these that exists:
 - Up to ten media files totalling 5 MB are downloaded before any contact or target
   record is created, then posted as native attachments on that target. Only the
   configured provider host and the exact current account/message/media path are fetched.
-  Redirects must stay on that same resource; arbitrary links are never fetched.
+  Redirects must stay on that same resource, or lead to the provider's media host (with
+  Twilio, its CDN `mms.twiliocdn.com`, which is fetched without the account's
+  credentials); arbitrary links are never fetched.
 - Images and passive document, audio and video formats are accepted with identity
   content encoding. Downloads stop at the remaining byte budget, including chunked
   responses. Unsupported, out-of-scope, empty or oversized items remain `https://`
