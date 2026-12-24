@@ -14,6 +14,8 @@ from odoo.tests import mute_logger, new_test_user, tagged
 
 from ..models.voiceml_agent import TOOL_SCHEMAS
 from ..models.voiceml_relay import (
+    BINDING_KEY,
+    BINDING_SINCE,
     CONNECTION_TYPE_KEY,
     LEASE_GRACE,
     PROVIDER_SESSION_KEY,
@@ -123,6 +125,11 @@ class AgentSetup:
             }
         )
         cls.relay_user = cls.env.ref("voiceml_connector.user_voiceml_relay")
+        # the calls these tests make without a relay secret count as logged
+        # before the upgrade that gave calls one (see the binding test)
+        cls.env["ir.config_parameter"].sudo().set_param(
+            BINDING_SINCE, "2999-01-01 00:00:00"
+        )
 
     def relay(self, session=None, **context):
         """The relay's calls, with optional socket and provider identities."""
@@ -419,6 +426,12 @@ class TestAgents(AgentSetup, VoiceMLCase):
         connect = root[0]
         self.assertEqual((root.tag, connect.tag), ("Response", "Connect"))
         self.assertEqual(connect[0].tag, "ConversationRelay")
+        # the call's relay secret, made before the call and kept on its log
+        binding = call.sudo().relay_binding
+        self.assertRegex(binding, r"^[0-9a-f]{64}$")
+        self.assertEqual(
+            connect[0].get("url"), f"{RELAY}/ws/{self.company.id}?t={binding}"
+        )
         self.assertEqual(
             (call.direction, call.partner_id, call.user_id, call.agent_id),
             ("outbound", self.partner, self.user, self.agent),
@@ -647,16 +660,22 @@ class TestAgentWebhooks(AgentSetup, VoiceMLHttpCase):
         self.number.with_context(voiceml_sync=True).agent_id = self.agent
         root = self.inbound()
         relay = root[0][0]
+        binding = (
+            self.env["voiceml.call"].search([("sid", "=", sid("CA", 1))]).sudo()
+        ).relay_binding
+        self.assertRegex(binding, r"^[0-9a-f]{64}$", "the call's relay secret")
         self.assertEqual(
             (root.tag, root[0].tag, relay.tag, relay.get("url")),
             (
                 "Response",
                 "Connect",
                 "ConversationRelay",
-                f"{RELAY}/ws/{self.company.id}",
+                f"{RELAY}/ws/{self.company.id}?t={binding}",
             ),
         )
         self.assertNotIn("CA", ET.tostring(root).decode())
+        # a retried webhook gets the same secret
+        self.assertEqual(self.inbound()[0][0].get("url"), relay.get("url"))
         call = self.env["voiceml.call"].search([])
         self.assertEqual(
             (call.direction, call.agent_id, call.partner_id),
@@ -844,6 +863,20 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
                 self.company.id, url, compute_signature(API_KEY, url)
             )
         )
+        # with a call's secret, signed over the whole URL; no other query
+        bound = f"{url}?t={'e' * 64}"
+        self.assertTrue(
+            relay.voiceml_relay_verify(
+                self.company.id, bound, compute_signature(API_KEY, bound)
+            )
+        )
+        for other in (f"{url}?t=e", f"{url}?t={'E' * 64}", f"{bound}&x=1", f"{url}?"):
+            self.assertFalse(
+                relay.voiceml_relay_verify(
+                    self.company.id, other, compute_signature(API_KEY, other)
+                ),
+                other,
+            )
         for bad in (
             "",
             "bad",
@@ -892,6 +925,43 @@ class TestRelayMethods(AgentSetup, VoiceMLCase):
             ):
                 with self.assertRaisesRegex(AccessError, "not enabled"):
                     self.tool(name, args)
+
+    def test_a_session_starts_only_with_its_calls_secret(self):
+        call = self.agent_call(1, partner_id=self.partner.id)
+        call.sudo().relay_binding = "c" * 64
+        for given in (None, "d" * 64, "C" * 64, 5):
+            context = {} if given is None else {BINDING_KEY: given}
+            with (
+                self.subTest(given=given),
+                self.assertRaisesRegex(UserError, "not for this call"),
+            ):
+                self.relay(**context).voiceml_relay_start(sid("CA", 1), self.company.id)
+        with self.mock_api(no_provider_call):
+            start = self.relay(**{BINDING_KEY: "c" * 64}).voiceml_relay_start(
+                sid("CA", 1), self.company.id
+            )
+        self.assertEqual(start["agent"]["prompt"], self.agent.system_prompt)
+        # a call without a secret: refused, unless logged before the upgrade
+        # that gave calls one (the moment its migration recorded)
+        self.agent_call(2, partner_id=self.partner.id)
+        params = self.env["ir.config_parameter"].sudo()
+        params.set_param(BINDING_SINCE, False)  # a fresh install records none
+        with self.assertRaisesRegex(UserError, "not for this call"):
+            self.relay().voiceml_relay_start(sid("CA", 2), self.company.id)
+        params.set_param(BINDING_SINCE, "2000-01-01 00:00:00")
+        with self.assertRaisesRegex(UserError, "not for this call"):
+            self.relay().voiceml_relay_start(sid("CA", 2), self.company.id)
+        params.set_param(BINDING_SINCE, "2999-01-01 00:00:00.123456")
+        with self.mock_api(no_provider_call):
+            self.relay().voiceml_relay_start(sid("CA", 2), self.company.id)
+
+    def test_a_status_callback_logging_first_keeps_the_secret(self):
+        call = self.agent_call(3)
+        self.assertFalse(call.sudo().relay_binding)
+        self.env["voiceml.call"].sudo()._voiceml_log(
+            self.company, sid("CA", 3), "outbound", LINE, CALLER, relay_binding="f" * 64
+        )
+        self.assertEqual(call.sudo().relay_binding, "f" * 64)
 
     def test_start(self):
         self.agent_call(1, partner_id=self.partner.id)

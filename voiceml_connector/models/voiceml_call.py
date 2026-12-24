@@ -274,10 +274,12 @@ class VoiceMLCall(models.Model):
 
     def _voiceml_fill(self, values):
         """Keep what a later request knows and the logged call still lacks."""
+        # relay_binding too: a status callback may log an outbound agent call
+        # before Odoo has, and the call must not start without its secret
         missing = {
             name: values[name]
-            for name in ("agent_id", "user_id", "partner_id")
-            if self and values.get(name) and not self[name]
+            for name in ("agent_id", "user_id", "partner_id", "relay_binding")
+            if self and values.get(name) and not self.sudo()[name]
         }
         if missing:
             self.write(missing)
