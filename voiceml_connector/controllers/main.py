@@ -15,6 +15,7 @@ from ..models.res_users import IDENTITY
 from ..models.sms import SMS_ERRORS, SMS_STATES
 from ..models.voiceml_app import JINJA
 from ..models.voiceml_call import CALL_SID, MACHINE_ANSWERS, STATUS_RANK, _validated_in
+from ..models.voiceml_menu import MAX_SILENT
 from ..models.voiceml_number import E164, MESSAGE_SID, PHONE_SID
 from ..tools import audio as audio_tools
 from ..tools import client
@@ -807,7 +808,20 @@ class VoiceMLWebhooks(http.Controller):
             return option.submenu_id._voiceml_document(company)
         if option.submenu_id:  # a menu of another company is never played
             return hangup(env, env._("Sorry, this option is not available."))
-        return hangup(env)
+        if option.action == "hangup":
+            return hangup(env)
+        # its user was deleted: the key is not offered any more
+        return option.menu_id._voiceml_document(company, invalid=True)
+
+    @webhook("/voiceml/webhook/menu/<int:menu_id>/silent/<int:attempt>")
+    def menu_silent(self, env, company, params, menu_id, attempt):
+        """The caller pressed nothing: the menu again, then goodbye."""
+        menu = env["voiceml.menu"].search(
+            [("id", "=", menu_id), ("company_id", "=", company.id)], limit=1
+        )
+        if not menu or attempt >= MAX_SILENT:
+            return hangup(env, env._("Goodbye."))
+        return menu._voiceml_document(company, silent=attempt)
 
     @webhook("/voiceml/webhook/agent/<int:agent_id>/done")
     def agent_done(self, env, company, params, agent_id):

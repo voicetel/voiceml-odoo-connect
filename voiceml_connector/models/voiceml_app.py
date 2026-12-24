@@ -48,6 +48,13 @@ class VoiceMLApp(models.Model):
     method_name = fields.Char("Method", help="A method named voiceml_route_*.")
     sid = fields.Char("Remote SID", readonly=True, copy=False)
 
+    @api.constrains("company_id")
+    def _check_numbers_company(self):
+        # a number of another company could not read it at call time
+        self.env["voiceml.number"].search(
+            [("app_id", "in", self.ids)]
+        )._check_destination_company()
+
     @api.constrains("app_type", "method_model_id", "method_name")
     def _check_method(self):
         for app in self.filtered(lambda a: a.app_type == "method"):
