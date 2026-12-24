@@ -53,7 +53,7 @@ can set any date and time, or clear it.
 ### Call screening
 
 With **Screen Calls** on, you hear "Call from _name or number_. Press 1 to accept." when
-you pick up.
+you pick up, in the company's spoken language.
 
 - Press **1**: you are connected to the caller.
 - Press anything else, or nothing for ten seconds, and your phone is disconnected.
@@ -89,7 +89,8 @@ and anywhere else. What it does depends on whether you have a browser phone:
 
 1. Click **Call**. A notice says "Calling you on _your number_".
 2. Your own phone rings. Answer it.
-3. With call screening on, you hear "Press 1 to place your call." Press **1**.
+3. With call screening on, you hear "Press 1 to place your call." (in the company's
+   spoken language). Press **1**.
 4. The number is dialled, showing your outgoing caller ID. If your own caller ID is not
    validated, or belongs to another company than the one you are working in, the
    company's default is shown.
@@ -526,11 +527,12 @@ recording is kept as the host call's **Conference Recording**. See
 
 If you are an agent of a company queue, the **Queues** tab lists its waiting callers,
 their permitted contact name and number, position, elapsed wait, and, when available, an
-estimated remaining wait. The estimate is a forecast, not a guarantee; if no reliable
-estimate exists, the panel says so. Agents can pick callers out of order. Press **Pick
-up** next to a caller: your browser rings for that caller, and you answer it as for any
-incoming call. Each pick-up is for the caller you chose, never for whoever has waited
-longest.
+estimated remaining wait. A caller already ringing an agent shows a phone instead of a
+position, and the callers after them move up. The estimate is a forecast, not a
+guarantee; if no reliable estimate exists, the panel says so. Agents can pick callers
+out of order. Press **Pick up** next to a caller: your browser rings for that caller,
+and you answer it as for any incoming call. Each pick-up is for the caller you chose,
+never for whoever has waited longest.
 
 <p>
   <img src="images/phone-queues.png" width="300" align="top" alt="Two callers waiting in the Customer Support queue, each with a Pick up button">

@@ -104,8 +104,8 @@ class ResCompany(models.Model):
         "Spoken Language",
         help="The language callers hear the built-in prompts in, read by a voice "
         "of that language: Spanish, French, German, Portuguese (Brazil), Italian "
-        "or Dutch. Any other language gets English prompts and an English voice. "
-        "Empty: the company's own language (its contact's).",
+        "or Dutch. Any other language gets English prompts, read by the account's "
+        "default voice. Empty: the company's own language (its contact's).",
     )
     voiceml_balance = fields.Char("Balance", readonly=True, copy=False)
     voiceml_transcribe_voicemail = fields.Boolean(
