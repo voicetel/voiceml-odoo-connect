@@ -807,3 +807,14 @@ No migration and nothing to do after the upgrade.
 - On a queue call, a transfer or a join locks the queue entry before the browser call,
   in the same order as the queue's webhooks; the other order could make the transfer
   fail after the caller had already been moved.
+
+### Upgrading to 20.0.2.87.0
+
+No migration and nothing to do after the upgrade.
+
+- The job that reads unfinished call statuses stops asking a provider that does not
+  answer after its first failure, instead of waiting out a timeout for each call, and
+  saves each company's results before asking the next company.
+- The missed-call notice waits at most five seconds for a call another request is
+  updating; after that the notice is skipped (logged) rather than the caller kept
+  waiting.
