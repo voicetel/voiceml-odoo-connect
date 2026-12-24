@@ -130,6 +130,11 @@ devices may register but no list is chosen, when lists are chosen but registrati
 off, and when a list's devices can be rung but not call. A domain that accepts nothing
 for calls refuses them all.
 
+Both providers keep two sets of lists for calls: the domain's own mappings and its
+**Auth › Calls** ones, which the providers' consoles use. Either lets calls in. Odoo
+shows the lists of both, adds a list to the domain's own, and takes a list away from
+both.
+
 Deleting a domain signs its devices out for good.
 
 ## Credential lists
