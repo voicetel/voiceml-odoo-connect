@@ -139,16 +139,20 @@ user reached through a menu.
 
 A number can ring several users at once, ten at most. Odoo logs the call and records the
 group's members on it, then dials, in one `<Dial>`, a `<Client>` for each member with
-**Ring Browser Phone** and a `<Number>` for each member with a VoiceML Phone (each with
-their own screening), for the group's **Rings For** seconds (5 to 600, default 20). The
-provider rings up to ten of each at once. The first to answer takes the call. When
-nobody answers, or no member can be rung, the caller hears the group's voicemail
-greeting and leaves one message.
+**Ring Browser Phone**, a `<Sip>` for a preferred extension and a `<Number>` for each
+member with a VoiceML Phone (each with their own screening), for the group's **Rings
+For** seconds (5 to 600, default 20). Both providers ring at most ten of these at once,
+whatever their kind, and refuse more: every member who can be rung gets a first leg
+(browser phone, else extension, else phone), and their other legs fill what room is
+left. A member in Do Not Disturb, or with nothing to ring, is not rung. The first to
+answer takes the call. When nobody answers, or no member can be rung, the caller hears
+the group's voicemail greeting and leaves one message.
 
 ![The form of a number that rings a group of three users](images/number-routing.png)
 
 Because the members are stored on the call, each of them can read the call and play its
-voicemail, and each is notified of the voicemail.
+voicemail, and each is notified of the voicemail, also a member who was not rung (in Do
+Not Disturb, or with nothing to ring).
 
 ### Screening
 

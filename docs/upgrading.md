@@ -413,3 +413,17 @@ No migration and nothing to do after the upgrade.
   profiles have a new key, `media_hosts`.
 - A reply from the browser phone no longer follows a contact that has moved to another
   company: it stays in the panel's company and goes out from its number.
+
+### Upgrading to 19.0.2.58.0
+
+No migration and nothing to do after the upgrade.
+
+- A ring group whose members have several ways to be rung no longer fails: one `<Dial>`
+  holds at most ten legs on both providers, so every member who can be rung gets one,
+  then their other phones fill what room is left. Before, a group of six members with a
+  phone and a browser phone already went over the limit and the call was not put
+  through.
+- A ring group's voicemail now reaches, and its call is visible to, members who were in
+  Do Not Disturb or had nothing to ring.
+- A recording whose download hits a broken redirect is retried, instead of being given
+  up as "too large".
