@@ -2110,6 +2110,35 @@ async def test_start_timeout_releases_a_possible_lease(
     assert finish["context"][PROVIDER_SESSION_KEY] == PROVIDER_SESSION
 
 
+async def test_a_start_lost_in_transit_releases_the_lease(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Odoo granted the start, its answer was lost: the lease is given back."""
+    original = rig.odoo.respond
+
+    def granted_then_lost(request: httpx.Request) -> httpx.Response:
+        response = original(request)
+        if request.url.path.endswith("/voiceml_relay_start"):
+            raise httpx.ReadTimeout("lost", request=request)
+        return response
+
+    monkeypatch.setattr(rig.odoo, "respond", granted_then_lost)
+    ws = await connect(rig)
+    await say(
+        ws,
+        {
+            "type": "setup",
+            "callSid": CALL_SID,
+            "sessionId": PROVIDER_SESSION,
+            "connectionType": "initial",
+        },
+    )
+    await closed(ws)
+    finish = await settled(rig.odoo)
+    assert finish["outcome"] == "disconnected"
+    assert finish["context"][PROVIDER_SESSION_KEY] == PROVIDER_SESSION
+
+
 async def test_abandoned_reconnect_keeps_the_checkpoint(rig: Rig) -> None:
     session = Session(rig.config, rig.client, cast(ServerConnection, object()), 1)
     session.call_sid = CALL_SID
