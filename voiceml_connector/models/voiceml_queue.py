@@ -696,7 +696,9 @@ class VoiceMLQueue(models.Model):
         bridged = params.get("DialBridged") == "true"
         agent_call = entry.agent_call_id
         if agent_call:
-            agent_call.lock_for_update()
+            # a hold, park or transfer of this call may hold it: wait, as for
+            # the entry (an error answer here would drop the caller)
+            agent_call._wait_for_lock()
             agent_call.invalidate_recordset()
         if agent_call and agent_call.state in ("held", "parked", "conference"):
             # Intentional control redirects are not call termination.
@@ -738,13 +740,20 @@ class VoiceMLQueue(models.Model):
             order="enqueued_at, id",
         ).filtered(lambda entry: entry._consistent() and not entry._expired())
         interval = self._pickup_interval() if entries else None
+        # Positions as the provider counts them: a caller whose agent document
+        # was sent has left its queue and has none; the callers after them
+        # move up.
+        waiting, position = [], 0
+        for entry in entries:
+            if entry.agent_document:
+                waiting.append(entry._panel_data(user, None, interval))
+                continue
+            position += 1
+            waiting.append(entry._panel_data(user, position, interval))
         return {
             "id": self.id,
             "name": self.name,
             "max_size": self.max_size,
             "wait_timeout": self.wait_timeout,
-            "waiting": [
-                entry._panel_data(user, position, interval)
-                for position, entry in enumerate(entries, 1)
-            ],
+            "waiting": waiting,
         }

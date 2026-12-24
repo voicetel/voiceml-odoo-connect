@@ -418,7 +418,7 @@ class VoiceMLQueueCall(models.Model):
                 _logger.info("Queue entry %s changed meanwhile; next run", entry.id)
 
     def _estimate(self, position, interval):
-        if not interval or self.state != "waiting":
+        if not (interval and position) or self.state != "waiting":
             return None
         # Round up to 15 seconds. Avoid promising an answer past fallback.
         seconds = 15 * ceil(position * interval / 15)
