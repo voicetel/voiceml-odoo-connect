@@ -1,9 +1,4 @@
-import {
-    SDK_URL,
-    SDK_VERSION,
-    loadVoiceML,
-    phoneSDKs,
-} from "@voiceml_connector/webphone/sdk.esm";
+import {SDK_URL, SDK_VERSION, phoneSDKs} from "@voiceml_connector/webphone/sdk.esm";
 import {
     afterEach,
     beforeEach,
@@ -15,10 +10,11 @@ import {
 } from "@odoo/hoot";
 import {assets, loadJS} from "@web/core/assets";
 import {contains, onRpc, patchWithCleanup} from "@web/../tests/web_test_helpers";
-import {contractSDK, contractToken} from "./rtc_transport.esm";
+import {contractSDK, contractToken, realSDK} from "./rtc_transport.esm";
 import {MENU} from "./rtc_panel.esm";
 import {Webphone} from "@voiceml_connector/webphone/webphone.esm";
 import {defineMailModels} from "@mail/../tests/mail_test_helpers";
+import {mockLocks} from "./locks.esm";
 import {mountWithCleanup} from "@web/../tests/_framework/component_test_helpers";
 
 describe.current.tags("desktop");
@@ -29,9 +25,11 @@ let bundled = null;
 
 // The bundle declares `var VoiceML`, which cannot be deleted once it has run:
 // every test starts with the bundle run and its global emptied, and puts the
-// namespace back.
+// namespace back. An earlier test file may have run the bundle: Odoo then
+// knows its URL while the runner has emptied the global, so the namespace
+// comes from the page.
 beforeEach(async () => {
-    bundled = await loadVoiceML();
+    bundled = await realSDK();
     globalThis.VoiceML = undefined;
 });
 
@@ -223,8 +221,10 @@ test("a script Odoo has already run is downloaded again for a retry", async () =
 });
 
 test("a phone whose SDK did not load registers on Reconnect", async () => {
-    // The real SDK over the offline transport
+    mockLocks();
+    // The real SDK over the offline transport, which puts the global back
     const sdk = await contractSDK();
+    globalThis.VoiceML = undefined;
     const urls = mockLoadJS((url, attempt) => {
         if (attempt === 2) {
             globalThis.VoiceML = {...sdk.VoiceML, Device: sdk.Device};
