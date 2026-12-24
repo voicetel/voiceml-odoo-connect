@@ -31,7 +31,7 @@ from voiceml_relay.config import (
 )
 from voiceml_relay.llm import LLM
 from voiceml_relay.odoo import Odoo, OdooError
-from voiceml_relay.server import Relay, valid_host
+from voiceml_relay.server import Relay, binding_of, company_of, valid_host
 from voiceml_relay.session import (
     CONNECTION_TYPE_KEY,
     MAX_CALLS,
@@ -461,6 +461,48 @@ async def test_handshake(rig: Rig) -> None:
     await asyncio.sleep(0.02)
     assert rig.odoo.named("voiceml_relay_verify")[-1]["url"] == rig.odoo.url
     assert len(rig.odoo.named("voiceml_relay_start")) == 1
+    await ws.close()
+    await settled(rig.odoo)
+
+
+async def test_the_calls_secret_in_the_url_reaches_odoo(rig: Rig) -> None:
+    binding = "a" * 64
+    for path in (
+        "/ws/1?t=short",
+        "/ws/1?x=1",
+        f"/ws/1?t={binding}&x=1",
+        f"/ws/1?t={binding.upper()}",
+    ):
+        assert await refused(rig, path) == 404, path
+    assert not rig.odoo.named("voiceml_relay_verify"), "refused before Odoo"
+    rig.odoo.url = f"wss://{rig.base}/ws/1?t={binding}"
+    ws = await websockets.asyncio.client.connect(
+        f"ws://{rig.base}/ws/1?t={binding}",
+        additional_headers={"X-Twilio-Signature": SIGNATURE},
+    )
+    await say(ws, {"type": "setup", "callSid": CALL_SID})
+    await asyncio.sleep(0.02)
+    # the signature covers the query, and Odoo checks the secret on start
+    assert rig.odoo.named("voiceml_relay_verify")[-1]["url"] == rig.odoo.url
+    (start,) = rig.odoo.named("voiceml_relay_start")
+    assert start["context"]["voiceml_relay_binding"] == binding
+    await ws.close()
+    await settled(rig.odoo)
+
+
+def test_company_of_refuses_any_other_query() -> None:
+    assert company_of("/ws/7") == 7
+    assert company_of("/ws/7?t=" + "b" * 64) == 7
+    for path in ("/ws/7?", "/ws/7?t=", "/ws/7?t=" + "b" * 63, "/ws/7?t=" + "b" * 65):
+        assert company_of(path) is None, path
+    assert binding_of("/ws/7?t=" + "b" * 64) == "b" * 64
+    assert binding_of("/ws/7") == ""
+
+
+async def test_a_url_without_a_secret_sends_none(rig: Rig) -> None:
+    ws = await opened(rig)
+    (start,) = rig.odoo.named("voiceml_relay_start")
+    assert "voiceml_relay_binding" not in start["context"]
     await ws.close()
     await settled(rig.odoo)
 
