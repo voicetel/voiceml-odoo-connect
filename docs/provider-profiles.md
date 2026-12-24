@@ -121,10 +121,10 @@ true. The tools behind them are also absent from the list the model is offered.
 
 ## Switching provider
 
-1. In **Settings › VoiceML**, change **Voice Provider** and, in the same save, enter that
-   provider's Account SID and key. The API Host changes with it. On Twilio the key is
-   the Auth Token, because webhooks are signed with it. Only a system administrator can
-   change the provider or the API host.
+1. In **Settings › VoiceML**, change **Voice Provider** and, in the same save, enter
+   that provider's Account SID and key. The API Host changes with it. On Twilio the key
+   is the Auth Token, because webhooks are signed with it. Only a system administrator
+   can change the provider or the API host.
 2. A new provider saved with the old account's SID and key is refused ("Enter the
    Account SID and API key of the new voice provider with it."): the next request, a
    scheduled job's within minutes, would send them to the other company's host.

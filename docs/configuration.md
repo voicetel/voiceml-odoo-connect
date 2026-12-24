@@ -51,7 +51,7 @@ relay URL."
 
 | Field             | Meaning                                                                                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Voice Provider    | `VoiceTel` or `Twilio`. Selects the [provider profile](provider-profiles.md). System administrators only. A new provider is saved together with that account's SID or key. |
+| Voice Provider    | `VoiceTel` or `Twilio`. Selects the [provider profile](provider-profiles.md). System administrators only. A new provider is saved together with that account's SID or key.            |
 | API Host          | Filled from the profile when the provider changes; editable. A bare hostname such as `voiceml.voicetel.com`. Requests always use `https`. System administrators only.                 |
 | Account SID       | `AC` followed by 32 letters or digits. One account can be linked to one company only.                                                                                                 |
 | API Key           | The account's API key. It authenticates REST requests and is the key webhooks are signed with. On Twilio this is the Auth Token. Readable and writable by system administrators only. |
