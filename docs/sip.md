@@ -141,7 +141,10 @@ Credentials are kept in lists, and a list is what a domain accepts.
   to the provider and shows it **once**, with a button to copy it. It is not stored in
   Odoo and the provider does not return it. If it is lost, use **New Password**: the
   phones that use the credential are signed out until they have the new one.
-- A user name has 1 to 32 characters and cannot be changed. Create another credential.
+- A user name has 1 to 32 letters, digits or any of `. _ ~ ! $ & ' ( ) * + = , -`, does
+  not start with `+` (routing would take it for a phone number), and cannot be changed.
+  Create another credential. A user name made at the provider with other characters
+  still loads.
 - **With VoiceTel the name of a list can be its caller ID.** When the name is a phone
   number, the list's devices present that number when they call. The form says so, and
   warns when the number is not one of the company's validated caller IDs. Any other name

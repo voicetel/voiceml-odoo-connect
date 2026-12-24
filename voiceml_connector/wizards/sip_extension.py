@@ -1,7 +1,9 @@
 from contextlib import suppress
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
+
+from ..models.voiceml_sip_credential import USERNAME
 
 MAX_DIGITS = 6
 
@@ -56,6 +58,11 @@ class VoiceMLSipExtensionWizard(models.TransientModel):
         domain, name = self.domain_id, (self.username or "").strip()
         if not domain.sip_registration:
             raise UserError(self.env._("Devices do not register with this domain."))
+        if not USERNAME.fullmatch(name):
+            # before anything is made at the provider
+            raise ValidationError(
+                self.env["voiceml.sip.credential"]._voiceml_username_rule()
+            )
         if name.isdigit() and len(name) > MAX_DIGITS:
             raise UserError(
                 self.env._(
