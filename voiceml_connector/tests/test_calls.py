@@ -7,11 +7,12 @@ from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user, tagged
 
-from ..models.voiceml_call import MAX_PRICE_TRIES
+from ..models.voiceml_call import MAX_PRICE_TRIES, STALE_RECHECK
 from ..models.voiceml_recording_analysis import MAX_AGE_DAYS, MAX_ATTEMPTS
 from .common import VoiceMLCase, VoiceMLHttpCase, json_response, sid
 
 ANALYSIS = "odoo.addons.voiceml_connector.models.voiceml_recording_analysis"
+CALL = "odoo.addons.voiceml_connector.models.voiceml_call"
 
 DESTINATION = "+16313530000"
 DESTINATION_FORMATTED = "+1 631-353-0000"
@@ -398,6 +399,58 @@ class TestCalls(VoiceMLCase):
             self.Call._cron_fetch_audio()
         self.assertEqual((call.audio_tries, call.audio_skipped), (1, False))
         self.assertNotIn("exceeds", "\n".join(logs.output))
+
+    def test_reconcile_unfinished_statuses(self):
+        """A final status that never landed is read from the provider."""
+        from datetime import datetime, timedelta
+
+        missed = self._call(1, status="ringing")  # its "completed" was dropped
+        talking = self._call(2, status="in-progress")
+        gone = self._call(3, status="queued")
+        done = self._call(4, status="completed")
+        remote = {
+            sid("CA", 1): (
+                200,
+                {
+                    "status": "completed",
+                    "duration": "42",
+                    "end_time": "Thu, 24 Dec 2026 10:00:00 +0000",
+                },
+            ),
+            sid("CA", 2): (200, {"status": "in-progress", "duration": None}),
+            sid("CA", 3): (404, {"code": 20404, "message": "not found"}),
+        }
+
+        def handler(request):
+            code, payload = remote[
+                request.url.path.split("/")[-1].removesuffix(".json")
+            ]
+            return json_response(payload, code)
+
+        with self.mock_api(handler) as requests:
+            self.Call._cron_reconcile_status()
+        self.assertFalse(requests, "a call logged a moment ago is not read yet")
+        with patch(f"{CALL}.STALE_CALL", timedelta(minutes=-1)):
+            with self.mock_api(handler) as requests:
+                self.Call._cron_reconcile_status()
+            self.assertEqual(len(requests), 3, "every unfinished call, once")
+            self.assertEqual(
+                (missed.status, missed.duration, missed.date_end),
+                ("completed", 42, datetime(2026, 12, 24, 10, 0)),
+                "the provider's end time, not the job's",
+            )
+            self.assertEqual((talking.status, gone.status), ("in-progress", "queued"))
+            self.assertTrue(gone.status_checked_at)
+            self.assertFalse(done.status_checked_at)
+            # read again only after STALE_RECHECK
+            with self.mock_api(handler) as requests:
+                self.Call._cron_reconcile_status()
+            self.assertFalse(requests)
+            later = fields.Datetime.now() + STALE_RECHECK + timedelta(minutes=1)
+            with patch(f"{CALL}.fields.Datetime.now", return_value=later):
+                with self.mock_api(handler) as requests:
+                    self.Call._cron_reconcile_status()
+            self.assertEqual(len(requests), 2, "the two still unfinished")
 
     def test_fetch_prices(self):
         now = fields.Datetime.now()

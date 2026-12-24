@@ -16,6 +16,7 @@ from ..tools.markup import E, response
 from ..tools.spoken import say
 from .voiceml_number import E164
 from .voiceml_recording_analysis import ANALYSIS_MIXIN
+from .voiceml_sip_credential import _iso_moment, _moment
 
 _logger = logging.getLogger(__name__)
 CALL_SID = re.compile(r"^CA[0-9A-Za-z]{32}$")
@@ -53,6 +54,12 @@ MAX_RECORDING_BYTES = 50 * 1024 * 1024
 MAX_AUDIO_TRIES = 5
 # a price that has not arrived after this many polls is given up on
 MAX_PRICE_TRIES = 12
+# a call with no final status this long after it was logged is read from the
+# provider (a final status callback that came before the call was logged, or
+# that never came), again at most every STALE_RECHECK, for up to a day
+STALE_CALL = timedelta(minutes=15)
+STALE_RECHECK = timedelta(minutes=30)
+STALE_FOR = timedelta(days=1)
 DURATION = re.compile(r"[0-9]{1,6}")
 # per kind of audio: the fields that say it was given up on, and how often it failed
 AUDIO_STATE = {
@@ -125,6 +132,12 @@ class VoiceMLCall(models.Model):
     price_unit = fields.Char(readonly=True)
     price_done = fields.Boolean(readonly=True)
     price_tries = fields.Integer(readonly=True, default=0)
+    status_checked_at = fields.Datetime(
+        "Status Read",
+        readonly=True,
+        copy=False,
+        help="When the job last read the status.",
+    )
     recording_sid = fields.Char(readonly=True)
     recording_id = fields.Many2one("ir.attachment", readonly=True)
     voicemail_sid = fields.Char(readonly=True)
@@ -309,7 +322,8 @@ class VoiceMLCall(models.Model):
             self.write(missing)
         return self
 
-    def _voiceml_status(self, params):
+    def _voiceml_status(self, params, ended=None):
+        """Apply a status the provider reported; ``ended``: its own end time."""
         self.ensure_one()
         status = params.get("CallStatus")
         rank = STATUS_RANK.get(status, -1)
@@ -332,7 +346,7 @@ class VoiceMLCall(models.Model):
         if rank == 4:
             duration = params.get("CallDuration", "")
             values.update(
-                date_end=fields.Datetime.now(),
+                date_end=ended or fields.Datetime.now(),
                 duration=int(duration) if DURATION.fullmatch(duration) else 0,
             )
         self.write(values)
@@ -701,6 +715,53 @@ class VoiceMLCall(models.Model):
                         call._voiceml_price(sdk)
             except UserError as exc:  # one company's settings must not stop the rest
                 _logger.warning("Prices of %s not read: %s", company.name, exc)
+
+    @api.model
+    def _cron_reconcile_status(self, batch=50):
+        """Read the status of calls whose final status callback never landed."""
+        now = fields.Datetime.now()
+        final = [status for status, rank in STATUS_RANK.items() if rank == 4]
+        unfinished = [
+            ("status", "not in", final),
+            ("create_date", "<", now - STALE_CALL),
+            ("create_date", ">=", now - STALE_FOR),
+            "|",
+            ("status_checked_at", "=", False),
+            ("status_checked_at", "<", now - STALE_RECHECK),
+        ]
+        for company in self.env["res.company"].search(
+            [("voiceml_account_sid", "!=", False)]
+        ):
+            calls = self.search(
+                [("company_id", "=", company.id), *unfinished],
+                order="status_checked_at NULLS FIRST, id",
+                limit=batch,
+            )
+            if not calls:
+                continue
+            try:
+                with client.client(company) as sdk:
+                    for call in calls:
+                        call._voiceml_reconcile(sdk)
+            except UserError as exc:  # one company's settings must not stop the rest
+                _logger.warning("Statuses of %s not read: %s", company.name, exc)
+
+    def _voiceml_reconcile(self, sdk):
+        self.ensure_one()
+        self.status_checked_at = fields.Datetime.now()
+        try:
+            remote = sdk.calls.get(self.sid)
+        except voiceml.VoiceMLError:  # gone, or a failure: a later run retries
+            return
+        status = str(remote.status or "")
+        if STATUS_RANK.get(status, -1) <= STATUS_RANK[self.status]:
+            return
+        _logger.info("Call %s: status %s read from the provider", self.sid, status)
+        self._voiceml_status(
+            {"CallStatus": status, "CallDuration": str(remote.duration or "")},
+            # the provider's end time (RFC 2822 on both, ISO 8601 tolerated)
+            ended=_moment(remote.end_time) or _iso_moment(remote.end_time) or None,
+        )
 
     def _voiceml_price(self, sdk):
         try:
