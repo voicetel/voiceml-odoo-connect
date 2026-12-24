@@ -189,6 +189,32 @@ class TestSpokenLanguage(VoiceMLHttpCase):
         )
         self.assertTrue(number.ring_greeting.startswith("Personne n'est disponible"))
 
+    def test_a_default_in_another_language_follows_the_company(self):
+        """A default stored in one spoken language is spoken in the current one."""
+        self.company.voiceml_spoken_language = "fr_FR"
+        menu = self.env["voiceml.menu"].create(
+            {
+                "name": "Nouveau",
+                "option_ids": [
+                    Command.create(
+                        {"digit": "1", "label": "Ventes", "user_id": self.user.id}
+                    )
+                ],
+            }
+        )
+        self.number.menu_id = menu
+        self.assertEqual(menu.welcome, "Merci de votre appel.")
+        self.company.voiceml_spoken_language = "es_MX"
+        say = self.menu_say()
+        self.assertEqual(
+            (say.text, say.get("language")),
+            ("Gracias por llamar. Para Ventes, marque 1.", "es-MX"),
+        )
+        self.company.voiceml_spoken_language = "en_US"
+        self.assertEqual(
+            self.menu_say(2).text, "Thanks for calling. Press 1 for Ventes."
+        )
+
     def test_prompts_made_outside_webhooks(self):
         """A user's action speaks the company's language, not the user's."""
         self.company.voiceml_spoken_language = "fr_FR"

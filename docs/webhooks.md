@@ -11,19 +11,21 @@ Parameter names are the ones Twilio documents for the corresponding request.
 All routes under `/voiceml/webhook/` share these rules (see
 [Architecture](architecture.md#the-webhook-decorator)):
 
-| Rule                    | Detail                                                                                                                                                         |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Method                  | `POST` only, `application/x-www-form-urlencoded`. Another method is answered `405` by Odoo.                                                                    |
-| Authentication          | `X-Twilio-Signature`, checked before anything else                                                                                                             |
-| Company                 | Found from `AccountSid`                                                                                                                                        |
-| Signed URL              | `<company base URL><path>[?<query string>]`; the base URL must be `https://`                                                                                   |
-| On any failure          | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL.                                                     |
-| Success                 | `200` with `Content-Type: text/xml` when the route returns TwiML, otherwise `204`                                                                              |
-| Handler error           | An error a handler does not catch is answered `500` by Odoo, with the traceback in the server log                                                              |
-| Lock contention         | A queue row or agent row that cannot be locked and re-read is answered `503`, so the provider retries instead of acting on stale state                         |
-| Temporary media failure | An inbound medium that cannot be downloaded completely is answered `503` before routing records are created, so the provider retries                           |
-| Parameters              | At most 100 fields; names must match `^[A-Za-z][A-Za-z0-9]{0,40}$`; values are cut at 1,600 characters, except `TranscriptionText`, which is kept up to 20,000 |
-| Runs as                 | The webhook technical user, limited to the company                                                                                                             |
+| Rule                    | Detail                                                                                                                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Method                  | `POST` only, `application/x-www-form-urlencoded`. Another method is answered `405` by Odoo.                                                                                                                           |
+| Authentication          | `X-Twilio-Signature`, checked before anything else                                                                                                                                                                    |
+| Company                 | Found from `AccountSid`                                                                                                                                                                                               |
+| Signed URL              | `<company base URL><path>[?<query string>]`; the base URL must be `https://`                                                                                                                                          |
+| On any failure          | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL.                                                                                                            |
+| Success                 | `200` with `Content-Type: text/xml` when the route returns TwiML, otherwise `204`                                                                                                                                     |
+| Handler error           | An error a handler does not catch is answered `500` by Odoo, with the traceback in the server log                                                                                                                     |
+| Lock contention         | A queue row or agent row that cannot be locked and re-read is answered `503`, so the provider retries instead of acting on stale state                                                                                |
+| Temporary media failure | An inbound medium that cannot be downloaded completely is answered `503` before routing records are created, so the provider retries                                                                                  |
+| Parameters              | At most 100 fields; names must match `^[A-Za-z][A-Za-z0-9]{0,40}$`; values are cut at 1,600 characters, except `TranscriptionText`, which is kept up to 20,000                                                        |
+| Runs as                 | The webhook technical user, limited to the company                                                                                                                                                                    |
+| Spoken language         | Built-in prompts are in the company's [spoken language](configuration.md#spoken-language); each `<Say>` then carries `language` (for example `fr-FR`), left out in English. The examples below show the English text. |
+| Field values            | Characters XML 1.0 cannot carry are removed                                                                                                                                                                           |
 
 ## Routes at a glance
 
@@ -121,7 +123,9 @@ and status callbacks use the company's signed URLs.
 ### `POST /voiceml/webhook/app/<app_id>`
 
 Renders an app directly. The app must belong to the company; otherwise the answer is
-`<Hangup/>`. All request parameters are passed to the app as `params`.
+`<Hangup/>`. All request parameters are passed to the app as `params`. An app that fails
+or answers more than 64 KB is answered `<Hangup/>`; a database conflict (serialization
+failure, deadlock, lock not available) is not caught, so Odoo runs the request again.
 
 ### `POST /voiceml/webhook/screen/<user_id>`
 

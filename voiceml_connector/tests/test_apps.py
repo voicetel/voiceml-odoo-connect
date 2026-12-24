@@ -2,11 +2,13 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import httpx
+from psycopg2.errors import SerializationFailure
 
 from odoo import Command
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import new_test_user, tagged
 
+from ..controllers.main import VoiceMLWebhooks
 from .common import VoiceMLHttpCase, json_response, sid
 
 
@@ -155,6 +157,82 @@ class TestApps(VoiceMLHttpCase):
                 }
             )
             self.assertEqual(self.render()[0].text, "Hello +15005550100")
+
+    def test_markup_limits(self):
+        """No value or document larger than a call can take (64 KB)."""
+        self.app.markup = (
+            "<Response><Say>{{ 'ab' * 3 }} {{ 2 ** 10 }} {{ 3 * 4 }}</Say></Response>"
+        )
+        self.assertEqual(self.render()[0].text, "ababab 1024 12")
+        for markup in (
+            "<Response><Say>{{ 'x' * 200000 }}</Say></Response>",
+            "<Response><Say>{{ [1] * 100000 }}</Say></Response>",
+            "<Response><Say>{{ 10 ** 100000 }}</Say></Response>",
+            "<Response><Say>{{ lipsum(1000) }}</Say></Response>",
+            "<Response>{% for i in range(70000) %}<Pause/>{% endfor %}</Response>",
+        ):
+            self.app.markup = markup
+            # refused, and the caller gets a hang-up, not an error
+            with self.subTest(markup=markup), self.assertLogs(level="WARNING"):
+                self.assertEqual([e.tag for e in self.render()], ["Hangup"])
+
+    def test_python_document_limit(self):
+        self.app.write(
+            {"app_type": "python", "code": "response = E('Say', 'x' * 70000)"}
+        )
+        with self.assertLogs(
+            "odoo.addons.voiceml_connector.controllers.main", "WARNING"
+        ):
+            self.assertEqual([e.tag for e in self.render()], ["Hangup"])
+
+    def test_only_system_administrators_write_python_code(self):
+        admin = new_test_user(
+            self.env,
+            "vml_app_admin",
+            groups="base.group_user,voiceml_connector.group_voiceml_admin",
+        )
+        apps = self.env["voiceml.app"].with_user(admin)
+        code = "response = E('Hangup')"
+        with self.assertRaisesRegex(AccessError, "Only system administrators"):
+            apps.create({"name": "P", "app_type": "python", "code": code})
+        mine = apps.create({"name": "M", "markup": "<Response/>"})
+        mine.markup = "<Response><Hangup/></Response>"  # markup stays theirs
+        with self.assertRaisesRegex(AccessError, "Only system administrators"):
+            mine.write({"app_type": "python", "code": code})
+        # a Python app a system administrator wrote stays theirs to use
+        self.app.write({"app_type": "python", "code": code})
+        theirs = self.app.with_user(admin)
+        self.assertEqual(theirs.code, code)
+        theirs.write({"name": "Renamed", "code": code})  # the same code
+        with self.assertRaisesRegex(AccessError, "Only system administrators"):
+            theirs.code = "response = E('Say', 'Hi')"
+        self.assertEqual([e.tag for e in self.render()], ["Hangup"])
+
+    def test_a_concurrency_error_in_a_method_app_is_retried(self):
+        """Odoo runs the request again rather than the caller hearing a hang-up."""
+
+        def voiceml_route_conflict(self, params):
+            raise SerializationFailure()
+
+        with patch.object(
+            type(self.env["res.partner"]),
+            "voiceml_route_conflict",
+            voiceml_route_conflict,
+            create=True,
+        ):
+            self.app.write(
+                {
+                    "app_type": "method",
+                    "method_model_id": self.env.ref("base.model_res_partner").id,
+                    "method_name": "voiceml_route_conflict",
+                }
+            )
+            with self.assertRaises(SerializationFailure):
+                VoiceMLWebhooks()._render_app(self.env, self.app, {})
+
+    def test_control_characters_in_fields_are_dropped(self):
+        self.app.markup = "<Response><Say>Hi {{ params.CallerName }}</Say></Response>"
+        self.assertEqual(self.render(CallerName="A\x01B\x0b")[0].text, "Hi AB")
 
     def test_foreign_app(self):
         other = self.env["res.company"].create({"name": "Other"})
