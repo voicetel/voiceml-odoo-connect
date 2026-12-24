@@ -3037,7 +3037,7 @@ export class Webphone extends Component {
             } else if (message?.type === "command") {
                 this.runCommand(message);
             } else if (message?.type === "handoff") {
-                this.handOver(message.id, message.idle);
+                this.handOver(message.id, message.idle, message.until);
             }
             return;
         }
@@ -3180,13 +3180,17 @@ export class Webphone extends Component {
         }
         const id = `${Date.now()}-${Math.random()}`;
         this.taking = id;
+        this.lateHandoff = null;
         this.state.taking = true;
-        this.tabs.post({type: "handoff", id, idle});
+        // Past this, the tab with the phone leaves its call where it is
+        const until = Date.now() + HANDOFF_WAIT;
+        this.tabs.post({type: "handoff", id, idle, until});
         clearTimeout(this.handoffTimer);
-        this.handoffTimer = setTimeout(
-            () => this.onHandoffAnswer({type: "handoff-refused", id}),
-            HANDOFF_WAIT
-        );
+        this.handoffTimer = setTimeout(() => {
+            // A call already on its way to the hold queue may still come
+            this.lateHandoff = idle ? null : id;
+            this.onHandoffAnswer({type: "handoff-refused", id});
+        }, HANDOFF_WAIT);
     }
 
     /** Confirm an idle takeover in the tab that actually owns the phone. */
@@ -3213,13 +3217,18 @@ export class Webphone extends Component {
     }
 
     /** The tab with the phone: the other party goes to the hold queue. */
-    async handOver(id, idle = false) {
+    async handOver(id, idle = false, until = 0) {
+        const refuse = (reason) =>
+            this.tabs.post({type: "handoff-refused", id, reason});
+        if (until && Date.now() > until) {
+            // The asking tab has given up: nothing moves
+            refuse();
+            return;
+        }
         if (idle) {
             return this.handOverIdle(id);
         }
         const call = this.session;
-        const refuse = (reason) =>
-            this.tabs.post({type: "handoff-refused", id, reason});
         if (!this.canHandOver) {
             // Also a second tab asking while the first is being served
             refuse();
@@ -3246,6 +3255,21 @@ export class Webphone extends Component {
     }
 
     onHandoffAnswer({type, id, reason, held, muted, onHold, idle = false}) {
+        if (
+            id &&
+            id === this.lateHandoff &&
+            type === "handoff-ready" &&
+            !this.taking &&
+            !this.tabs.leader
+        ) {
+            // Handed over after this tab stopped waiting: the caller is in the
+            // hold queue for this tab, which takes the call after all
+            this.lateHandoff = null;
+            this.handoff = {held, muted, onHold};
+            this.takenOver = true;
+            this.tabs.takeOver();
+            return;
+        }
         if (!id || this.taking !== id) {
             return;
         }
@@ -3970,13 +3994,9 @@ export class Webphone extends Component {
 
     /** Practice: the panel's phone is swapped for a simulated one, and back. */
     togglePractice() {
-        if (
-            this.session ||
-            this.other ||
-            this.state.held ||
-            this.state.conference ||
-            this.state.conferencePending
-        ) {
+        // Also while a call is being dialed or a queue caller picked up: the
+        // provider is about to ring the device this would release
+        if (this.phoneBusy || this.queuePickup || this.state.held) {
             this.notification.add(_t("Finish the current call before switching."));
             return;
         }
