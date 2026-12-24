@@ -25,6 +25,12 @@ CLAIM_SECONDS = 45
 LOCK_WAIT = "5s"
 
 
+# the queue clean-up: entries per company and run, and the seconds of a
+# scheduled run kept for applying and committing what was asked
+CLEANUP_BATCH = 100
+CLEANUP_MARGIN = 30
+
+
 def _error_status(exc):
     """The provider status, including errors translated by tools.client."""
     seen = set()
@@ -274,132 +280,130 @@ class VoiceMLQueueCall(models.Model):
             current._finish("timeout", "timeout")
 
     @api.model
-    def _cron_queue_cleanup(self, limit=0):
+    def _cron_queue_cleanup(self, limit=0, batch=CLEANUP_BATCH):
         """Reconcile ended legs and redirect only callers still waiting.
 
-        The first phase performs all provider HTTP without entry locks. The
-        second phase locks and applies pending results, so no lock survives
-        into another iteration's provider request.
+        Company by company, at most ``batch`` entries each, oldest first. Each
+        company's results are applied, and in a scheduled run committed,
+        before the next company's provider is asked: one company's slow or
+        unreachable provider holds up nobody else, and an unreachable one is
+        left for the next run after its first failure. Within a company the
+        first phase performs all provider HTTP without entry locks; the second
+        locks and applies, so no lock survives into a provider request.
+        ``limit``: at most this many callers redirected to their fallback.
         """
-        entries = self.search(
-            [("state", "in", ("waiting", "ringing", "active"))],
-            order="enqueued_at, id",
+        live = [("state", "in", ("waiting", "ringing", "active"))]
+        companies = self.env["res.company"].browse(
+            company.id for [company] in self._read_group(live, ["company_id"])
         )
-        pending = []
-        processed = 0
-        for entry in entries:
-            if not entry._consistent():
-                continue
-            expected_state = entry.state
-            expected_agent = entry.agent_id
-            expected_enqueued = entry.enqueued_at
-            try:
-                with client.client(entry.company_id) as sdk:
-                    try:
-                        remote = sdk.calls.get(entry.call_sid)
-                    except (voiceml.ApiError, UserError) as exc:
-                        if _error_status(exc) == 404:
-                            pending.append(
-                                (
-                                    entry,
-                                    expected_state,
-                                    expected_agent,
-                                    expected_enqueued,
-                                    "abandoned",
-                                )
-                            )
-                        else:
-                            _logger.info(
-                                "Queue entry %s status check failed: %s", entry.id, exc
-                            )
-                        continue
-                    # Compare after the response, without holding a lock across HTTP.
-                    entry.invalidate_recordset()
-                    if (
-                        entry.state != expected_state
-                        or entry.agent_id != expected_agent
-                        or entry.enqueued_at != expected_enqueued
-                    ):
-                        continue
-                    if STATUS_RANK.get(remote.status, -1) == 4:
-                        pending.append(
-                            (
-                                entry,
-                                expected_state,
-                                expected_agent,
-                                expected_enqueued,
-                                "terminal",
-                            )
-                        )
-                        continue
-                    if not entry._expired():
-                        if entry._claim_stale():
-                            pending.append(
-                                (
-                                    entry,
-                                    expected_state,
-                                    expected_agent,
-                                    expected_enqueued,
-                                    "release",
-                                )
-                            )
-                        continue
-                    if limit and processed >= limit:
-                        break
-                    processed += 1
-                    url = entry.company_id._voiceml_signed_url(
-                        f"/voiceml/webhook/queue/fallback/{entry.id}"
-                    )
-                    if not url:
-                        raise UserError(self.env._("Odoo's base URL must use https."))
-                    queue_sid = entry.queue_id._ensure_provider(sdk)
-                    try:
-                        sdk.queues.dequeue_member(
-                            queue_sid,
-                            entry.call_sid,
-                            DequeueRequest(url=url, method="POST"),
-                        )
-                    except (voiceml.ApiError, UserError) as exc:
-                        if _error_status(exc) == 404:
-                            # A member 404 is not a call-leg 404. It can be the
-                            # retry of a dequeue whose response was lost. Never
-                            # discard a fallback that may already have been sent.
-                            entry.invalidate_recordset()
-                            if entry.fallback_document:
-                                pending.append(
-                                    (
-                                        entry,
-                                        expected_state,
-                                        expected_agent,
-                                        expected_enqueued,
-                                        "fallback-timeout",
-                                    )
-                                )
-                            _logger.info(
-                                "Queue entry %s dequeue is unconfirmed: %s",
-                                entry.id,
-                                exc,
-                            )
-                        else:
-                            _logger.info(
-                                "Queue entry %s dequeue failed: %s", entry.id, exc
-                            )
-                        continue
-                    pending.append(
-                        (
-                            entry,
-                            expected_state,
-                            expected_agent,
-                            expected_enqueued,
-                            "timeout",
-                        )
-                    )
-            except (voiceml.ApiError, UserError) as exc:
-                _logger.info("Queue entry %s cleanup failed: %s", entry.id, exc)
+        dequeued = 0
+        for company in companies:
+            if limit and dequeued >= limit:
+                break
+            entries = self.search(
+                [*live, ("company_id", "=", company.id)],
+                order="enqueued_at, id",
+                limit=batch,
+            )
+            pending, count = self._cron_check(
+                company, entries, limit - dequeued if limit else 0
+            )
+            dequeued += count
+            # No provider HTTP follows this phase. Locks taken here therefore
+            # cannot block a callback needed by a later provider request.
+            self._cron_apply_all(pending)
+            if self.env.context.get("cron_id"):
+                # keep this company's results; stop while there is time left
+                if self.env["ir.cron"]._commit_progress(len(entries)) < CLEANUP_MARGIN:
+                    break
 
-        # No provider HTTP follows this phase. Locks taken here therefore
-        # cannot block a callback needed by a later provider request.
-        self._cron_apply_all(pending)
+    @api.model
+    def _cron_check(self, company, entries, limit):
+        """Ask the provider about ``entries`` of ``company``; nothing locked.
+
+        The results to apply, and how many callers were sent to their fallback.
+        """
+        pending = []
+        dequeued = 0
+        try:
+            with client.client(company) as sdk:
+                for entry in entries:
+                    if limit and dequeued >= limit:
+                        break
+                    if entry._consistent() and entry._cron_check_one(sdk, pending):
+                        dequeued += 1
+        except (voiceml.VoiceMLError, UserError) as exc:
+            # unreachable, or the account refuses: the rest waits for a later run
+            _logger.info("Queue clean-up of %s stopped: %s", company.name, exc)
+        return pending, dequeued
+
+    def _cron_check_one(self, sdk, pending):
+        """Ask about this entry; True when its caller was sent to the fallback.
+
+        A connection failure or a timeout is raised: the provider is not
+        answering, and asking about the next entry would only wait again.
+        """
+        entry = self
+        expected_state = entry.state
+        expected_agent = entry.agent_id
+        expected_enqueued = entry.enqueued_at
+
+        def result(action):
+            pending.append(
+                (entry, expected_state, expected_agent, expected_enqueued, action)
+            )
+
+        try:
+            remote = sdk.calls.get(entry.call_sid)
+        except voiceml.APIConnectionError:
+            raise
+        except (voiceml.ApiError, UserError) as exc:
+            if _error_status(exc) == 404:
+                result("abandoned")
+            else:
+                _logger.info("Queue entry %s status check failed: %s", entry.id, exc)
+            return False
+        # Compare after the response, without holding a lock across HTTP.
+        entry.invalidate_recordset()
+        if (
+            entry.state != expected_state
+            or entry.agent_id != expected_agent
+            or entry.enqueued_at != expected_enqueued
+        ):
+            return False
+        if STATUS_RANK.get(remote.status, -1) == 4:
+            result("terminal")
+            return False
+        if not entry._expired():
+            if entry._claim_stale():
+                result("release")
+            return False
+        url = entry.company_id._voiceml_signed_url(
+            f"/voiceml/webhook/queue/fallback/{entry.id}"
+        )
+        if not url:
+            raise UserError(self.env._("Odoo's base URL must use https."))
+        queue_sid = entry.queue_id._ensure_provider(sdk)
+        try:
+            sdk.queues.dequeue_member(
+                queue_sid, entry.call_sid, DequeueRequest(url=url, method="POST")
+            )
+        except voiceml.APIConnectionError:
+            raise
+        except (voiceml.ApiError, UserError) as exc:
+            if _error_status(exc) == 404:
+                # A member 404 is not a call-leg 404. It can be the retry of a
+                # dequeue whose response was lost. Never discard a fallback
+                # that may already have been sent.
+                entry.invalidate_recordset()
+                if entry.fallback_document:
+                    result("fallback-timeout")
+                _logger.info("Queue entry %s dequeue is unconfirmed: %s", entry.id, exc)
+            else:
+                _logger.info("Queue entry %s dequeue failed: %s", entry.id, exc)
+            return True
+        result("timeout")
+        return True
 
     def _cron_apply_all(self, pending):
         """Apply the results, each on its own: a webhook that changed or holds an
