@@ -402,3 +402,14 @@ No migration and nothing to do after the upgrade (connector 19.0.2.56.0, VoiceML
   owner: reassign the technical user's leads if you have any.
 - Merging leads moves their calls to the lead that is kept, and deleting a lead unlinks
   its calls.
+
+### Upgrading to 19.0.2.57.0
+
+No migration and nothing to do after the upgrade.
+
+- With Twilio, pictures and files of an inbound MMS are stored as attachments again.
+  Twilio answers a media request with a redirect to its CDN, which Odoo refused, so only
+  a link was posted. The CDN is fetched without the account's credentials. The provider
+  profiles have a new key, `media_hosts`.
+- A reply from the browser phone no longer follows a contact that has moved to another
+  company: it stays in the panel's company and goes out from its number.

@@ -16,7 +16,8 @@
     "language_switch": true,
     "recording_beep": true,
     "video_calls": true,
-    "sip_devices": true
+    "sip_devices": true,
+    "media_hosts": []
   },
   "twilio": {
     "api_host": "api.twilio.com",
@@ -27,6 +28,7 @@
     "language_switch": true,
     "recording_beep": false,
     "video_calls": false,
-    "sip_devices": false
+    "sip_devices": false,
+    "media_hosts": ["mms.twiliocdn.com"]
   }
 }
