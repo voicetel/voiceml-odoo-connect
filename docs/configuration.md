@@ -90,6 +90,19 @@ account's default voice, as before.
 | Portuguese (BR)                       | `pt-BR` (Portuguese of Portugal: English) |
 | English, or any other language        | none, English prompts                     |
 
+Which voice reads the prompts depends on the provider. This was checked on live calls on
+2026-12-25, with each tag on a `<Say>` without a `voice`, as Odoo sends it:
+
+- **Twilio** reads every tag with a voice of that language: the account's default voice
+  for the language, set in the Twilio Console's text-to-speech settings.
+- **VoiceTel**, with the platform's default speech engine, reads Spanish, French and
+  German with a voice of the language. Mexican Spanish gets the voice of Spain and
+  Canadian French the voice of France. **Italian, Dutch and Portuguese (Brazil)** are
+  read by the English voice, with English pronunciation. No error is reported, and the
+  call goes on. A company that speaks one of these three on VoiceTel can set its
+  **Spoken Language** to English until VoiceTel has those voices, or ask VoiceTel for a
+  speech engine that has them.
+
 - The language must be installed (**Settings › Languages**); one that is deactivated
   speaks English.
 - What callers hear is always the company's language, also for a prompt made by a user's
