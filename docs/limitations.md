@@ -276,7 +276,8 @@ prose below explains how the behaviour works.
 - **Spoken prompts in seven languages.** The built-in prompts are translated into
   Spanish, French, German, Portuguese (Brazil), Italian and Dutch only; a company
   speaking another language hears them in English, read by the account's default voice.
-  See [Spoken language](configuration.md#spoken-language).
+  On VoiceTel's default speech engine, the Italian, Dutch and Portuguese prompts are
+  read by an English voice. See [Spoken language](configuration.md#spoken-language).
 - **Contact matching** uses the oldest contact of the company, or without a company,
   whose phone number equals the other party's number, except for a call placed from a
   contact's form or activity, which is that contact's.
