@@ -15,7 +15,7 @@ export const phoneSDKs = registry.category("voiceml_phone_sdk");
 // Kept in sync with static/lib/voiceml-rtc/VERSION by the updater script and
 // the module tests; the query string defeats Odoo's seven-day static-file
 // cache after an upgrade.
-export const SDK_VERSION = "0.6.0";
+export const SDK_VERSION = "0.8.1";
 export const SDK_URL = `/voiceml_connector/static/lib/voiceml-rtc/voiceml-rtc.min.js?v=${SDK_VERSION}`;
 let loading = null;
 // Scripts that ran on this page without leaving a usable SDK.

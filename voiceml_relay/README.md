@@ -4,7 +4,10 @@ The WebSocket service that [VoiceML](https://voicetel.com/voiceml/)'s
 `<Connect><ConversationRelay>` connects to. It streams replies from an OpenAI-compatible
 chat model and runs the agent's tools through the `voiceml_connector` Odoo module's
 JSON-2 API. It keeps no state beyond live sessions: when the socket closes it delivers
-the transcript, summary and outcome back to Odoo and forgets the call.
+the transcript, summary and outcome back to Odoo and forgets the call. With
+`applicationReconnect="true"`, a reconnect with the same provider `sessionId` restores
+the conversation from the relay's in-process session or Odoo's checkpoint; see
+[The relay service](../docs/relay.md).
 
 Every WebSocket is a session with an id of its own, sent to Odoo with each request in
 the request's `context` (`voiceml_relay_session`). Odoo lets one session at a time hold
@@ -13,6 +16,12 @@ code 1000. A socket the provider closes with code 1000 ends the call as `complet
 that is lost in another way, or closed because the relay is stopping, is reported as
 `disconnected`, after which the provider may connect again. A connector from before
 these sessions skips the id and is told `error` instead of `disconnected`.
+
+A reconnect also sends the provider session id (`voiceml_relay_provider_session`), its
+connection type (`voiceml_relay_connection_type`) and attempt number
+(`voiceml_relay_reconnect_attempt`) in the request context. Odoo uses them to hand the
+call to the reconnecting socket; the relay uses the provider session id to restore the
+right conversation.
 
 ## Configuration
 
@@ -66,15 +75,17 @@ print(key)
 ## Endpoints
 
 - `GET /health` answers `200 ok` for liveness probes.
-- `GET /ws/<company_id>` upgrades a ConversationRelay session. Every handshake is
-  refused (404 for any other path, 503 over the session cap, 403 on a missing, repeated
-  or bad signature or a missing or repeated `Host` header) unless Odoo's
-  `voiceml_relay_verify` confirms the `X-Twilio-Signature` against the company's API
-  key. The key never leaves Odoo. Signature verification uses its own bounded,
-  rate-limited pool: overload returns 429 or 503 without reserving a call slot, and only
-  a verified handshake reserves one before the upgrade. A verification that failed in
-  transport, other than by a timeout, is tried once more, under the same deadline, and
-  is cancelled if the connection closes.
+- `GET /ws/<company_id>` upgrades a ConversationRelay session. The URL may carry the
+  call's secret as `?t=<64 hex>`; Odoo refuses a session whose secret is not the call's.
+  Keep that query out of the proxy's access log. Every handshake is refused (404 for any
+  other path, 503 over the session cap, 403 on a missing, repeated or bad signature or a
+  missing or repeated `Host` header) unless Odoo's `voiceml_relay_verify` confirms the
+  `X-Twilio-Signature` against the company's API key. The key never leaves Odoo.
+  Signature verification uses its own bounded, rate-limited pool: overload returns 429
+  or 503 without reserving a call slot, and only a verified handshake reserves one
+  before the upgrade. A verification that failed in transport, other than by a timeout,
+  is tried once more, under the same deadline, and is cancelled if the connection
+  closes.
 
   Put connection and request limits on `/ws/` at the TLS proxy as well. The proxy must
   set `Host` and pass `/ws/` through unchanged, and may send one `X-Real-IP` header; set

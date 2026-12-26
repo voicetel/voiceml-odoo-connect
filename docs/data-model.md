@@ -62,7 +62,7 @@ Created and removed by Sync. Record name: the number.
 | `record_calls`                | Boolean                  | Record User Calls: record calls routed to a user                                                          |
 | `call_record`                 | Boolean                  | Create a Record From Calls: create a target record for each call                                          |
 | `business_hours`              | Boolean                  | Answer Within Hours: answer calls to the user only inside the schedule                                    |
-| `business_hours_tz`           | Selection, required      | Timezone of the schedule. Default `UTC`.                                                                  |
+| `business_hours_tz`           | Selection, required      | Timezone of the schedule. Default: the company's timezone, UTC when it has none.                          |
 | `open_mon` … `open_sun`       | Float                    | Opening hour per weekday, 0 to 24. Default 9 on Monday to Friday, 0 on Saturday and Sunday.               |
 | `close_mon` … `close_sun`     | Float                    | Closing hour per weekday, 0 to 24. Default 17 on Monday to Friday, 0 on Saturday and Sunday.              |
 | `holiday_ids`                 | One2many voiceml.holiday | Dates on which the weekday's hours do not apply, while `business_hours` is on                             |
@@ -254,7 +254,7 @@ Public methods:
 | `action_listen()`                                                                            | Open the live audio URL of the first audio that was not downloaded: the recording, the voicemail, the recording after a transfer, then the conference recording                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `action_create_record()`                                                                     | Create a record of the number's target model and link it; on a linked call, open the linked record                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `action_open_record()`                                                                       | Open the linked record, after checking the user may read it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `voiceml_relay_verify/start/tool/finish`                                                     | The relay's methods; see [Webhook reference](webhooks.md#relay-facing-methods)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `voiceml_relay_verify/start/state/tool/finish`                                               | The relay's methods; see [Webhook reference](webhooks.md#relay-facing-methods)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 `voiceml_crm` adds no fields to `voiceml.call`. It adds the method
 `action_voiceml_create_lead()` (**Create CRM Lead**), links an ending call to its
@@ -323,14 +323,16 @@ One inbound caller leg: `queue_id`, `company_id`, `call_id` (the call log), `num
 (the called number, retained for fallback scheduling), `call_sid`, `remote`, `state`
 (`waiting`, `ringing`, `active`, `done`, `abandoned`, `timeout`, `full`), `end_reason`,
 `enqueued_at`, `agent_id`, and `agent_call_id` (the answered agent's browser-call row).
-`enqueue_document`, `agent_document` and `fallback_document` store the exact TwiML for
-idempotent provider retries. The provider leg is unique. Pickup claims the entry and
-marks it `ringing`; the separate dequeue RPC fetches the agent document without holding
-the row lock across HTTP. The answered webhook and inbound-control check link the
-agent's browser row and assign the call log only while the entry is live. Local expiry
-applies to waiting callers; the provider Dial action owns ringing results. An active
-agent row finishing marks the entry done. Only administrators and the signed webhook
-user can write these rows; panel methods use elevation after checking the agent.
+`claimed_at` is when an agent's pickup claimed the entry; `answered_at` and
+`agent_duration` record the answered call and its agent talk time. `enqueue_document`,
+`agent_document` and `fallback_document` store the exact TwiML for idempotent provider
+retries. The provider leg is unique. Pickup claims the entry and marks it `ringing`; the
+separate dequeue RPC fetches the agent document without holding the row lock across
+HTTP. The answered webhook and inbound-control check link the agent's browser row and
+assign the call log only while the entry is live. Local expiry applies to waiting
+callers; the provider Dial action owns ringing results. An active agent row finishing
+marks the entry done. Only administrators and the signed webhook user can write these
+rows; panel methods use elevation after checking the agent.
 
 ## `voiceml.phone.conference`: browser-phone conferences
 
@@ -354,11 +356,12 @@ administrators can read or write the model. See
 
 One provider leg in a room, with its Odoo display label and browser-call link.
 `call_sid` is the provider leg, `marker` the opaque participant label used to correlate
-callbacks, and `joined` is set only after the provider confirms the join. `status`,
-`muted`, `hold` and `is_host` drive the live snapshot and cleanup. `phone_call_id` links
-the host or an accepted browser guest; `user_id` and `number` identify an invited
-colleague or PSTN participant. Finished participants leave the live snapshot but remain
-for audit and cleanup. Only system administrators can read or write the model.
+callbacks, and `label` the name Odoo shows for the participant. `joined` is set only
+after the provider confirms the join. `status`, `muted`, `hold` and `is_host` drive the
+live snapshot and cleanup. `phone_call_id` links the host or an accepted browser guest;
+`user_id` and `number` identify an invited colleague or PSTN participant. Finished
+participants leave the live snapshot but remain for audit and cleanup. Only system
+administrators can read or write the model.
 
 ## `voiceml.call.recording`: browser recordings
 
@@ -370,19 +373,20 @@ not start (a recording made by the `<Dial>` under **Always**). VoiceML users rea
 rows of the calls they may read; VoiceML administrators read and manage all of them; the
 webhook user creates and updates them. See [Recording](browser-phone.md#recording).
 
-| Field           | Type                   | Notes                                                                   |
-| --------------- | ---------------------- | ----------------------------------------------------------------------- |
-| `call_id`       | Many2one voiceml.call  | Required; deleted with the call                                         |
-| `company_id`    | Many2one res.company   | The call's company, stored                                              |
-| `sid`           | Char, required, unique | `RE…`                                                                   |
-| `leg_sid`       | Char                   | Recorded Leg: the user's browser leg                                    |
-| `user_id`       | Many2one res.users     | Started By; empty for a recording the `<Dial>` made                     |
-| `automatic`     | Boolean                | Started by the company's policy, not by the user                        |
-| `status`        | Selection              | `in-progress` (Recording), `stopped`, `completed`, `absent`, `failed`   |
-| `duration`      | Integer                | Seconds, from the provider's callback                                   |
-| `attachment_id` | Many2one ir.attachment | Audio: `recording-<Call SID>-<Recording SID>.wav`, attached to the call |
-| `skipped`       | Boolean                | Its download failed or it was too large                                 |
-| `tries`         | Integer                | Failed downloads; given up at 5                                         |
+| Field           | Type                        | Notes                                                                   |
+| --------------- | --------------------------- | ----------------------------------------------------------------------- |
+| `call_id`       | Many2one voiceml.call       | Required; deleted with the call                                         |
+| `company_id`    | Many2one res.company        | The call's company, stored                                              |
+| `sid`           | Char, required, unique      | `RE…`                                                                   |
+| `leg_sid`       | Char                        | Recorded Leg: the user's browser leg                                    |
+| `session_id`    | Many2one voiceml.phone.call | The browser-call row that started or received the recording             |
+| `user_id`       | Many2one res.users          | Started By; empty for a recording the `<Dial>` made                     |
+| `automatic`     | Boolean                     | Started by the company's policy, not by the user                        |
+| `status`        | Selection                   | `in-progress` (Recording), `stopped`, `completed`, `absent`, `failed`   |
+| `duration`      | Integer                     | Seconds, from the provider's callback                                   |
+| `attachment_id` | Many2one ir.attachment      | Audio: `recording-<Call SID>-<Recording SID>.wav`, attached to the call |
+| `skipped`       | Boolean                     | Its download failed or it was too large                                 |
+| `tries`         | Integer                     | Failed downloads; given up at 5                                         |
 
 The scheduled job "download recordings and voicemail" downloads the completed rows
 without audio, after the calls' own audio.
@@ -432,7 +436,8 @@ Archivable.
 | `tts_provider`           | Selection                    | `Google`, `Amazon`, `ElevenLabs`                           |
 | `transcription_provider` | Selection                    | `Google`, `Deepgram`                                       |
 | `per_call_provider`      | Boolean, computed            | The profile sets speech providers per call                 |
-| `extended_relay`         | Boolean, computed            | The profile honours every relay attribute                  |
+| `honours_interruptible`  | Boolean, computed            | The profile honours `interruptible`                        |
+| `honours_speech_timeout` | Boolean, computed            | The profile honours `speechTimeout`                        |
 
 ## `voiceml.agent.tool`: the tool list
 
@@ -705,6 +710,7 @@ its validated files into immutable snapshots on `sms.sms.voiceml_attachment_ids`
 | `voiceml_connector.group_voiceml_relay`         | Technical group for the relay                                        |
 | `voiceml_connector.user_voiceml_webhook`        | `__voiceml_webhook__`, inactive                                      |
 | `voiceml_connector.user_voiceml_relay`          | `__voiceml_relay__`, active, no password                             |
+| `voiceml_connector.cron_reconcile_status`       | Read unfinished call statuses (every 10 minutes)                     |
 | `voiceml_connector.cron_fetch_audio`            | Download recordings and voicemail (hourly)                           |
 | `voiceml_connector.cron_fetch_prices`           | Read call prices (every 5 minutes)                                   |
 | `voiceml_connector.cron_load_sip`               | Load the SIP configuration of the companies that ask for it (hourly) |
