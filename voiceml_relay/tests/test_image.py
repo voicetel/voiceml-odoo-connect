@@ -53,5 +53,5 @@ def test_odoo_image_uses_locked_inputs() -> None:
     text = (root / "docker" / "odoo" / "odoo-requirements.txt").read_text()
     assert "voiceml==0.9.9" in text
     assert "typing-extensions==" in text
-    assert "setuptools==68.2.2" in text
+    assert "setuptools==84.1.0" in text
     assert text.count("--hash=sha256:") >= 3
