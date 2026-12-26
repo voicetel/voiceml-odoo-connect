@@ -65,9 +65,10 @@ register and call.
 - **Activation Code** (VoiceTel only) asks the provider for a single-use code for the
   extension's domain and shows it once with its expiry and the domain. In the phone or
   app, choose to set up with an activation code and enter the code and the domain; the
-  device configures its own SIP settings. A code works once, for one device, for 30
-  days: if it is used, expired or lost, ask for a new one. Odoo does not keep it. Twilio
-  has no such API, so the button is not shown there.
+  device configures its own SIP settings. A code works once, for one device, until the
+  expiry the provider returns (shown with the code): if it is used, expired or lost, ask
+  for a new one. Odoo does not keep it. Twilio has no such API, so the button is not
+  shown there.
 
 With VoiceTel the list also says whether a device is **Registered** now, what it calls
 itself and when it last registered. That is read when the page is opened and with

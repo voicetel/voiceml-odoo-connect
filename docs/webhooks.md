@@ -14,10 +14,11 @@ All routes under `/voiceml/webhook/` share these rules (see
 | Rule                    | Detail                                                                                                                                                                                                                                                                   |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Method                  | `POST` only, `application/x-www-form-urlencoded`. Another method is answered `405` by Odoo.                                                                                                                                                                              |
+| Request body            | At most 64 KiB (65,536 bytes); a larger body is answered `413` before the signature check.                                                                                                                                                                               |
 | Authentication          | `X-Twilio-Signature`, checked before anything else                                                                                                                                                                                                                       |
 | Company                 | Found from `AccountSid`                                                                                                                                                                                                                                                  |
 | Signed URL              | `<company base URL><path>[?<query string>]`; the base URL must be `https://`                                                                                                                                                                                             |
-| On any failure          | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL.                                                                                                                                                               |
+| On any other failure    | `403`, empty body. This covers an unknown account, a missing or wrong signature, and a non-https base URL.                                                                                                                                                               |
 | Success                 | `200` with `Content-Type: text/xml` when the route returns TwiML, otherwise `204`                                                                                                                                                                                        |
 | Handler error           | An error a handler does not catch is answered `500` by Odoo, with the traceback in the server log                                                                                                                                                                        |
 | Lock contention         | A queue row or agent row that cannot be locked and re-read is answered `503`, so the provider retries instead of acting on stale state                                                                                                                                   |
@@ -60,6 +61,8 @@ All routes under `/voiceml/webhook/` share these rules (see
 | `POST /voiceml/webhook/twilio/app`                                  | With `voiceml_twilio_phone`: the TwiML App's address before 19.0.2.0.0 |
 | `POST /voiceml/webhook/ring/dial/<number_id>`                       | `<Dial>` action of a ring group                                        |
 | `POST /voiceml/webhook/menu/<menu_id>`                              | A spoken menu and its key presses                                      |
+| `POST /voiceml/webhook/menu/<menu_id>/dialed`                       | `<Dial>` action of a menu option that dials a number                   |
+| `POST /voiceml/webhook/menu/<menu_id>/silent/<attempt>`             | A caller who pressed nothing: the menu again, then goodbye             |
 | `POST /voiceml/webhook/agent/<agent_id>/done`                       | `<Connect>` action of an agent call                                    |
 | `POST /voiceml/webhook/voicemail`                                   | `<Record>` action and recording callback of voicemail                  |
 | `POST /voiceml/webhook/recording`                                   | Recording callback of agent calls and recorded user calls              |
@@ -238,12 +241,28 @@ when the key is unknown. A menu of another company answers `<Hangup/>`.
 | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Dial a User                                                                                        | The same document as an inbound call to that user; the user is stored on the call |
 | Dial a User, but the user is archived, is not an internal user or no longer belongs to the company | `<Say>Sorry, this option is not available.</Say><Hangup/>`                        |
-| Dial a Number                                                                                      | `<Dial><Number>…</Number></Dial>`                                                 |
+| Dial a Number                                                                                      | `<Dial action="/voiceml/webhook/menu/<menu_id>/dialed"><Number>…</Number></Dial>` |
 | Go to a Menu                                                                                       | That menu's `<Gather>`                                                            |
 | Go to a Menu, but the menu belongs to another company                                              | `<Say>Sorry, this option is not available.</Say><Hangup/>`                        |
 | Hang up                                                                                            | `<Hangup/>`                                                                       |
 
 Reads `Digits` and `CallSid`.
+
+### `POST /voiceml/webhook/menu/<menu_id>/dialed`
+
+The `<Dial>` action of a menu option that dials a number.
+
+| Reads                           | Answer                                                                                                                                 |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `DialCallStatus`, `DialBridged` | `no-answer`, `busy`, `failed`, or `DialBridged=false`: "Sorry, that number did not answer." and the menu again. Otherwise `<Hangup/>`. |
+
+A menu of another company answers `<Hangup/>`.
+
+### `POST /voiceml/webhook/menu/<menu_id>/silent/<attempt>`
+
+A caller pressed nothing before the `<Gather>` timeout. `attempt` starts at 1: the menu
+is played again for attempts 1 and 2, and attempt 3 answers "Goodbye." and `<Hangup/>`.
+A menu of another company answers `<Hangup/>`.
 
 ### `POST /voiceml/webhook/ring/dial/<number_id>`
 
@@ -259,12 +278,12 @@ A number of another company answers `<Hangup/>`.
 
 The `<Connect>` action of an agent call.
 
-| Reads           | Use                                                                         |
-| --------------- | --------------------------------------------------------------------------- |
-| `CallSid`       | Finds the call                                                              |
-| `SessionStatus` | `failed` records the outcome `error`, unless an outcome is already recorded |
-| `ErrorCode`     | Logged with a failed session                                                |
-| `HandoffData`   | JSON; see below                                                             |
+| Reads           | Use                                                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `CallSid`       | Finds the call                                                                                                                         |
+| `SessionStatus` | `failed` records the outcome `error`, unless it already has an outcome other than `disconnected`; a `disconnected` outcome is replaced |
+| `ErrorCode`     | Logged with a failed session                                                                                                           |
+| `HandoffData`   | JSON; see below                                                                                                                        |
 
 `HandoffData` schema:
 
@@ -435,7 +454,7 @@ The error answers are `text/plain`.
 ## Relay-facing methods
 
 These are not webhooks. The relay calls them through Odoo's JSON-2 API,
-`POST /json/2/voiceml.call/<method>`, with `Authorisation: Bearer <key>` and the
+`POST /json/2/voiceml.call/<method>`, with `Authorization: Bearer <key>` and the
 arguments as a JSON object. Every method refuses a caller that does not hold the
 **VoiceML Relay** group. The relay names its current WebSocket in the request's
 `context`, as `voiceml_relay_session`, and a provider-aware relay also sends the stable

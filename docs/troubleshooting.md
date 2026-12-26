@@ -13,7 +13,7 @@ Start with the symptom. Each entry gives the likely causes in the order worth ch
 | Odoo's server log                            | Warnings from `odoo.addons.voiceml_connector`, and tracebacks |
 | The relay's standard error                   | One JSON line per warning or error                            |
 | **VoiceML › Calls**                          | Whether a call was logged, its status and its agent outcome   |
-| **Settings › Technical › Scheduled Actions** | When the eight VoiceML jobs last ran                          |
+| **Settings › Technical › Scheduled Actions** | When the nine VoiceML jobs last ran                           |
 | The browser's developer console              | Registration and connection errors of the browser phone's SDK |
 
 ## Webhooks
@@ -1084,6 +1084,7 @@ It prints one line and exits with status 2:
 | RELAY_ODOO_URL must be an http(s) origin       | Use scheme, host and port only, such as `https://odoo.example.com`: no user name, path, query string or fragment, and a host name that DNS can hold |
 | RELAY_BIND must be host:port, or [ipv6]:port   | For example `0.0.0.0:8765`, or `[::1]:8765` for IPv6                                                                                                |
 | RELAY_BIND must name a port from 1 to 65535    | Do not use port 0                                                                                                                                   |
+| RELAY_TRUSTED_PROXY must be an IP address      | Use the proxy's IPv4 or IPv6 address, not a host name                                                                                               |
 | _NAME_ must be a number                        | Fix that variable                                                                                                                                   |
 | _NAME_ must be between _minimum_ and _maximum_ | Use a value in the range given in [Configuration](relay.md#configuration)                                                                           |
 

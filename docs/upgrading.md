@@ -834,6 +834,12 @@ No migration script; the upgrade replaces a database constraint by itself.
   number is already synced." until the old owner synced. It is now unique within a
   company.
 
+The release also changes the relay: a start whose answer was lost after it was sent
+releases the lease Odoo may have granted; a superseded socket is closed with code 1000;
+checkpoints stay within Odoo's limit; an interrupt during the last piece cuts that
+reply; and deeply nested JSON and malformed restored history are handled. Redeploy the
+relay with Odoo.
+
 ### Upgrading to 19.0.2.93.0
 
 No migration script.
@@ -843,6 +849,16 @@ No migration script.
   and voicemail notices in the company's French. The call summary on a contact, the
   missed-call notice and the voicemail notice are now in the language of the contact or
   user they are for. A language deactivated since it was chosen falls back to English.
+
+### Upgrading to 19.0.2.94.0
+
+No migration. The connector's manifest stays at 19.0.2.93.0; this is a relay-only
+release. Redeploy the relay.
+
+- Reconnect start answers can arrive out of order: a lower reconnect attempt no longer
+  supersedes a higher one, and a superseded socket still offers its checkpoint and
+  result to Odoo, which decides by lease. Before, a reconnect could leave no transcript
+  and hold the call until the lease expired.
 
 ### Upgrading to 19.0.2.95.0
 
@@ -854,3 +870,10 @@ No migration script.
   credentials for it, and Google speech the Cloud Text-to-Speech API enabled in the
   account's Google project; see [AI agents](configuration.md#agents).
 - The agent's speech field is labelled **TTS Provider** (it read "Tts Provider").
+
+### Upgrading to 19.0.2.96.0
+
+No migration script.
+
+- The bundled VoiceML RTC SDK is updated from 0.6.0 to 0.8.1, bringing the SDK's hold,
+  registration and quality fixes. Users reload Odoo to fetch the new bundle.
