@@ -133,6 +133,8 @@ voiceml_connector/
 │   ├── markup.py              E() and response(): the TwiML builder
 │   ├── jsonschema.py          the JSON Schema subset the module uses
 │   ├── media.py               scoped media downloads and MIME validation
+│   ├── audio.py               bounded authenticated downloads of recording audio
+│   ├── spoken.py              the company's spoken language and translated prompts
 │   └── sms_api.py             the SMS sender
 ├── data/                      provider profile + schema, technical users, crons, tools
 ├── security/                  groups, and access rights with their domains
@@ -146,10 +148,11 @@ voiceml_connector/
 ```
 
 The VoiceML RTC SDK is loaded on demand when the phone registers, not in the asset
-bundle. The optional add-on `voiceml_twilio_phone` holds Twilio's Voice JavaScript SDK
-2.19.2, its loader, and one legacy route, `/voiceml/webhook/twilio/app`, which answers
-TwiML Apps that still point at the address used before 19.0.2.0.0. It has no models or
-settings of its own. See [Browser phone](browser-phone.md).
+bundle. The optional add-on `voiceml_twilio_phone` holds the bundled Twilio Voice
+JavaScript SDK, its loader, and one legacy route, `/voiceml/webhook/twilio/app`, which
+answers TwiML Apps that still point at the address used before 19.0.2.0.0. It adds no
+settings of its own; it extends `res.company` only to register the `twilio` SDK. See
+[Browser phone](browser-phone.md).
 
 ### The webhook decorator
 

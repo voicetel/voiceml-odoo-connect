@@ -148,8 +148,8 @@ current socket:
 
 - while a socket holds a call, `voiceml_relay_start` is refused for any other socket,
   except a reconnect with the same provider `sessionId`. The relay then closes that
-  socket with code 1000 without a word, and delivers nothing for it; the goodbye is for
-  Odoo's `<Connect>` action to say;
+  socket with code 1000 without a word, and offers its checkpoint and result to Odoo;
+  Odoo stores only the lease holder's result;
 - `voiceml_relay_tool` runs only for the current socket;
 - `voiceml_relay_finish` is stored once, from the current socket, and ends its hold. A
   delivery that is repeated, late, or from a superseded socket changes nothing.
@@ -172,6 +172,15 @@ relay matches a reconnect to the earlier socket by company, Call SID and provide
 call. A turn cut while a tool call was out is restored with that call answered as
 `{"error": "interrupted; it may have run"}`: the model can carry on, and knows the tool
 may already have run in Odoo.
+
+Reconnect start answers can arrive out of order. A lower `reconnectAttempt` whose answer
+arrives after a higher one is closed with code 1000 and does not replace the higher
+attempt in the relay's registry. Every socket still offers its checkpoint and result to
+Odoo, and Odoo's lease check decides which one may store them.
+
+A reconnect whose checkpoint is missing or rejected restores only the transcript and
+summary. Its history starts empty, its turn count restarts at 0, and its deadline
+restarts at a full maximum call duration.
 
 Together with the Call SID, the provider `sessionId` moves a held call to a new socket
 and returns its checkpoint. Treat it as a secret: Odoo and the relay never log it, and
@@ -291,7 +300,8 @@ When a session that was set up ends, for any reason, the relay:
    seconds between attempts, on transport errors, timeouts included, and on HTTP 408,
    429 and 5xx.
 4. logs `finish_failed` at error level if Odoo still refuses. The transcript is then
-   lost. A socket superseded by a reconnect delivers nothing.
+   lost. A socket superseded by a reconnect still offers its result; Odoo stores only
+   the lease holder's result.
 
 A session that was never set up sends Odoo nothing when no setup arrived, the Call SID
 was malformed, or `voiceml_relay_start` was refused. If the start request timed out or
@@ -357,16 +367,21 @@ One JSON object per line on standard error:
 }
 ```
 
-Session events carry `call_sid` and `company_id`. Prompts, transcripts and keys are
-never logged. The description of a provider `info` or `error` message is not logged
-either, because it may quote the call: the log line has `name`, `code` and `length`
-only.
+Session events carry `call_sid` and `company_id`; the setup refusals and start losses
+before a session is accepted carry `requested_call_sid` instead. Prompts, transcripts
+and keys are never logged. The description of a provider `info` or `error` message is
+not logged either, because it may quote the call: the log line has `name`, `code` and
+`length` only.
 
 | Event                 | Level   | Meaning                                                                                                                    |
 | --------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `listening`           | info    | The server started; carries `bind` and `max_sessions`                                                                      |
 | `session_started`     | info    | Setup accepted; lists the tool names                                                                                       |
+| `session_reconnected` | info    | A reconnect restored the conversation; carries `attempt` and `restored`                                                    |
 | `session_finished`    | info    | Outcome and number of turns                                                                                                |
+| `setup_refused`       | warning | The setup message had an invalid session identity; carries `requested_call_sid`                                            |
+| `start_lost`          | warning | A sent start request's answer was lost; carries `requested_call_sid`                                                       |
+| `state_save_failed`   | warning | A checkpoint could not be saved; carries the Odoo `status`, or `reason: deadline`                                          |
 | `info`                | info    | An `info` message from the provider: `name`, `code`, `length`                                                              |
 | `handshake_refused`   | warning | Odoo did not confirm a handshake's signature                                                                               |
 | `handshake_throttled` | warning | Verification saturation or rate limiting; aggregates refused requests at most once every 30 seconds                        |

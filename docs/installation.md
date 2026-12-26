@@ -130,12 +130,12 @@ a local stack can only receive calls through a tunnel or a reverse proxy.
    [Configuration](configuration.md#7-the-browser-phone).
 
 Installing the connector creates four groups, two technical users
-(`__voiceml_webhook__`, inactive; `__voiceml_relay__`, active with no password), eight
+(`__voiceml_webhook__`, inactive; `__voiceml_relay__`, active with no password), nine
 scheduled jobs and the list of agent tools. The jobs download recordings and voicemail,
-read call prices, ask for missing SMS delivery receipts, transcribe and summarize
-recorded calls, end browser conferences whose host did not join, redirect queue callers
-whose wait timed out, clean up expired detached SMS media, and load SIP configurations;
-see [Architecture](architecture.md#scheduled-jobs).
+read unfinished call statuses, read call prices, ask for missing SMS delivery receipts,
+transcribe and summarize recorded calls, end browser conferences whose host did not
+join, redirect queue callers whose wait timed out, clean up expired detached SMS media,
+and load SIP configurations; see [Architecture](architecture.md#scheduled-jobs).
 
 If you also use Odoo's `sms_twilio` module, both can be installed together. Companies
 with **Send SMS via the Voice Provider** switched on use this module; every other
@@ -379,6 +379,8 @@ server {
     ssl_certificate_key /etc/ssl/relay/privkey.pem;
 
     location /ws/ {
+        # The query carries the per-call relay secret; keep it out of the access log.
+        access_log off;
         limit_req zone=relay_client burst=12 nodelay;
         limit_req zone=relay_host burst=64 nodelay;
         limit_req_status 429;
@@ -411,6 +413,9 @@ server {
 - `proxy_set_header X-Real-IP $remote_addr` replaces any incoming `X-Real-IP` with one
   client address on `/ws/`. Set `RELAY_TRUSTED_PROXY` and review the edge limits in
   [Edge limits for WebSocket upgrades](relay.md#edge-limits-for-websocket-upgrades).
+- `access_log off` on `/ws/` keeps the per-call relay secret (`?t=…`) out of the proxy's
+  access log. The secret is in the URL's query; do not log query strings for this
+  location.
 - `proxy_read_timeout` and `proxy_send_timeout` (`3600s`) bound idle gaps between
   successive reads from or writes to the upstream WebSocket, not total call length.
   `3600s` covers the full 1 to 3,600 s range of `RELAY_IDLE_TIMEOUT` (default `60` s;

@@ -39,11 +39,13 @@ A user's **VoiceML Phone** and **Ring Browser Phone** are on the user form, whic
 the right to edit users: a system administrator has it, and so does a user with Odoo's
 **Access Rights**. **Ring Browser Phone** is shown to VoiceML administrators only.
 
-The provider, the API host, the LLM base URL and the relay URL decide where the API key
-and the language model key are sent, so they are protected like the keys. Changing one
-of the four is refused for anyone but a system administrator, by any route, with "Only
-system administrators can change the provider, the API host, the LLM base URL and the
-relay URL."
+The provider, the API host, the LLM base URL, the LLM model, the relay URL, **Transcribe
+and Summarize Recorded Calls** and the **Speech-to-Text Model** decide where the API key
+and the language model key are sent, or whether call audio goes to the model API at all,
+so they are protected like the keys. Changing one of the seven is refused for anyone but
+a system administrator, by any route, with "Only system administrators can change the
+provider, the API host, the LLM base URL, the relay URL and the transcription of
+recorded calls."
 
 ## 1. Account
 
@@ -327,7 +329,7 @@ Which caller ID a call uses:
 | Click-to-call by callback        | The user's Outgoing Caller ID when it is validated and belongs to the current company, else the company's validated default                        |
 | Call from the browser phone      | The user's Outgoing Caller ID when it is validated and belongs to the current company, else the company's validated default; checked on every call |
 | Outbound agent call              | The company default, else the first account number that is not ignored                                                                             |
-| Inbound call forwarded to a user | The original caller's number is passed through                                                                                                     |
+| Inbound call forwarded to a user | The provider's default caller ID                                                                                                                   |
 
 ## 6. Apps
 
@@ -387,8 +389,10 @@ internals.
 
 ### Method
 
-Calls a method on an Odoo model. The method's name must start with `voiceml_route_`; it
-receives the parameter dictionary and returns one element or a list.
+Calls a method on an Odoo model. The method's name must match
+`^voiceml_route_[a-z0-9_]{1,50}$`: it starts with `voiceml_route_`, then 1 to 50
+lowercase letters, digits or underscores. It receives the parameter dictionary and
+returns one element or a list.
 
 ```python
 from odoo import models
@@ -447,10 +451,11 @@ ID** or the company's default (see [Caller IDs](#5-caller-ids)). For the network
 1. **Give each user the group.** Under **Settings › Users**, open the user and set
    **VoiceML** to **User** (or **Administrator**), which grants
    `voiceml_connector.group_voiceml_user`. Ordinary internal users do not get this group
-   by default; **Settings** administrators already have it implicitly because the
-   Settings group implies **VoiceML / Administrator**, which implies **VoiceML / User**.
-   Without it a user has no browser phone registration and no phone icon in the systray.
-   The group is per user; **Ring Browser Phone** in step 5 is per company.
+   by default; users whose **Role** is **Administrator** already have it implicitly
+   because the Settings group implies **VoiceML / Administrator**, which implies
+   **VoiceML / User**. Without it a user has no browser phone registration and no phone
+   icon in the systray. The group is per user; **Ring Browser Phone** in step 5 is per
+   company.
 2. **Create a signing key on the company's account** and copy its SID and secret. It is
    a second key, not the account API key Odoo uses for REST calls and webhook
    signatures.
@@ -721,7 +726,7 @@ Details are in [SMS](sms.md).
 
 All four are needed before an agent can take a call. The Relay URL has no path: the
 relay must be served at the root of its host. Only a system administrator can change the
-Relay URL and the LLM Base URL.
+Relay URL, the LLM Base URL and the LLM Model.
 
 ### Agents
 
@@ -746,12 +751,12 @@ Relay URL and the LLM Base URL.
 
 Shown only when the provider profile allows them:
 
-| Field                  | Shown when                        | Rule                                 |
-| ---------------------- | --------------------------------- | ------------------------------------ |
-| Interruptible          | all relay attributes are honoured | Any input, Speech, DTMF or None      |
-| Speech Timeout (ms)    | all relay attributes are honoured | 0 (provider default) or 600 to 5,000 |
-| TTS Provider           | speech providers are set per call | Google, Amazon or ElevenLabs         |
-| Transcription Provider | speech providers are set per call | Google or Deepgram                   |
+| Field                  | Shown when                                                     | Rule                                 |
+| ---------------------- | -------------------------------------------------------------- | ------------------------------------ |
+| Interruptible          | the profile honours `interruptible` (both default profiles do) | Any input, Speech, DTMF or None      |
+| Speech Timeout (ms)    | the profile honours `speechTimeout` (both default profiles do) | 0 (provider default) or 600 to 5,000 |
+| TTS Provider           | speech providers are set per call                              | Google, Amazon or ElevenLabs         |
+| Transcription Provider | speech providers are set per call                              | Google or Deepgram                   |
 
 Both default profiles set the speech providers per call. Empty uses the account's own
 provider. On VoiceTel a provider chosen here needs the account's credentials for it;
@@ -792,7 +797,7 @@ the relay is not involved.
 
 It also uses three fields of **AI Voice Agent**: **LLM Base URL**, **LLM Model** (which
 writes the summary) and **LLM API Key**. The key is optional here: without one, requests
-are sent without an `Authorisation` header. The API behind the base URL must offer both
+are sent without an `Authorization` header. The API behind the base URL must offer both
 `/audio/transcriptions` and `/chat/completions`.
 
 A scheduled job runs every five minutes. It takes two calls at a time and starts again
