@@ -59,7 +59,7 @@ When the number has **Record User Calls** on, the `<Dial>` also carries
 
 - `timeout` is the user's ring timeout.
 - `<Number url>` is present only when the user has **Screen Calls** on.
-- No `callerId` is set, so the user sees the original caller's number. A
+- No `callerId` is set, so the called party sees the provider's default caller ID. A
   [call to a colleague](#to-a-colleague) from the browser phone, which has no number of
   its own, sets `callerId` to the caller's caller ID.
 - With **Ring Browser Phone**, in a company whose browser phone is set up, Odoo adds a
@@ -128,7 +128,7 @@ key was pressed.
 | Key pressed                                                                                   | Odoo answers                                                                                                                                                |
 | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An option that dials a user                                                                   | The same document as a call to that user (screening, ring timeout, voicemail). The user becomes the call's user.                                            |
-| An option that dials a number                                                                 | `<Dial><Number>` to that number, with the caller's number as caller ID. Busy, unanswered or failed: "Sorry, that number did not answer." and the menu again |
+| An option that dials a number                                                                 | `<Dial><Number>` to that number, with the provider's default caller ID. Busy, unanswered or failed: "Sorry, that number did not answer." and the menu again |
 | An option that opens a menu                                                                   | That menu's `<Gather>`                                                                                                                                      |
 | An option that hangs up                                                                       | `<Hangup/>`                                                                                                                                                 |
 | An option whose submenu belongs to another company                                            | "Sorry, this option is not available." and `<Hangup/>`                                                                                                      |
@@ -599,8 +599,8 @@ Transfer**. See [Browser phone](browser-phone.md#conferencing).
 
 The same on both providers. A number with a **Queue** destination logs the inbound call
 and answers `<Enqueue>` with signed wait and action URLs. The provider queue is found or
-created on first use, with the queue's **Maximum Size**. `CurrentSize` and Odoo's
-waiting entries both enforce full; no reachable agent, an inactive queue, a timeout or a
+created on first use, with the queue's **Max Size**. `CurrentSize` and Odoo's waiting
+entries both enforce full; no reachable agent, an inactive queue, a timeout or a
 provider error takes the optional fallback user or a goodbye. A caller who hangs up
 (abandon) is simply let go. The browser panel numbers the callers as the provider counts
 them: a caller already ringing an agent has left the queue and shows no number.
