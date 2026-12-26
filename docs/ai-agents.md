@@ -89,8 +89,9 @@ Rules that hold for every tool:
   targets** who belong to the call's company.
 - `press_keys` and `switch_language` exist only while the provider profile allows them.
   **Interruptible** and **Speech Timeout** are shown and sent when the profile's
-  `relay_attributes` honours them; per-agent speech providers remain profile-dependent.
-  Tools cannot be enabled on an agent otherwise, and they are not offered to the model.
+  `relay_attributes` honours them, as are the per-agent speech providers when the
+  profile sets them per call (both default profiles do). Tools cannot be enabled on an
+  agent otherwise, and they are not offered to the model.
 - A refused tool, or invalid arguments, comes back to the model as an error it can react
   to; the call continues. When Odoo refuses a tool, its reason (up to 200 characters,
   for example "This user is not an available handoff target.") is passed to the model,
