@@ -117,7 +117,7 @@ a local stack can only receive calls through a tunnel or a reverse proxy.
 
    `docker/odoo/odoo-requirements.txt` is compiled with hashes from
    `docker/odoo/odoo-requirements.in`, which pins `typing_extensions>=4.16`,
-   `packaging`, `setuptools==68.2.2` and `voiceml==0.9.9`.
+   `packaging`, `setuptools==84.1.0` and `voiceml==0.9.9`.
 
 3. Create a database if you have none yet, update the Apps list and install
    **VoiceML/TwiML connector**.
