@@ -5,8 +5,8 @@ For everyone deciding whether to deploy, and for anyone who hits a limit. Before
 numbers are below.
 
 What the software does not do, and behaviour worth knowing before you depend on it. This
-page describes the current version, 19.0.2.93.0 on the
-[19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.94.0
+page describes the current version, 19.0.2.95.0 on the
+[19.0](https://github.com/voicetel/voiceml-odoo-connect/tree/19.0) branch (20.0.2.96.0
 on the [20.0](https://github.com/voicetel/voiceml-odoo-connect/tree/20.0) branch, for
 Odoo 20).
 
@@ -393,16 +393,17 @@ prose below explains how the behaviour works.
 
 ## Provider differences
 
-Under the VoiceML profile, per-agent speech providers are not available, while
-`press_keys`, `switch_language`, `interruptible` and `speechTimeout` are available when
-the profile honours them. Under the Twilio profile the tone when a browser recording
-starts is not sent. The browser phone works the same on both providers except for hold
-and video: on Twilio hold is a hold queue, which is also the second line during a call,
-with no switching and no **Hold and dial**, and video calls between colleagues are
-VoiceTel only. A company using Twilio needs the optional `voiceml_twilio_phone` add-on,
-which ships Twilio's SDK; without it that company has no browser phone and **Call**
-places a click-to-call by callback. See [Provider profiles](provider-profiles.md) and
-[Browser phone](browser-phone.md).
+`press_keys`, `switch_language`, `interruptible`, `speechTimeout` and the per-agent
+speech providers are available under both profiles. On VoiceTel a speech provider needs
+the account's credentials for it (and, for Google speech, the Cloud Text-to-Speech API
+enabled in the account's Google project). Under the Twilio profile the tone when a
+browser recording starts is not sent. The browser phone works the same on both providers
+except for hold and video: on Twilio hold is a hold queue, which is also the second line
+during a call, with no switching and no **Hold and dial**, and video calls between
+colleagues are VoiceTel only. A company using Twilio needs the optional
+`voiceml_twilio_phone` add-on, which ships Twilio's SDK; without it that company has no
+browser phone and **Call** places a click-to-call by callback. See
+[Provider profiles](provider-profiles.md) and [Browser phone](browser-phone.md).
 
 ## Administration
 

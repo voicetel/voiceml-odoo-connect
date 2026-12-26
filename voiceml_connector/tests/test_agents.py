@@ -345,7 +345,18 @@ class TestAgents(AgentSetup, VoiceMLCase):
         self.assertEqual(
             "ttsProvider" in relay.attrib, ACTIVE["provider_attributes"] == "per_call"
         )
-        self.agent.write({"speech_timeout": 0, "tts_provider": False})
+        # both default profiles set the speech providers per call
+        self.assertEqual(relay.get("ttsProvider"), "Google")
+        self.agent.write({"transcription_provider": "Deepgram"})
+        relay = ET.fromstring(self.agent._voiceml_twiml())[0][0]
+        self.assertEqual(relay.get("transcriptionProvider"), "Deepgram")
+        self.agent.write(
+            {
+                "speech_timeout": 0,
+                "tts_provider": False,
+                "transcription_provider": False,
+            }
+        )
         self.assertNotIn("CA", ET.tostring(connect).decode(), "no call data")
         self.company.voiceml_relay_url = False
         with self.assertRaisesRegex(UserError, "relay URL"):

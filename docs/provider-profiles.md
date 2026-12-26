@@ -36,9 +36,12 @@ carries Twilio's Voice JavaScript SDK.
       "language",
       "welcomeGreeting",
       "interruptible",
-      "speechTimeout"
+      "speechTimeout",
+      "applicationReconnect",
+      "ttsProvider",
+      "transcriptionProvider"
     ],
-    "provider_attributes": "account",
+    "provider_attributes": "per_call",
     "send_digits": true,
     "language_switch": true,
     "recording_beep": true,
@@ -94,7 +97,7 @@ disables provider reconnect for that profile.
 | ------------------------------------------------ | ---------------------- | ---------------- |
 | Default API host                                 | `voiceml.voicetel.com` | `api.twilio.com` |
 | `interruptible`, `speechTimeout` on the agent    | Shown, sent            | Shown, sent      |
-| `ttsProvider`, `transcriptionProvider` per agent | Hidden, not sent       | Shown, sent      |
+| `ttsProvider`, `transcriptionProvider` per agent | Shown, sent            | Shown, sent      |
 | `press_keys` tool                                | Available              | Available        |
 | `switch_language` tool                           | Available              | Available        |
 | Tone when a browser recording starts             | `PlayBeep=true` sent   | Not sent         |

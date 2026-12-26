@@ -843,3 +843,14 @@ No migration script.
   and voicemail notices in the company's French. The call summary on a contact, the
   missed-call notice and the voicemail notice are now in the language of the contact or
   user they are for. A language deactivated since it was chosen falls back to English.
+
+### Upgrading to 19.0.2.95.0
+
+No migration script.
+
+- With VoiceTel, an AI agent's **TTS Provider** and **Transcription Provider** are now
+  shown and sent, as with Twilio: the platform honours them per call. An agent with
+  neither set keeps the account's own providers. A provider needs the account's
+  credentials for it, and Google speech the Cloud Text-to-Speech API enabled in the
+  account's Google project; see [AI agents](configuration.md#agents).
+- The agent's speech field is labelled **TTS Provider** (it read "Tts Provider").

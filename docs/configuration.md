@@ -753,6 +753,13 @@ Shown only when the provider profile allows them:
 | TTS Provider           | speech providers are set per call | Google, Amazon or ElevenLabs         |
 | Transcription Provider | speech providers are set per call | Google or Deepgram                   |
 
+Both default profiles set the speech providers per call. Empty uses the account's own
+provider. On VoiceTel a provider chosen here needs the account's credentials for it;
+without them the account's own provider speaks or listens instead, and the call goes on.
+**Google** speech also needs the Cloud Text-to-Speech API enabled in the account's
+Google project, or the agent's session fails at its first reply (error 64112) and the
+caller hears the agent's failure path.
+
 ### Consent for outbound agent calls
 
 On a contact, the **AI Call Consent** tab holds:
@@ -908,9 +915,8 @@ per message. See [Sending](sms.md#sending) and
   a greeting or script where required. Video calls between colleagues are not offered.
   See [Recording](#recording) and [Video calls](#video-calls).
 - **AI agents:** `press_keys`, `switch_language`, **Interruptible** and **Speech Timeout
-  (ms)** are available with both providers when the profile honours them. Per-agent
-  **TTS Provider** and **Transcription Provider** are available with Twilio (not with
-  VoiceTel); see
+  (ms)** are available with both providers when the profile honours them, and so are the
+  per-agent **TTS Provider** and **Transcription Provider**; see
   [What each profile changes](provider-profiles.md#what-each-profile-changes).
 
 **Verify the deployment.**
