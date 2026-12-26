@@ -31,7 +31,8 @@ Some actions need more than the group that can open the form:
 
 | Action                                                                                                                                                          | Needs                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sync Account**, **Get Balance**, **Route Browser Calls to Odoo**                                                                                              | VoiceML / Administrator by the method's own check; the buttons are in **Settings › VoiceML**, which opens for system administrators only |
+| **Sync Account**, **Get Balance**                                                                                                                               | A system administrator who belongs to the company; the buttons are in **Settings › VoiceML**, which opens for system administrators only |
+| **Route Browser Calls to Odoo**                                                                                                                                 | VoiceML / Administrator by the method's own check; the button is in **Settings › VoiceML**, which opens for system administrators only   |
 | **Load SIP Configuration**                                                                                                                                      | VoiceML / Administrator                                                                                                                  |
 | **Ring Browser Phone** on a user                                                                                                                                | VoiceML / Administrator, with the right to edit users (a system administrator, or Odoo's **Access Rights**)                              |
 | Reading or writing the API key, the LLM API key or the browser phone settings (signing key, TwiML App)                                                          | Settings (system administrator)                                                                                                          |
@@ -286,7 +287,7 @@ token, and for each call a ticket.
   separate test-call token with `voiceml_phone_check()` (described above).
 - **STUN address discovery (VoiceTel).** Both SDK bundles are served locally by Odoo as
   static files; loading the browser phone does not download an SDK from a CDN. With
-  VoiceTel, the bundled VoiceML RTC SDK (0.6.0) sends STUN binding requests directly
+  VoiceTel, the bundled VoiceML RTC SDK (0.8.1) sends STUN binding requests directly
   from the user's browser over UDP to Google (`stun.l.google.com`, UDP `19302`) and
   Cloudflare (`stun.cloudflare.com`, UDP `3478`) to discover the browser's public
   network address for NAT traversal. Those requests reveal the browser's IP address to

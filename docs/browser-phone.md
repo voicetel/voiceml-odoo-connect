@@ -18,10 +18,10 @@ loads.
 
 The browser runs the provider's official RTC SDK. Odoo has no phone stack of its own.
 
-| Provider | SDK                                                                                                                                | Shipped by                                                                                                                                      |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| VoiceTel | [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) (`@voicetel.com/voiceml-rtc`), whose browser bundle includes sip.js | `voiceml_connector`, in `static/lib/voiceml-rtc/voiceml-rtc.min.js`; see [bundled version](../voiceml_connector/static/lib/voiceml-rtc/VERSION) |
-| Twilio   | Twilio's [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript) 2.19.2 (`@twilio/voice-sdk`)                    | The optional add-on [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md)                                                                 |
+| Provider | SDK                                                                                                                                                                                  | Shipped by                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| VoiceTel | [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk) (`@voicetel.com/voiceml-rtc`), whose browser bundle includes sip.js                                                   | `voiceml_connector`, in `static/lib/voiceml-rtc/voiceml-rtc.min.js`; see [bundled version](../voiceml_connector/static/lib/voiceml-rtc/VERSION) |
+| Twilio   | Twilio's [Voice JavaScript SDK](https://www.twilio.com/docs/voice/sdks/javascript) (`@twilio/voice-sdk`), [bundled version](../voiceml_twilio_phone/static/lib/twilio-voice/VERSION) | The optional add-on [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md)                                                                 |
 
 Both bundles are shipped unmodified from their published npm packages. The VoiceML RTC
 SDK's licence (MIT with the Commons Clause restriction, VoiceTel) is in
@@ -107,8 +107,8 @@ States (**Ready**, **Connecting…**, **Offline**, **Sign-in refused**) and butt
 `device.audio.incoming(false)` on the SDK (no ringtone, but the panel still opens and
 the systray bell still shows). The phone-source button needs registration `own_phone`
 true. Local storage `voiceml.phone.preferences:<user id>` holds `ringerMuted` (default
-on), `callFrom` (`browser`) and `alerts` (off) per user; Do Not Disturb lives on the
-Odoo user.
+`false`, so the ringer is on), `callFrom` (`browser`) and `alerts` (off) per user; Do
+Not Disturb lives on the Odoo user.
 
 ### Do Not Disturb
 
@@ -899,11 +899,11 @@ counts are unchanged.
 
 ### Sending a text
 
-`res.users.voiceml_phone_text(number, body, attachments=None)` trims `body` to
-`MAX_SMS_BODY` (1,600) and raises `UserError` on empty text without attachments ("Write
-the text first."), over-limit length or attachments without **Send SMS via the Voice
-Provider** ("Attachments need Send SMS via the Voice Provider for this company."). It
-posts an SMS with the user's own rights on the target record chain in
+`res.users.voiceml_phone_text(number, body, attachments=None)` strips `body`, refuses an
+empty text without attachments ("Write the text first."), a body over `MAX_SMS_BODY`
+(1,600; "A text has at most 1,600 characters.") or attachments without **Send SMS via
+the Voice Provider** ("Attachments need Send SMS via the Voice Provider for this
+company."). It posts an SMS with the user's own rights on the target record chain in
 [SMS](sms.md#conversations-on-the-browser-phone) (latest SMS-capable thread record, one
 matching contact, else a new contact named after the number — so lacking post or create
 rights refuses), sends via the company's normal SMS path (Default SMS Number REST with
@@ -1465,7 +1465,7 @@ VoiceTel provides no TURN relay. A browser of a company using VoiceTel needs:
 - Outbound UDP to the platform's media servers, for the audio. On a network that blocks
   UDP, calls have no audio.
 
-**Default STUN servers.** With VoiceTel, the bundled VoiceML RTC SDK (0.6.0) configures
+**Default STUN servers.** With VoiceTel, the bundled VoiceML RTC SDK (0.8.1) configures
 `RTCPeerConnection` with two default STUN servers because Odoo passes no `iceServers`
 override: `stun:stun.l.google.com:19302` (Google, `stun.l.google.com` UDP port `19302`)
 and `stun:stun.cloudflare.com:3478` (Cloudflare, `stun.cloudflare.com` UDP port `3478`).
@@ -1485,8 +1485,8 @@ RPCs. With Twilio, Twilio's SDK uses Twilio's own endpoints; see Twilio's
 ## On a Twilio company
 
 Install [`voiceml_twilio_phone`](../voiceml_twilio_phone/README.md) beside the
-connector. It contains Twilio's Voice JavaScript SDK 2.19.2, its loader, which registers
-it as the browser phone's SDK for a Twilio company, and the route
+connector. It contains the bundled Twilio Voice JavaScript SDK, its loader, which
+registers it as the browser phone's SDK for a Twilio company, and the route
 `/voiceml/webhook/twilio/app`, the TwiML App's address before 19.0.2.0.0. Everything
 else (the settings, the token, the tickets, the hold queue, transfer and parking, the
 webhooks) is the connector's and is described above. Twilio's SDK has no hold of its

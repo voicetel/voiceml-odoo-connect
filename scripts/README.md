@@ -6,12 +6,20 @@
 Voice. Usage:
 
 ```bash
+bash scripts/update-voiceml-rtc.sh --check voiceml
+bash scripts/update-voiceml-rtc.sh --check twilio
+bash scripts/update-voiceml-rtc.sh --update voiceml
 bash scripts/update-voiceml-rtc.sh --update twilio
+bash scripts/update-voiceml-rtc.sh --verify voiceml
 bash scripts/update-voiceml-rtc.sh --verify twilio
 ```
 
-`--update` also rewrites `SDK_VERSION` in the provider's loader; `--check` and
-`--verify` fail when it differs from the bundled `VERSION`.
+`--check` compares the bundled `VERSION` with npm `latest` and fails when they differ.
+`--update` vendors the latest tarball and rewrites `SDK_VERSION` in the provider's
+loader. `--verify` checks the pinned files against npm at the bundled version, whether
+or not that is `latest`. `--check` and `--verify` also fail when `SDK_VERSION` differs
+from the bundled `VERSION`. The provider argument defaults to `voiceml`; pass it
+explicitly in scripts and release checklists so both bundles are covered.
 
 ### Integrity trust boundary
 

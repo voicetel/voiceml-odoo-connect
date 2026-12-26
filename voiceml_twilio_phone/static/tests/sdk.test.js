@@ -99,6 +99,26 @@ test("a Twilio company's phone loads the bundled Voice SDK", async () => {
     }
 });
 
+test("the bundled Twilio SDK's SoundName values all have local sounds", async () => {
+    const Twilio = await loadTwilio();
+    const names = Object.values(Twilio.Device.SoundName);
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+        const file =
+            name === "dtmfs"
+                ? "dtmf-star.mp3"
+                : name === "dtmfh"
+                  ? "dtmf-hash.mp3"
+                  : name.startsWith("dtmf")
+                    ? `dtmf-${name.slice(4)}.mp3`
+                    : `${name}.mp3`;
+        const response = await globals.fetch(
+            `/voiceml_twilio_phone/static/lib/twilio-voice/sounds/${file}`
+        );
+        expect(response.ok).toBe(true);
+    }
+});
+
 test("a valid pre-existing Twilio namespace is used without downloading", async () => {
     const sdk = fakeNamespace();
     globalThis.Twilio = sdk;

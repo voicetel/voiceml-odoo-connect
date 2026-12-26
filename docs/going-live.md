@@ -43,8 +43,9 @@ arrive. Decide in particular:
   ([Recorded-call analysis](security.md#recorded-call-analysis),
   [Relay and language model](configuration.md#relay-and-language-model)).
 - **Relay exposure.** Terminate TLS in front of the relay, expose its WebSocket port
-  behind that proxy, and keep `RELAY_ODOO_URL` on `https` or a private network
-  ([TLS and the reverse proxy](installation.md#tls-and-the-reverse-proxy)).
+  behind that proxy, disable access logging for the relay's `/ws/` location (its query
+  carries the per-call secret), and keep `RELAY_ODOO_URL` on `https` or a private
+  network ([TLS and the reverse proxy](installation.md#tls-and-the-reverse-proxy)).
 
 ## Pre-launch checks
 

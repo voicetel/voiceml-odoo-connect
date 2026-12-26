@@ -41,8 +41,8 @@ PostgreSQL, Odoo and the relay). In short:
    database or a test run at a production provider account.
 
 Never commit credentials, API keys, account SIDs, tokens, real customer data or real
-phone numbers. Tests and examples use fictional names, `example.com` addresses and the
-`555-0100` to `555-0199` number range.
+phone numbers. Tests and examples use fictional names and `example.com` addresses; do
+not add real numbers to them.
 
 ## Standards and best practices
 
@@ -55,8 +55,9 @@ The most important rules are:
   adding something new. Reuse the sync mixin, provider profile, markup builder and test
   fixtures rather than duplicating them.
 - **Formatting is automatic.** Use the output of `ruff format` and `prettier`; do not
-  hand-format or add suppression comments (`# noqa`, `# type: ignore`, disabled lint
-  rules). Fix what the tool reports.
+  hand-format. Avoid new suppression comments (`# noqa`, `# type: ignore`, disabled lint
+  rules): fix what the tool reports. The few existing `# noqa: BLE001` exceptions cover
+  deliberately broad exception handling.
 - **Odoo code follows OCA guidelines.** User-facing strings go through `self.env._`. New
   models need access rules and record rules. Never call `cr.commit()` in module code.
   Every outbound HTTP request needs a timeout.
@@ -150,15 +151,13 @@ when adding a new picture.
 
 ## Commit messages
 
-Use the OCA form, with a module or component scope:
+Use a short imperative summary with a component scope, as the repository's history does:
 
 ```text
-[FIX] voiceml_connector: keep business hours across reloads
-[ADD] voiceml_relay: support a new provider capability
-[DOC] docs: explain the upgrade runbook
+Relay: handle out-of-order reconnect setup answers
+Docs: explain the upgrade runbook
 ```
 
-- Prefix with `[ADD]`, `[IMP]`, `[FIX]`, `[DOC]` or `[REL]` as appropriate.
 - Keep the summary under 50 characters and body lines under 80.
 - Explain the problem and the approach in the body when it is not obvious.
 - Reference the issue with `refs #<number>` when one exists; a closing reference can be
@@ -172,7 +171,7 @@ Use the OCA form, with a module or component scope:
    the default branch.
 2. **Keep the branch current.** Rebase or merge the base branch when needed; do not
    force-push after review has started unless a maintainer asks you to.
-3. **Describe the change.** Start the pull request title with the OCA prefix and scope
+3. **Describe the change.** Start the pull request title with the same component scope
    used in commits. In the body explain:
    - what changed and why;
    - how you tested it (commands, profiles, and outcomes);
