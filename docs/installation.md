@@ -8,8 +8,8 @@ first call, then [Configuration](configuration.md).
 
 | Item                                | Detail                                                                                                                                                                                                                                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Odoo                                | 19.0 Community, PostgreSQL                                                                                                                                                                                                                                                                                |
-| Python (Odoo)                       | Python 3.12 (recommended; the official `odoo:19.0` image used by `docker/odoo/Dockerfile` runs Python 3.12)                                                                                                                                                                                               |
+| Odoo                                | 20.0 Community, PostgreSQL 16 or later                                                                                                                                                                                                                                                                    |
+| Python (Odoo)                       | Python 3.12 (recommended; the official `odoo:20.0` image used by `docker/odoo/Dockerfile` runs Python 3.12)                                                                                                                                                                                               |
 | Python packages                     | `voiceml` (0.9.9 or later), `packaging`, `phonenumbers` and `httpx` in Odoo's Python environment                                                                                                                                                                                                          |
 | Provider account                    | VoiceTel or Twilio: Account SID and API key (with Twilio, the Auth Token), and at least one phone number on the account                                                                                                                                                                                   |
 | Public URL for Odoo                 | `https://`, reachable by the provider                                                                                                                                                                                                                                                                     |
@@ -25,7 +25,7 @@ needs an Odoo tab open with the phone showing **Ready**.
 
 ## Try it locally with Docker Compose
 
-`compose.yaml` at the repository root starts PostgreSQL 16, Odoo 19.0 with the `voiceml`
+`compose.yaml` at the repository root starts PostgreSQL 16, Odoo 20.0 with the `voiceml`
 package, and the relay.
 
 Docker Compose reads `.env` in the directory containing `compose.yaml` and interpolates
@@ -36,7 +36,7 @@ for commands that only build or start `db` and `odoo`.
 1. Clone the branch and create a `.env` file readable only by its owner:
 
    ```bash
-   git clone --branch 19.0 https://github.com/voicetel/voiceml-odoo-connect.git
+   git clone --branch 20.0 https://github.com/voicetel/voiceml-odoo-connect.git
    cd voiceml-odoo-connect
    install -m 600 /dev/null .env
    ```
@@ -102,11 +102,11 @@ a local stack can only receive calls through a tunnel or a reverse proxy.
 
    Odoo refuses to install or upgrade the module with an older `voiceml`, and names the
    version it found. `requirements.txt` at the repository root lists them. On the
-   official `odoo:19.0` image, Debian's `typing_extensions` is too old and cannot be
+   official `odoo:20.0` image, Debian's `typing_extensions` is too old and cannot be
    removed by pip; `docker/odoo/Dockerfile` shows the working install:
 
    ```dockerfile
-   FROM odoo:19.0@sha256:0b0bac1f55c6d36fbad228601eba490ba7ac819d8e08eb8c25221675ebc10de7
+   FROM odoo:20.0@sha256:6db78f0b6876775dca62bd693b847e589b0c6b9c49ff5dea3a805c0f614d0655
    USER root
    # typing_extensions comes from a Debian package pip cannot uninstall
    COPY odoo-requirements.txt /tmp/odoo-requirements.txt
@@ -117,7 +117,7 @@ a local stack can only receive calls through a tunnel or a reverse proxy.
 
    `docker/odoo/odoo-requirements.txt` is compiled with hashes from
    `docker/odoo/odoo-requirements.in`, which pins `typing_extensions>=4.16`,
-   `packaging`, `setuptools==84.1.0` and `voiceml==0.9.9`.
+   `packaging`, `setuptools==68.2.2` and `voiceml==0.9.9`.
 
 3. Create a database if you have none yet, update the Apps list and install
    **VoiceML/TwiML connector**.
@@ -169,9 +169,8 @@ Python 3.10 (end-of-life 2026-10-01) is **legacy / best-effort** only: installin
 3.10 is still allowed by package metadata, but it is not a recommended deployment
 target. Relay CI tests both Python 3.12 (production, resolving `websockets` 17) and
 Python 3.10 (legacy compatibility, resolving `websockets` 16). Odoo itself uses its base
-image's Python (3.12 on the official `odoo:19.0` image); on the `19.0` branch Odoo CI
-uses OCA's pinned `py3.10` images (Python 3.10) for compatibility with OCA's Odoo 19
-test environment.
+image's Python (3.12 on the official `odoo:20.0` image); on the `20.0` branch Odoo CI
+uses OCA's pinned `py3.12` images (Python 3.12).
 
 ### Mint the relay's API key
 
