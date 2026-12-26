@@ -270,9 +270,9 @@ every other attribute is sent only when the [provider profile](provider-profiles
 allows it. `applicationReconnect="true"` asks the provider to reconnect a dropped
 ConversationRelay socket within the same call. `interruptible` and `speechTimeout` are
 sent when `relay_attributes` honours them; `ttsProvider` and `transcriptionProvider` are
-sent only with Twilio's `per_call` profile. If the agent is archived, the company has no
-Relay URL, or the call cannot be logged, the caller hears "Sorry, this call cannot be
-connected."
+sent when the profile is `per_call`, as both default profiles are. If the agent is
+archived, the company has no Relay URL, or the call cannot be logged, the caller hears
+"Sorry, this call cannot be connected."
 
 What happens during the session is described in [AI voice agents](ai-agents.md).
 
