@@ -9,9 +9,11 @@
       "welcomeGreeting",
       "interruptible",
       "speechTimeout",
-      "applicationReconnect"
+      "applicationReconnect",
+      "ttsProvider",
+      "transcriptionProvider"
     ],
-    "provider_attributes": "account",
+    "provider_attributes": "per_call",
     "send_digits": true,
     "language_switch": true,
     "recording_beep": true,

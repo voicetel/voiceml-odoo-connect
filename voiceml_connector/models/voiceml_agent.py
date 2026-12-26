@@ -135,7 +135,8 @@ class VoiceMLAgent(models.Model):
         "Speech Timeout (ms)", help="Zero: provider default."
     )
     tts_provider = fields.Selection(
-        [("Google", "Google"), ("Amazon", "Amazon"), ("ElevenLabs", "ElevenLabs")]
+        [("Google", "Google"), ("Amazon", "Amazon"), ("ElevenLabs", "ElevenLabs")],
+        "TTS Provider",
     )
     transcription_provider = fields.Selection(
         [("Google", "Google"), ("Deepgram", "Deepgram")]
