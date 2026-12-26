@@ -29,6 +29,14 @@ class TestProfile(TransactionCase):
         self.assertEqual(
             profile.get(self.env, "twilio")["provider_attributes"], "per_call"
         )
+        # per-call speech providers on the platform (callBroadcast #448), checked
+        # live with every provider pair in #358 and Google speech in #219
+        self.assertEqual(voiceml["provider_attributes"], "per_call")
+        self.assertTrue(
+            {"ttsProvider", "transcriptionProvider"}.issubset(
+                voiceml["relay_attributes"]
+            )
+        )
 
     def _load(self, data, tmp_name="bad.json"):
         path = self.tmp_dir / tmp_name
