@@ -456,7 +456,7 @@ final outcome (`disconnected` is not one), the agent is active and the company's
 language model settings are complete. Refuses while another session holds the call.
 Refuses a session whose secret (context `voiceml_relay_binding`) is not the call's:
 "This relay session is not for this call." A call logged before the upgrade to
-19.0.2.73.0 is exempt. Starts the recording when the agent records calls; a session that
+20.0.2.73.0 is exempt. Starts the recording when the agent records calls; a session that
 starts again for the same call does not ask for a second recording. Returns, with
 `session`, the id, when one was sent:
 
