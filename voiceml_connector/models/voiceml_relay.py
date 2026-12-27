@@ -29,7 +29,7 @@ SESSION = re.compile(r"[A-Za-z0-9_-]{16,64}")
 # the per-call secret in the relay URL, which the relay hands back on start
 BINDING_KEY = "voiceml_relay_binding"
 BINDING = re.compile(r"[0-9a-f]{64}")
-# when the upgrade gave agent calls their relay secret (19.0.2.73.0 migration)
+# when the upgrade gave agent calls their relay secret (20.0.2.73.0 migration)
 BINDING_SINCE = "voiceml_connector.relay_binding_since"
 STATE_CHARS = 500000
 # a checkpoint is a few levels deep; deeper input is refused before encoding
@@ -276,7 +276,7 @@ class VoiceMLRelay(models.Model):
         a secret, and one without is refused.
         """
         self.ensure_one()
-        since = self.env["ir.config_parameter"].sudo().get_param(BINDING_SINCE)
+        since = self.env["ir.config_parameter"].sudo().get_str(BINDING_SINCE)
         try:
             moment = fields.Datetime.to_datetime(since.split(".")[0]) if since else None
         except ValueError:

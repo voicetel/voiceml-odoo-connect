@@ -338,7 +338,7 @@ class TestAudioRoute(VoiceMLHttpCase):
                 (200, b"RIFF"),
                 "a ring group member hears the group's voicemail",
             )
-            self.env["ir.config_parameter"].sudo().set_param(
+            self.env["ir.config_parameter"].sudo().set_str(
                 "voiceml_connector.max_recording_bytes", 3
             )
             response = self.url_open(url)

@@ -4,16 +4,77 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0-20261215\n"
+"Project-Id-Version: Odoo Server 20.0-20261215\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 21:04+0000\n"
-"PO-Revision-Date: 2026-12-22 21:04+0000\n"
+"POT-Creation-Date: 2026-12-22 21:29+0000\n"
+"PO-Revision-Date: 2026-12-22 21:29+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: \n"
+
+#. module: voiceml_crm
+#: model:ir.module.module,description:base.module_voiceml_crm
+msgid ""
+"# VoiceML CRM for Odoo 19 and 20\n"
+"\n"
+"Install **VoiceML CRM** alongside **CRM** and **VoiceML/TwiML connector**. There is no\n"
+"separate provider setup. Users need access to both CRM and VoiceML.\n"
+"\n"
+"![An opportunity with the VoiceML Calls button and the summary of the latest recorded call](../docs/images/crm-lead.png)\n"
+"\n"
+"- On a lead or opportunity, **VoiceML Calls** opens its call history. The count and the\n"
+"  list respect VoiceML's company and call-owner rules.\n"
+"- **Call via Callback** rings your configured phone and then dials the lead. This links\n"
+"  the call to the record directly, even if multiple leads share its number.\n"
+"- When an unlinked call in the VoiceML log ends, it links automatically if the other\n"
+"  party's number matches exactly one active lead or opportunity in the same company that\n"
+"  is not won. Existing record links take precedence. An ambiguous match stays unlinked.\n"
+"- Use **Create CRM Lead** on an unlinked call to create one under your normal CRM\n"
+"  permissions. When a linked call ends, the lead's chatter notes that a call was logged;\n"
+"  its status and duration stay on the call, under **VoiceML Calls**.\n"
+"\n"
+"Calls placed from the browser phone are added to history when the provider reports them,\n"
+"on both providers, and their status follows the call to its end. Dialling a phone field\n"
+"on a lead from the browser phone links the call to that lead, ahead of automatic\n"
+"matching, provided the lead has that number and is accessible when the call is placed.\n"
+"The note is added to the lead once. **Call via Callback** offers record-linked calling\n"
+"without the browser phone.\n"
+"\n"
+"To process saved human-call recordings, enable **Transcribe and Summarize Recorded\n"
+"Calls** in the company's VoiceML settings. Set a speech model and configure a model API\n"
+"base URL, language model, and API key if required. The API must support\n"
+"`/audio/transcriptions` and `/chat/completions`. Odoo uses a completed transcript from\n"
+"the phone provider when available. Otherwise it sends the saved WAV recording (up to 25\n"
+"MB) to the model API. It sends the transcript for summarization and stores both results\n"
+"on the call. This feature belongs to VoiceML/TwiML connector and works without this\n"
+"add-on; its settings and limits are described in\n"
+"[Recorded-call analysis](../docs/configuration.md#11-recorded-call-analysis).\n"
+"\n"
+"The **VoiceML** tab on a lead shows the latest processed call summary that the current\n"
+"user has permission to read. **VoiceML Calls** opens the history and the full\n"
+"transcripts.\n"
+"\n"
+"Installation, upgrading and the rest of the documentation are in\n"
+"[docs/](../docs/README.md); day-to-day use is in the\n"
+"[User guide](../docs/user-guide.md#calls-on-leads-and-opportunities).\n"
+"\n"
+"VoiceML/TwiML connector is free and community maintained: there are no licence fees and\n"
+"no required continued development or consulting fees.\n"
+"\n"
+"Trademark notice: VoiceML/TwiML connector is an independent product by VoiceTel. Twilio\n"
+"is a trademark of Twilio Inc. VoiceTel is not affiliated with or endorsed by Twilio.\n"
+"\n"
+"**Project, provider, privacy and support:**\n"
+"[project, privacy and support boundaries](../README.md#support-and-project-links). The\n"
+"project is community-driven and source-available. Connector/add-on issues go to\n"
+"[GitHub Issues](https://github.com/voicetel/voiceml-odoo-connect/issues), and\n"
+"[pull requests](https://github.com/voicetel/voiceml-odoo-connect/pulls) are welcome.\n"
+"VoiceTel service and account issues go to VoiceTel; Twilio account, API and TwiML issues\n"
+"go to Twilio.\n"
+msgstr ""
 
 #. module: voiceml_crm
 #. odoo-python
@@ -60,6 +121,11 @@ msgid "Lead"
 msgstr ""
 
 #. module: voiceml_crm
+#: model:ir.module.module,summary:base.module_voiceml_crm
+msgid "Link calls to CRM leads and opportunities"
+msgstr ""
+
+#. module: voiceml_crm
 #. odoo-python
 #: code:addons/voiceml_crm/models/voiceml_call.py:0
 msgid ""
@@ -87,6 +153,11 @@ msgstr ""
 #. module: voiceml_crm
 #: model_terms:ir.ui.view,arch_db:voiceml_crm.crm_lead_view_form_voiceml
 msgid "VoiceML"
+msgstr ""
+
+#. module: voiceml_crm
+#: model:ir.module.module,shortdesc:base.module_voiceml_crm
+msgid "VoiceML CRM"
 msgstr ""
 
 #. module: voiceml_crm

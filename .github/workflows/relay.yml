@@ -3,14 +3,14 @@ name: relay
 on:
   pull_request:
     branches:
-      - "19.0*"
+      - "20.0*"
     paths:
       - "voiceml_relay/**"
       - "voiceml_connector/tools/jsonschema.py"
       - ".github/workflows/relay.yml"
   push:
     branches:
-      - "19.0"
+      - "20.0"
     paths:
       - "voiceml_relay/**"
       - "voiceml_connector/tools/jsonschema.py"

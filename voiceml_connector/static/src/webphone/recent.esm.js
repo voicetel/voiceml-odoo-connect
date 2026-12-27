@@ -1,4 +1,4 @@
-import {Component, onWillStart, useState} from "@odoo/owl";
+import {Component, onWillStart, proxy, t, useProps} from "@odoo/owl";
 import {_t} from "@web/core/l10n/translation";
 import {deserializeDateTime} from "@web/core/l10n/dates";
 import {useService} from "@web/core/utils/hooks";
@@ -22,19 +22,19 @@ const UNANSWERED = new Set(["missed", "voicemail", "no_answer", "busy", "failed"
  */
 export class RecentCalls extends Component {
     static template = "voiceml_connector.RecentCalls";
-    static props = {
-        favorites: Array,
-        onCall: Function,
-        onCallColleague: Function,
-        onToggleFavorite: Function,
-        onText: {type: Function, optional: true},
-        onCard: {type: Function, optional: true},
-    };
+    props = useProps({
+        favorites: t.array(),
+        onCall: t.function(),
+        onCallColleague: t.function(),
+        onToggleFavorite: t.function(),
+        onText: t.function().optional(),
+        onCard: t.function().optional(),
+    });
 
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
-        this.state = useState({loading: true, groups: []});
+        this.state = proxy({loading: true, groups: []});
         onWillStart(() => this.load());
     }
 

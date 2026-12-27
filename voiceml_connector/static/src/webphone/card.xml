@@ -4,86 +4,86 @@
         <section class="o_voiceml_card border rounded p-2 mb-2">
             <div class="d-flex align-items-center gap-2 mb-1">
                 <span class="fw-bold text-truncate flex-grow-1">
-                    <t t-esc="cardName" />
+                    <t t-out="this.cardName" />
                 </span>
                 <button
                     class="btn btn-sm btn-link px-0"
-                    t-on-click="props.onClose"
+                    t-on-click="this.props.onClose"
                     title="Close the number card"
                 >
-                    <i class="fa fa-times" />
+                    <i class="oi" data-icon="close" />
                 </button>
             </div>
-            <div t-if="state.loading" class="text-muted small">Loading…</div>
-            <t t-elif="state.card">
+            <div t-if="this.state.loading" class="text-muted small">Loading…</div>
+            <t t-elif="this.state.card">
                 <div
-                    t-if="state.card.name"
+                    t-if="this.state.card.name"
                     class="small text-muted mb-1"
-                    t-esc="props.number"
+                    t-out="this.props.number"
                 />
                 <div class="btn-group btn-group-sm mb-2 flex-wrap">
                     <button
-                        t-if="!props.inCall"
+                        t-if="!this.props.inCall"
                         class="btn btn-outline-success"
-                        t-on-click="() => props.onCall(props.number)"
+                        t-on-click="() => this.props.onCall(this.props.number)"
                         title="Call this number"
                     >
-                        <i class="fa fa-phone" />
+                        <i class="oi oi-filled" data-icon="phone" />
                     </button>
                     <button
                         class="btn btn-outline-secondary"
-                        t-on-click="() => props.onText(props.number)"
+                        t-on-click="() => this.props.onText(this.props.number)"
                         title="Text this number"
                     >
-                        <i class="fa fa-comment-o" />
+                        <i class="oi" data-icon="chat_bubble" />
                     </button>
                     <button
-                        t-if="state.card.email"
+                        t-if="this.state.card.email"
                         class="btn btn-outline-secondary"
-                        t-on-click="email"
+                        t-on-click="this.email"
                         title="Email the contact"
                     >
-                        <i class="fa fa-envelope-o" />
+                        <i class="oi" data-icon="mail" />
                     </button>
                     <button
-                        t-if="state.card.partner_id"
+                        t-if="this.state.card.partner_id"
                         class="btn btn-outline-secondary"
-                        t-on-click="openContact"
+                        t-on-click="this.openContact"
                         title="Open contact"
                     >
-                        <i class="fa fa-address-card-o" />
+                        <i class="oi" data-icon="contact_page" />
                     </button>
                     <button
-                        t-elif="!state.card.shared"
+                        t-elif="!this.state.card.shared"
                         class="btn btn-outline-secondary"
-                        t-on-click="createContact"
+                        t-on-click="this.createContact"
                         title="Create contact"
                     >
-                        <i class="fa fa-user-plus" />
+                        <i class="oi" data-icon="person_add" />
                     </button>
                     <button
-                        t-if="!state.card.shared"
+                        t-if="!this.state.card.shared"
                         class="btn btn-outline-secondary"
-                        t-on-click="toggleLog"
+                        t-on-click="this.toggleLog"
                         title="Log a call"
                     >
-                        <i class="fa fa-pencil" />
+                        <i class="oi" data-icon="edit" />
                     </button>
                 </div>
                 <div
-                    t-if="state.card.shared"
+                    t-if="this.state.card.shared"
                     class="small text-muted mb-1"
                 >Several contacts have this number.</div>
                 <form
-                    t-if="state.logOpen"
+                    t-if="this.state.logOpen"
                     class="o_voiceml_log_call small mb-2"
-                    t-on-submit.prevent="saveLog"
+                    t-on-submit.prevent="this.saveLog"
                 >
                     <div class="input-group input-group-sm mb-1">
                         <select
                             class="form-select"
                             aria-label="Direction"
-                            t-model="state.log.direction"
+                            t-model.proxy="this.state.log.direction"
                         >
                             <option value="outbound">Outgoing</option>
                             <option value="inbound">Incoming</option>
@@ -91,14 +91,14 @@
                         <select
                             class="form-select"
                             aria-label="Result"
-                            t-model="state.log.result"
+                            t-model.proxy="this.state.log.result"
                         >
                             <option
-                                t-foreach="results"
+                                t-foreach="this.results"
                                 t-as="result"
                                 t-key="result[0]"
                                 t-att-value="result[0]"
-                                t-esc="result[1]"
+                                t-out="result[1]"
                             />
                         </select>
                         <input
@@ -107,7 +107,7 @@
                             max="600"
                             class="form-control"
                             aria-label="Minutes"
-                            t-model="state.log.minutes"
+                            t-model.proxy="this.state.log.minutes"
                         />
                         <span class="input-group-text">min</span>
                     </div>
@@ -117,7 +117,7 @@
                         maxlength="2000"
                         placeholder="Note"
                         aria-label="Note"
-                        t-model="state.log.note"
+                        t-model.proxy="this.state.log.note"
                     />
                     <button
                         class="btn btn-sm btn-primary"
@@ -127,53 +127,54 @@
                 </form>
                 <ul class="o_voiceml_card_related list-unstyled small mb-2">
                     <li
-                        t-foreach="state.card.related"
+                        t-foreach="this.state.card.related"
                         t-as="related"
                         t-key="related.model"
                         class="d-flex align-items-center gap-1"
                     >
                         <button
                             class="btn btn-link btn-sm text-start flex-grow-1 px-0"
-                            t-on-click="openRelated"
+                            t-on-click="this.openRelated"
                             t-att-data-index="related_index"
                             t-att-disabled="!related.count"
                             t-attf-title="Open {{ related.label }}"
                         >
-                            <t t-esc="related.label" />
+                            <t t-out="related.label" />
                             <span
                                 class="badge text-bg-secondary ms-1"
-                                t-esc="related.count"
+                                t-out="related.count"
                             />
                         </button>
                         <button
                             t-if="related.can_create"
                             class="btn btn-sm"
-                            t-on-click="createRelated"
+                            t-on-click="this.createRelated"
                             t-att-data-index="related_index"
                             t-attf-title="Create {{ related.label }}"
                         >
-                            <i class="fa fa-plus" />
+                            <i class="oi" data-icon="add" />
                         </button>
                     </li>
                 </ul>
                 <ul class="o_voiceml_card_history list-unstyled small mb-0">
                     <li
-                        t-foreach="state.card.history"
+                        t-foreach="this.state.card.history"
                         t-as="line"
                         t-key="line.key"
                         class="d-flex gap-1"
                     >
                         <i
-                            t-attf-class="fa {{ line.kind === 'text' ? 'fa-comment-o' : 'fa-phone' }} {{ line.direction === 'inbound' ? 'text-info' : 'text-muted' }} mt-1"
+                            t-attf-class="oi {{ line.kind === 'text' ? '' : 'oi-filled' }} {{ line.direction === 'inbound' ? 'text-info' : 'text-muted' }} mt-1"
+                            t-att-data-icon="line.kind === 'text' ? 'chat_bubble' : 'phone'"
                         />
                         <span class="flex-grow-1 text-truncate">
-                            <t t-if="line.kind === 'text'" t-esc="line.text" />
-                            <t t-else="" t-esc="line.outcomeLabel" />
+                            <t t-if="line.kind === 'text'" t-out="line.text" />
+                            <t t-else="" t-out="line.outcomeLabel" />
                         </span>
-                        <span class="text-muted text-nowrap" t-esc="line.when" />
+                        <span class="text-muted text-nowrap" t-out="line.when" />
                     </li>
                     <li
-                        t-if="!state.card.history.length"
+                        t-if="!this.state.card.history.length"
                         class="text-muted"
                     >No calls or texts with this number yet.</li>
                 </ul>
@@ -185,29 +186,29 @@
         <section class="o_voiceml_activities">
             <div class="btn-group btn-group-sm w-100 mb-2">
                 <button
-                    t-foreach="filters"
+                    t-foreach="this.filters"
                     t-as="filter"
                     t-key="filter[0]"
-                    t-attf-class="btn btn-outline-secondary {{ state.filter === filter[0] ? 'active' : '' }}"
-                    t-on-click="setFilter"
+                    t-attf-class="btn btn-outline-secondary {{ this.state.filter === filter[0] ? 'active' : '' }}"
+                    t-on-click="this.setFilter"
                     t-att-data-filter="filter[0]"
                 >
-                    <t t-esc="filter[1]" />
+                    <t t-out="filter[1]" />
                     <span
-                        t-if="count(filter[0])"
+                        t-if="this.count(filter[0])"
                         class="badge text-bg-secondary ms-1"
-                        t-esc="count(filter[0])"
+                        t-out="this.count(filter[0])"
                     />
                 </button>
             </div>
-            <div t-if="state.loading" class="text-muted small">Loading…</div>
+            <div t-if="this.state.loading" class="text-muted small">Loading…</div>
             <div
-                t-elif="!shown.length"
+                t-elif="!this.shown.length"
                 class="text-muted small"
             >No call activities here.</div>
             <ul class="list-unstyled mb-0">
                 <li
-                    t-foreach="shown"
+                    t-foreach="this.shown"
                     t-as="activity"
                     t-key="activity.id"
                     class="o_voiceml_activity small mb-2"
@@ -215,61 +216,61 @@
                     <div class="d-flex align-items-center gap-1">
                         <button
                             class="btn btn-link btn-sm text-start text-truncate flex-grow-1 px-0"
-                            t-on-click="openRecord"
+                            t-on-click="this.openRecord"
                             t-att-data-id="activity.id"
                             title="Open the record"
                         >
-                            <span class="fw-bold" t-esc="activity.summary" />
+                            <span class="fw-bold" t-out="activity.summary" />
                             <div class="text-muted text-truncate">
-                                <t t-esc="activity.res_name" /> · <t
-                                t-esc="activity.date"
+                                <t t-out="activity.res_name" /> · <t
+                                t-out="activity.date"
                             />
                             </div>
                         </button>
                         <button
                             class="btn btn-sm btn-outline-success"
-                            t-on-click="call"
+                            t-on-click="this.call"
                             t-att-data-id="activity.id"
                             t-att-disabled="!activity.number"
                             title="Call"
                         >
-                            <i class="fa fa-phone" />
+                            <i class="oi oi-filled" data-icon="phone" />
                         </button>
                         <button
                             class="btn btn-sm btn-outline-secondary"
-                            t-on-click="startReschedule"
+                            t-on-click="this.startReschedule"
                             t-att-data-id="activity.id"
                             title="Reschedule"
                         >
-                            <i class="fa fa-calendar" />
+                            <i class="oi" data-icon="calendar_today" />
                         </button>
                         <button
                             class="btn btn-sm btn-outline-primary"
-                            t-on-click="startDone"
+                            t-on-click="this.startDone"
                             t-att-data-id="activity.id"
                             title="Mark as done"
                         >
-                            <i class="fa fa-check" />
+                            <i class="oi" data-icon="check" />
                         </button>
                     </div>
                     <form
-                        t-if="state.doneId === activity.id"
+                        t-if="this.state.doneId === activity.id"
                         class="o_voiceml_activity_done mt-1"
-                        t-on-submit.prevent="done"
+                        t-on-submit.prevent="this.done"
                     >
                         <textarea
                             class="form-control form-control-sm mb-1"
                             rows="2"
                             placeholder="What came of the call"
                             aria-label="Result"
-                            t-model="state.result"
+                            t-model.proxy="this.state.result"
                         />
                         <div class="form-check">
                             <input
                                 class="form-check-input"
                                 type="checkbox"
                                 t-att-id="'summary_' + activity.id"
-                                t-model="state.addSummary"
+                                t-model.proxy="this.state.addSummary"
                             />
                             <label
                                 class="form-check-label"
@@ -281,7 +282,7 @@
                                 class="form-check-input"
                                 type="checkbox"
                                 t-att-id="'follow_' + activity.id"
-                                t-model="state.followUp"
+                                t-model.proxy="this.state.followUp"
                             />
                             <label
                                 class="form-check-label"
@@ -296,19 +297,19 @@
                         <button
                             class="btn btn-sm btn-secondary"
                             type="button"
-                            t-on-click="cancel"
+                            t-on-click="this.cancel"
                         >Cancel</button>
                     </form>
                     <form
-                        t-if="state.rescheduleId === activity.id"
+                        t-if="this.state.rescheduleId === activity.id"
                         class="o_voiceml_activity_reschedule input-group input-group-sm mt-1"
-                        t-on-submit.prevent="reschedule"
+                        t-on-submit.prevent="this.reschedule"
                     >
                         <input
                             type="date"
                             class="form-control"
                             aria-label="New date"
-                            t-model="state.date"
+                            t-model.proxy="this.state.date"
                         />
                         <button
                             class="btn btn-primary"
@@ -318,7 +319,7 @@
                         <button
                             class="btn btn-secondary"
                             type="button"
-                            t-on-click="cancel"
+                            t-on-click="this.cancel"
                         >Cancel</button>
                     </form>
                 </li>
