@@ -297,7 +297,7 @@ test("the phone registers with the token and dials through the device", async ()
         closeProtection: true,
         allowIncomingWhileBusy: true,
     });
-    phone.state.entry = "+1 631-353-0000";
+    phone.state.entry = "+1 631-555-0104";
     await phone.dialEntry();
     await waitFor(REMOTE);
     const call = phone.session;
@@ -2246,7 +2246,7 @@ test("a picture attached to a panel text is sent and shown in the thread", async
     mockPhone();
     mockTexts();
     const phone = await mountRegistered();
-    await contains(`${MENU} input`).edit("+1 216 528 5911", {confirm: false});
+    await contains(`${MENU} input`).edit("+1 216 555 0101", {confirm: false});
     await contains(`${MENU} button[title='Text this number']`).click();
     await waitFor(`${MESSAGES} textarea`);
     const file = new File([new Uint8Array([137, 80, 78, 71])], "pixel.png", {
@@ -2388,7 +2388,7 @@ test("a number typed in the dial field is texted, and a new text is announced", 
     mockTexts();
     const phone = await mountRegistered();
     const notifications = mockNotifications(phone);
-    await contains(`${MENU} input`).edit("+1 216 528 5911", {confirm: false});
+    await contains(`${MENU} input`).edit("+1 216 555 0101", {confirm: false});
     await contains(`${MENU} button[title='Text this number']`).click();
     await waitFor(`${MESSAGES} textarea`);
     expect(phone.state.tab).toBe("messages");
@@ -2799,7 +2799,7 @@ for (const mini of [false, true]) {
                 `thread:${DESTINATION}`,
             ]);
         } else {
-            await contains(`${MENU} input`).edit("+1 216 528 5911", {confirm: false});
+            await contains(`${MENU} input`).edit("+1 216 555 0101", {confirm: false});
             await contains(`${MENU} button[title='Text this number']`).click();
             await waitFor(`${MESSAGES} textarea`);
             await contains(icon).click();
@@ -3886,7 +3886,7 @@ test("a host invites a normalized number and a searchable colleague without tran
     await activeCall(phone);
     await hostConference(phone);
     await contains(`${ROOM} input[aria-label='Number to invite']`).edit(
-        "+1 216 528 5911",
+        "+1 216 555 0101",
         {confirm: false}
     );
     await contains(`${ROOM} button[title='Invite number']`).click();
