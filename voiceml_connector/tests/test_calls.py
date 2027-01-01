@@ -15,7 +15,7 @@ ANALYSIS = "odoo.addons.voiceml_connector.models.voiceml_recording_analysis"
 CALL = "odoo.addons.voiceml_connector.models.voiceml_call"
 
 DESTINATION = "+16315550104"
-DESTINATION_FORMATTED = "+1 631-353-0000"
+DESTINATION_FORMATTED = "+1 631-555-0104"
 
 
 @tagged("post_install", "-at_install")

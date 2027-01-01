@@ -95,7 +95,7 @@ back to its CDN.
 
 ### SDK features the panel does not use
 
-The panel uses the part of the VoiceML RTC SDK 0.8.1 that fits a phone in an Odoo page.
+The panel uses the part of the VoiceML RTC SDK 0.10.6 that fits a phone in an Odoo page.
 What it leaves out, and why:
 
 | SDK feature                                                                                                                     | Instead, or why not                                                                                                                                                                                                  |
@@ -105,6 +105,8 @@ What it leaves out, and why:
 | `handoffCall()`, `connectToken`, `handoffMedia()`                                                                               | Another tab takes a call over through the hold queue. See [Taking a call to another tab](browser-phone.md#taking-a-call-to-another-tab)                                                                              |
 | Screen sharing and meeting handoff: `device.meeting`                                                                            | The SDK reports both as unsupported                                                                                                                                                                                  |
 | Choice of camera: `device.meeting.selectCamera()`                                                                               | The browser's own setting decides. See [Video calls](browser-phone.md#video-calls)                                                                                                                                   |
+| Meeting rooms: `Meeting`, `MeetingSession`, `MeetingRecorder`                                                                   | A separate client with its own service and token. The panel places calls; conferences go through the provider's REST API. See [Conferencing](browser-phone.md#conferencing)                                          |
+| Busy lamps, voicemail waiting and presence: `device.blf`, `device.voicemail`, `device.presence`                                 | Odoo knows its users' calls and status, and keeps the voicemails itself                                                                                                                                              |
 | Push: `handlePushNotification()`, `declinePushCall()`, `incomingPush`                                                           | For mobile and desktop apps. The browser phone rings in an open Odoo page                                                                                                                                            |
 | Custom transports, credential resolvers and WebRTC overrides                                                                    | The built-in SIP transport and access tokens are used. Only the tests replace the transport                                                                                                                          |
 | Audio processors: `device.audio.addProcessor()`                                                                                 | The panel does not change the sound                                                                                                                                                                                  |
@@ -117,8 +119,8 @@ bundled SDK. Review this list when the bundle is updated.
 ### Sources
 
 - [VoiceML RTC SDK](https://github.com/voicetel/voiceml-rtc-sdk), README and CHANGELOG
-  up to version 0.8.1: the `Device` and `Call` API, `call.hold()`, the access token, the
-  signalling domain and `wss://<domain>:8443`, network and TURN, error codes.
+  up to version 0.10.6: the `Device` and `Call` API, `call.hold()`, the access token,
+  the signalling domain and `wss://<domain>:8443`, network and TURN, error codes.
 - Twilio: [The `<Conference>` noun](https://www.twilio.com/docs/voice/twiml/conference),
   its status callback events and participant labels, and the
   [Conference Participant resource](https://www.twilio.com/docs/voice/api/conference-participant-resource).

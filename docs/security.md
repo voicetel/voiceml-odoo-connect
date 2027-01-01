@@ -287,7 +287,7 @@ token, and for each call a ticket.
   separate test-call token with `voiceml_phone_check()` (described above).
 - **STUN address discovery (VoiceTel).** Both SDK bundles are served locally by Odoo as
   static files; loading the browser phone does not download an SDK from a CDN. With
-  VoiceTel, the bundled VoiceML RTC SDK (0.8.1) sends STUN binding requests directly
+  VoiceTel, the bundled VoiceML RTC SDK (0.10.6) sends STUN binding requests directly
   from the user's browser over UDP to Google (`stun.l.google.com`, UDP `19302`) and
   Cloudflare (`stun.cloudflare.com`, UDP `3478`) to discover the browser's public
   network address for NAT traversal. Those requests reveal the browser's IP address to

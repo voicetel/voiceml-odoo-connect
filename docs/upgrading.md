@@ -917,3 +917,12 @@ No migration script.
 
 - The bundled VoiceML RTC SDK is updated from 0.6.0 to 0.8.1, bringing the SDK's hold,
   registration and quality fixes. Users reload Odoo to fetch the new bundle.
+
+### Upgrading to 20.0.2.98.0
+
+No migration script.
+
+- The bundled VoiceML RTC SDK is updated from 0.8.1 to 0.10.6. Holding or resuming a
+  call while the platform is changing its media now waits for its turn instead of being
+  refused. The SDK's new meeting, busy lamp, voicemail and presence features are not
+  used by the phone. Users reload Odoo to fetch the new bundle.
