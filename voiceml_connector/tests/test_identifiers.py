@@ -61,10 +61,10 @@ class TestIdentifiers(VoiceMLCase):
         CallerId = self.env["voiceml.caller.id"]
         caller_id = CallerId.create({"phone": "+15005550006"})
         # a number that can be formatted is, when it is written as when created
-        caller_id.write({"phone": "+1 (631) 353-0000\n"})
+        caller_id.write({"phone": "+1 (631) 555-0104\n"})
         self.assertEqual(caller_id.phone, "+16315550104")
         self.assertEqual(
-            CallerId.create({"phone": "+1 216 528 0911\n"}).phone, "+12165550105"
+            CallerId.create({"phone": "+1 216 555 0105\n"}).phone, "+12165550105"
         )
         # one that cannot is checked as it is
         with patch.object(type(CallerId), "_phone_format", return_value=False):

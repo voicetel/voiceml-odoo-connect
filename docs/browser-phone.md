@@ -1465,7 +1465,7 @@ VoiceTel provides no TURN relay. A browser of a company using VoiceTel needs:
 - Outbound UDP to the platform's media servers, for the audio. On a network that blocks
   UDP, calls have no audio.
 
-**Default STUN servers.** With VoiceTel, the bundled VoiceML RTC SDK (0.8.1) configures
+**Default STUN servers.** With VoiceTel, the bundled VoiceML RTC SDK (0.10.6) configures
 `RTCPeerConnection` with two default STUN servers because Odoo passes no `iceServers`
 override: `stun:stun.l.google.com:19302` (Google, `stun.l.google.com` UDP port `19302`)
 and `stun:stun.cloudflare.com:3478` (Cloudflare, `stun.cloudflare.com` UDP port `3478`).

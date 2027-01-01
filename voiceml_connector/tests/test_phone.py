@@ -321,7 +321,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
                 self.assertFalse(stuck.exists())
 
     def test_ticket_authorizes_one_destination(self):
-        ticket = self._ticket("+1 631-353-0000")
+        ticket = self._ticket("+1 631-555-0104")
         self.assertEqual(ticket["to"], DESTINATION)
         self.assertEqual(len(ticket["ticket"]), 32)
         self.assertEqual(
@@ -876,7 +876,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
         calls = self.Call.with_user(self.user)
         api, updates = self._api()
         with api:
-            self.assertTrue(calls.action_browser_transfer("+1 216-528-0911", BROWSER))
+            self.assertTrue(calls.action_browser_transfer("+1 216-555-0105", BROWSER))
         ((leg, body),) = updates
         self.assertEqual(leg, LEG)
         transfer = f"/voiceml/webhook/phone/transfer/{row.id}"
@@ -897,7 +897,7 @@ class TestPhoneCalls(VoiceMLHttpCase):
             ("Dial", CALLER, "Number", OTHER_NUMBER),
         )
         for forged in (
-            "number=12165280912&" + target.split("&")[1],  # another number
+            "number=12165550106&" + target.split("&")[1],  # another number
             "number=12165550105",  # no mark
             "number=12165550105&t=" + "0" * 64,
             "number=12165550105&t=%C3%A9",

@@ -217,7 +217,7 @@ class TestRecords(VoiceMLCase):
 
     def test_caller_ids(self):
         CallerId = self.env["voiceml.caller.id"]
-        external = CallerId.create({"phone": "+1 802 988 6911", "name": "Desk"})
+        external = CallerId.create({"phone": "+1 802 555 0102", "name": "Desk"})
         self.assertEqual(external.phone, "+18025550102")
         with self.assertRaisesRegex(ValidationError, "This caller ID already exists"):
             CallerId.create({"phone": external.phone})
@@ -525,7 +525,7 @@ class TestRecords(VoiceMLCase):
     def test_dial_number(self):
         self.company.country_id = self.env.ref("base.us")
         Users = self.env["res.users"].with_user(self.user)
-        self.assertEqual(Users.voiceml_dial_number("(802) 988-6911"), "+18025550102")
+        self.assertEqual(Users.voiceml_dial_number("(802) 555-0102"), "+18025550102")
         self.assertEqual(Users.voiceml_dial_number("+18025550102"), "+18025550102")
         # the browser phone has no extensions: a short number is not dialed
         for garbage in ("", "call me", "1234567", "12ab", None, 101, " 101 "):

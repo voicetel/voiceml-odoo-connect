@@ -40,7 +40,7 @@ class TestNumberCard(VoiceMLCase):
         self.env["voiceml.call"]._voiceml_log(
             self.company, sid("CA", 3), "outbound", LINE, OTHER, user_id=self.user.id
         )
-        card = self.Users.voiceml_phone_card("+1 802-988-6911")
+        card = self.Users.voiceml_phone_card("+1 802-555-0102")
         self.assertEqual(
             {k: card[k] for k in ("number", "partner_id", "name", "email", "shared")},
             {
