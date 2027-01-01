@@ -926,3 +926,8 @@ No migration script.
   call while the platform is changing its media now waits for its turn instead of being
   refused. The SDK's new meeting, busy lamp, voicemail and presence features are not
   used by the phone. Users reload Odoo to fetch the new bundle.
+
+### Upgrading to 20.0.2.99.0
+
+No migration script, and no change to how the add-ons or the relay work: the
+[Known limitations](limitations.md) page names the current versions again.
