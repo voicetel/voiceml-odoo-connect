@@ -309,8 +309,8 @@ def take_pages(b):
             [["partner_id", "=", sofia]],
             "action-crm.crm_lead_action_pipeline",
         )
-        b.open(path, "a[name=voiceml_recorded_calls]", height=900)
-        b.click("a[name=voiceml_recorded_calls]")
+        b.open(path, ".nav-link[name=voiceml_recorded_calls]", height=900)
+        b.click(".nav-link[name=voiceml_recorded_calls]")
         b.shot("crm-lead")
 
     for name, model, domain, action, height in (

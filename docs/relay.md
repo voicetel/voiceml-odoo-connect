@@ -91,7 +91,7 @@ when Odoo answers the call; outbound calls get it before the call is placed. The
 passes the secret back in the context of `voiceml_relay_start`, and Odoo refuses to
 start a session whose secret is not the call's ("This relay session is not for this
 call."). A signature captured from one call's handshake thus opens no other call. A call
-logged before the upgrade to 19.0.2.73.0 has no secret and starts without one; the
+logged before the upgrade to 20.0.2.73.0 has no secret and starts without one; the
 migration records that moment, and any later call without a secret is refused. The
 secret travels in the URL's query: keep query strings out of the proxy's access log.
 

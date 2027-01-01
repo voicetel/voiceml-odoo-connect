@@ -1,4 +1,4 @@
-FROM odoo:19.0@sha256:0b0bac1f55c6d36fbad228601eba490ba7ac819d8e08eb8c25221675ebc10de7
+FROM odoo:20.0@sha256:6db78f0b6876775dca62bd693b847e589b0c6b9c49ff5dea3a805c0f614d0655
 USER root
 # typing_extensions comes from a Debian package pip cannot uninstall
 COPY odoo-requirements.txt /tmp/odoo-requirements.txt

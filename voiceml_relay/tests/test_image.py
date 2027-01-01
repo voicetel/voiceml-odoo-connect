@@ -45,7 +45,9 @@ def test_odoo_image_uses_locked_inputs() -> None:
     if not (root / "docker" / "odoo" / "Dockerfile").exists():
         pytest.skip("the Odoo Dockerfile is not beside the relay in this checkout")
     dockerfile = (root / "docker" / "odoo" / "Dockerfile").read_text()
-    assert re.search(r"^FROM odoo:19\.0@sha256:[0-9a-f]{64}$", dockerfile, re.M)
+    assert re.search(
+        r"^FROM odoo:(?:19\.0|20\.0)@sha256:[0-9a-f]{64}$", dockerfile, re.M
+    )
     assert "COPY odoo-requirements.txt" in dockerfile
     assert "--require-hashes -r /tmp/odoo-requirements.txt" in dockerfile
     text = (root / "docker" / "odoo" / "odoo-requirements.txt").read_text()
