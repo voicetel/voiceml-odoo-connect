@@ -50,7 +50,7 @@ class VoiceMLSetup:
                 "voiceml_api_key": API_KEY,
             }
         )
-        cls.env["ir.config_parameter"].sudo().set_param("web.base.url", BASE_URL)
+        cls.env["ir.config_parameter"].sudo().set_str("web.base.url", BASE_URL)
         cls.env.flush_all()
         cls.startClassPatcher(patch.object(client, "HTTP_CLIENT", OFFLINE))
 

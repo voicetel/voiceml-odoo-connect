@@ -252,7 +252,7 @@ class TestCalls(VoiceMLCase):
                 200, content=content, headers={"content-type": "audio/wav"}
             )
 
-        self.env["ir.config_parameter"].sudo().set_param(
+        self.env["ir.config_parameter"].sudo().set_str(
             "voiceml_connector.max_recording_bytes", 50
         )
         with (
@@ -260,7 +260,7 @@ class TestCalls(VoiceMLCase):
             self.assertLogs("odoo.addons.voiceml_connector", "WARNING"),
         ):
             self.Call._cron_fetch_audio()
-        self.assertEqual(small.voicemail_id.raw, b"x" * 10)
+        self.assertEqual(small.voicemail_id.raw.content, b"x" * 10)
         self.assertEqual(small.voicemail_id.res_id, small.id)
         self.assertTrue(big.audio_skipped and not big.recording_id)
         self.assertTrue(gone.audio_skipped)
@@ -283,7 +283,7 @@ class TestCalls(VoiceMLCase):
         with self.mock_api(handler), self.assertLogs(level="WARNING"):
             self.Call._cron_fetch_audio()
         self.assertEqual(
-            (both.audio_skipped, both.voicemail_skipped, both.voicemail_id.raw),
+            (both.audio_skipped, both.voicemail_skipped, both.voicemail_id.raw.content),
             (True, False, b"voicemail"),
         )
         self.assertEqual(
@@ -294,7 +294,7 @@ class TestCalls(VoiceMLCase):
         with self.mock_api(handler), self.assertLogs(level="WARNING"):
             self.Call._cron_fetch_audio()
         self.assertEqual(
-            (late.audio_skipped, late.voicemail_skipped, late.recording_id.raw),
+            (late.audio_skipped, late.voicemail_skipped, late.recording_id.raw.content),
             (False, True, b"voicemail"),
         )
         self.assertEqual(
@@ -311,13 +311,13 @@ class TestCalls(VoiceMLCase):
         )
         with self.mock_api(lambda request: httpx.Response(200, content=b"conference")):
             self.Call._cron_fetch_audio()
-        self.assertEqual(call.conference_recording_id.raw, b"conference")
+        self.assertEqual(call.conference_recording_id.raw.content, b"conference")
 
     def test_fetch_audio_survives_a_bad_limit(self):
         call = self._call(1, recording_sid=sid("RE", 1))
         params = self.env["ir.config_parameter"].sudo()
         for bad in ("fifty", "-1", "0"):
-            params.set_param("voiceml_connector.max_recording_bytes", bad)
+            params.set_str("voiceml_connector.max_recording_bytes", bad)
             with self.assertLogs("odoo.addons.voiceml_connector", "WARNING") as logs:
                 self.assertEqual(
                     self.Call._voiceml_max_recording_bytes(), 50 * 1024 * 1024
@@ -328,7 +328,7 @@ class TestCalls(VoiceMLCase):
             self.assertLogs("odoo.addons.voiceml_connector", "WARNING"),
         ):
             self.Call._cron_fetch_audio()
-        self.assertEqual(call.recording_id.raw, b"x" * 100)
+        self.assertEqual(call.recording_id.raw.content, b"x" * 100)
 
     def test_fetch_audio_keeps_going(self):
         """A full batch asks for the next run; a broken call costs only itself."""
@@ -352,7 +352,7 @@ class TestCalls(VoiceMLCase):
             self.assertLogs("odoo.addons.voiceml_connector", "ERROR"),
         ):
             self.Call._cron_fetch_audio(limit=2)
-        self.assertEqual(first.recording_id.raw, b"x")
+        self.assertEqual(first.recording_id.raw.content, b"x")
         self.assertEqual(
             (second.recording_id, second.audio_tries),
             (self.env["ir.attachment"], 1),
